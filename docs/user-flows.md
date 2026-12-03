@@ -57,7 +57,7 @@ A screen opened for a record that's gone (a deleted Meal, Rotation or Workout) s
 |---|---|---|---|
 | D01 | Finish workout? | S09, Finish, once a Set is logged | Finish: the Workout finishes and closes onto S05, or a backfilled one onto its S12. Cancel: stays. It says first how many Exercises weren't done, which stay in the Workout as skipped. |
 | D05 | Discard this workout? | S09, Discard | Discard: closes onto S05, or a backfilled one onto its S12. Keep it: stays. |
-| D06 | Exercise actions (bottom sheet) | S09, S11, S41: an Exercise's ⋯ | Swap exercise (before any Set is logged): S10. Rest and rep range: S37. Progress: S22. Remove exercise: D07, or removed at once with no Sets. |
+| D06 | Exercise actions (bottom sheet) | S09, S11, S41: an Exercise's ⋯ | Swap exercise (before any Set is logged, and not on S41): S10. Rest and rep range: S37. Progress: S22. Remove exercise: D07, or removed at once with no Sets. |
 | D07 | Remove *Exercise* and its *n* sets? | D06, Remove exercise | Remove or Cancel; stays. |
 | D08 | Delete this workout? | S11, Delete workout | Delete: back. |
 | D09 | Delete *Meal*? | S13, Delete meal | Delete: back. |
@@ -126,7 +126,7 @@ S38 lists the latest Workout of each kind, and "Show earlier workouts" lists eve
 
 ```mermaid
 flowchart LR
-  S09["S09 Workout in progress"] -->|Do another first, Choose another, or Add exercise| S10["S10 Choose exercise"]
+  S09["S09 Workout in progress"] -->|Do another first, Choose another, or with none current Add exercise or Choose an exercise| S10["S10 Choose exercise"]
   S09 -->|Skip or Done: the next Exercise, or none left| S09
   S09 -->|Back to the Exercise just left| S09
   S09 -->|the count line, e.g. 1 done · 3 to do| S41["S41 Workout overview"]
@@ -154,7 +154,7 @@ flowchart LR
 
 S09 opens from S01, S05, S11, S12, S38 and the Workout bar on any tab. Hiding it goes "back" to where it was opened, or to S05 after S38 or S11: the Workout takes S38's place, and a repeat from S11 closes History's screens before it opens. Finishing or discarding it closes everything above the tabs and shows S05. A backfilled Workout goes to the S12 it was added to instead, opening it if it isn't underneath. The header's button is Discard until a Set is logged and Finish after.
 
-S09 shows one Exercise, the current one, and only it takes Sets. Skip (before a Set) or Done (after one) brings up the next Exercise still to do in the Workout's order, and with none left S09 offers Finish workout and Add another exercise. "Back to …" reopens the Exercise just left, until a Set is logged for the current one. S10 opened from S09 lists the Workout's own Exercises still to do and skipped above the library: picking one of those does it now, and picking from the library adds it at the place reached. S41 shows every Exercise under Done, Current, To do and Skipped: Sets can be corrected or deleted there, and an Exercise removed through D06, but nothing logged, and nothing there changes what comes next. The dotted line to D18 is a question that comes up on its own. Nothing is asked after a Workout finishes.
+S09 shows one Exercise, the current one, and only it takes Sets. Skip (before a Set) or Done (after one) brings up the next Exercise still to do in the Workout's order, and with none left S09 offers Finish workout and Add another exercise. "Back to …" reopens the Exercise just left, until a Set is logged for the current one. S10 opened from S09 lists the Workout's own Exercises still to do and skipped above the library: picking one of those does it now, and picking from the library adds it at the place reached. S41 shows every Exercise under Done, Current, To do and Skipped, each with its Set count, which opens to its Sets to correct or delete them. An Exercise can be removed there through D06, but nothing is logged or swapped, so nothing there changes what comes next. The dotted line to D18 is a question that comes up on its own. Nothing is asked after a Workout finishes.
 
 ### History
 

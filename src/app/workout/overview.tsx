@@ -9,19 +9,15 @@ import { tracker } from '@/database';
 import { space } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
+import { stateTitles } from '@/workout-labels';
 
 // The parts of the overview, in the order the lifter goes through them.
-const groups: [title: string, state: ExerciseState][] = [
-  ['Done', 'done'],
-  ['Current', 'current'],
-  ['To do', 'to do'],
-  ['Skipped', 'skipped'],
-];
+const groups: ExerciseState[] = ['done', 'current', 'to do', 'skipped'];
 
 // The whole Workout in progress, opened from its screen's count line, for
-// looking and correcting: each Exercise's Sets can be corrected or deleted,
-// and an Exercise removed, but none logged, and nothing here changes which
-// Exercise comes next.
+// looking and correcting: each Exercise with its Set count, which opens to
+// its Sets to correct or delete them. An Exercise can be removed, but nothing
+// is logged here, and nothing here changes which Exercise comes next.
 export default function WorkoutOverviewScreen() {
   const workout = useWorkoutInProgress();
   const displayUnit = useTrackerQuery(() => tracker.getDisplayUnit(), []);
@@ -40,18 +36,18 @@ export default function WorkoutOverviewScreen() {
       {workout.entries.length === 0 && (
         <EmptyState icon="barbell-outline" title="No exercises yet" />
       )}
-      {groups.map(([title, state]) => {
+      {groups.map(state => {
         const entries = workout.entries.filter(entry => entry.state === state);
         if (entries.length === 0) return null;
         return (
-          <Section key={state} title={title}>
+          <Section key={state} title={stateTitles[state]}>
             <View style={{ gap: space.md }}>
               {entries.map(entry => (
                 <ExerciseEntryCard
                   key={entryCardKey(entry)}
                   entry={entry}
                   displayUnit={displayUnit}
-                  overview
+                  mode="overview"
                 />
               ))}
             </View>

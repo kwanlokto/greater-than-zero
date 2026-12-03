@@ -12,10 +12,12 @@ import {
   choiceFor,
   chooseExercise,
   chooseFromWorkout,
+  chooserGroups,
   type ChoiceParams,
 } from '@/exercise-choice';
 import { space } from '@/theme';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
+import { stateTitles } from '@/workout-labels';
 
 export default function ChooseExerciseScreen() {
   const params = useLocalSearchParams<ChoiceParams>();
@@ -27,10 +29,10 @@ export default function ChooseExerciseScreen() {
 
   if (!choice) return null;
 
-  async function pick(choose: () => Promise<'placed' | 'refused'>) {
+  async function pick(run: () => Promise<'placed' | 'refused'>) {
     if (choosing.current) return;
     choosing.current = true;
-    if ((await choose()) === 'placed') router.back();
+    if ((await run()) === 'placed') router.back();
     else choosing.current = false;
   }
 
@@ -39,24 +41,17 @@ export default function ChooseExerciseScreen() {
   const chooseEntry = (entry: EntryToLog) =>
     pick(() => chooseFromWorkout(tracker, alertPrompter, entry));
 
-  // Choosing what's next in the Workout in progress, its own Exercises still
-  // to do and those skipped come first, as the search finds them. The library
-  // lists the rest but the current one, so picking one there adds another
-  // Exercise.
+  // Choosing what's next in the Workout in progress, its own Exercises come
+  // first (see chooserGroups).
   const inWorkout =
     params.nextIn !== undefined && workout?.id === params.nextIn ? workout.entries : [];
   const arrange = (found: Exercise[]) => {
-    const isFound = (entry: EntryToLog) => found.some(({ id }) => id === entry.exercise.id);
-    const toDo = inWorkout.filter(entry => entry.state === 'to do' && isFound(entry));
-    const skipped = inWorkout.filter(entry => entry.state === 'skipped' && isFound(entry));
-    const current = inWorkout.filter(entry => entry.state === 'current');
-    const listed = [...toDo, ...skipped, ...current].map(entry => entry.exercise.id);
-    const library = found.filter(exercise => !listed.includes(exercise.id));
+    const { toDo, skipped, library } = chooserGroups(inWorkout, found);
     const above =
       toDo.length + skipped.length === 0 ? null : (
         <View>
-          <EntryGroup title="To do" entries={toDo} onPress={chooseEntry} />
-          <EntryGroup title="Skipped" entries={skipped} onPress={chooseEntry} />
+          <EntryGroup title={stateTitles['to do']} entries={toDo} onPress={chooseEntry} />
+          <EntryGroup title={stateTitles.skipped} entries={skipped} onPress={chooseEntry} />
           {library.length > 0 && <GroupTitle title="All exercises" />}
         </View>
       );

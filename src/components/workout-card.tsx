@@ -46,7 +46,7 @@ function RecordedExerciseEntry({ entry }: { entry: ExerciseEntry }) {
   return (
     <View style={styles.entry}>
       <AppText variant="subheading">{entry.exercise.name}</AppText>
-      {entry.sets.length === 0 ? (
+      {entry.state === 'skipped' ? (
         // Kept in the Workout's order for its next repeat.
         <AppText variant="caption" tone="muted">
           Skipped

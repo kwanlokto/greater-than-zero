@@ -6,12 +6,13 @@ import {
   startWorkoutWith,
   startWorkoutWithEach,
 } from '@/core/test-helpers';
-import { createTracker, type NewExercise, type Tracker } from '@/core/tracker';
+import { createTracker, type ExerciseState, type NewExercise, type Tracker } from '@/core/tracker';
 import {
   addNewExercise,
   choiceFor,
   chooseExercise,
   chooseFromWorkout,
+  chooserGroups,
 } from '@/exercise-choice';
 import { scriptedPrompter } from '@/scripted-prompter';
 
@@ -145,6 +146,37 @@ async function statesIn(tracker: Tracker, workoutId: string) {
 }
 
 describe('Choosing what to do next in a Workout in progress', () => {
+  it("lists the Workout's own Exercises to do, then skipped, above the rest of the library", () => {
+    const exercise = (id: string) => ({ id, name: id });
+    const entry = (id: string, state: ExerciseState) => ({ id: `${id}-entry`, exercise: exercise(id), state });
+    const inWorkout = [
+      entry('bench', 'done'),
+      entry('dip', 'current'),
+      entry('fly', 'to do'),
+      entry('row', 'skipped'),
+      entry('curl', 'to do'),
+    ];
+    // What the library search found, every Exercise but the press.
+    const found = ['bench', 'curl', 'dip', 'fly', 'row', 'squat'].map(exercise);
+
+    const { toDo, skipped, library } = chooserGroups(inWorkout, found);
+
+    expect(toDo.map(each => each.id)).toEqual(['fly-entry', 'curl-entry']);
+    expect(skipped.map(each => each.id)).toEqual(['row-entry']);
+    // A done one stays, to do again as another; the current one is being done.
+    expect(library.map(each => each.id)).toEqual(['bench', 'squat']);
+  });
+
+  it('lists only what the search found', () => {
+    const fly = { id: 'fly-entry', exercise: { id: 'fly' }, state: 'to do' as const };
+
+    expect(chooserGroups([fly], [{ id: 'squat' }])).toEqual({
+      toDo: [],
+      skipped: [],
+      library: [{ id: 'squat' }],
+    });
+  });
+
   it('does an Exercise of the Workout still to do now', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Lunge']);

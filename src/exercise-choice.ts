@@ -1,4 +1,4 @@
-import type { Exercise, NewExercise, Tracker } from '@/core/tracker';
+import type { Exercise, ExerciseState, NewExercise, Tracker } from '@/core/tracker';
 import { runOrTell, type Prompter } from '@/prompter';
 
 // What a Workout's chooser was opened for: the Workout in progress to choose
@@ -64,6 +64,26 @@ export async function chooseExercise(
 ): Promise<'placed' | 'refused'> {
   const placed = await runOrTell(prompter, choice.failure, () => choice.put(tracker, exercise));
   return placed ? 'placed' : 'refused';
+}
+
+// What the chooser lists when choosing what's next, from the Workout's
+// Exercises and what the library search found: the Workout's own still to do,
+// then those skipped, each in the Workout's order and as the search finds
+// them; then the rest of the library, so picking there adds another. The
+// current Exercise is in none of them, as it's being done; a done one stays in
+// the library, to do again.
+export function chooserGroups<
+  Entry extends { exercise: { id: string }; state: ExerciseState },
+  Found extends { id: string },
+>(entries: Entry[], found: Found[]) {
+  const isFound = (entry: Entry) => found.some(({ id }) => id === entry.exercise.id);
+  const toDo = entries.filter(entry => entry.state === 'to do' && isFound(entry));
+  const skipped = entries.filter(entry => entry.state === 'skipped' && isFound(entry));
+  const listed = entries
+    .filter(entry => entry.state !== 'done')
+    .map(entry => entry.exercise.id);
+  const library = found.filter(exercise => !listed.includes(exercise.id));
+  return { toDo, skipped, library };
 }
 
 // Choosing an Exercise already in a Workout in progress, still to do or

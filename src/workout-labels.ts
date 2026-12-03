@@ -53,15 +53,28 @@ export function workoutExercises(workout: Pick<Workout, 'entries'>): string {
 // Exercise done twice counts once, one skipped not at all, and warm-ups count
 // as Sets, as they do on the Workout bar.
 export function doneWorkoutSummary(workout: Workout): string {
-  const done = workout.entries.filter(entry => entry.sets.length > 0);
+  const done = workout.entries.filter(entry => entry.state === 'done');
   const exercises = new Set(done.map(entry => entry.exercise.id)).size;
   const sets = workout.entries.reduce((count, entry) => count + entry.sets.length, 0);
   return [
     workoutTimes(workout),
     exercises === 1 ? '1 exercise' : `${exercises} exercises`,
-    sets === 1 ? '1 set' : `${sets} sets`,
+    setCount(sets),
   ].join(' · ');
 }
+
+// "1 set", "4 sets": warm-ups count as Sets.
+export function setCount(sets: number): string {
+  return sets === 1 ? '1 set' : `${sets} sets`;
+}
+
+// What each part of a Workout in progress is headed, where they're listed.
+export const stateTitles: Record<ExerciseState, string> = {
+  done: 'Done',
+  current: 'Current',
+  'to do': 'To do',
+  skipped: 'Skipped',
+};
 
 // What finishing a Workout leaves undone, for the lifter to hear first: the
 // Exercises with no Set logged, which stay in it, skipped, for its next

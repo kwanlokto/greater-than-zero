@@ -9,7 +9,9 @@ import {
   lastDone,
   moveOnLabel,
   otherExerciseLabel,
+  setCount,
   setLabels,
+  stateTitles,
   unloggedLine,
   workoutExercises,
   workoutName,
@@ -98,7 +100,11 @@ describe('Workout labels', () => {
 
   it("sums up a finished Workout for Today's card: when it took place, its Exercises and its Sets", () => {
     const entryOf = (id: string, sets: number) =>
-      ({ exercise: { id }, sets: Array(sets).fill({}) }) as Workout['entries'][number];
+      ({
+        exercise: { id },
+        sets: Array(sets).fill({}),
+        state: sets > 0 ? 'done' : 'skipped',
+      }) as Workout['entries'][number];
     const workout = workoutWith({ entries: [entryOf('bench', 3), entryOf('dip', 1)] });
     const times = `${formatTimeOfDay(workout.startedAt)} – ${formatTimeOfDay(workout.finishedAt!)}`;
 
@@ -154,6 +160,17 @@ describe('Workout labels', () => {
     expect(workoutProgress(workoutOf('done', 'skipped', 'skipped'))).toBe(
       '1 done · 0 to do · 2 skipped',
     );
+  });
+
+  it("counts an Exercise's Sets, warm-ups among them, and titles each state", () => {
+    expect(setCount(1)).toBe('1 set');
+    expect(setCount(4)).toBe('4 sets');
+    expect(stateTitles).toEqual({
+      done: 'Done',
+      current: 'Current',
+      'to do': 'To do',
+      skipped: 'Skipped',
+    });
   });
 
   it('says what stands in for the Sets of an Exercise with none logged', () => {
