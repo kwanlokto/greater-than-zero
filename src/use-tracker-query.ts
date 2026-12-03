@@ -1,8 +1,9 @@
+import { useIsFocused } from 'expo-router';
 import { addDatabaseChangeListener } from 'expo-sqlite';
-import { useEffect, useState, useSyncExternalStore, type DependencyList } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type DependencyList } from 'react';
 
 import { createRefreshTimings, type Refresh } from '@/refresh-timings';
-import { watchQuery } from '@/watch-query';
+import { watchQuery, type Watch } from '@/watch-query';
 
 // Development builds time the reads each change sets off, for the line in
 // Settings; other builds don't.
@@ -16,21 +17,34 @@ export function useRecentRefreshes(): Refresh[] {
 }
 
 // Runs a tracker query, then runs it again whenever the database changes, so a
-// screen stays current when data changes elsewhere. Undefined until it loads.
+// screen stays current when data changes elsewhere. Only while its screen is
+// the one showing: under another screen, or on a tab that isn't open, it
+// waits, and catches up with one run when its screen shows again. Undefined
+// until it loads.
 export function useTrackerQuery<T>(query: () => Promise<T>, deps: DependencyList): T | undefined {
   const [result, setResult] = useState<T>();
+  const shown = useIsFocused();
+  const watching = useRef<Watch>(undefined);
 
-  useEffect(
-    () => watchQuery(query, value => setResult(() => value), addDatabaseChangeListener, timer),
-    deps,
-  );
+  useEffect(() => {
+    const watch = watchQuery(query, value => setResult(() => value), addDatabaseChangeListener, {
+      timer,
+      shown,
+    });
+    watching.current = watch;
+    return watch.stop;
+  }, deps);
+
+  useEffect(() => watching.current?.setShown(shown), [shown]);
 
   return result;
 }
 
 // A tracker query every screen showing it shares, as a hook: it runs once per
 // database change however many screens are mounted, rather than once for each.
-// Undefined until it loads.
+// It never waits to be shown, as what it feeds isn't all on screen: the
+// Workout in progress also keeps the rest-end notification in step. Undefined
+// until it loads.
 export function sharedTrackerQuery<T>(query: () => Promise<T>): () => T | undefined {
   let current: T | undefined;
   let stop: (() => void) | undefined;
@@ -39,15 +53,15 @@ export function sharedTrackerQuery<T>(query: () => Promise<T>): () => T | undefi
   function subscribe(listener: () => void) {
     listeners.add(listener);
     if (listeners.size === 1) {
-      stop = watchQuery(
+      ({ stop } = watchQuery(
         query,
         value => {
           current = value;
           listeners.forEach(notify => notify());
         },
         addDatabaseChangeListener,
-        timer,
-      );
+        { timer },
+      ));
     }
     return () => {
       listeners.delete(listener);
