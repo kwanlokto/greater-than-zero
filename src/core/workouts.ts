@@ -3,12 +3,12 @@
 // Sets, the rest between them, finishing, and backfilling or correcting past
 // ones.
 
-import { and, asc, desc, eq, gte, inArray, isNotNull, like, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, like, sql, type SQL } from 'drizzle-orm';
 
 import type { Categories } from './categories';
 import type { Exercise } from './exercises';
 import { isLocalDate, localDateOf, relativeToToday } from './local-dates';
-import { notDeleted, positionAfterLast, softDelete } from './records';
+import { moveInList, notDeleted, positionAfterLast, softDelete } from './records';
 import {
   exerciseEntries,
   exercises,
@@ -281,10 +281,7 @@ export function createWorkouts({
     weightUnit: WeightUnit,
     loggedAt: Date,
   ) {
-    const workout = workoutInProgressOf(tx, exerciseEntryId);
-    if (workout && workout.currentEntryId !== exerciseEntryId) {
-      throw new Error('A Set can only be logged for the current Exercise');
-    }
+    const workout = requireLoggable(tx, exerciseEntryId);
     if (workout?.cameFromEntryId) {
       tx.update(workouts).set({ cameFromEntryId: null }).where(eq(workouts.id, workout.id)).run();
     }
@@ -299,6 +296,16 @@ export function createWorkouts({
         loggedAt,
       })
       .run();
+  }
+
+  // Throws unless a Set can be logged for the entry now (see insertSetRow).
+  // Says which Workout in progress it's in, if any.
+  function requireLoggable(tx: TrackerDatabase, exerciseEntryId: string) {
+    const workout = workoutInProgressOf(tx, exerciseEntryId);
+    if (workout && workout.currentEntryId !== exerciseEntryId) {
+      throw new Error('A Set can only be logged for the current Exercise');
+    }
+    return workout;
   }
 
   // Adds a Set after the entry's earlier ones, logged now, and starts its rest.
@@ -396,17 +403,12 @@ export function createWorkouts({
       .get();
   }
 
-  // A Workout's Exercise entries still in it, in its order, with
-  // their places in it and what decides their states (see stateOf).
-  // Synchronous, for use in a transaction.
-  function entryFactsOf(
-    tx: TrackerDatabase,
-    workoutId: string,
-  ): (EntryFacts & { position: number })[] {
+  // A Workout's Exercise entries still in it, in its order, with what decides
+  // their states (see stateOf). Synchronous, for use in a transaction.
+  function entryFactsOf(tx: TrackerDatabase, workoutId: string): EntryFacts[] {
     return tx
       .select({
         id: exerciseEntries.id,
-        position: exerciseEntries.position,
         isSkipped: exerciseEntries.isSkipped,
         hasSets: sql<boolean>`count(${sets.id}) > 0`.mapWith(Boolean),
       })
@@ -506,21 +508,38 @@ export function createWorkouts({
   // What repeating a finished Workout starts with: its Exercises in its order,
   // each logged Set planned exactly as it was done, warm-ups and units
   // included. The numbers are that Workout's, not each Exercise's latest,
-  // except for an Exercise skipped in it: that's planned from the most recent
-  // Workout it was done in, so skipping it once doesn't lose its numbers. One
-  // never done comes along with nothing planned. It stays in the Workout's
-  // Category.
+  // except for an Exercise skipped in it altogether: that's planned from the
+  // most recent Workout it was done in, entry by entry, so skipping it once
+  // doesn't lose its numbers. One never done comes along with nothing
+  // planned. It stays in the Workout's Category.
   async function repeatPlanOf(workoutId: string) {
     const [source] = await reads.findWorkouts(and(eq(workouts.id, workoutId), finished()));
     if (!source) throw new Error('No such finished Workout');
-    const skipped = source.entries.filter(entry => entry.sets.length === 0);
-    const lastDone = await history.latestSetsOf(skipped.map(entry => entry.exercise.id));
-    const plan: WorkoutPlan = source.entries.map(entry => ({
-      exerciseId: entry.exercise.id,
-      sets: (entry.sets.length > 0 ? entry.sets : (lastDone.get(entry.exercise.id) ?? [])).map(
-        ({ weight, weightUnit, reps, isWarmUp }) => ({ weight, weightUnit, reps, isWarmUp }),
-      ),
-    }));
+    const done = new Set(
+      source.entries.filter(entry => entry.state === 'done').map(entry => entry.exercise.id),
+    );
+    const skipped = source.entries
+      .map(entry => entry.exercise.id)
+      .filter(exerciseId => !done.has(exerciseId));
+    const lastDone = await history.latestSetsOf(skipped);
+    // How many of each skipped Exercise's entries are planned so far.
+    const planned = new Map<string, number>();
+    const plan: WorkoutPlan = source.entries.map(({ exercise, sets: logged }) => {
+      if (done.has(exercise.id)) {
+        return {
+          exerciseId: exercise.id,
+          sets: logged.map(({ weight, weightUnit, reps, isWarmUp }) => ({
+            weight,
+            weightUnit,
+            reps,
+            isWarmUp,
+          })),
+        };
+      }
+      const nth = planned.get(exercise.id) ?? 0;
+      planned.set(exercise.id, nth + 1);
+      return { exerciseId: exercise.id, sets: lastDone.get(exercise.id)?.[nth] ?? [] };
+    });
     return { categoryId: source.categoryId, plan };
   }
 
@@ -752,28 +771,28 @@ export function createWorkouts({
           .where(and(eq(workouts.id, workoutId), notDeleted(workouts)))
           .get();
         if (!workout) throw new Error('No such Workout');
-        const inWorkout = eq(exerciseEntries.workoutId, workoutId);
-        const atEnd = () =>
-          positionAfterLast(tx, exerciseEntries, exerciseEntries.position, inWorkout);
-        const insert = (position: number) =>
-          tx
-            .insert(exerciseEntries)
-            .values({ workoutId, exerciseId, position })
-            .returning({ id: exerciseEntries.id })
-            .get();
-        if (workout.finishedAt !== null) return insert(atEnd());
+        // At the end first, then moved into its place in a Workout in progress.
+        const entry = tx
+          .insert(exerciseEntries)
+          .values({
+            workoutId,
+            exerciseId,
+            position: positionAfterLast(
+              tx,
+              exerciseEntries,
+              exerciseEntries.position,
+              eq(exerciseEntries.workoutId, workoutId),
+            ),
+          })
+          .returning({ id: exerciseEntries.id })
+          .get();
+        if (workout.finishedAt !== null) return entry;
         const entries = entryFactsOf(tx, workoutId);
-        const current = entries.find(entry => entry.id === workout.currentEntryId);
-        let position = atEnd();
-        if (current) {
-          position = current.hasSets ? current.position + 1 : current.position;
-          // The Exercises after it move along to make room.
-          tx.update(exerciseEntries)
-            .set({ position: sql`${exerciseEntries.position} + 1` })
-            .where(and(inWorkout, gte(exerciseEntries.position, position)))
-            .run();
+        const at = entries.findIndex(each => each.id === workout.currentEntryId);
+        if (at !== -1) {
+          const place = entries[at].hasSets ? at + 1 : at;
+          moveInList(tx, exerciseEntries, exerciseEntries.workoutId, entry.id, place);
         }
-        const entry = insert(position);
         makeCurrent(tx, workout, entries, entry.id);
         return entry;
       });
@@ -796,19 +815,27 @@ export function createWorkouts({
 
     // Copies the entry's latest Set, weight unit and warm-up flag included.
     async logSameAsLastSet(exerciseEntryId: string): Promise<void> {
-      const [last] = await db
-        .select({
-          weight: sets.weight,
-          weightUnit: sets.weightUnit,
-          reps: sets.reps,
-          isWarmUp: sets.isWarmUp,
-        })
-        .from(sets)
-        .where(and(eq(sets.exerciseEntryId, exerciseEntryId), notDeleted(sets)))
-        .orderBy(desc(sets.position))
-        .limit(1);
-      if (!last) throw new Error('No Set to copy yet');
-      await insertSet(exerciseEntryId, last, last.weightUnit);
+      const loggedAt = now();
+      db.transaction(tx => {
+        // First, so an Exercise that isn't current is refused for that, Set
+        // or no Set to copy.
+        requireLoggable(tx, exerciseEntryId);
+        const last = tx
+          .select({
+            weight: sets.weight,
+            weightUnit: sets.weightUnit,
+            reps: sets.reps,
+            isWarmUp: sets.isWarmUp,
+          })
+          .from(sets)
+          .where(and(eq(sets.exerciseEntryId, exerciseEntryId), notDeleted(sets)))
+          .orderBy(desc(sets.position))
+          .limit(1)
+          .get();
+        if (!last) throw new Error('No Set to copy yet');
+        insertSetRow(tx, exerciseEntryId, last, last.weightUnit, loggedAt);
+      });
+      await startRest(exerciseEntryId, loggedAt);
     },
 
     // Logs the planned Set with the numbers the lifter confirms, in the unit it

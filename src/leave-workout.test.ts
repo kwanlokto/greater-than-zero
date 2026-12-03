@@ -94,6 +94,21 @@ describe('Finishing a Workout', () => {
     ]);
   });
 
+  it("says so when one Exercise wasn't done", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const done = await doWorkoutWithEach(tracker, ['Squat', 'Lunge']);
+    await tracker.startWorkout({ repeatOf: done.id });
+    const [squat] = (await workoutInProgress(tracker)).entries;
+    await tracker.confirmPlannedSet(squat.plannedSets[0].id, { weight: 100, reps: 5 });
+    const { prompter, asked } = scriptedPrompter([true]);
+
+    await finishWorkout(tracker, prompter, await workoutInProgress(tracker), jest.fn());
+
+    expect(asked).toEqual([
+      expect.objectContaining({ title: 'Finish workout?', message: "1 exercise wasn't done." }),
+    ]);
+  });
+
   it('lands on Today once finished', async () => {
     const tracker = createTracker(createTestDatabase());
     const { entry } = await startWorkoutWith(tracker, 'Squat');

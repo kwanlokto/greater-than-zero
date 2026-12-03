@@ -224,13 +224,13 @@ export function createSessionHistory(
       return found;
     },
 
-    // Every Set of each of these Exercises, warm-ups included, as logged in
+    // The Sets of each of these Exercises, warm-ups included, as logged in
     // the most recent finished Workout with one of them: what a repeat plans
     // for an Exercise skipped in the Workout it repeats. An Exercise can be in
-    // a Workout twice, so its Sets go in the order of its entries, then their
-    // own. One never done has no entry.
-    async latestSetsOf(exerciseIds: string[]): Promise<Map<string, LoggedSet[]>> {
-      const found = new Map<string, LoggedSet[]>();
+    // a Workout twice, so they come entry by entry, in the Workout's order.
+    // One never done has none.
+    async latestSetsOf(exerciseIds: string[]): Promise<Map<string, LoggedSet[][]>> {
+      const found = new Map<string, LoggedSet[][]>();
       if (exerciseIds.length === 0) return found;
       const latestFirst = sql.join(latestWorkoutFirst, sql`, `);
       const sessions = db
@@ -259,6 +259,7 @@ export function createSessionHistory(
         .select({
           exerciseId: exerciseEntries.exerciseId,
           workoutId: exerciseEntries.workoutId,
+          entryId: exerciseEntries.id,
           weight: sets.weight,
           weightUnit: sets.weightUnit,
           reps: sets.reps,
@@ -275,17 +276,16 @@ export function createSessionHistory(
         )
         .orderBy(asc(exerciseEntries.position), asc(sets.position));
       for (const { exerciseId, workoutId } of latest) {
-        found.set(
-          exerciseId,
-          logged
-            .filter(set => set.exerciseId === exerciseId && set.workoutId === workoutId)
-            .map(({ weight, weightUnit, reps, isWarmUp }) => ({
-              weight,
-              weightUnit,
-              reps,
-              isWarmUp,
-            })),
-        );
+        const entries = new Map<string, LoggedSet[]>();
+        for (const set of logged) {
+          if (set.exerciseId !== exerciseId || set.workoutId !== workoutId) continue;
+          const { weight, weightUnit, reps, isWarmUp } = set;
+          entries.set(set.entryId, [
+            ...(entries.get(set.entryId) ?? []),
+            { weight, weightUnit, reps, isWarmUp },
+          ]);
+        }
+        found.set(exerciseId, [...entries.values()]);
       }
       return found;
     },

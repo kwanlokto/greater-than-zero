@@ -110,6 +110,7 @@ describe('Logging a Set in a Workout in progress', () => {
     await expect(
       tracker.confirmPlannedSet(dip.plannedSets[0].id, { weight: null, reps: 12 }),
     ).rejects.toThrow(refused);
+    await expect(tracker.logSameAsLastSet(dip.id)).rejects.toThrow(refused);
 
     const [, dipNow] = await entriesOf(tracker, repeat.id);
     expect(dipNow.sets).toEqual([]);
@@ -128,9 +129,16 @@ describe('Logging a Set in a Workout in progress', () => {
       refused,
     );
     await expect(tracker.logSameAsLastSet(bench.id)).rejects.toThrow(refused);
+    await expect(
+      tracker.confirmPlannedSet(bench.plannedSets[0].id, { weight: 60, reps: 10 }),
+    ).rejects.toThrow(refused);
     await expect(tracker.logSet(dip.id, { weight: null, reps: 12 }, 'kg')).rejects.toThrow(
       refused,
     );
+    await expect(tracker.logSameAsLastSet(dip.id)).rejects.toThrow(refused);
+    await expect(
+      tracker.confirmPlannedSet(dip.plannedSets[0].id, { weight: null, reps: 12 }),
+    ).rejects.toThrow(refused);
 
     expect((await entriesOf(tracker, repeat.id)).map(entry => entry.sets.length)).toEqual([
       1, 0, 1,
@@ -456,5 +464,28 @@ describe('A Workout started empty, or on a past day', () => {
       ['Squat', 'done'],
       ['Lunge', 'current'],
     ]);
+  });
+});
+
+describe('A skipped Exercise', () => {
+  it("isn't a session: Last time and the go-heavier hint look past it", async () => {
+    const clock = clockAt('2026-11-02T18:00:00-05:00');
+    const tracker = createTracker(createTestDatabase(), clock);
+    // Dip's rep range is 8 to 12, and every working Set reached 12.
+    const first = await doWorkoutWithEach(tracker, ['Pull-up', 'Dip'], { weight: null, reps: 12 });
+    clock.setTime('2026-11-09T18:00:00-05:00');
+    const second = await tracker.startWorkout({ repeatOf: first.id });
+    const [pullUp, dip] = await entriesOf(tracker, second.id);
+    await tracker.logSet(pullUp.id, { weight: null, reps: 10 }, 'kg');
+    await tracker.endExercise(pullUp.id);
+    await tracker.endExercise(dip.id);
+    await tracker.finishWorkout(second.id);
+    clock.setTime('2026-11-16T18:00:00-05:00');
+
+    const third = await tracker.startWorkout({ repeatOf: second.id });
+
+    const [, dipNow] = await entriesOf(tracker, third.id);
+    expect(dipNow.lastTime?.localDate).toBe('2026-11-02');
+    expect(dipNow.readyToGoHeavier).toBe(true);
   });
 });
