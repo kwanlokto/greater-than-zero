@@ -73,14 +73,21 @@ export function addMonths(month: string, months: number): string {
   return monthOf(localDateOf(new Date(year, monthNumber - 1 + months, 1)));
 }
 
-// A month's local dates in rows of a week, Sunday to Saturday, with null for
-// the places before its first day and after its last.
-export function calendarWeeks(month: string): (string | null)[][] {
+// The days a month's calendar shows, in rows of a week, Sunday to Saturday:
+// the month's own local dates, and the days of the months either side that
+// fill its first and last weeks.
+export function calendarWeeks(month: string): string[][] {
   const first = firstDayOf(month);
-  const places: (string | null)[] = Array(dateOn(first).getDay()).fill(null);
-  for (let date = first; monthOf(date) === month; date = addDays(date, 1)) places.push(date);
-  while (places.length % 7 !== 0) places.push(null);
+  const days: string[] = [];
+  // From the Sunday its first week starts on, to the Saturday its last ends on.
+  for (
+    let date = addDays(first, -dateOn(first).getDay());
+    monthOf(date) <= month || days.length % 7 !== 0;
+    date = addDays(date, 1)
+  ) {
+    days.push(date);
+  }
   const weeks = [];
-  for (let start = 0; start < places.length; start += 7) weeks.push(places.slice(start, start + 7));
+  for (let start = 0; start < days.length; start += 7) weeks.push(days.slice(start, start + 7));
   return weeks;
 }
