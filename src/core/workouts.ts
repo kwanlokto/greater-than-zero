@@ -503,22 +503,23 @@ export function createWorkouts({
     return { ...workout, entries };
   }
 
-  // What repeating a finished Workout starts with: its Exercises in order, each
-  // logged Set planned exactly as it was done, warm-ups and units included. The
-  // numbers are that Workout's, not each Exercise's latest. An Exercise with
-  // nothing logged comes along with nothing planned. It stays in the Workout's
+  // What repeating a finished Workout starts with: its Exercises in its order,
+  // each logged Set planned exactly as it was done, warm-ups and units
+  // included. The numbers are that Workout's, not each Exercise's latest,
+  // except for an Exercise skipped in it: that's planned from the most recent
+  // Workout it was done in, so skipping it once doesn't lose its numbers. One
+  // never done comes along with nothing planned. It stays in the Workout's
   // Category.
   async function repeatPlanOf(workoutId: string) {
     const [source] = await reads.findWorkouts(and(eq(workouts.id, workoutId), finished()));
     if (!source) throw new Error('No such finished Workout');
+    const skipped = source.entries.filter(entry => entry.sets.length === 0);
+    const lastDone = await history.latestSetsOf(skipped.map(entry => entry.exercise.id));
     const plan: WorkoutPlan = source.entries.map(entry => ({
       exerciseId: entry.exercise.id,
-      sets: entry.sets.map(({ weight, weightUnit, reps, isWarmUp }) => ({
-        weight,
-        weightUnit,
-        reps,
-        isWarmUp,
-      })),
+      sets: (entry.sets.length > 0 ? entry.sets : (lastDone.get(entry.exercise.id) ?? [])).map(
+        ({ weight, weightUnit, reps, isWarmUp }) => ({ weight, weightUnit, reps, isWarmUp }),
+      ),
     }));
     return { categoryId: source.categoryId, plan };
   }

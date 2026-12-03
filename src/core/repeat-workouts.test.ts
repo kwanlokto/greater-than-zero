@@ -109,6 +109,38 @@ describe('Repeating a Workout', () => {
     ]);
   });
 
+  it('plans a skipped Exercise from the last Workout it was done in, warm-ups included', async () => {
+    const clock = clockAt('2026-11-02T18:00:00-05:00');
+    const tracker = createTracker(createTestDatabase(), clock);
+    const { workout: first, entries } = await startWorkoutWithEach(tracker, ['Bench Press', 'Dip']);
+    await tracker.logSet(entries[0].id, { weight: 60, reps: 10 }, 'kg');
+    await tracker.endExercise(entries[0].id);
+    await tracker.logSet(entries[1].id, { weight: null, reps: 8, isWarmUp: true }, 'kg');
+    await tracker.logSet(entries[1].id, { weight: 10, reps: 12 }, 'kg');
+    await tracker.finishWorkout(first.id);
+    clock.setTime('2026-11-09T18:00:00-05:00');
+    const second = await tracker.startWorkout({ repeatOf: first.id });
+    const [bench, dip] = await entriesOf(tracker, second.id);
+    await tracker.confirmPlannedSet(bench.plannedSets[0].id, { weight: 62.5, reps: 10 });
+    await tracker.endExercise(bench.id);
+    await tracker.endExercise(dip.id);
+    await tracker.finishWorkout(second.id);
+    clock.setTime('2026-11-16T18:00:00-05:00');
+
+    const third = await tracker.startWorkout({ repeatOf: second.id });
+
+    expect(planOf(await tracker.getWorkout(third.id))).toEqual([
+      ['Bench Press', [[62.5, 'kg', 10, false]]],
+      [
+        'Dip',
+        [
+          [null, 'kg', 8, true],
+          [10, 'kg', 12, false],
+        ],
+      ],
+    ]);
+  });
+
   it('leaves out Sets deleted and Exercises removed from the Workout since', async () => {
     const tracker = createTracker(createTestDatabase());
     const done = await pushDay(tracker);
