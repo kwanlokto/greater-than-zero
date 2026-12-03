@@ -1,6 +1,6 @@
 import type { Tracker, Workout } from '@/core/tracker';
 import { confirmAndRun, type Prompter } from '@/prompter';
-import { plannedSetsDropped } from '@/workout-labels';
+import { exercisesNotDone } from '@/workout-labels';
 
 // Where the lifter lands once a Workout closes: Today, or for a backfilled
 // Workout the Day it was added to.
@@ -24,8 +24,8 @@ export async function finishWorkout(
     prompter,
     {
       title: 'Finish workout?',
-      // Planned Sets never logged go with it, so say so first.
-      message: plannedSetsDropped(workout),
+      // Exercises not done stay in it, skipped, so say so first.
+      message: exercisesNotDone(workout),
       decline: 'Cancel',
       accept: 'Finish',
     },

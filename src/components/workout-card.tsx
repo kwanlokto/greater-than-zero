@@ -47,8 +47,9 @@ function RecordedExerciseEntry({ entry }: { entry: ExerciseEntry }) {
     <View style={styles.entry}>
       <AppText variant="subheading">{entry.exercise.name}</AppText>
       {entry.sets.length === 0 ? (
+        // Kept in the Workout's order for its next repeat.
         <AppText variant="caption" tone="muted">
-          No sets
+          Skipped
         </AppText>
       ) : (
         <View style={styles.sets}>

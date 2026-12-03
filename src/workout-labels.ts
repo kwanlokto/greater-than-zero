@@ -50,10 +50,11 @@ export function workoutExercises(workout: Pick<Workout, 'entries'>): string {
 
 // A finished Workout in a line, under its name on Today: when it took place,
 // then how much was done, e.g. "6:00 PM – 7:05 PM · 3 exercises · 9 sets". An
-// Exercise done twice counts once, and warm-ups count as Sets, as they do on
-// the Workout bar.
+// Exercise done twice counts once, one skipped not at all, and warm-ups count
+// as Sets, as they do on the Workout bar.
 export function doneWorkoutSummary(workout: Workout): string {
-  const exercises = new Set(workout.entries.map(entry => entry.exercise.id)).size;
+  const done = workout.entries.filter(entry => entry.sets.length > 0);
+  const exercises = new Set(done.map(entry => entry.exercise.id)).size;
   const sets = workout.entries.reduce((count, entry) => count + entry.sets.length, 0);
   return [
     workoutTimes(workout),
@@ -62,14 +63,13 @@ export function doneWorkoutSummary(workout: Workout): string {
   ].join(' · ');
 }
 
-// What finishing a Workout drops, for the lifter to hear first: the planned
-// Sets never logged. Undefined when none are left.
-export function plannedSetsDropped(workout: Pick<Workout, 'entries'>): string | undefined {
-  const left = workout.entries.reduce((count, entry) => count + entry.plannedSets.length, 0);
+// What finishing a Workout leaves undone, for the lifter to hear first: the
+// Exercises with no Set logged, which stay in it, skipped, for its next
+// repeat. Undefined when every one has a Set.
+export function exercisesNotDone(workout: Pick<Workout, 'entries'>): string | undefined {
+  const left = workout.entries.filter(entry => entry.sets.length === 0).length;
   if (left === 0) return undefined;
-  return left === 1
-    ? "1 planned set wasn't logged and will be dropped."
-    : `${left} planned sets weren't logged and will be dropped.`;
+  return left === 1 ? "1 exercise wasn't done." : `${left} exercises weren't done.`;
 }
 
 // The button that ends the current Exercise for today: "Skip" before a Set is

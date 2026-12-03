@@ -3,17 +3,17 @@ import { formatTimeOfDay } from '@/dates';
 
 import {
   backfillTitle,
-  finishedWorkoutWhen,
   doneWorkoutSummary,
+  exercisesNotDone,
+  finishedWorkoutWhen,
   lastDone,
   moveOnLabel,
   otherExerciseLabel,
-  unloggedLine,
-  workoutProgress,
-  plannedSetsDropped,
   setLabels,
+  unloggedLine,
   workoutExercises,
   workoutName,
+  workoutProgress,
 } from './workout-labels';
 
 function workoutWith(changes: Partial<Workout>): Workout {
@@ -86,18 +86,14 @@ describe('Workout labels', () => {
     expect(setLabels([])).toEqual([]);
   });
 
-  it('says how many planned Sets finishing drops, and nothing when none are left', () => {
-    const entryWith = (planned: number) =>
-      ({ plannedSets: Array(planned).fill({}) }) as Workout['entries'][number];
-    const workoutOf = (...planned: number[]) => workoutWith({ entries: planned.map(entryWith) });
+  it("says how many Exercises finishing leaves not done, and nothing when they're all done", () => {
+    const entryWith = (sets: number) =>
+      ({ sets: Array(sets).fill({}) }) as Workout['entries'][number];
+    const workoutOf = (...sets: number[]) => workoutWith({ entries: sets.map(entryWith) });
 
-    expect(plannedSetsDropped(workoutOf(0, 0))).toBeUndefined();
-    expect(plannedSetsDropped(workoutOf(1, 0))).toBe(
-      "1 planned set wasn't logged and will be dropped.",
-    );
-    expect(plannedSetsDropped(workoutOf(1, 2))).toBe(
-      "3 planned sets weren't logged and will be dropped.",
-    );
+    expect(exercisesNotDone(workoutOf(2, 1))).toBeUndefined();
+    expect(exercisesNotDone(workoutOf(2, 0))).toBe("1 exercise wasn't done.");
+    expect(exercisesNotDone(workoutOf(0, 3, 0))).toBe("2 exercises weren't done.");
   });
 
   it("sums up a finished Workout for Today's card: when it took place, its Exercises and its Sets", () => {
@@ -122,6 +118,10 @@ describe('Workout labels', () => {
     expect(
       doneWorkoutSummary(workoutWith({ entries: [entryOf('bench', 2), entryOf('bench', 1)] })),
     ).toBe(`${times} · 1 exercise · 3 sets`);
+    // A skipped Exercise wasn't done.
+    expect(
+      doneWorkoutSummary(workoutWith({ entries: [entryOf('bench', 2), entryOf('dip', 0)] })),
+    ).toBe(`${times} · 1 exercise · 2 sets`);
   });
 
   it('names the way on from the current Exercise: Skip before a Set, Done after, then the next', () => {

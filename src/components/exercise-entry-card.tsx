@@ -33,7 +33,8 @@ type Props = {
   // the row for another Set waits behind a button.
   finished?: boolean;
   // In the overview of a Workout in progress, for looking and correcting: its
-  // Sets can be corrected or deleted, and none logged.
+  // Sets can be corrected or deleted, and none logged. There, and in a
+  // finished Workout, an Exercise with no Set says why: skipped, or planned.
   overview?: boolean;
 };
 
@@ -142,7 +143,7 @@ export function ExerciseEntryCard({
       </View>
       {!overview && <LastTimeLine entry={entry} />}
       {!overview && <ReadyToGoHeavierLine entry={entry} onPress={openSettings} />}
-      {overview && entry.sets.length === 0 && (
+      {(overview || finished) && entry.sets.length === 0 && (
         <AppText variant="caption" tone="muted">
           {unloggedLine(entry)}
         </AppText>
