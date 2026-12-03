@@ -15,3 +15,7 @@ Single-context: one `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/age
 ## User flows
 
 Screen IDs (S01…, dialogs D01…) and diagrams of every way between screens are in `docs/user-flows.md`. Read it before working on or naming a screen, and update it in any change that adds, removes or reconnects a screen or dialog.
+
+## Flows
+
+A flow that decides something lives in `src/`, takes the tracker and a prompter, and has a test; screens pass in theirs. `src/leave-workout.ts` shows the shape.

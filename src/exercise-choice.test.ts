@@ -1,0 +1,127 @@
+import { createTestDatabase } from '@/core/test-database';
+import { entriesOf, findExerciseByName, names, startWorkoutWith } from '@/core/test-helpers';
+import { createTracker, type NewExercise, type Tracker } from '@/core/tracker';
+import { addNewExercise, choiceFor, chooseExercise } from '@/exercise-choice';
+import { scriptedPrompter } from '@/scripted-prompter';
+
+const landminePress: NewExercise = {
+  name: 'Landmine Press',
+  trackingType: 'weighted',
+  muscleGroup: 'shoulders',
+};
+
+// The names of a Workout's Exercises, in order.
+async function exercisesIn(tracker: Tracker, workoutId: string) {
+  return names((await entriesOf(tracker, workoutId)).map(entry => entry.exercise));
+}
+
+// A Workout with Squat in it, a Set already logged, and its chooser opened to
+// swap Squat out: a swap the core refuses.
+async function swapItRefuses(tracker: Tracker) {
+  const { workout, entry } = await startWorkoutWith(tracker, 'Squat');
+  await tracker.logSet(entry.id, { weight: 100, reps: 5 }, 'kg');
+  return { workout, choice: choiceFor({ swapEntryId: entry.id })! };
+}
+
+const swapRefused = {
+  title: "Couldn't swap the exercise",
+  message: "An Exercise with logged Sets can't be swapped",
+};
+
+describe("A Workout's chooser", () => {
+  it('is for nothing when opened for neither a Workout nor an Exercise in one', () => {
+    expect(choiceFor({})).toBeUndefined();
+  });
+
+  it('adds the Exercise chosen to the Workout it was opened for', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout } = await startWorkoutWith(tracker, 'Squat');
+    const { prompter, told } = scriptedPrompter();
+    const choice = choiceFor({ workoutId: workout.id })!;
+
+    const bench = await findExerciseByName(tracker, 'Bench Press');
+    expect(await chooseExercise(tracker, prompter, choice, bench)).toBe('placed');
+
+    expect(choice.title).toBe('Add exercise');
+    expect(await exercisesIn(tracker, workout.id)).toEqual(['Squat', 'Bench Press']);
+    expect(told).toEqual([]);
+  });
+
+  it('swaps the Exercise chosen into the place it was opened for', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout, entry } = await startWorkoutWith(tracker, 'Squat');
+    const { prompter } = scriptedPrompter();
+    const choice = choiceFor({ swapEntryId: entry.id })!;
+
+    const bench = await findExerciseByName(tracker, 'Bench Press');
+    expect(await chooseExercise(tracker, prompter, choice, bench)).toBe('placed');
+
+    expect(choice.title).toBe('Swap exercise');
+    expect(await exercisesIn(tracker, workout.id)).toEqual(['Bench Press']);
+  });
+
+  it('says why when the Workout refuses the Exercise, and leaves it as it was', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout, choice } = await swapItRefuses(tracker);
+    const { prompter, told } = scriptedPrompter();
+
+    const bench = await findExerciseByName(tracker, 'Bench Press');
+    expect(await chooseExercise(tracker, prompter, choice, bench)).toBe('refused');
+
+    expect(told).toEqual([swapRefused]);
+    expect(await exercisesIn(tracker, workout.id)).toEqual(['Squat']);
+  });
+});
+
+describe('Adding a new Exercise', () => {
+  it('from the library, makes it and nothing more', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { prompter, told } = scriptedPrompter();
+
+    expect(await addNewExercise(tracker, prompter, undefined, landminePress)).toBe(
+      'in the library',
+    );
+
+    expect(await findExerciseByName(tracker, 'Landmine Press')).toMatchObject({ isCustom: true });
+    expect(told).toEqual([]);
+  });
+
+  it("from a Workout's chooser, puts it in the Workout too", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout } = await startWorkoutWith(tracker, 'Squat');
+    const { prompter } = scriptedPrompter();
+    const choice = choiceFor({ workoutId: workout.id });
+
+    expect(await addNewExercise(tracker, prompter, choice, landminePress)).toBe('placed');
+
+    expect(await exercisesIn(tracker, workout.id)).toEqual(['Squat', 'Landmine Press']);
+  });
+
+  it("makes nothing when it's refused, and says why", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout } = await startWorkoutWith(tracker, 'Squat');
+    const { prompter, told } = scriptedPrompter();
+    const choice = choiceFor({ workoutId: workout.id });
+
+    expect(await addNewExercise(tracker, prompter, choice, { ...landminePress, name: ' ' })).toBe(
+      'refused',
+    );
+
+    expect(told).toEqual([
+      { title: "Couldn't add the exercise", message: 'An Exercise needs a name' },
+    ]);
+    expect(await exercisesIn(tracker, workout.id)).toEqual(['Squat']);
+  });
+
+  it('keeps it in the library when the Workout refuses it, and says why', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout, choice } = await swapItRefuses(tracker);
+    const { prompter, told } = scriptedPrompter();
+
+    expect(await addNewExercise(tracker, prompter, choice, landminePress)).toBe('not placed');
+
+    expect(told).toEqual([swapRefused]);
+    expect(await exercisesIn(tracker, workout.id)).toEqual(['Squat']);
+    expect(await findExerciseByName(tracker, 'Landmine Press')).toMatchObject({ isCustom: true });
+  });
+});

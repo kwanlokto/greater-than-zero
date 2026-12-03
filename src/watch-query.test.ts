@@ -62,6 +62,30 @@ describe('Watching a query', () => {
     expect(results).toEqual([2]);
   });
 
+  it('times the runs a change sets off, and not the first', async () => {
+    const source = changes();
+    let at = 0;
+    const timed: number[] = [];
+    const timer = { now: () => at, record: (startedAt: number) => timed.push(at - startedAt) };
+
+    watchQuery(
+      async () => {
+        at += 7;
+      },
+      () => {},
+      source.onChange,
+      timer,
+    );
+    await settle();
+    expect(timed).toEqual([]);
+
+    source.change();
+    await settle();
+    source.change();
+    await settle();
+    expect(timed).toEqual([7, 7]);
+  });
+
   it('hands over nothing more, and stops listening, once stopped', async () => {
     const source = changes();
     const { query, runs } = heldQuery();

@@ -308,6 +308,22 @@ const mealOrder = [asc(meals.localDate), asc(meals.eatenAt), asc(meals.createdAt
 
 const latestMealFirst = [desc(meals.localDate), desc(meals.eatenAt), desc(meals.createdAt)];
 
+// What counts as eaten. A Meal counts once it has a Food item: until then
+// it's only somewhere to put one, listed on its day to fill or delete. A
+// Food item counts when its Meal does, which is every one still logged, as
+// deleting a Meal deletes its Food items. A day's totals, the Meals offered
+// to copy and a Saved food's last use go by these two, so a kind of Meal that
+// mustn't count yet, such as a Draft meal, is left out here and nowhere else.
+// Its Food items go by a name of their own, with their columns spelled out,
+// as a relational query takes every column in its `where` to be the Meal's.
+const mealCounts = sql`exists (
+  select 1 from ${foodItems} as "its_items"
+  where "its_items".${sql.identifier(foodItems.mealId.name)} = ${meals.id}
+    and "its_items".${sql.identifier(foodItems.deletedAt.name)} is null
+)`;
+
+const foodItemCounts = notDeleted(foodItems);
+
 // A Saved food's columns, for selecting one.
 const savedFoodColumns = {
   id: savedFoods.id,
@@ -396,7 +412,8 @@ export function createFood({ db, now, getMacroTargets }: FoodDependencies) {
     return found.map(withCaloriesWorkedOut);
   }
 
-  // The Meals added on a local date, as YYYY-MM-DD, in the order eaten.
+  // The Meals added on a local date, as YYYY-MM-DD, in the order eaten: all
+  // of them, the ones with no food yet too.
   function mealsOn(localDate: string): Promise<Meal[]> {
     return findMeals(eq(meals.localDate, localDate));
   }
@@ -523,20 +540,25 @@ export function createFood({ db, now, getMacroTargets }: FoodDependencies) {
       if (deleted.length === 0) throw new Error('No such Food item');
     },
 
-    // The Meals added on a local date, as YYYY-MM-DD, in the order eaten.
+    // The Meals added on a local date, as YYYY-MM-DD, in the order eaten,
+    // those with no food yet among them.
     getMeals(localDate: string): Promise<Meal[]> {
       return mealsOn(localDate);
     },
 
-    // What was eaten on a local date, as YYYY-MM-DD, against the Macro targets.
+    // What was eaten on a local date, as YYYY-MM-DD, against the Macro
+    // targets: the Meals that count (see mealCounts), added up.
     async getDailyTotals(localDate: string): Promise<DailyTotals> {
-      return dailyTotalsOf(await mealsOn(localDate), await getMacroTargets());
+      const eaten = await findMeals(and(eq(meals.localDate, localDate), mealCounts));
+      return dailyTotalsOf(eaten, await getMacroTargets());
     },
 
-    // The latest Meals from before a local date, as YYYY-MM-DD, up to `limit`,
-    // the most recent first: the ones to copy into today from.
+    // The latest Meals that count (see mealCounts) from before a local date,
+    // as YYYY-MM-DD, up to `limit`, the most recent first: the ones to copy
+    // into today from.
     getMealsBefore(localDate: string, limit: number): Promise<Meal[]> {
-      return findMeals(lt(meals.localDate, localDate), { latestFirst: true, limit });
+      const before = and(lt(meals.localDate, localDate), mealCounts);
+      return findMeals(before, { latestFirst: true, limit });
     },
 
     async getMeal(id: string): Promise<Meal | undefined> {
@@ -579,16 +601,15 @@ export function createFood({ db, now, getMacroTargets }: FoodDependencies) {
     // food quickly; then those never added, or whose Food items were all
     // deleted, by name.
     async getSavedFoodsByRecentUse(): Promise<SavedFood[]> {
-      // Its last Food item still logged: rowids go up as rows are added, rows
-      // are only ever soft-deleted, and a Backup import puts them back in the
-      // same order (see writeTables), so the highest is the latest. Null, for
-      // one never used, sorts after every rowid.
+      // Its last Food item that counts (see foodItemCounts): rowids go up as
+      // rows are added, rows are only ever soft-deleted, and a Backup import
+      // puts them back in the same order (see writeTables), so the highest is
+      // the latest. Null, for one never used, sorts after every rowid.
       const lastUse = sql`max(${foodItems}.rowid)`;
       const found = await db
         .select(savedFoodColumns)
         .from(savedFoods)
-        // Deleting a Meal deletes its Food items too.
-        .leftJoin(foodItems, and(eq(foodItems.savedFoodId, savedFoods.id), notDeleted(foodItems)))
+        .leftJoin(foodItems, and(eq(foodItems.savedFoodId, savedFoods.id), foodItemCounts))
         .where(notDeleted(savedFoods))
         .groupBy(savedFoods.id)
         .orderBy(desc(lastUse), sql`${savedFoods.name} COLLATE NOCASE`);

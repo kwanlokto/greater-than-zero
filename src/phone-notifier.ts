@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 
 import type { Notifier } from '@/rest-end-notification';
@@ -6,8 +5,6 @@ import type { Notifier } from '@/rest-end-notification';
 const restChannelId = 'rest-timer';
 const restNotificationId = 'rest-end';
 const vibrationPattern = [0, 500, 250, 500];
-// Device-local, so it lives in AsyncStorage rather than the database.
-const permissionAskedKey = 'notificationPermissionAsked';
 
 // The rest-end notification on the phone, through expo-notifications.
 export const phoneNotifier: Notifier = {
@@ -34,16 +31,12 @@ export const phoneNotifier: Notifier = {
     });
   },
 
+  async isAllowed() {
+    return (await Notifications.getPermissionsAsync()).granted;
+  },
+
   async askPermission() {
     await Notifications.requestPermissionsAsync();
-  },
-
-  async hasAskedPermission() {
-    return (await AsyncStorage.getItem(permissionAskedKey)) === 'true';
-  },
-
-  async rememberAskedPermission() {
-    await AsyncStorage.setItem(permissionAskedKey, 'true');
   },
 
   // The same identifier every time, so scheduling again replaces it.

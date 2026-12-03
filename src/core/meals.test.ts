@@ -1,6 +1,6 @@
 import { createTestDatabase } from './test-database';
 import { clockAt, granola, yogurt } from './test-helpers';
-import { createTracker, problemWithFoodItem, type FoodItemValues } from './tracker';
+import { createTracker, problemWithFoodItem, type FoodItemValues, type Tracker } from './tracker';
 
 describe('Meals', () => {
   it.each([
@@ -295,24 +295,82 @@ describe('Copying a Meal', () => {
   });
 });
 
+// A Meal eaten now with yogurt in it.
+async function eatMeal(tracker: Tracker) {
+  const meal = await tracker.createMeal();
+  await tracker.addFoodItem(meal.id, yogurt);
+  return meal;
+}
+
 describe('Past Meals', () => {
   it('are listed from before a day, the most recent first, up to a limit', async () => {
     const clock = clockAt('2026-09-26T19:00:00');
     const tracker = createTracker(createTestDatabase(), clock);
-    await tracker.createMeal();
+    await eatMeal(tracker);
     clock.setTime('2026-09-27T08:00:00');
-    const breakfast27 = await tracker.createMeal();
+    const breakfast27 = await eatMeal(tracker);
     clock.setTime('2026-09-27T12:30:00');
-    const lunch27 = await tracker.createMeal();
+    const lunch27 = await eatMeal(tracker);
     clock.setTime('2026-09-28T08:00:00');
-    const breakfast28 = await tracker.createMeal();
-    const deleted = await tracker.createMeal();
+    const breakfast28 = await eatMeal(tracker);
+    const deleted = await eatMeal(tracker);
     await tracker.deleteMeal(deleted.id);
     clock.setTime('2026-09-29T08:00:00');
-    await tracker.createMeal();
+    await eatMeal(tracker);
 
     const past = await tracker.getMealsBefore('2026-09-29', 3);
 
     expect(past.map(meal => meal.id)).toEqual([breakfast28.id, lunch27.id, breakfast27.id]);
+  });
+});
+
+describe('A Meal with no food yet', () => {
+  it("is listed on its day, and adds nothing to the day's totals", async () => {
+    const clock = clockAt('2026-09-29T08:00:00');
+    const tracker = createTracker(createTestDatabase(), clock);
+    const breakfast = await eatMeal(tracker);
+    const empty = await tracker.createMeal();
+
+    const listed = await tracker.getMeals('2026-09-29');
+    const day = await tracker.getDay('2026-09-29');
+    const totals = await tracker.getDailyTotals('2026-09-29');
+
+    expect(listed.map(meal => meal.id)).toEqual([breakfast.id, empty.id]);
+    expect(day.meals.map(meal => meal.id)).toEqual([breakfast.id, empty.id]);
+    expect(totals.calories.eaten).toBe(101);
+  });
+
+  it("isn't offered to copy, and takes none of the places of those that are", async () => {
+    const clock = clockAt('2026-09-27T08:00:00');
+    const tracker = createTracker(createTestDatabase(), clock);
+    const breakfast = await eatMeal(tracker);
+    clock.setTime('2026-09-28T08:00:00');
+    await tracker.createMeal();
+    await tracker.createMeal();
+
+    const past = await tracker.getMealsBefore('2026-09-29', 1);
+
+    expect(past.map(meal => meal.id)).toEqual([breakfast.id]);
+  });
+
+  it('is what a Meal becomes again once its last Food item is deleted', async () => {
+    const clock = clockAt('2026-09-28T08:00:00');
+    const tracker = createTracker(createTestDatabase(), clock);
+    const meal = await tracker.createMeal();
+    const item = await tracker.addFoodItem(meal.id, yogurt);
+    expect(await tracker.getMealsBefore('2026-09-29', 5)).toHaveLength(1);
+
+    await tracker.deleteFoodItem(item.id);
+
+    expect(await tracker.getMealsBefore('2026-09-29', 5)).toEqual([]);
+  });
+
+  it('can still be copied from its own screen', async () => {
+    const tracker = createTracker(createTestDatabase(), clockAt('2026-09-29T08:00:00'));
+    const empty = await tracker.createMeal();
+
+    const copy = await tracker.copyMeal(empty.id);
+
+    expect(await tracker.getMeal(copy.id)).toMatchObject({ name: 'Breakfast', items: [] });
   });
 });

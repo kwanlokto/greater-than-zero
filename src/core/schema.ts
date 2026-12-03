@@ -1,5 +1,5 @@
 import { relations, sql } from 'drizzle-orm';
-import { integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 const nowMs = sql`(CAST(unixepoch('subsec') * 1000 AS INTEGER))`;
 
@@ -21,6 +21,11 @@ const rowColumns = {
   // Soft delete: set instead of removing the row.
   deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
 };
+
+// Indexes: a column that reads look rows up by gets one (a Set's Exercise
+// entry, an entry's Workout, a Meal's date), since SQLite otherwise reads the
+// whole table each time, and every read on show runs again after each change.
+// read-plans.test.ts fails when one of those reads goes back to scanning.
 
 export const weightUnits = ['lb', 'kg'] as const;
 export type WeightUnit = (typeof weightUnits)[number];
@@ -107,70 +112,92 @@ export const rotationEntries = sqliteTable('rotation_entries', {
   position: integer('position').notNull(),
 });
 
-export const workouts = sqliteTable('workouts', {
-  ...rowColumns,
-  // The phone's local calendar date the Workout counts toward, as YYYY-MM-DD:
-  // the date it started on, or the earlier one it was backfilled onto. All
-  // grouping by day uses it.
-  localDate: text('local_date').notNull(),
-  startedAt: integer('started_at', { mode: 'timestamp_ms' }).notNull(),
-  // Added afterwards onto an earlier date, so its times are only when it was
-  // entered. Stored rather than worked out from the dates, which would change
-  // with the phone's time zone.
-  isBackfilled: integer('is_backfilled', { mode: 'boolean' }).notNull().default(false),
-  // Empty while the Workout is in progress.
-  finishedAt: integer('finished_at', { mode: 'timestamp_ms' }),
-  // When the current rest ends. Set by logging a Set; the timer counts down to it.
-  restEndsAt: integer('rest_ends_at', { mode: 'timestamp_ms' }),
-  // The Category it's in, if the lifter gave it one: its own, or the one of the
-  // Workout it repeats.
-  categoryId: text('category_id').references(() => categories.id),
-});
+export const workouts = sqliteTable(
+  'workouts',
+  {
+    ...rowColumns,
+    // The phone's local calendar date the Workout counts toward, as YYYY-MM-DD:
+    // the date it started on, or the earlier one it was backfilled onto. All
+    // grouping by day uses it.
+    localDate: text('local_date').notNull(),
+    startedAt: integer('started_at', { mode: 'timestamp_ms' }).notNull(),
+    // Added afterwards onto an earlier date, so its times are only when it was
+    // entered. Stored rather than worked out from the dates, which would change
+    // with the phone's time zone.
+    isBackfilled: integer('is_backfilled', { mode: 'boolean' }).notNull().default(false),
+    // Empty while the Workout is in progress.
+    finishedAt: integer('finished_at', { mode: 'timestamp_ms' }),
+    // When the current rest ends. Set by logging a Set; the timer counts down to it.
+    restEndsAt: integer('rest_ends_at', { mode: 'timestamp_ms' }),
+    // The Category it's in, if the lifter gave it one: its own, or the one of the
+    // Workout it repeats.
+    categoryId: text('category_id').references(() => categories.id),
+  },
+  table => [
+    index('workouts_local_date').on(table.localDate),
+    index('workouts_category_id').on(table.categoryId),
+  ],
+);
 
 // An Exercise within a Workout.
-export const exerciseEntries = sqliteTable('exercise_entries', {
-  ...rowColumns,
-  workoutId: text('workout_id')
-    .notNull()
-    .references(() => workouts.id),
-  exerciseId: text('exercise_id')
-    .notNull()
-    .references(() => exercises.id),
-  position: integer('position').notNull(),
-});
+export const exerciseEntries = sqliteTable(
+  'exercise_entries',
+  {
+    ...rowColumns,
+    workoutId: text('workout_id')
+      .notNull()
+      .references(() => workouts.id),
+    exerciseId: text('exercise_id')
+      .notNull()
+      .references(() => exercises.id),
+    position: integer('position').notNull(),
+  },
+  table => [
+    index('exercise_entries_workout_id').on(table.workoutId),
+    index('exercise_entries_exercise_id').on(table.exerciseId),
+  ],
+);
 
-export const sets = sqliteTable('sets', {
-  ...rowColumns,
-  exerciseEntryId: text('exercise_entry_id')
-    .notNull()
-    .references(() => exerciseEntries.id),
-  position: integer('position').notNull(),
-  // Exactly as entered, in the unit it was entered in; never converted.
-  // Empty for a bodyweight Set with no added weight.
-  weight: real('weight'),
-  weightUnit: text('weight_unit', { enum: weightUnits }).notNull(),
-  reps: integer('reps').notNull(),
-  // Warm-ups are left out of charts, the go-heavier hint and "last time".
-  isWarmUp: integer('is_warm_up', { mode: 'boolean' }).notNull().default(false),
-  loggedAt: integer('logged_at', { mode: 'timestamp_ms' }).notNull(),
-});
+export const sets = sqliteTable(
+  'sets',
+  {
+    ...rowColumns,
+    exerciseEntryId: text('exercise_entry_id')
+      .notNull()
+      .references(() => exerciseEntries.id),
+    position: integer('position').notNull(),
+    // Exactly as entered, in the unit it was entered in; never converted.
+    // Empty for a bodyweight Set with no added weight.
+    weight: real('weight'),
+    weightUnit: text('weight_unit', { enum: weightUnits }).notNull(),
+    reps: integer('reps').notNull(),
+    // Warm-ups are left out of charts, the go-heavier hint and "last time".
+    isWarmUp: integer('is_warm_up', { mode: 'boolean' }).notNull().default(false),
+    loggedAt: integer('logged_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  table => [index('sets_exercise_entry_id').on(table.exerciseEntryId)],
+);
 
 // A Set a Workout plans to do, pre-filled from what was logged in the finished
 // Workout it repeats. Confirming one logs a Set and deletes it; finishing the
 // Workout deletes the rest, so only logged Sets are ever recorded.
-export const plannedSets = sqliteTable('planned_sets', {
-  ...rowColumns,
-  exerciseEntryId: text('exercise_entry_id')
-    .notNull()
-    .references(() => exerciseEntries.id),
-  position: integer('position').notNull(),
-  // In the unit of the Set it repeats. Empty for plain bodyweight.
-  weight: real('weight'),
-  weightUnit: text('weight_unit', { enum: weightUnits }).notNull(),
-  reps: integer('reps').notNull(),
-  // A repeated warm-up is planned as one.
-  isWarmUp: integer('is_warm_up', { mode: 'boolean' }).notNull().default(false),
-});
+export const plannedSets = sqliteTable(
+  'planned_sets',
+  {
+    ...rowColumns,
+    exerciseEntryId: text('exercise_entry_id')
+      .notNull()
+      .references(() => exerciseEntries.id),
+    position: integer('position').notNull(),
+    // In the unit of the Set it repeats. Empty for plain bodyweight.
+    weight: real('weight'),
+    weightUnit: text('weight_unit', { enum: weightUnits }).notNull(),
+    reps: integer('reps').notNull(),
+    // A repeated warm-up is planned as one.
+    isWarmUp: integer('is_warm_up', { mode: 'boolean' }).notNull().default(false),
+  },
+  table => [index('planned_sets_exercise_entry_id').on(table.exerciseEntryId)],
+);
 
 // A food the lifter keeps to add to Meals again, with the macros of a Serving
 // of it.
@@ -190,37 +217,48 @@ export const savedFoods = sqliteTable('saved_foods', {
 });
 
 // Something eaten at one time, made of Food items.
-export const meals = sqliteTable('meals', {
-  ...rowColumns,
-  // The phone's local calendar date it was added on, as YYYY-MM-DD. All
-  // grouping by day uses it.
-  localDate: text('local_date').notNull(),
-  eatenAt: integer('eaten_at', { mode: 'timestamp_ms' }).notNull(),
-  name: text('name').notNull(),
-});
+export const meals = sqliteTable(
+  'meals',
+  {
+    ...rowColumns,
+    // The phone's local calendar date it was added on, as YYYY-MM-DD. All
+    // grouping by day uses it.
+    localDate: text('local_date').notNull(),
+    eatenAt: integer('eaten_at', { mode: 'timestamp_ms' }).notNull(),
+    name: text('name').notNull(),
+  },
+  table => [index('meals_local_date').on(table.localDate)],
+);
 
 // A food in a Meal, keeping its own name, amount and macros.
-export const foodItems = sqliteTable('food_items', {
-  ...rowColumns,
-  mealId: text('meal_id')
-    .notNull()
-    .references(() => meals.id),
-  position: integer('position').notNull(),
-  name: text('name').notNull(),
-  // How much, in `unit` (e.g. 150 g, 1 scoop).
-  quantity: real('quantity').notNull(),
-  unit: text('unit').notNull(),
-  // As typed, e.g. from a nutrition label. Empty to work them out from the
-  // macros whenever they're read, so they follow any change to them.
-  calories: real('calories'),
-  // In grams.
-  protein: real('protein').notNull(),
-  carbs: real('carbs').notNull(),
-  fat: real('fat').notNull(),
-  // The Saved food it was added from, if any. Only a record of where it came
-  // from: its copies of the name and macros stay as they were logged.
-  savedFoodId: text('saved_food_id').references(() => savedFoods.id),
-});
+export const foodItems = sqliteTable(
+  'food_items',
+  {
+    ...rowColumns,
+    mealId: text('meal_id')
+      .notNull()
+      .references(() => meals.id),
+    position: integer('position').notNull(),
+    name: text('name').notNull(),
+    // How much, in `unit` (e.g. 150 g, 1 scoop).
+    quantity: real('quantity').notNull(),
+    unit: text('unit').notNull(),
+    // As typed, e.g. from a nutrition label. Empty to work them out from the
+    // macros whenever they're read, so they follow any change to them.
+    calories: real('calories'),
+    // In grams.
+    protein: real('protein').notNull(),
+    carbs: real('carbs').notNull(),
+    fat: real('fat').notNull(),
+    // The Saved food it was added from, if any. Only a record of where it came
+    // from: its copies of the name and macros stay as they were logged.
+    savedFoodId: text('saved_food_id').references(() => savedFoods.id),
+  },
+  table => [
+    index('food_items_meal_id').on(table.mealId),
+    index('food_items_saved_food_id').on(table.savedFoodId),
+  ],
+);
 
 // The lifter's body weight on a day.
 export const weighIns = sqliteTable(

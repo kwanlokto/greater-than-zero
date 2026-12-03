@@ -1,7 +1,19 @@
 import { addDatabaseChangeListener } from 'expo-sqlite';
 import { useEffect, useState, useSyncExternalStore, type DependencyList } from 'react';
 
+import { createRefreshTimings, type Refresh } from '@/refresh-timings';
 import { watchQuery } from '@/watch-query';
+
+// Development builds time the reads each change sets off, for the line in
+// Settings; other builds don't.
+const refreshTimings = createRefreshTimings();
+const timer = __DEV__ ? refreshTimings : undefined;
+
+// The latest refreshes, the most recent first, kept current. Empty outside
+// development builds.
+export function useRecentRefreshes(): Refresh[] {
+  return useSyncExternalStore(refreshTimings.subscribe, refreshTimings.recent);
+}
 
 // Runs a tracker query, then runs it again whenever the database changes, so a
 // screen stays current when data changes elsewhere. Undefined until it loads.
@@ -9,7 +21,7 @@ export function useTrackerQuery<T>(query: () => Promise<T>, deps: DependencyList
   const [result, setResult] = useState<T>();
 
   useEffect(
-    () => watchQuery(query, value => setResult(() => value), addDatabaseChangeListener),
+    () => watchQuery(query, value => setResult(() => value), addDatabaseChangeListener, timer),
     deps,
   );
 
@@ -34,6 +46,7 @@ export function sharedTrackerQuery<T>(query: () => Promise<T>): () => T | undefi
           listeners.forEach(notify => notify());
         },
         addDatabaseChangeListener,
+        timer,
       );
     }
     return () => {

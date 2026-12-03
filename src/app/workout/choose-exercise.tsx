@@ -1,10 +1,11 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef } from 'react';
 
+import { alertPrompter } from '@/alert-prompter';
 import { ExerciseBrowser, ExerciseRow } from '@/components/exercise-browser';
 import type { Exercise } from '@/core/tracker';
-import { choiceFor, type ChoiceParams } from '@/exercise-choice';
-import { runOrAlert } from '@/run-or-alert';
+import { tracker } from '@/database';
+import { choiceFor, chooseExercise, type ChoiceParams } from '@/exercise-choice';
 
 export default function ChooseExerciseScreen() {
   const choice = choiceFor(useLocalSearchParams<ChoiceParams>());
@@ -17,8 +18,8 @@ export default function ChooseExerciseScreen() {
   async function choose(exercise: Exercise) {
     if (!choice || choosing.current) return;
     choosing.current = true;
-    // Adding and swapping return different things; only whether it ran matters.
-    if (await runOrAlert<unknown>(choice.failure, () => choice.run(exercise))) router.back();
+    const outcome = await chooseExercise(tracker, alertPrompter, choice, exercise);
+    if (outcome === 'placed') router.back();
     else choosing.current = false;
   }
 

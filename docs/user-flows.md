@@ -4,6 +4,8 @@ Every screen in Notch has an ID, `S01` to `S40`, and every dialog one from `D01`
 
 IDs are permanent. A new screen or dialog takes the next free number, and a removed one's ID is retired, never reused: the retired ones are listed under each table. When a change adds, removes or reconnects a screen or dialog, update this file in the same change.
 
+`src/user-flows.test.ts` checks this file against the app. It fails when a route file has no ID, an ID's file or route is wrong, an ID is listed but not drawn or drawn but not listed, a diagram line isn't written like the others, or a screen navigates somewhere no line (straight, or through dialogs) takes it. It doesn't check going back.
+
 ## Screens
 
 | ID | Screen | Route | File |
@@ -11,7 +13,7 @@ IDs are permanent. A new screen or dialog takes the next free number, and a remo
 | S01 | Splash | (launch) | `src/app/_layout.tsx` |
 | S02 | Onboarding: weight unit | `/onboarding`, step 1 | `src/app/onboarding.tsx` |
 | S03 | Onboarding: daily targets | `/onboarding`, step 2 | `src/app/onboarding.tsx` |
-| S04 | Migration failed | (launch) | `src/app/_layout.tsx` |
+| S04 | Couldn't open your data | (launch) | `src/app/_layout.tsx` |
 | S05 | Today tab | `/` | `src/app/(tabs)/index.tsx` |
 | S06 | History tab | `/history` | `src/app/(tabs)/history.tsx` |
 | S07 | Food tab | `/food` | `src/app/(tabs)/food.tsx` |
@@ -64,7 +66,7 @@ A screen opened for a record that's gone (a deleted Meal, Rotation or Workout) s
 | D15 | Remove *Category* from *Rotation*? | S33, a Category's 🗑 | Remove; stays. |
 | D16 | Hide *Exercise*? | S37, Hide exercise | Hide: back. |
 | D17 | Replace all your data? | S24, Import, after a file is picked | Replace: the Backup replaces everything. |
-| D18 | Notification permission (Android) | the first time a Workout starts | Allow or Don't allow; the in-app rest timer works either way. |
+| D18 | Notification permission (Android) | a Workout starts while notifications aren't allowed, once a launch | Allow or Don't allow; the in-app rest timer works either way. Android stops showing it after two declines. |
 | D19 | Share sheet (Android) | S24, Export | Save or send the Backup file. |
 | D20 | File picker (Android) | S24, Import | Pick a Backup file: D17. |
 | D21 | Time picker (Android) | S13, Eaten at | Moves the Meal within its day. |
@@ -85,7 +87,7 @@ Each diagram covers one area. A screen from another area appears with its ID, an
 ```mermaid
 flowchart LR
   S01["S01 Splash"] -->|first launch| S02["S02 Onboarding: weight unit"]
-  S01 -->|the database can't be updated| S04["S04 Migration failed"]
+  S01 -->|the data can't be updated, or is from a newer app| S04["S04 Couldn't open your data"]
   S01 -->|onboarded| S05
   S01 -->|a Workout was left in progress| S09["S09 Workout in progress"]
   S02 -->|pick lb or kg| S03["S03 Onboarding: daily targets"]
@@ -143,7 +145,7 @@ flowchart LR
   D01 -.->|a backfill| S12["S12 Day"]
   D05 -.->|a backfill| S12
   S09 -->|⌄ hide| back(["back"])
-  S09 -.->|the first time a Workout starts| D18{{"D18 Notification permission"}}
+  S09 -.->|a Workout starts while notifications aren't allowed| D18{{"D18 Notification permission"}}
 ```
 
 S09 opens from S01, S05, S11, S12, S38 and the Workout bar on any tab. Hiding it goes "back" to where it was opened, or to S05 after S38 or S11: the Workout takes S38's place, and a repeat from S11 closes History's screens before it opens. Finishing or discarding it closes everything above the tabs and shows S05. A backfilled Workout goes to the S12 it was added to instead, opening it if it isn't underneath. The header's button is Discard until a Set is logged and Finish after. The dotted line to D18 is a question that comes up on its own. Nothing is asked after a Workout finishes.

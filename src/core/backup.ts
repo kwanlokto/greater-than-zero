@@ -2,6 +2,7 @@ import { getTableColumns, getTableName, is, sql } from 'drizzle-orm';
 import { SQLiteTable, type SQLiteColumn } from 'drizzle-orm/sqlite-core';
 
 import * as schema from './schema';
+import { schemaVersionOf } from './schema-version';
 import type { TrackerDatabase } from './tracker';
 
 // The Backup file: all the lifter's data as one JSON document, to export and
@@ -56,15 +57,6 @@ const backedUpTables = schemaExports.filter((value): value is SQLiteTable =>
   is(value, SQLiteTable),
 );
 const backedUpTableNames = backedUpTables.map(table => getTableName(table));
-
-// How many migrations the database has had, from the record Drizzle's
-// migrator keeps in both the app and the tests.
-export function schemaVersionOf(db: TrackerDatabase): number {
-  const [{ count }] = db.all<{ count: number }>(
-    sql`SELECT count(*) AS count FROM __drizzle_migrations`,
-  );
-  return count;
-}
 
 // Every row of every table, in the order they were added, exactly as stored:
 // columns by their names in the database, timestamps as milliseconds and flags

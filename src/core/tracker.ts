@@ -89,6 +89,7 @@ export {
   type TrackingType,
   type WeightUnit,
 } from './schema';
+export { problemOpeningData } from './schema-version';
 export { describeLoad, describeSet, formatWeight, type Weight } from './weights';
 export {
   canAddWorkoutOn,
