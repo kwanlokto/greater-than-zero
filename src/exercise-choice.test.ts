@@ -35,7 +35,8 @@ describe("A Workout's chooser", () => {
 
   it('adds the Exercise chosen to the Workout it was opened for', async () => {
     const tracker = createTracker(createTestDatabase());
-    const { workout } = await startWorkoutWith(tracker, 'Squat');
+    const { workout, entry } = await startWorkoutWith(tracker, 'Squat');
+    await tracker.logSet(entry.id, { weight: 100, reps: 5 }, 'kg');
     const { prompter, told } = scriptedPrompter();
     const choice = choiceFor({ workoutId: workout.id })!;
 
@@ -88,7 +89,8 @@ describe('Adding a new Exercise', () => {
 
   it("from a Workout's chooser, puts it in the Workout too", async () => {
     const tracker = createTracker(createTestDatabase());
-    const { workout } = await startWorkoutWith(tracker, 'Squat');
+    const { workout, entry } = await startWorkoutWith(tracker, 'Squat');
+    await tracker.logSet(entry.id, { weight: 100, reps: 5 }, 'kg');
     const { prompter } = scriptedPrompter();
     const choice = choiceFor({ workoutId: workout.id });
 

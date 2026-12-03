@@ -99,6 +99,7 @@ export {
   restSecondsLeft,
   type EntryToLog,
   type ExerciseEntry,
+  type ExerciseState,
   type LastTime,
   type NewWorkout,
   type PlannedSet,

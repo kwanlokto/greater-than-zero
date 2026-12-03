@@ -68,6 +68,7 @@ describe('A day', () => {
     clock.setTime('2026-09-12T18:00:00-04:00');
     const evening = await startWorkoutWithEach(tracker, ['Bench Press', 'Pull-up']);
     await tracker.logSet(evening.entries[0].id, { weight: 60, reps: 8 }, 'kg');
+    await tracker.endExercise(evening.entries[0].id);
     await tracker.logSet(evening.entries[1].id, { weight: null, reps: 8 }, 'kg');
     clock.setTime('2026-09-12T19:00:00-04:00');
     await tracker.finishWorkout(evening.workout.id);

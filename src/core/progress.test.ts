@@ -100,6 +100,7 @@ describe('Progress of a weighted Exercise', () => {
       'Bench Press',
     ]);
     await tracker.logSet(entries[0].id, { weight: 100, reps: 5 }, 'kg');
+    await tracker.endExercise(entries[0].id);
     await tracker.logSet(entries[1].id, { weight: 80, reps: 12 }, 'kg');
     await tracker.finishWorkout(workout.id);
 

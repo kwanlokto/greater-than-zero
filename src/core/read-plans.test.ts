@@ -7,7 +7,7 @@ import {
   createRotationWith,
   doCategoryWorkout,
   granola,
-  startWorkoutWithEach,
+  doWorkoutWithEach,
   yogurt,
 } from './test-helpers';
 import { createTracker, type Tracker } from './tracker';
@@ -171,13 +171,13 @@ describe('The reads that run after every change', () => {
       const db = createTestDatabase();
       const clock = clockAt('2026-11-02T18:00:00-05:00');
       const tracker = createTracker(db, clock);
-      const { workout, entries } = await startWorkoutWithEach(tracker, exerciseNames);
-      for (const entry of entries) await tracker.logSet(entry.id, { weight: 20, reps: 10 }, 'kg');
-      await tracker.finishWorkout(workout.id);
+      const workout = await doWorkoutWithEach(tracker, exerciseNames);
       clock.setTime(`${today}T18:00:00-05:00`);
       await tracker.startWorkout({ repeatOf: workout.id });
       const read = await tracker.getWorkoutInProgress();
-      expect(read?.entries.map(entry => entry.lastTime?.sets.length)).toEqual(entries.map(() => 1));
+      expect(read?.entries.map(entry => entry.lastTime?.sets.length)).toEqual(
+        exerciseNames.map(() => 1),
+      );
       return (await statementsOf(db, () => tracker.getWorkoutInProgress())).length;
     };
 

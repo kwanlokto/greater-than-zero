@@ -196,7 +196,10 @@ describe('A Backup file from an older version of Notch', () => {
       await newPhone.importBackup(file);
 
       expect(await dataOn(newPhone)).toEqual(await dataOn(createTracker(phone)));
-      expect((await newPhone.getWorkoutInProgress())?.categoryName).toBe('Pull');
+      expect(await newPhone.getWorkoutInProgress()).toMatchObject({
+        categoryName: 'Pull',
+        entries: [{ exercise: { name: 'Pull-up' }, state: 'current' }],
+      });
     },
   );
 

@@ -23,6 +23,9 @@ function workoutWith(changes: Partial<Workout>): Workout {
     categoryId: null,
     categoryName: null,
     entries: [],
+    currentEntryId: null,
+    nextEntryId: null,
+    backToEntryId: null,
     ...changes,
   };
 }

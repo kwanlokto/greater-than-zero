@@ -1,5 +1,13 @@
 import { relations, sql } from 'drizzle-orm';
-import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+  index,
+  integer,
+  real,
+  sqliteTable,
+  text,
+  uniqueIndex,
+  type AnySQLiteColumn,
+} from 'drizzle-orm/sqlite-core';
 
 const nowMs = sql`(CAST(unixepoch('subsec') * 1000 AS INTEGER))`;
 
@@ -132,6 +140,14 @@ export const workouts = sqliteTable(
     // The Category it's in, if the lifter gave it one: its own, or the one of the
     // Workout it repeats.
     categoryId: text('category_id').references(() => categories.id),
+    // While it's in progress, the Exercise entry on screen: the only one a Set
+    // can be logged for. Empty with none, and once it's finished.
+    currentEntryId: text('current_entry_id').references((): AnySQLiteColumn => exerciseEntries.id),
+    // The entry the lifter left for the current one, which they can go back to
+    // until a Set is logged for the current one. Empty with none.
+    cameFromEntryId: text('came_from_entry_id').references(
+      (): AnySQLiteColumn => exerciseEntries.id,
+    ),
   },
   table => [
     index('workouts_local_date').on(table.localDate),
@@ -150,7 +166,11 @@ export const exerciseEntries = sqliteTable(
     exerciseId: text('exercise_id')
       .notNull()
       .references(() => exercises.id),
+    // Its place in the routine, which a repeat follows, whatever order the
+    // Exercises were done in.
     position: integer('position').notNull(),
+    // Ended for today with no Set logged, while the Workout was in progress.
+    isSkipped: integer('is_skipped', { mode: 'boolean' }).notNull().default(false),
   },
   table => [
     index('exercise_entries_workout_id').on(table.workoutId),

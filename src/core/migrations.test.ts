@@ -122,4 +122,57 @@ describe('Migrations', () => {
       expect((await tracker.getNextUp())?.name).toBe('Pull');
     });
   });
+
+  describe('showing one Exercise at a time', () => {
+    // A phone from before then with a Workout of Bench Press, Dip and Cable
+    // Fly in progress, and these Sets logged: [entry, minutes in].
+    function phoneMidWorkout(logged: [entry: string, minute: number][]) {
+      const db = createTestDatabaseBefore('0024_one_exercise_at_a_time');
+      const startedAt = Date.parse('2026-12-01T18:00:00-05:00');
+      db.run(sql`INSERT INTO workouts (id, local_date, started_at)
+                 VALUES ('workout-1', '2026-12-01', ${startedAt})`);
+      ['Bench Press', 'Dip', 'Cable Fly'].forEach((name, position) =>
+        db.run(sql`INSERT INTO exercise_entries (id, workout_id, exercise_id, position)
+                   SELECT ${`entry-${position}`}, 'workout-1', id, ${position}
+                   FROM exercises WHERE name = ${name}`),
+      );
+      logged.forEach(([entry, minute], position) =>
+        db.run(sql`INSERT INTO sets
+                     (id, exercise_entry_id, position, weight, weight_unit, reps, logged_at)
+                   VALUES (${`set-${position}`}, ${entry}, ${position}, 20, 'kg', 10,
+                           ${startedAt + minute * 60_000})`),
+      );
+      return db;
+    }
+
+    async function statesAfterUpdating(db: OldDatabase) {
+      migrateToLatest(db);
+      expect(db.all(sql`PRAGMA foreign_key_check`)).toEqual([]);
+      const workout = await createTracker(db).getWorkoutInProgress();
+      return workout?.entries.map(entry => [entry.exercise.name, entry.state]);
+    }
+
+    it('carries a Workout in progress on from the Exercise with its latest Set', async () => {
+      const db = phoneMidWorkout([
+        ['entry-1', 5],
+        ['entry-0', 20],
+      ]);
+
+      expect(await statesAfterUpdating(db)).toEqual([
+        ['Bench Press', 'current'],
+        ['Dip', 'done'],
+        ['Cable Fly', 'to do'],
+      ]);
+    });
+
+    it('opens one with nothing logged on its first Exercise', async () => {
+      const db = phoneMidWorkout([]);
+
+      expect(await statesAfterUpdating(db)).toEqual([
+        ['Bench Press', 'current'],
+        ['Dip', 'to do'],
+        ['Cable Fly', 'to do'],
+      ]);
+    });
+  });
 });

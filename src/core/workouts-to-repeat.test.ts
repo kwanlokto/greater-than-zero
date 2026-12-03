@@ -1,14 +1,11 @@
 import { createTestDatabase } from './test-database';
-import { clockAt, doCategoryWorkout, startWorkoutWithEach } from './test-helpers';
+import {
+  clockAt,
+  doCategoryWorkout,
+  doWorkoutWithEach as doWorkoutOf,
+  startWorkoutWithEach,
+} from './test-helpers';
 import { createTracker, type Tracker } from './tracker';
-
-// Starts, logs a Set in each Exercise and finishes a Workout started empty.
-async function doWorkoutOf(tracker: Tracker, exerciseNames: string[]) {
-  const { workout, entries } = await startWorkoutWithEach(tracker, exerciseNames);
-  for (const entry of entries) await tracker.logSet(entry.id, { weight: 20, reps: 10 }, 'kg');
-  await tracker.finishWorkout(workout.id);
-  return workout;
-}
 
 // Each row as [name, date, Exercises].
 async function rowsOf(tracker: Tracker) {

@@ -23,6 +23,7 @@ async function pushDay(tracker: Tracker) {
   const { workout, entries } = await startWorkoutWithEach(tracker, ['Bench Press', 'Dip']);
   await tracker.logSet(entries[0].id, { weight: 60, reps: 10 }, 'kg');
   await tracker.logSet(entries[0].id, { weight: 62.5, reps: 8 }, 'kg');
+  await tracker.endExercise(entries[0].id);
   await tracker.logSet(entries[1].id, { weight: null, reps: 12 }, 'kg');
   await tracker.finishWorkout(workout.id);
   return workout;
@@ -75,6 +76,7 @@ describe('Repeating a Workout', () => {
     await tracker.setDisplayUnit('kg');
     const { workout, entries } = await startWorkoutWithEach(tracker, ['Bench Press', 'Pull-up']);
     await tracker.logSet(entries[0].id, { weight: 135, reps: 8 }, 'lb');
+    await tracker.endExercise(entries[0].id);
     await tracker.logSet(entries[1].id, { weight: 10, reps: 6 }, 'kg');
     await tracker.logSet(entries[1].id, { weight: -20, reps: 8 }, 'lb');
     await tracker.finishWorkout(workout.id);
