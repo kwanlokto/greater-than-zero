@@ -109,7 +109,7 @@ The `submit.production` profile in `eas.json` sends the build to the internal tr
 
 Under **Internal testing → Testers**, make an email list with yourself on it, open the opt-in link on your phone and install from Play. If Play installs it as an update and your data is still there, the signing key matched. With a different key, Play refuses to install over the existing app. Then check what tests can't reach, such as the rest-end notification arriving on time and Backup export and import.
 
-Installing the Play build replaces a development build on the same phone, because the package and key are the same. To develop again afterwards, install a new development build.
+The Play build doesn't touch Notch Dev, the development build, because it has its own package name (`com.rkwan.greater_than_zero.dev`). Both stay installed side by side.
 
 ## 6. Fill in the store listing and app content
 
