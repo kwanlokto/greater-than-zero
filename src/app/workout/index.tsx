@@ -1,5 +1,8 @@
 import { Stack, useRouter } from 'expo-router';
+import { useRef } from 'react';
+import { StyleSheet, View } from 'react-native';
 
+import { alertPrompter } from '@/alert-prompter';
 import { Button } from '@/components/button';
 import { EmptyState } from '@/components/empty-state';
 import { ExerciseEntryCard, entryCardKey } from '@/components/exercise-entry-card';
@@ -7,16 +10,18 @@ import { IconButton } from '@/components/icon-button';
 import { RestTimer } from '@/components/rest-timer';
 import { Screen } from '@/components/screen';
 import { WorkoutTitle } from '@/components/workout-title';
-import { alertPrompter } from '@/alert-prompter';
-import { canFinishWorkout } from '@/core/tracker';
+import { canFinishWorkout, type EntryToLog } from '@/core/tracker';
 import { tracker } from '@/database';
 import { discardWorkout, finishWorkout, type Landing } from '@/leave-workout';
+import { runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
 import { space } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
-import { backfillTitle, workoutName } from '@/workout-labels';
+import { backfillTitle, moveOnLabel, otherExerciseLabel, workoutName } from '@/workout-labels';
 
+// The Workout in progress, one Exercise at a time: the current one, and the
+// ways on from it.
 export default function WorkoutScreen() {
   const router = useRouter();
   const workout = useWorkoutInProgress();
@@ -51,6 +56,14 @@ export default function WorkoutScreen() {
 
   // Nothing to record until a Set is logged, so the way out is discarding.
   const canFinish = canFinishWorkout(workout);
+
+  const entry = (id: string | null) => workout.entries.find(each => each.id === id);
+  const current = entry(workout.currentEntryId);
+  const backTo = entry(workout.backToEntryId);
+  // The chooser, to choose what to do next: the Workout's own Exercises still
+  // to do and skipped, then the library.
+  const chooseNext = () =>
+    router.push({ pathname: '/workout/choose-exercise', params: { nextIn: workout.id } });
 
   return (
     <>
@@ -106,30 +119,150 @@ export default function WorkoutScreen() {
           ) : undefined
         }
       >
-        {workout.entries.length === 0 && (
-          <EmptyState
-            icon="barbell-outline"
-            title="No exercises yet"
-            message="Add an exercise to start logging sets."
+        {backTo && <BackTo key={backTo.id} entry={backTo} />}
+        {current ? (
+          <>
+            <ExerciseEntryCard
+              key={entryCardKey(current)}
+              entry={current}
+              displayUnit={displayUnit}
+            />
+            <MoveOn
+              key={current.id}
+              current={current}
+              next={entry(workout.nextEntryId)}
+              onChooseAnother={chooseNext}
+            />
+          </>
+        ) : workout.entries.length === 0 ? (
+          <>
+            <EmptyState
+              icon="barbell-outline"
+              title="No exercises yet"
+              message="Add an exercise to start logging sets."
+            />
+            <Button size="large" icon="add" label="Add exercise" onPress={chooseNext} />
+          </>
+        ) : (
+          <NothingCurrent
+            somethingToDo={workout.nextEntryId !== null}
+            canFinish={canFinish}
+            onFinish={confirmFinish}
+            onChoose={chooseNext}
           />
-        )}
-        {workout.entries.map(entry => (
-          <ExerciseEntryCard key={entryCardKey(entry)} entry={entry} displayUnit={displayUnit} />
-        ))}
-        <Button
-          variant={workout.entries.length === 0 ? 'primary' : 'secondary'}
-          size="large"
-          icon="add"
-          label="Add exercise"
-          onPress={() =>
-            router.push({ pathname: '/workout/choose-exercise', params: { workoutId: workout.id } })
-          }
-        />
-        {canFinish && (
-          <Button size="large" icon="checkmark" label="Finish workout" onPress={confirmFinish} />
         )}
         <Button variant="ghost" destructive label="Discard workout" onPress={confirmDiscard} />
       </Screen>
     </>
   );
 }
+
+type MoveOnProps = {
+  current: EntryToLog;
+  next: EntryToLog | undefined;
+  onChooseAnother: () => void;
+};
+
+// The ways on from the current Exercise: ending it for today, which goes to
+// the next one to do, or choosing another. Made afresh for each Exercise, so a
+// second tap before the next one shows can't end that one too.
+function MoveOn({ current, next, onChooseAnother }: MoveOnProps) {
+  const moving = useRef(false);
+  // Once its planned Sets are all logged, ending it is the thing to do.
+  const planDone = current.sets.length > 0 && current.plannedSets.length === 0;
+
+  async function moveOn() {
+    if (moving.current) return;
+    moving.current = true;
+    const moved = await runOrAlert("Couldn't move on", () => tracker.endExercise(current.id));
+    if (!moved) moving.current = false;
+  }
+
+  return (
+    <View style={styles.moveOn}>
+      <Button
+        size="large"
+        variant={planDone ? 'primary' : 'secondary'}
+        icon={current.sets.length > 0 ? 'checkmark' : 'play-skip-forward'}
+        label={moveOnLabel(current, next)}
+        onPress={moveOn}
+      />
+      <Button
+        variant="ghost"
+        icon="list"
+        label={otherExerciseLabel(current)}
+        onPress={onChooseAnother}
+      />
+    </View>
+  );
+}
+
+// Reopens the Exercise just left, until a Set is logged for the current one.
+function BackTo({ entry }: { entry: EntryToLog }) {
+  const going = useRef(false);
+
+  async function goBack() {
+    if (going.current) return;
+    going.current = true;
+    const back = await runOrAlert("Couldn't go back", () => tracker.goBackToExercise(entry.id));
+    if (!back) going.current = false;
+  }
+
+  return (
+    <Button
+      variant="ghost"
+      size="small"
+      icon="arrow-undo"
+      label={`Back to ${entry.exercise.name}`}
+      onPress={goBack}
+      hitSlop={10}
+      style={styles.backTo}
+    />
+  );
+}
+
+type NothingCurrentProps = {
+  // An Exercise is to do again, its Sets having all been deleted.
+  somethingToDo: boolean;
+  canFinish: boolean;
+  onFinish: () => void;
+  onChoose: () => void;
+};
+
+// No Exercise is current: every one is done or skipped.
+function NothingCurrent({ somethingToDo, canFinish, onFinish, onChoose }: NothingCurrentProps) {
+  return (
+    <>
+      <EmptyState
+        icon="checkmark-done"
+        title={somethingToDo ? 'Choose what to do next' : "That's every exercise"}
+        message={
+          canFinish
+            ? 'Finish the workout, or add another exercise.'
+            : 'Nothing is logged yet: add an exercise, or discard the workout.'
+        }
+      />
+      {canFinish && (
+        <Button size="large" icon="checkmark" label="Finish workout" onPress={onFinish} />
+      )}
+      <Button
+        variant={canFinish ? 'secondary' : 'primary'}
+        size="large"
+        icon="add"
+        label={somethingToDo ? 'Choose an exercise' : 'Add another exercise'}
+        onPress={onChoose}
+      />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  moveOn: {
+    gap: space.xs,
+  },
+  backTo: {
+    alignSelf: 'flex-start',
+    marginLeft: -space.md,
+    marginBottom: -space.sm,
+  },
+});

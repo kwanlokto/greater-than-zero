@@ -21,10 +21,18 @@ type Props = {
   // Offers a new Exercise, from a floating button and when nothing matches,
   // handing over what's typed in the search box as its name.
   onNewExercise?: (typedName: string) => void;
+  // Lays out what the search found: rows of its own above the library's, and
+  // the Exercises the library still lists. Without it, the library lists all.
+  arrange?: (found: Exercise[]) => { above: ReactElement | null; library: Exercise[] };
 };
 
 // The Exercise library with search by name and a muscle-group filter.
-export function ExerciseBrowser({ renderExercise, bottomSpace = 0, onNewExercise }: Props) {
+export function ExerciseBrowser({
+  renderExercise,
+  bottomSpace = 0,
+  onNewExercise,
+  arrange,
+}: Props) {
   const { colors } = useAppTheme();
   const bottomInset = useBottomInset();
   const [query, setQuery] = useState('');
@@ -35,6 +43,8 @@ export function ExerciseBrowser({ renderExercise, bottomSpace = 0, onNewExercise
   );
   const typedName = query.trim();
   const newExercise = onNewExercise && (() => onNewExercise(typedName));
+  const { above, library } =
+    arrange && exercises ? arrange(exercises) : { above: null, library: exercises ?? [] };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -71,8 +81,9 @@ export function ExerciseBrowser({ renderExercise, bottomSpace = 0, onNewExercise
       </ScrollView>
       <FlatList
         style={styles.list}
-        data={exercises ?? []}
+        data={library}
         keyExtractor={exercise => exercise.id}
+        ListHeaderComponent={above}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         renderItem={({ item }) => renderExercise(item)}
@@ -81,7 +92,7 @@ export function ExerciseBrowser({ renderExercise, bottomSpace = 0, onNewExercise
           paddingBottom: bottomInset + bottomSpace + (newExercise ? fabClearance : 0),
         }}
         ListEmptyComponent={
-          exercises && (
+          exercises?.length === 0 ? (
             <EmptyState
               icon="search"
               title="No exercises match."
@@ -94,7 +105,7 @@ export function ExerciseBrowser({ renderExercise, bottomSpace = 0, onNewExercise
                 }
               }
             />
-          )
+          ) : null
         }
       />
       {newExercise && <Fab label="New exercise" onPress={newExercise} />}

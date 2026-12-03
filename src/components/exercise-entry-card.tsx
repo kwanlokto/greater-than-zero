@@ -94,7 +94,8 @@ export function ExerciseEntryCard({ entry, displayUnit, finished = false }: Prop
   }
 
   // Only before a Set is logged for it, as Sets belong to the Exercise they
-  // were done on. navigate, not push, so a double tap opens the chooser once.
+  // were done on: from the ⋯ sheet. navigate, not push, so a double tap opens
+  // the chooser once.
   const canSwap = canSwapExercise(entry);
   const swap = () =>
     router.navigate({ pathname: '/workout/choose-exercise', params: { swapEntryId: entry.id } });
@@ -121,25 +122,9 @@ export function ExerciseEntryCard({ entry, displayUnit, finished = false }: Prop
   return (
     <Card style={styles.card}>
       <View style={styles.header}>
-        {canSwap ? (
-          // Tapping the name swaps it, while it can still be swapped.
-          <Pressable
-            onPress={swap}
-            accessibilityRole="button"
-            accessibilityLabel={`Swap ${entry.exercise.name}`}
-            accessibilityHint="Chooses another exercise to do in its place"
-            style={({ pressed }) => [styles.name, styles.swap, pressed && styles.pressed]}
-          >
-            <AppText variant="heading" style={styles.swapName}>
-              {entry.exercise.name}
-            </AppText>
-            <Ionicons name="swap-horizontal" size={20} color={colors.primary} />
-          </Pressable>
-        ) : (
-          <AppText variant="heading" style={styles.name}>
-            {entry.exercise.name}
-          </AppText>
-        )}
+        <AppText variant="heading" style={styles.name}>
+          {entry.exercise.name}
+        </AppText>
         <IconButton
           icon="ellipsis-horizontal"
           label={`More for ${entry.exercise.name}`}
@@ -458,16 +443,6 @@ const styles = StyleSheet.create({
   },
   name: {
     flex: 1,
-  },
-  swap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    minHeight: minTouch,
-  },
-  // Wraps a long name, keeping the icon after it.
-  swapName: {
-    flexShrink: 1,
   },
   // Its icon lines up with the card's edge; the touch area runs past it.
   more: {

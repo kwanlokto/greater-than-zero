@@ -1,4 +1,10 @@
-import { dayNumberOf, type PlannedSet, type Workout, type WorkoutSet } from '@/core/tracker';
+import {
+  dayNumberOf,
+  type ExerciseEntry,
+  type PlannedSet,
+  type Workout,
+  type WorkoutSet,
+} from '@/core/tracker';
 import { formatLocalDate, formatLocalDateWithWeekday, formatTimeOfDay } from '@/dates';
 
 // The mark at the start of each Set's row: W for a warm-up, and the working
@@ -63,6 +69,23 @@ export function plannedSetsDropped(workout: Pick<Workout, 'entries'>): string | 
   return left === 1
     ? "1 planned set wasn't logged and will be dropped."
     : `${left} planned sets weren't logged and will be dropped.`;
+}
+
+// The button that ends the current Exercise for today: "Skip" before a Set is
+// logged for it and "Done" after, naming the Exercise it goes to, e.g.
+// "Done · next: Cable Fly", unless none is left to do.
+export function moveOnLabel(
+  current: Pick<ExerciseEntry, 'sets'>,
+  next: Pick<ExerciseEntry, 'exercise'> | undefined,
+): string {
+  const end = current.sets.length > 0 ? 'Done' : 'Skip';
+  return next ? `${end} · next: ${next.exercise.name}` : end;
+}
+
+// The button that opens the chooser instead: before a Set, to do another
+// Exercise first and come back to this one; after, to choose what's next.
+export function otherExerciseLabel(current: Pick<ExerciseEntry, 'sets'>): string {
+  return current.sets.length > 0 ? 'Choose another' : 'Do another first';
 }
 
 // How long ago a Workout on `localDate` was done, against today: "today",

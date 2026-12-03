@@ -1,7 +1,18 @@
 import { createTestDatabase } from '@/core/test-database';
-import { entriesOf, findExerciseByName, names, startWorkoutWith } from '@/core/test-helpers';
+import {
+  entriesOf,
+  findExerciseByName,
+  names,
+  startWorkoutWith,
+  startWorkoutWithEach,
+} from '@/core/test-helpers';
 import { createTracker, type NewExercise, type Tracker } from '@/core/tracker';
-import { addNewExercise, choiceFor, chooseExercise } from '@/exercise-choice';
+import {
+  addNewExercise,
+  choiceFor,
+  chooseExercise,
+  chooseFromWorkout,
+} from '@/exercise-choice';
 import { scriptedPrompter } from '@/scripted-prompter';
 
 const landminePress: NewExercise = {
@@ -125,5 +136,78 @@ describe('Adding a new Exercise', () => {
     expect(told).toEqual([swapRefused]);
     expect(await exercisesIn(tracker, workout.id)).toEqual(['Squat']);
     expect(await findExerciseByName(tracker, 'Landmine Press')).toMatchObject({ isCustom: true });
+  });
+});
+
+// Each Exercise's name and state, in the Workout's order.
+async function statesIn(tracker: Tracker, workoutId: string) {
+  return (await entriesOf(tracker, workoutId)).map(entry => [entry.exercise.name, entry.state]);
+}
+
+describe('Choosing what to do next in a Workout in progress', () => {
+  it('does an Exercise of the Workout still to do now', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Lunge']);
+    const { prompter, told } = scriptedPrompter();
+
+    expect(await chooseFromWorkout(tracker, prompter, entries[1])).toBe('placed');
+
+    expect(await statesIn(tracker, workout.id)).toEqual([
+      ['Squat', 'to do'],
+      ['Lunge', 'current'],
+    ]);
+    expect(told).toEqual([]);
+  });
+
+  it('brings back one skipped', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Lunge']);
+    await tracker.endExercise(entries[0].id);
+    const { prompter } = scriptedPrompter();
+
+    expect(await chooseFromWorkout(tracker, prompter, entries[0])).toBe('placed');
+
+    expect(await statesIn(tracker, workout.id)).toEqual([
+      ['Squat', 'current'],
+      ['Lunge', 'to do'],
+    ]);
+  });
+
+  it('adds one from the library, current, at the place reached', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout } = await startWorkoutWithEach(tracker, ['Squat', 'Lunge']);
+    const { prompter } = scriptedPrompter();
+    const choice = choiceFor({ nextIn: workout.id })!;
+
+    const legPress = await findExerciseByName(tracker, 'Leg Press');
+    expect(await chooseExercise(tracker, prompter, choice, legPress)).toBe('placed');
+
+    expect(choice.title).toBe('Choose exercise');
+    expect(await statesIn(tracker, workout.id)).toEqual([
+      ['Leg Press', 'current'],
+      ['Squat', 'to do'],
+      ['Lunge', 'to do'],
+    ]);
+  });
+
+  it('says why when the one picked is done by then, and changes nothing', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Lunge']);
+    await tracker.logSet(entries[0].id, { weight: 100, reps: 5 }, 'kg');
+    await tracker.endExercise(entries[0].id);
+    const { prompter, told } = scriptedPrompter();
+
+    expect(await chooseFromWorkout(tracker, prompter, entries[0])).toBe('refused');
+
+    expect(told).toEqual([
+      {
+        title: "Couldn't choose the exercise",
+        message: 'That Exercise is done: add it again to do more',
+      },
+    ]);
+    expect(await statesIn(tracker, workout.id)).toEqual([
+      ['Squat', 'done'],
+      ['Lunge', 'current'],
+    ]);
   });
 });

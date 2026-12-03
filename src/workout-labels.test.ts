@@ -6,6 +6,8 @@ import {
   finishedWorkoutWhen,
   doneWorkoutSummary,
   lastDone,
+  moveOnLabel,
+  otherExerciseLabel,
   plannedSetsDropped,
   setLabels,
   workoutExercises,
@@ -118,6 +120,21 @@ describe('Workout labels', () => {
     expect(
       doneWorkoutSummary(workoutWith({ entries: [entryOf('bench', 2), entryOf('bench', 1)] })),
     ).toBe(`${times} · 1 exercise · 3 sets`);
+  });
+
+  it('names the way on from the current Exercise: Skip before a Set, Done after, then the next', () => {
+    const entryOf = (name: string, sets: number) =>
+      ({ exercise: { name }, sets: Array(sets).fill({}) }) as Workout['entries'][number];
+    const unstarted = entryOf('Bench Press', 0);
+    const started = entryOf('Bench Press', 2);
+    const fly = entryOf('Cable Fly', 0);
+
+    expect(moveOnLabel(unstarted, fly)).toBe('Skip · next: Cable Fly');
+    expect(moveOnLabel(started, fly)).toBe('Done · next: Cable Fly');
+    expect(moveOnLabel(unstarted, undefined)).toBe('Skip');
+    expect(moveOnLabel(started, undefined)).toBe('Done');
+    expect(otherExerciseLabel(unstarted)).toBe('Do another first');
+    expect(otherExerciseLabel(started)).toBe('Choose another');
   });
 
   it('names the day a backfilled Workout is for', () => {
