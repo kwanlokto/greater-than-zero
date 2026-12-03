@@ -2,11 +2,12 @@ import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
 import { Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { RestNotificationSync } from '@/components/rest-notification-sync';
+import { problemOpeningData } from '@/core/tracker';
 import { database } from '@/database';
 import { FinishOnboardingContext, loadOnboardingDone, saveOnboardingDone } from '@/onboarding';
 import { navigationThemeFor, space, useAppTheme } from '@/theme';
@@ -18,6 +19,13 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const { colors, dark } = useAppTheme();
   const migration = useMigrations(database, migrations);
+  // Why the data can't be opened, if it can't: a migration failed, or a newer
+  // version of the app wrote it, which the migrations finish without noticing.
+  const cantOpen = useMemo(() => {
+    if (migration.error) return migration.error.message;
+    if (!migration.success) return undefined;
+    return problemOpeningData(database, migrations.journal.entries.length);
+  }, [migration.error, migration.success]);
   const [onboarded, setOnboarded] = useState<boolean>();
 
   useEffect(() => {
@@ -26,12 +34,12 @@ export default function RootLayout() {
       .catch(() => setOnboarded(false));
   }, []);
 
-  const ready = migration.success && onboarded !== undefined;
+  const ready = migration.success && cantOpen === undefined && onboarded !== undefined;
   const resumeChecked = useResumeWorkoutOnLaunch(ready && onboarded === true);
 
   // Kept up until any Workout left in progress is on its way back, rather than
   // showing Today first.
-  const canHideSplash = migration.error || (ready && (!onboarded || resumeChecked));
+  const canHideSplash = cantOpen !== undefined || (ready && (!onboarded || resumeChecked));
   useEffect(() => {
     if (canHideSplash) SplashScreen.hide();
   }, [canHideSplash]);
@@ -41,8 +49,9 @@ export default function RootLayout() {
     setOnboarded(true);
   }
 
-  // Nothing reads the database until its migrations have been applied.
-  if (migration.error) return <MigrationFailed error={migration.error} />;
+  // Nothing reads the database until its migrations have been applied, or at
+  // all when they leave it something this app can't use.
+  if (cantOpen !== undefined) return <CantOpenData why={cantOpen} />;
   if (!ready) return null;
 
   return (
@@ -119,13 +128,13 @@ export default function RootLayout() {
   );
 }
 
-function MigrationFailed({ error }: { error: Error }) {
+function CantOpenData({ why }: { why: string }) {
   const { colors } = useAppTheme();
 
   return (
     <View style={[styles.error, { backgroundColor: colors.background }]}>
       <AppText variant="heading">Couldn't open your data</AppText>
-      <AppText tone="muted">{error.message}</AppText>
+      <AppText tone="muted">{why}</AppText>
       <StatusBar style="auto" />
     </View>
   );

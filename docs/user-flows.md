@@ -11,7 +11,7 @@ IDs are permanent. A new screen or dialog takes the next free number, and a remo
 | S01 | Splash | (launch) | `src/app/_layout.tsx` |
 | S02 | Onboarding: weight unit | `/onboarding`, step 1 | `src/app/onboarding.tsx` |
 | S03 | Onboarding: daily targets | `/onboarding`, step 2 | `src/app/onboarding.tsx` |
-| S04 | Migration failed | (launch) | `src/app/_layout.tsx` |
+| S04 | Couldn't open your data | (launch) | `src/app/_layout.tsx` |
 | S05 | Today tab | `/` | `src/app/(tabs)/index.tsx` |
 | S06 | History tab | `/history` | `src/app/(tabs)/history.tsx` |
 | S07 | Food tab | `/food` | `src/app/(tabs)/food.tsx` |
@@ -85,7 +85,7 @@ Each diagram covers one area. A screen from another area appears with its ID, an
 ```mermaid
 flowchart LR
   S01["S01 Splash"] -->|first launch| S02["S02 Onboarding: weight unit"]
-  S01 -->|the database can't be updated| S04["S04 Migration failed"]
+  S01 -->|the data can't be updated, or is from a newer app| S04["S04 Couldn't open your data"]
   S01 -->|onboarded| S05
   S01 -->|a Workout was left in progress| S09["S09 Workout in progress"]
   S02 -->|pick lb or kg| S03["S03 Onboarding: daily targets"]
