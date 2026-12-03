@@ -1,11 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef } from 'react';
 
+import { alertPrompter } from '@/alert-prompter';
 import { ExerciseForm } from '@/components/exercise-form';
 import { Screen } from '@/components/screen';
 import { tracker } from '@/database';
-import { choiceFor, type ChoiceParams } from '@/exercise-choice';
-import { runOrAlert } from '@/run-or-alert';
+import { addNewExercise, choiceFor, type ChoiceParams } from '@/exercise-choice';
 
 // Opened from the library, it adds an Exercise there. Opened from a Workout's
 // chooser, it's also told what the chooser was for, and does that with the
@@ -29,24 +29,13 @@ export default function NewExerciseScreen() {
         onSubmit={async values => {
           if (leaving.current) return;
           leaving.current = true;
-          const created = await runOrAlert("Couldn't add the exercise", () =>
-            tracker.createExercise(values),
-          );
+          const outcome = await addNewExercise(tracker, alertPrompter, choice, values);
           // Stays on the form when it's refused, to fix and try again.
-          if (!created) {
-            leaving.current = false;
-            return;
-          }
-          if (!choice) {
-            router.back();
-            return;
-          }
-          const placed = await runOrAlert<unknown>(choice.failure, () =>
-            choice.run(created.result),
-          );
+          if (outcome === 'refused') leaving.current = false;
+          else if (outcome === 'in the library') router.back();
           // Back to the Workout, past the chooser. If it couldn't be put
           // there, only as far as the chooser, where it's now listed to pick.
-          router.dismiss(placed ? 2 : 1);
+          else router.dismiss(outcome === 'placed' ? 2 : 1);
         }}
       />
     </Screen>
