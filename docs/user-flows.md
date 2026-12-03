@@ -4,6 +4,8 @@ Every screen in Notch has an ID, `S01` to `S40`, and every dialog one from `D01`
 
 IDs are permanent. A new screen or dialog takes the next free number, and a removed one's ID is retired, never reused: the retired ones are listed under each table. When a change adds, removes or reconnects a screen or dialog, update this file in the same change.
 
+`src/user-flows.test.ts` checks this file against the app. It fails when a route file has no ID, an ID's file or route is wrong, an ID is listed but not drawn or drawn but not listed, a diagram line isn't written like the others, or a screen navigates somewhere no line (straight, or through dialogs) takes it. It doesn't check going back.
+
 ## Screens
 
 | ID | Screen | Route | File |
