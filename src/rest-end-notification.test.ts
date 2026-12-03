@@ -3,12 +3,14 @@ import { createRestEndNotification, type Notifier } from './rest-end-notificatio
 const pause = (milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds));
 
 // A phone that keeps what it's been told: the one notification scheduled, if
-// any, and whether permission was asked, which outlasts the app.
-function fakePhone({ askedBefore = false } = {}) {
+// any, and whether notifications are allowed, which outlasts the app.
+function fakePhone({ allowed = false } = {}) {
   const phone = {
     setUps: 0,
     asks: 0,
-    asked: askedBefore,
+    allowed,
+    // What the lifter answers when asked.
+    answer: 'allow' as 'allow' | 'decline',
     scheduled: null as Date | null,
     // How long each schedule takes, to make quick changes overlap.
     scheduleTakes: (_at: Date) => 0,
@@ -18,14 +20,13 @@ function fakePhone({ askedBefore = false } = {}) {
     async setUp() {
       phone.setUps += 1;
     },
+    async isAllowed() {
+      return phone.allowed;
+    },
     async askPermission() {
+      if (phone.setUps === 0) throw new Error('No channel to ask about');
       phone.asks += 1;
-    },
-    async hasAskedPermission() {
-      return phone.asked;
-    },
-    async rememberAskedPermission() {
-      phone.asked = true;
+      phone.allowed = phone.answer === 'allow';
     },
     async schedule(at) {
       if (phone.setUps === 0) throw new Error('No channel to show it on');
@@ -118,7 +119,7 @@ describe('The rest-end notification', () => {
     expect(phone.scheduled).toEqual(inSeconds(105));
   });
 
-  it('asks for permission when the first Workout starts, and never again', async () => {
+  it('asks to allow notifications when a Workout starts, and not again once allowed', async () => {
     const { phone, notifier } = fakePhone();
     const notification = createRestEndNotification(notifier, now);
 
@@ -134,12 +135,30 @@ describe('The rest-end notification', () => {
     expect(phone.asks).toBe(1);
   });
 
-  it("doesn't ask on a phone where it asked before", async () => {
-    const { phone, notifier } = fakePhone({ askedBefore: true });
+  it("doesn't ask on a phone that already allows them", async () => {
+    const { phone, notifier } = fakePhone({ allowed: true });
 
     await createRestEndNotification(notifier, now).follow({ restEndsAt: null });
 
     expect(phone.asks).toBe(0);
+  });
+
+  it('asks once a launch while they stay not allowed', async () => {
+    const { phone, notifier } = fakePhone();
+    phone.answer = 'decline';
+    const notification = createRestEndNotification(notifier, now);
+
+    await notification.follow({ restEndsAt: null });
+    await notification.follow({ restEndsAt: inSeconds(90) });
+    await notification.follow(null);
+    await notification.follow({ restEndsAt: null });
+    expect(phone.asks).toBe(1);
+
+    // The app is opened again: on the same phone, where Android shows the
+    // question once more and then never again, or on a new one the lifter's
+    // data was restored to, which was never asked.
+    await createRestEndNotification(notifier, now).follow({ restEndsAt: null });
+    expect(phone.asks).toBe(2);
   });
 
   it('carries on after the phone refuses one', async () => {

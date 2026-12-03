@@ -66,7 +66,7 @@ A screen opened for a record that's gone (a deleted Meal, Rotation or Workout) s
 | D15 | Remove *Category* from *Rotation*? | S33, a Category's 🗑 | Remove; stays. |
 | D16 | Hide *Exercise*? | S37, Hide exercise | Hide: back. |
 | D17 | Replace all your data? | S24, Import, after a file is picked | Replace: the Backup replaces everything. |
-| D18 | Notification permission (Android) | the first time a Workout starts | Allow or Don't allow; the in-app rest timer works either way. |
+| D18 | Notification permission (Android) | a Workout starts while notifications aren't allowed, once a launch | Allow or Don't allow; the in-app rest timer works either way. Android stops showing it after two declines. |
 | D19 | Share sheet (Android) | S24, Export | Save or send the Backup file. |
 | D20 | File picker (Android) | S24, Import | Pick a Backup file: D17. |
 | D21 | Time picker (Android) | S13, Eaten at | Moves the Meal within its day. |
@@ -145,7 +145,7 @@ flowchart LR
   D01 -.->|a backfill| S12["S12 Day"]
   D05 -.->|a backfill| S12
   S09 -->|⌄ hide| back(["back"])
-  S09 -.->|the first time a Workout starts| D18{{"D18 Notification permission"}}
+  S09 -.->|a Workout starts while notifications aren't allowed| D18{{"D18 Notification permission"}}
 ```
 
 S09 opens from S01, S05, S11, S12, S38 and the Workout bar on any tab. Hiding it goes "back" to where it was opened, or to S05 after S38 or S11: the Workout takes S38's place, and a repeat from S11 closes History's screens before it opens. Finishing or discarding it closes everything above the tabs and shows S05. A backfilled Workout goes to the S12 it was added to instead, opening it if it isn't underneath. The header's button is Discard until a Set is logged and Finish after. The dotted line to D18 is a question that comes up on its own. Nothing is asked after a Workout finishes.
