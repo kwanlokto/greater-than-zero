@@ -24,14 +24,23 @@ import { tracker } from '@/database';
 import { formatLocalDate } from '@/dates';
 import { confirmThenRun, runOrAlert } from '@/run-or-alert';
 import { minTouch, radius, space, useAppTheme } from '@/theme';
-import { setLabels } from '@/workout-labels';
+import { setCount, setLabels, unloggedLine } from '@/workout-labels';
+
+// Where a card is shown, which decides what it offers:
+// - logging: the current Exercise of a Workout in progress, taking Sets
+// - finished: an Exercise of a finished Workout, opened from History. It's
+//   mostly read there, so the row for another Set waits behind a button.
+// - overview: an Exercise in the overview of a Workout in progress, for
+//   looking and correcting. Its Set count opens to its Sets, which can be
+//   corrected or deleted, and nothing is logged or swapped, so nothing there
+//   changes what comes next.
+// Outside logging, an Exercise with no Set says why: skipped, or planned.
+export type CardMode = 'logging' | 'finished' | 'overview';
 
 type Props = {
   entry: EntryToLog;
   displayUnit: WeightUnit;
-  // In a finished Workout, opened from History: there it's mostly read, so
-  // the row for another Set waits behind a button.
-  finished?: boolean;
+  mode?: CardMode;
 };
 
 // The key to give each card. Swapping the Exercise starts its card afresh, so
@@ -43,12 +52,16 @@ export function entryCardKey(entry: Pick<EntryToLog, 'id' | 'exercise'>): string
 
 // One Exercise in a Workout: its Sets, each open to correction, the Sets still
 // planned, and a row to log another one.
-export function ExerciseEntryCard({ entry, displayUnit, finished = false }: Props) {
+export function ExerciseEntryCard({ entry, displayUnit, mode = 'logging' }: Props) {
   const router = useRouter();
   const { colors } = useAppTheme();
   const { trackingType } = entry.exercise;
+  const overview = mode === 'overview';
   const [editingSetId, setEditingSetId] = useState<string>();
   const [menuOpen, setMenuOpen] = useState(false);
+  // In the overview, Sets show once the lifter opens them.
+  const [showingSets, setShowingSets] = useState(false);
+  const setsShown = entry.sets.length > 0 && (!overview || showingSets);
   // While Sets are still planned, the row for another one waits behind a
   // button, so a long Workout is less to scroll through. In a finished
   // Workout it waits there too, so a stray tap can't add a Set to History.
@@ -59,7 +72,7 @@ export function ExerciseEntryCard({ entry, displayUnit, finished = false }: Prop
   const labels = setLabels(entry.sets, entry.plannedSets);
   const { hint } = setPresentationFor[trackingType];
   const hasPlanned = entry.plannedSets.length > 0;
-  const addRowFolded = (hasPlanned || finished) && !addingAnother;
+  const addRowFolded = (hasPlanned || mode === 'finished') && !addingAnother;
 
   async function logSet() {
     const { values } = next;
@@ -80,10 +93,9 @@ export function ExerciseEntryCard({ entry, displayUnit, finished = false }: Prop
       return;
     }
     // Its Sets go with it, so check first.
-    const setCount = entry.sets.length === 1 ? '1 set' : `${entry.sets.length} sets`;
     confirmThenRun(
       {
-        title: `Remove ${entry.exercise.name} and its ${setCount}?`,
+        title: `Remove ${entry.exercise.name} and its ${setCount(entry.sets.length)}?`,
         decline: 'Cancel',
         accept: 'Remove',
         destructive: true,
@@ -94,8 +106,9 @@ export function ExerciseEntryCard({ entry, displayUnit, finished = false }: Prop
   }
 
   // Only before a Set is logged for it, as Sets belong to the Exercise they
-  // were done on. navigate, not push, so a double tap opens the chooser once.
-  const canSwap = canSwapExercise(entry);
+  // were done on: from the ⋯ sheet. navigate, not push, so a double tap opens
+  // the chooser once.
+  const canSwap = canSwapExercise(entry) && !overview;
   const swap = () =>
     router.navigate({ pathname: '/workout/choose-exercise', params: { swapEntryId: entry.id } });
 
@@ -121,25 +134,9 @@ export function ExerciseEntryCard({ entry, displayUnit, finished = false }: Prop
   return (
     <Card style={styles.card}>
       <View style={styles.header}>
-        {canSwap ? (
-          // Tapping the name swaps it, while it can still be swapped.
-          <Pressable
-            onPress={swap}
-            accessibilityRole="button"
-            accessibilityLabel={`Swap ${entry.exercise.name}`}
-            accessibilityHint="Chooses another exercise to do in its place"
-            style={({ pressed }) => [styles.name, styles.swap, pressed && styles.pressed]}
-          >
-            <AppText variant="heading" style={styles.swapName}>
-              {entry.exercise.name}
-            </AppText>
-            <Ionicons name="swap-horizontal" size={20} color={colors.primary} />
-          </Pressable>
-        ) : (
-          <AppText variant="heading" style={styles.name}>
-            {entry.exercise.name}
-          </AppText>
-        )}
+        <AppText variant="heading" style={styles.name}>
+          {entry.exercise.name}
+        </AppText>
         <IconButton
           icon="ellipsis-horizontal"
           label={`More for ${entry.exercise.name}`}
@@ -147,41 +144,66 @@ export function ExerciseEntryCard({ entry, displayUnit, finished = false }: Prop
           style={styles.more}
         />
       </View>
-      <LastTimeLine entry={entry} />
-      <ReadyToGoHeavierLine entry={entry} onPress={openSettings} />
-      {(entry.sets.length > 0 || hasPlanned) && (
+      {!overview && <LastTimeLine entry={entry} />}
+      {!overview && <ReadyToGoHeavierLine entry={entry} onPress={openSettings} />}
+      {mode !== 'logging' && entry.sets.length === 0 && (
+        <AppText variant="caption" tone="muted">
+          {unloggedLine(entry)}
+        </AppText>
+      )}
+      {overview && entry.sets.length > 0 && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showingSets }}
+          accessibilityHint={showingSets ? 'Hides its sets' : 'Shows its sets, to correct them'}
+          onPress={() => setShowingSets(!showingSets)}
+          style={({ pressed }) => [styles.setCount, pressed && styles.pressed]}
+        >
+          <AppText variant="label" tone="muted">
+            {setCount(entry.sets.length)}
+          </AppText>
+          <Ionicons
+            name={showingSets ? 'chevron-up' : 'chevron-down'}
+            size={16}
+            color={colors.textMuted}
+          />
+        </Pressable>
+      )}
+      {(setsShown || (hasPlanned && !overview)) && (
         <View style={styles.sets}>
-          {entry.sets.map((set, index) =>
-            set.id === editingSetId ? (
-              <SetEditor
-                key={set.id}
-                set={set}
+          {setsShown &&
+            entry.sets.map((set, index) =>
+              set.id === editingSetId ? (
+                <SetEditor
+                  key={set.id}
+                  set={set}
+                  trackingType={trackingType}
+                  onDone={() => setEditingSetId(undefined)}
+                />
+              ) : (
+                <SetRow
+                  key={set.id}
+                  set={set}
+                  label={labels[index]}
+                  trackingType={trackingType}
+                  onPress={() => setEditingSetId(set.id)}
+                />
+              ),
+            )}
+          {!overview &&
+            entry.plannedSets.map((planned, index) => (
+              <PlannedSetRow
+                key={planned.id}
+                planned={planned}
+                label={labels[entry.sets.length + index]}
                 trackingType={trackingType}
-                onDone={() => setEditingSetId(undefined)}
+                // The next one to do stands out.
+                isNext={index === 0}
               />
-            ) : (
-              <SetRow
-                key={set.id}
-                set={set}
-                label={labels[index]}
-                trackingType={trackingType}
-                onPress={() => setEditingSetId(set.id)}
-              />
-            ),
-          )}
-          {entry.plannedSets.map((planned, index) => (
-            <PlannedSetRow
-              key={planned.id}
-              planned={planned}
-              label={labels[entry.sets.length + index]}
-              trackingType={trackingType}
-              // The next one to do stands out.
-              isNext={index === 0}
-            />
-          ))}
+            ))}
         </View>
       )}
-      {addRowFolded ? (
+      {overview ? null : addRowFolded ? (
         <Button
           variant="ghost"
           size="small"
@@ -459,15 +481,13 @@ const styles = StyleSheet.create({
   name: {
     flex: 1,
   },
-  swap: {
+  setCount: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.sm,
+    alignSelf: 'flex-start',
+    gap: space.xs,
     minHeight: minTouch,
-  },
-  // Wraps a long name, keeping the icon after it.
-  swapName: {
-    flexShrink: 1,
+    marginVertical: -space.sm,
   },
   // Its icon lines up with the card's edge; the touch area runs past it.
   more: {

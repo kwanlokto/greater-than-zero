@@ -13,7 +13,7 @@ The Category the active Rotation suggests doing next: the one after the Category
 _Avoid_: Next workout (it's a Category)
 
 **Repeat**:
-To start a Workout from a finished one. The new Workout is an editable copy that keeps the Category and brings that day's Sets along as planned Sets.
+To start a Workout from a finished one. The new Workout is an editable copy that keeps the Category and brings that day's Sets along as planned Sets, and for an Exercise skipped that day, the Sets of the last Workout it was done in.
 _Avoid_: Copy, clone, template
 
 **Planned set**:
@@ -22,6 +22,21 @@ _Avoid_: Target, draft set
 
 **Exercise entry**:
 One Exercise as done in one Workout, holding the Sets logged for it. "Entry" on its own always means this.
+
+**The Workout's order**:
+The order of a Workout's Exercises, which a repeat follows. Doing them in another order on the day leaves it as it was.
+_Avoid_: Routine (that's a Category)
+
+**Current Exercise**:
+The one Exercise of a Workout in progress on its screen, and the only one a Set can be logged for. Ending it for today, Skip before a Set or Done after, makes the next one still to do current.
+_Avoid_: Active exercise, next up (that's a Category)
+
+**To do, done, skipped**:
+Where the other Exercises of a Workout in progress stand: to do with no Set yet, done once it has Sets and the lifter has moved on, skipped when ended for today with none, though it stays in the Workout. A finished Workout's Exercises are done or skipped.
+
+**Closed**:
+A done Exercise that takes no more Sets in its Workout, once a Set is logged for one after it. Until then the lifter can go back to it.
+_Avoid_: Locked, finished (that's a Workout)
 
 **Meal**:
 Something eaten at one time, made of Food items. It counts once it has a Food item: until then it's listed on its day, adds nothing to the day's totals and isn't offered to copy.

@@ -1,6 +1,6 @@
 # User flows
 
-Every screen in Notch has an ID, `S01` to `S40`, and every dialog one from `D01` to `D22`. Use them to name a screen in an issue, a PR or a conversation: "S12's › button" says exactly where.
+Every screen in Notch has an ID, `S01` to `S41`, and every dialog one from `D01` to `D22`. Use them to name a screen in an issue, a PR or a conversation: "S12's › button" says exactly where.
 
 IDs are permanent. A new screen or dialog takes the next free number, and a removed one's ID is retired, never reused: the retired ones are listed under each table. When a change adds, removes or reconnects a screen or dialog, update this file in the same change.
 
@@ -18,8 +18,8 @@ IDs are permanent. A new screen or dialog takes the next free number, and a remo
 | S06 | History tab | `/history` | `src/app/(tabs)/history.tsx` |
 | S07 | Food tab | `/food` | `src/app/(tabs)/food.tsx` |
 | S08 | Progress tab | `/progress` | `src/app/(tabs)/progress.tsx` |
-| S09 | Workout in progress | `/workout` | `src/app/workout/index.tsx` |
-| S10 | Choose exercise: add to or swap in a Workout | `/workout/choose-exercise` | `src/app/workout/choose-exercise.tsx` |
+| S09 | Workout in progress: its current Exercise | `/workout` | `src/app/workout/index.tsx` |
+| S10 | Choose exercise: what's next, or add to or swap in a Workout | `/workout/choose-exercise` | `src/app/workout/choose-exercise.tsx` |
 | S11 | Past Workout: repeat it, or correct it | `/workout/[id]` | `src/app/workout/[id].tsx` |
 | S12 | Day | `/day/[date]` | `src/app/day/[date].tsx` |
 | S13 | Meal | `/meals/[id]` | `src/app/meals/[id].tsx` |
@@ -45,6 +45,7 @@ IDs are permanent. A new screen or dialog takes the next free number, and a remo
 | S38 | Repeat a workout | `/workout/repeat` | `src/app/workout/repeat.tsx` |
 | S39 | Categories | `/categories` | `src/app/categories/index.tsx` |
 | S40 | Choose Category for a Workout | `/workout/category` | `src/app/workout/category.tsx` |
+| S41 | Workout overview | `/workout/overview` | `src/app/workout/overview.tsx` |
 
 Retired with Templates: S26 Templates, S27 New Template or Save as template, S28 Template, S29 Choose exercise for a Template, S30 Target.
 
@@ -54,9 +55,9 @@ A screen opened for a record that's gone (a deleted Meal, Rotation or Workout) s
 
 | ID | Dialog | Shown on | Choices |
 |---|---|---|---|
-| D01 | Finish workout? | S09, Finish, once a Set is logged | Finish: the Workout finishes and closes onto S05, or a backfilled one onto its S12. Cancel: stays. It says first how many planned Sets were never logged. |
+| D01 | Finish workout? | S09, Finish, once a Set is logged | Finish: the Workout finishes and closes onto S05, or a backfilled one onto its S12. Cancel: stays. It says first how many Exercises weren't done, which stay in the Workout as skipped. |
 | D05 | Discard this workout? | S09, Discard | Discard: closes onto S05, or a backfilled one onto its S12. Keep it: stays. |
-| D06 | Exercise actions (bottom sheet) | S09, S11: an Exercise's ⋯ | Swap exercise (before any Set is logged): S10. Rest and rep range: S37. Progress: S22. Remove exercise: D07, or removed at once with no Sets. |
+| D06 | Exercise actions (bottom sheet) | S09, S11, S41: an Exercise's ⋯ | Swap exercise (before any Set is logged, and not on S41): S10. Rest and rep range: S37. Progress: S22. Remove exercise: D07, or removed at once with no Sets. |
 | D07 | Remove *Exercise* and its *n* sets? | D06, Remove exercise | Remove or Cancel; stays. |
 | D08 | Delete this workout? | S11, Delete workout | Delete: back. |
 | D09 | Delete *Meal*? | S13, Delete meal | Delete: back. |
@@ -125,8 +126,11 @@ S38 lists the latest Workout of each kind, and "Show earlier workouts" lists eve
 
 ```mermaid
 flowchart LR
-  S09["S09 Workout in progress"] -->|Add exercise| S10["S10 Choose exercise"]
-  S09 -->|an Exercise's name, before any Set| S10
+  S09["S09 Workout in progress"] -->|Do another first, Choose another, or with none current Add exercise or Choose an exercise| S10["S10 Choose exercise"]
+  S09 -->|Skip or Done: the next Exercise, or none left| S09
+  S09 -->|Back to the Exercise just left| S09
+  S09 -->|the count line, e.g. 1 done · 3 to do| S41["S41 Workout overview"]
+  S41 -->|an Exercise's ⋯| D06
   S09 -->|an Exercise's ⋯| D06{{"D06 Exercise actions"}}
   D06 -->|Swap exercise| S10
   D06 -->|Rest and rep range| S37["S37 Edit exercise"]
@@ -148,7 +152,9 @@ flowchart LR
   S09 -.->|a Workout starts while notifications aren't allowed| D18{{"D18 Notification permission"}}
 ```
 
-S09 opens from S01, S05, S11, S12, S38 and the Workout bar on any tab. Hiding it goes "back" to where it was opened, or to S05 after S38 or S11: the Workout takes S38's place, and a repeat from S11 closes History's screens before it opens. Finishing or discarding it closes everything above the tabs and shows S05. A backfilled Workout goes to the S12 it was added to instead, opening it if it isn't underneath. The header's button is Discard until a Set is logged and Finish after. The dotted line to D18 is a question that comes up on its own. Nothing is asked after a Workout finishes.
+S09 opens from S01, S05, S11, S12, S38 and the Workout bar on any tab. Hiding it goes "back" to where it was opened, or to S05 after S38 or S11: the Workout takes S38's place, and a repeat from S11 closes History's screens before it opens. Finishing or discarding it closes everything above the tabs and shows S05. A backfilled Workout goes to the S12 it was added to instead, opening it if it isn't underneath. The header's button is Discard until a Set is logged and Finish after.
+
+S09 shows one Exercise, the current one, and only it takes Sets. Skip (before a Set) or Done (after one) brings up the next Exercise still to do in the Workout's order, and with none left S09 offers Finish workout and Add another exercise. "Back to …" reopens the Exercise just left, until a Set is logged for the current one. S10 opened from S09 lists the Workout's own Exercises still to do and skipped above the library: picking one of those does it now, and picking from the library adds it at the place reached. S41 shows every Exercise under Done, Current, To do and Skipped, each with its Set count, which opens to its Sets to correct or delete them. An Exercise can be removed there through D06, but nothing is logged or swapped, so nothing there changes what comes next. The dotted line to D18 is a question that comes up on its own. Nothing is asked after a Workout finishes.
 
 ### History
 
@@ -161,7 +167,6 @@ flowchart TD
   S12 -->|Add workout, on a past day| S09["S09 Workout in progress"]
   S12 -->|Go to the workout in progress| S09
   S11 -->|Add exercise| S10["S10 Choose exercise"]
-  S11 -->|an Exercise's name, before any Set| S10
   S11 -->|an Exercise's ⋯| D06{{"D06 Exercise actions"}}
   D06 -->|Swap exercise| S10
   S10 -->|pick an Exercise| S11
@@ -173,7 +178,7 @@ flowchart TD
   D08 -->|Delete| S12
 ```
 
-S11 also opens from S05's Done card, and a deleted Workout goes back to where it was opened: S12 or S05. S10 opened from S11 offers S36 as it does from S09, and S36 then returns to S11. D06 opens S37 and S22 from S11 as it does from S09, and "back" from either returns to the Workout it was opened from. The "Ready to go heavier" pill only shows in a Workout in progress.
+S11 also opens from S05's Done card, and a deleted Workout goes back to where it was opened: S12 or S05. S10 opened from S11 offers S36 as it does from S09, and S36 then returns to S11. D06 opens S37 and S22 from S11 as it does from S09, and "back" from either returns to the Workout it was opened from. The "Ready to go heavier" pill only shows in a Workout in progress. An Exercise skipped in a Workout shows "Skipped" on S11 and on S12, and a Set forgotten can still be added to it there.
 
 ### Meals
 

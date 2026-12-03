@@ -56,6 +56,7 @@ describe('A finished Workout', () => {
     const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Leg Press', 'Lunge']);
     await tracker.logSet(entries[0].id, { weight: 100, reps: 5 }, 'kg');
     await tracker.logSet(entries[0].id, { weight: 100, reps: 4 }, 'kg');
+    await tracker.endExercise(entries[0].id);
     await tracker.logSet(entries[1].id, { weight: 180, reps: 10 }, 'kg');
     await tracker.finishWorkout(workout.id);
     const [, squatTypo] = await setsOf(tracker, workout.id);

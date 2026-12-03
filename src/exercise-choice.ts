@@ -1,18 +1,19 @@
-import type { Exercise, NewExercise, Tracker } from '@/core/tracker';
+import type { Exercise, ExerciseState, NewExercise, Tracker } from '@/core/tracker';
 import { runOrTell, type Prompter } from '@/prompter';
 
-// What a Workout's chooser was opened for: the Workout to add an Exercise to
+// What a Workout's chooser was opened for: the Workout in progress to choose
+// what to do next in (nextIn), a finished Workout to add an Exercise to
 // (workoutId), or the Exercise entry to swap one into (swapEntryId).
-export type ChoiceParams = { workoutId?: string; swapEntryId?: string };
+export type ChoiceParams = { nextIn?: string; workoutId?: string; swapEntryId?: string };
 
 type Chosen = Pick<Exercise, 'id'>;
 
-// What choosing an Exercise does there: how the chooser is titled, how its
-// rows are marked, and the command that puts an Exercise in the Workout. New
-// exercise, opened from the chooser, is handed `params` so it can do the same
-// with the Exercise it makes. Undefined when the chooser was opened for
-// neither.
-export function choiceFor({ workoutId, swapEntryId }: ChoiceParams) {
+// What choosing an Exercise from the library does there: how the chooser is
+// titled, how its rows are marked, and the command that puts an Exercise in
+// the Workout. New exercise, opened from the chooser, is handed `params` so it
+// can do the same with the Exercise it makes. Undefined when the chooser was
+// opened for none of them.
+export function choiceFor({ nextIn, workoutId, swapEntryId }: ChoiceParams) {
   if (swapEntryId) {
     return {
       title: 'Swap exercise',
@@ -23,6 +24,18 @@ export function choiceFor({ workoutId, swapEntryId }: ChoiceParams) {
       // matters.
       put: (tracker: Tracker, exercise: Chosen): Promise<unknown> =>
         tracker.swapExercise(swapEntryId, exercise.id),
+    } as const;
+  }
+  if (nextIn) {
+    // The Workout's own Exercises still to do, and skipped, come first (see
+    // chooseFromWorkout). One from the library is added, and done now.
+    return {
+      title: 'Choose exercise',
+      icon: 'add-circle-outline',
+      failure: "Couldn't add the exercise",
+      params: { nextIn },
+      put: (tracker: Tracker, exercise: Chosen): Promise<unknown> =>
+        tracker.addExerciseToWorkout(nextIn, exercise.id),
     } as const;
   }
   if (workoutId) {
@@ -51,6 +64,40 @@ export async function chooseExercise(
 ): Promise<'placed' | 'refused'> {
   const placed = await runOrTell(prompter, choice.failure, () => choice.put(tracker, exercise));
   return placed ? 'placed' : 'refused';
+}
+
+// What the chooser lists when choosing what's next, from the Workout's
+// Exercises and what the library search found: the Workout's own still to do,
+// then those skipped, each in the Workout's order and as the search finds
+// them; then the rest of the library, so picking there adds another. The
+// current Exercise is in none of them, as it's being done; a done one stays in
+// the library, to do again.
+export function chooserGroups<
+  Entry extends { exercise: { id: string }; state: ExerciseState },
+  Found extends { id: string },
+>(entries: Entry[], found: Found[]) {
+  const isFound = (entry: Entry) => found.some(({ id }) => id === entry.exercise.id);
+  const toDo = entries.filter(entry => entry.state === 'to do' && isFound(entry));
+  const skipped = entries.filter(entry => entry.state === 'skipped' && isFound(entry));
+  const listed = entries
+    .filter(entry => entry.state !== 'done')
+    .map(entry => entry.exercise.id);
+  const library = found.filter(exercise => !listed.includes(exercise.id));
+  return { toDo, skipped, library };
+}
+
+// Choosing an Exercise already in a Workout in progress, still to do or
+// skipped: it's done now. A refusal is told, and the chooser stays open to pick
+// another.
+export async function chooseFromWorkout(
+  tracker: Tracker,
+  prompter: Prompter,
+  entry: { id: string },
+): Promise<'placed' | 'refused'> {
+  const chosen = await runOrTell(prompter, "Couldn't choose the exercise", () =>
+    tracker.doExerciseNow(entry.id),
+  );
+  return chosen ? 'placed' : 'refused';
 }
 
 // How adding a new Exercise ended, for its form to leave by:

@@ -169,6 +169,13 @@
       "when": 1796293607534,
       "tag": "0023_add_read_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1796323867276,
+      "tag": "0024_one_exercise_at_a_time",
+      "breakpoints": true
     }
   ]
 }

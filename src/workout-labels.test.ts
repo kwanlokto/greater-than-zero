@@ -1,15 +1,21 @@
-import type { Workout } from '@/core/tracker';
+import type { ExerciseState, Workout } from '@/core/tracker';
 import { formatTimeOfDay } from '@/dates';
 
 import {
   backfillTitle,
-  finishedWorkoutWhen,
   doneWorkoutSummary,
+  exercisesNotDone,
+  finishedWorkoutWhen,
   lastDone,
-  plannedSetsDropped,
+  moveOnLabel,
+  otherExerciseLabel,
+  setCount,
   setLabels,
+  stateTitles,
+  unloggedLine,
   workoutExercises,
   workoutName,
+  workoutProgress,
 } from './workout-labels';
 
 function workoutWith(changes: Partial<Workout>): Workout {
@@ -23,6 +29,9 @@ function workoutWith(changes: Partial<Workout>): Workout {
     categoryId: null,
     categoryName: null,
     entries: [],
+    currentEntryId: null,
+    nextEntryId: null,
+    backToEntryId: null,
     ...changes,
   };
 }
@@ -79,23 +88,23 @@ describe('Workout labels', () => {
     expect(setLabels([])).toEqual([]);
   });
 
-  it('says how many planned Sets finishing drops, and nothing when none are left', () => {
-    const entryWith = (planned: number) =>
-      ({ plannedSets: Array(planned).fill({}) }) as Workout['entries'][number];
-    const workoutOf = (...planned: number[]) => workoutWith({ entries: planned.map(entryWith) });
+  it("says how many Exercises finishing leaves not done, and nothing when they're all done", () => {
+    const entryWith = (sets: number) =>
+      ({ sets: Array(sets).fill({}) }) as Workout['entries'][number];
+    const workoutOf = (...sets: number[]) => workoutWith({ entries: sets.map(entryWith) });
 
-    expect(plannedSetsDropped(workoutOf(0, 0))).toBeUndefined();
-    expect(plannedSetsDropped(workoutOf(1, 0))).toBe(
-      "1 planned set wasn't logged and will be dropped.",
-    );
-    expect(plannedSetsDropped(workoutOf(1, 2))).toBe(
-      "3 planned sets weren't logged and will be dropped.",
-    );
+    expect(exercisesNotDone(workoutOf(2, 1))).toBeUndefined();
+    expect(exercisesNotDone(workoutOf(2, 0))).toBe("1 exercise wasn't done.");
+    expect(exercisesNotDone(workoutOf(0, 3, 0))).toBe("2 exercises weren't done.");
   });
 
   it("sums up a finished Workout for Today's card: when it took place, its Exercises and its Sets", () => {
     const entryOf = (id: string, sets: number) =>
-      ({ exercise: { id }, sets: Array(sets).fill({}) }) as Workout['entries'][number];
+      ({
+        exercise: { id },
+        sets: Array(sets).fill({}),
+        state: sets > 0 ? 'done' : 'skipped',
+      }) as Workout['entries'][number];
     const workout = workoutWith({ entries: [entryOf('bench', 3), entryOf('dip', 1)] });
     const times = `${formatTimeOfDay(workout.startedAt)} – ${formatTimeOfDay(workout.finishedAt!)}`;
 
@@ -115,6 +124,63 @@ describe('Workout labels', () => {
     expect(
       doneWorkoutSummary(workoutWith({ entries: [entryOf('bench', 2), entryOf('bench', 1)] })),
     ).toBe(`${times} · 1 exercise · 3 sets`);
+    // A skipped Exercise wasn't done.
+    expect(
+      doneWorkoutSummary(workoutWith({ entries: [entryOf('bench', 2), entryOf('dip', 0)] })),
+    ).toBe(`${times} · 1 exercise · 2 sets`);
+  });
+
+  it('names the way on from the current Exercise: Skip before a Set, Done after, then the next', () => {
+    const entryOf = (name: string, sets: number) =>
+      ({ exercise: { name }, sets: Array(sets).fill({}) }) as Workout['entries'][number];
+    const unstarted = entryOf('Bench Press', 0);
+    const started = entryOf('Bench Press', 2);
+    const fly = entryOf('Cable Fly', 0);
+
+    expect(moveOnLabel(unstarted, fly)).toBe('Skip · next: Cable Fly');
+    expect(moveOnLabel(started, fly)).toBe('Done · next: Cable Fly');
+    expect(moveOnLabel(unstarted, undefined)).toBe('Skip');
+    expect(moveOnLabel(started, undefined)).toBe('Done');
+    expect(otherExerciseLabel(unstarted)).toBe('Do another first');
+    expect(otherExerciseLabel(started)).toBe('Choose another');
+  });
+
+  it('counts what is done and to do in a Workout in progress, the current one to do', () => {
+    const entryIn = (state: ExerciseState) => ({ state }) as Workout['entries'][number];
+    const workoutOf = (...states: ExerciseState[]) =>
+      workoutWith({ finishedAt: null, entries: states.map(entryIn) });
+
+    expect(workoutProgress(workoutOf('done', 'current', 'to do', 'to do'))).toBe(
+      '1 done · 3 to do',
+    );
+    expect(workoutProgress(workoutOf('current', 'to do'))).toBe('0 done · 2 to do');
+    expect(workoutProgress(workoutOf('skipped', 'done', 'current'))).toBe(
+      '1 done · 1 to do · 1 skipped',
+    );
+    expect(workoutProgress(workoutOf('done', 'skipped', 'skipped'))).toBe(
+      '1 done · 0 to do · 2 skipped',
+    );
+  });
+
+  it("counts an Exercise's Sets, warm-ups among them, and titles each state", () => {
+    expect(setCount(1)).toBe('1 set');
+    expect(setCount(4)).toBe('4 sets');
+    expect(stateTitles).toEqual({
+      done: 'Done',
+      current: 'Current',
+      'to do': 'To do',
+      skipped: 'Skipped',
+    });
+  });
+
+  it('says what stands in for the Sets of an Exercise with none logged', () => {
+    const entryWith = (state: ExerciseState, planned: number) =>
+      ({ state, plannedSets: Array(planned).fill({}) }) as Workout['entries'][number];
+
+    expect(unloggedLine(entryWith('to do', 3))).toBe('3 sets planned');
+    expect(unloggedLine(entryWith('current', 1))).toBe('1 set planned');
+    expect(unloggedLine(entryWith('to do', 0))).toBe('No sets yet');
+    expect(unloggedLine(entryWith('skipped', 2))).toBe('Skipped');
   });
 
   it('names the day a backfilled Workout is for', () => {

@@ -28,6 +28,9 @@ describe('Workouts', () => {
       categoryId: null,
       categoryName: null,
       entries: [],
+      currentEntryId: null,
+      nextEntryId: null,
+      backToEntryId: null,
     });
   });
 
@@ -101,6 +104,7 @@ describe('Workouts', () => {
     const tracker = createTracker(createTestDatabase());
     const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Bench Press']);
     await tracker.logSet(entries[0].id, { weight: 100, reps: 5 }, 'kg');
+    await tracker.endExercise(entries[0].id);
     await tracker.logSet(entries[1].id, { weight: 60, reps: 8 }, 'kg');
     const [squatSet] = await setsOf(tracker, workout.id);
     await tracker.deleteSet(squatSet.id);
@@ -158,13 +162,14 @@ describe('Workouts', () => {
     expect((await tracker.getWorkoutInProgress())?.id).toBe(second.id);
   });
 
-  it('list their Exercises in the order they were added', async () => {
+  it('list their Exercises in the order done, each added once the one before has a Set', async () => {
     const tracker = createTracker(createTestDatabase());
     const workout = await tracker.startWorkout();
 
     for (const name of ['Squat', 'Bench Press', 'Barbell Row']) {
       const exercise = await findExerciseByName(tracker, name);
-      await tracker.addExerciseToWorkout(workout.id, exercise.id);
+      const entry = await tracker.addExerciseToWorkout(workout.id, exercise.id);
+      await tracker.logSet(entry.id, { weight: 60, reps: 8 }, 'kg');
     }
 
     const entries = (await tracker.getWorkout(workout.id))?.entries ?? [];
@@ -492,6 +497,7 @@ describe('Exercises in a Workout', () => {
       'Bench Press',
       'Barbell Row',
     ]);
+    await tracker.doExerciseNow(entries[1].id);
     await tracker.logSet(entries[1].id, { weight: 60, reps: 8 }, 'kg');
 
     await tracker.removeExerciseFromWorkout(entries[1].id);

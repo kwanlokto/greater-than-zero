@@ -17,7 +17,9 @@ export async function findExerciseByName(tracker: Tracker, name: string) {
   return exercise;
 }
 
-// Starts a Workout with these Exercises, in order.
+// Starts a Workout with these Exercises, in order, nothing logged and the
+// first current. They're added last first: an Exercise added while the
+// current one has no Set goes before it.
 export async function startWorkoutWithEach(
   tracker: Tracker,
   exerciseNames: string[],
@@ -25,9 +27,9 @@ export async function startWorkoutWithEach(
 ) {
   const workout = await tracker.startWorkout(start);
   const entries = [];
-  for (const name of exerciseNames) {
+  for (const name of [...exerciseNames].reverse()) {
     const exercise = await findExerciseByName(tracker, name);
-    entries.push(await tracker.addExerciseToWorkout(workout.id, exercise.id));
+    entries.unshift(await tracker.addExerciseToWorkout(workout.id, exercise.id));
   }
   return { workout, entries };
 }
@@ -78,6 +80,24 @@ export async function doWorkout(
 ) {
   const { workout, entry } = await startWorkoutWith(tracker, exerciseName);
   for (const set of loggedSets) await tracker.logSet(entry.id, set, weightUnit);
+  await tracker.finishWorkout(workout.id);
+  return workout;
+}
+
+// Starts a Workout, then adds each Exercise in turn and logs a Set of it, as
+// a lifter doing a new kind of Workout does, and finishes it. Its Exercises
+// end up in this order.
+export async function doWorkoutWithEach(
+  tracker: Tracker,
+  exerciseNames: string[],
+  set: SetValues = { weight: 20, reps: 10 },
+) {
+  const workout = await tracker.startWorkout();
+  for (const name of exerciseNames) {
+    const exercise = await findExerciseByName(tracker, name);
+    const entry = await tracker.addExerciseToWorkout(workout.id, exercise.id);
+    await tracker.logSet(entry.id, set, 'kg');
+  }
   await tracker.finishWorkout(workout.id);
   return workout;
 }

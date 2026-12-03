@@ -97,7 +97,7 @@ export default function PastWorkoutScreen() {
           key={entryCardKey(entry)}
           entry={entry}
           displayUnit={displayUnit}
-          finished
+          mode="finished"
         />
       ))}
       <Button

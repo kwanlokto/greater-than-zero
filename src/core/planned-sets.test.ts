@@ -16,6 +16,7 @@ async function repeatOfPushDay(tracker: Tracker, unit: WeightUnit = 'kg') {
   for (let set = 0; set < 3; set++) {
     await tracker.logSet(entries[0].id, { weight: 60, reps: 8 }, unit);
   }
+  await tracker.endExercise(entries[0].id);
   await tracker.logSet(entries[1].id, { weight: null, reps: 12 }, unit);
   await tracker.finishWorkout(workout.id);
   return tracker.startWorkout({ repeatOf: workout.id });

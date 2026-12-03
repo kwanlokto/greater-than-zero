@@ -1,13 +1,14 @@
 // Workouts and their Sets: starting one, empty or by repeating a finished one,
-// logging, correcting and deleting Sets, the rest between them, finishing, and
-// backfilling or correcting past ones.
+// going through its Exercises one at a time, logging, correcting and deleting
+// Sets, the rest between them, finishing, and backfilling or correcting past
+// ones.
 
 import { and, asc, desc, eq, inArray, isNotNull, like, sql, type SQL } from 'drizzle-orm';
 
 import type { Categories } from './categories';
 import type { Exercise } from './exercises';
 import { isLocalDate, localDateOf, relativeToToday } from './local-dates';
-import { notDeleted, positionAfterLast, softDelete } from './records';
+import { moveInList, notDeleted, positionAfterLast, softDelete } from './records';
 import {
   exerciseEntries,
   exercises,
@@ -59,6 +60,13 @@ export type PlannedSet = {
   isWarmUp: boolean;
 };
 
+// Where an Exercise stands in a Workout. In one in progress, one Exercise at a
+// time is current: the one on screen, and the only one a Set can be logged
+// for. Ending it for today makes it done when it has Sets, or skipped when it
+// has none, and the next one to do becomes current. In a finished Workout an
+// Exercise is done or skipped, by whether it has Sets.
+export type ExerciseState = 'to do' | 'current' | 'done' | 'skipped';
+
 // An Exercise within a Workout, with its Sets in the order logged, then the
 // Sets still planned for it, in order.
 export type ExerciseEntry = {
@@ -66,6 +74,7 @@ export type ExerciseEntry = {
   exercise: Exercise;
   sets: WorkoutSet[];
   plannedSets: PlannedSet[];
+  state: ExerciseState;
 };
 
 export type Workout = {
@@ -86,7 +95,15 @@ export type Workout = {
   categoryId: string | null;
   // That Category's name as it is now, e.g. after a rename. Null with none.
   categoryName: string | null;
+  // In the Workout's order, which a repeat follows.
   entries: ExerciseEntry[];
+  // While it's in progress: the current Exercise's entry, the one ending it
+  // for today goes to, and the one the lifter left for it, which they can go
+  // back to until a Set is logged for the current one. Each null with none,
+  // and in a finished Workout.
+  currentEntryId: string | null;
+  nextEntryId: string | null;
+  backToEntryId: string | null;
 };
 
 // Where a new Workout goes: today, unless it's backfilling an earlier date.
@@ -151,6 +168,30 @@ export function problemWithSet(
 // enforces it; screens use it to decide whether to offer a swap.
 export function canSwapExercise(entry: Pick<ExerciseEntry, 'sets'>): boolean {
   return entry.sets.length === 0;
+}
+
+// What decides an Exercise's state: whether it has Sets, and whether it was
+// skipped while the Workout was in progress.
+export type EntryFacts = { id: string; hasSets: boolean; isSkipped: boolean };
+
+// Where the Workout stands: finished, or in progress with this one current.
+type WorkoutFacts = { isFinished: boolean; currentEntryId: string | null };
+
+// See ExerciseState.
+export function stateOf(entry: EntryFacts, workout: WorkoutFacts): ExerciseState {
+  if (workout.isFinished) return entry.hasSets ? 'done' : 'skipped';
+  if (entry.id === workout.currentEntryId) return 'current';
+  if (entry.hasSets) return 'done';
+  return entry.isSkipped ? 'skipped' : 'to do';
+}
+
+// The Exercise that ending the current one for today goes to: the first, in
+// the Workout's order, still to do. So after doing another first, the lifter
+// goes back to the one they put off. Null with none left. `entries` are in
+// the Workout's order.
+export function nextToDo(entries: EntryFacts[], currentEntryId: string | null): string | null {
+  const workout = { isFinished: false, currentEntryId };
+  return entries.find(entry => stateOf(entry, workout) === 'to do')?.id ?? null;
 }
 
 // A Workout can be finished only once a Set is logged in it, warm-ups
@@ -229,7 +270,10 @@ export function createWorkouts({
   }
 
   // Adds a Set after the entry's earlier ones, with its weight in weightUnit,
-  // on its own or as part of a larger transaction. The caller starts its rest.
+  // as part of a larger transaction. In a Workout in progress only the current
+  // Exercise takes one, and its first closes the Exercise the lifter left for
+  // it. A finished Workout takes one for any Exercise. The caller starts its
+  // rest.
   function insertSetRow(
     tx: TrackerDatabase,
     exerciseEntryId: string,
@@ -237,6 +281,10 @@ export function createWorkouts({
     weightUnit: WeightUnit,
     loggedAt: Date,
   ) {
+    const workout = requireLoggable(tx, exerciseEntryId);
+    if (workout?.cameFromEntryId) {
+      tx.update(workouts).set({ cameFromEntryId: null }).where(eq(workouts.id, workout.id)).run();
+    }
     tx.insert(sets)
       .values({
         exerciseEntryId,
@@ -250,10 +298,20 @@ export function createWorkouts({
       .run();
   }
 
+  // Throws unless a Set can be logged for the entry now (see insertSetRow).
+  // Says which Workout in progress it's in, if any.
+  function requireLoggable(tx: TrackerDatabase, exerciseEntryId: string) {
+    const workout = workoutInProgressOf(tx, exerciseEntryId);
+    if (workout && workout.currentEntryId !== exerciseEntryId) {
+      throw new Error('A Set can only be logged for the current Exercise');
+    }
+    return workout;
+  }
+
   // Adds a Set after the entry's earlier ones, logged now, and starts its rest.
   async function insertSet(exerciseEntryId: string, set: SetValues, weightUnit: WeightUnit) {
     const loggedAt = now();
-    insertSetRow(db, exerciseEntryId, set, weightUnit, loggedAt);
+    db.transaction(tx => insertSetRow(tx, exerciseEntryId, set, weightUnit, loggedAt));
     await startRest(exerciseEntryId, loggedAt);
   }
 
@@ -326,6 +384,73 @@ export function createWorkouts({
     });
   }
 
+  // The Workout in progress that the Exercise entry is in, with its current
+  // entry and the one the lifter left for it. Undefined when the entry was
+  // removed, or its Workout is finished or deleted. Synchronous, for use in a
+  // transaction.
+  function workoutInProgressOf(tx: TrackerDatabase, exerciseEntryId: string) {
+    return tx
+      .select({
+        id: workouts.id,
+        currentEntryId: workouts.currentEntryId,
+        cameFromEntryId: workouts.cameFromEntryId,
+      })
+      .from(exerciseEntries)
+      .innerJoin(workouts, eq(exerciseEntries.workoutId, workouts.id))
+      .where(
+        and(eq(exerciseEntries.id, exerciseEntryId), notDeleted(exerciseEntries), inProgress()),
+      )
+      .get();
+  }
+
+  // A Workout's Exercise entries still in it, in its order, with what decides
+  // their states (see stateOf). Synchronous, for use in a transaction.
+  function entryFactsOf(tx: TrackerDatabase, workoutId: string): EntryFacts[] {
+    return tx
+      .select({
+        id: exerciseEntries.id,
+        isSkipped: exerciseEntries.isSkipped,
+        hasSets: sql<boolean>`count(${sets.id}) > 0`.mapWith(Boolean),
+      })
+      .from(exerciseEntries)
+      .leftJoin(sets, and(eq(sets.exerciseEntryId, exerciseEntries.id), notDeleted(sets)))
+      .where(and(eq(exerciseEntries.workoutId, workoutId), notDeleted(exerciseEntries)))
+      .groupBy(exerciseEntries.id)
+      .orderBy(asc(exerciseEntries.position))
+      .all();
+  }
+
+  // Makes `toEntryId` the current Exercise of a Workout in progress, or none,
+  // and keeps the one the lifter left for it to go back to: the current one,
+  // or, when that has no Set, a done one left earlier, since nothing has been
+  // logged to close it. As part of a larger transaction.
+  function makeCurrent(
+    tx: TrackerDatabase,
+    workout: { id: string; currentEntryId: string | null; cameFromEntryId: string | null },
+    entries: EntryFacts[],
+    toEntryId: string | null,
+  ) {
+    const hasSets = (id: string | null) => entries.some(entry => entry.id === id && entry.hasSets);
+    const leaving = workout.currentEntryId;
+    let cameFrom = leaving;
+    if (!hasSets(leaving) && hasSets(workout.cameFromEntryId)) cameFrom = workout.cameFromEntryId;
+    tx.update(workouts)
+      .set({
+        currentEntryId: toEntryId,
+        cameFromEntryId: cameFrom === toEntryId ? null : cameFrom,
+      })
+      .where(eq(workouts.id, workout.id))
+      .run();
+  }
+
+  // Takes back skipping an Exercise, as it's to be done after all.
+  function unskip(tx: TrackerDatabase, exerciseEntryId: string) {
+    tx.update(exerciseEntries)
+      .set({ isSkipped: false })
+      .where(eq(exerciseEntries.id, exerciseEntryId))
+      .run();
+  }
+
   // Deleted Sets can't change.
   async function updateSet(setId: string, values: Partial<typeof sets.$inferInsert>) {
     const changed = await db
@@ -380,23 +505,41 @@ export function createWorkouts({
     return { ...workout, entries };
   }
 
-  // What repeating a finished Workout starts with: its Exercises in order, each
-  // logged Set planned exactly as it was done, warm-ups and units included. The
-  // numbers are that Workout's, not each Exercise's latest. An Exercise with
-  // nothing logged comes along with nothing planned. It stays in the Workout's
-  // Category.
+  // What repeating a finished Workout starts with: its Exercises in its order,
+  // each logged Set planned exactly as it was done, warm-ups and units
+  // included. The numbers are that Workout's, not each Exercise's latest,
+  // except for an Exercise skipped in it altogether: that's planned from the
+  // most recent Workout it was done in, entry by entry, so skipping it once
+  // doesn't lose its numbers. One never done comes along with nothing
+  // planned. It stays in the Workout's Category.
   async function repeatPlanOf(workoutId: string) {
     const [source] = await reads.findWorkouts(and(eq(workouts.id, workoutId), finished()));
     if (!source) throw new Error('No such finished Workout');
-    const plan: WorkoutPlan = source.entries.map(entry => ({
-      exerciseId: entry.exercise.id,
-      sets: entry.sets.map(({ weight, weightUnit, reps, isWarmUp }) => ({
-        weight,
-        weightUnit,
-        reps,
-        isWarmUp,
-      })),
-    }));
+    const done = new Set(
+      source.entries.filter(entry => entry.state === 'done').map(entry => entry.exercise.id),
+    );
+    const skipped = source.entries
+      .map(entry => entry.exercise.id)
+      .filter(exerciseId => !done.has(exerciseId));
+    const lastDone = await history.latestSetsOf(skipped);
+    // How many of each skipped Exercise's entries are planned so far.
+    const planned = new Map<string, number>();
+    const plan: WorkoutPlan = source.entries.map(({ exercise, sets: logged }) => {
+      if (done.has(exercise.id)) {
+        return {
+          exerciseId: exercise.id,
+          sets: logged.map(({ weight, weightUnit, reps, isWarmUp }) => ({
+            weight,
+            weightUnit,
+            reps,
+            isWarmUp,
+          })),
+        };
+      }
+      const nth = planned.get(exercise.id) ?? 0;
+      planned.set(exercise.id, nth + 1);
+      return { exerciseId: exercise.id, sets: lastDone.get(exercise.id)?.[nth] ?? [] };
+    });
     return { categoryId: source.categoryId, plan };
   }
 
@@ -457,21 +600,96 @@ export function createWorkouts({
           })
           .returning({ id: workouts.id })
           .get();
-        plan.forEach(({ exerciseId, sets: planned }, position) => {
+        const entryIds = plan.map(({ exerciseId, sets: planned }, position) => {
           const entry = tx
             .insert(exerciseEntries)
             .values({ workoutId: started.id, exerciseId, position })
             .returning({ id: exerciseEntries.id })
             .get();
           // An Exercise repeated with nothing logged for it has none.
-          if (planned.length === 0) return;
-          tx.insert(plannedSets)
-            .values(
-              planned.map((set, index) => ({ ...set, exerciseEntryId: entry.id, position: index })),
-            )
-            .run();
+          if (planned.length > 0) {
+            tx.insert(plannedSets)
+              .values(
+                planned.map((set, index) => ({
+                  ...set,
+                  exerciseEntryId: entry.id,
+                  position: index,
+                })),
+              )
+              .run();
+          }
+          return entry.id;
         });
+        // A repeat opens on its first Exercise; an empty Workout has none
+        // current until one is added.
+        if (entryIds.length > 0) {
+          tx.update(workouts)
+            .set({ currentEntryId: entryIds[0] })
+            .where(eq(workouts.id, started.id))
+            .run();
+        }
         return started;
+      });
+    },
+
+    // Ends the current Exercise for today, and the next one to do becomes
+    // current (see nextToDo): Skip before a Set is logged for it, Done after.
+    // With none left to do, none is current. Refused for any other Exercise,
+    // so a second tap can't end the next one too.
+    async endExercise(exerciseEntryId: string): Promise<void> {
+      db.transaction(tx => {
+        const workout = workoutInProgressOf(tx, exerciseEntryId);
+        if (workout?.currentEntryId !== exerciseEntryId) {
+          throw new Error("That Exercise isn't the current one");
+        }
+        const entries = entryFactsOf(tx, workout.id);
+        const ending = entries.find(entry => entry.id === exerciseEntryId)!;
+        if (!ending.hasSets) {
+          tx.update(exerciseEntries)
+            .set({ isSkipped: true })
+            .where(eq(exerciseEntries.id, exerciseEntryId))
+            .run();
+          ending.isSkipped = true;
+        }
+        makeCurrent(tx, workout, entries, nextToDo(entries, exerciseEntryId));
+      });
+    },
+
+    // Makes an Exercise still to do, or skipped, current, to do it now: before
+    // the next one, or again after skipping it. The one left stays to do when
+    // it has no Set. Nothing changes when it's current already. Refused for a
+    // done Exercise: adding the same Exercise again does more of it.
+    async doExerciseNow(exerciseEntryId: string): Promise<void> {
+      db.transaction(tx => {
+        const workout = workoutInProgressOf(tx, exerciseEntryId);
+        if (!workout) throw new Error('No such Exercise in a Workout in progress');
+        if (workout.currentEntryId === exerciseEntryId) return;
+        const entries = entryFactsOf(tx, workout.id);
+        const chosen = entries.find(entry => entry.id === exerciseEntryId)!;
+        if (chosen.hasSets) throw new Error('That Exercise is done: add it again to do more');
+        if (chosen.isSkipped) unskip(tx, exerciseEntryId);
+        makeCurrent(tx, workout, entries, exerciseEntryId);
+      });
+    },
+
+    // Makes the Exercise the lifter left current again (see
+    // Workout.backToEntryId), with its planned Sets as they were, and takes
+    // back skipping it. Refused once a Set is logged for the current one,
+    // which closes the one left.
+    async goBackToExercise(exerciseEntryId: string): Promise<void> {
+      db.transaction(tx => {
+        const workout = workoutInProgressOf(tx, exerciseEntryId);
+        const current = workout && entryFactsOf(tx, workout.id).find(
+          entry => entry.id === workout.currentEntryId,
+        );
+        if (workout?.cameFromEntryId !== exerciseEntryId || current?.hasSets) {
+          throw new Error('That Exercise is closed: a Set has been logged since');
+        }
+        unskip(tx, exerciseEntryId);
+        tx.update(workouts)
+          .set({ currentEntryId: exerciseEntryId, cameFromEntryId: null })
+          .where(eq(workouts.id, workout.id))
+          .run();
       });
     },
 
@@ -505,9 +723,12 @@ export function createWorkouts({
       });
     },
 
-    // Soft-deletes the entry and its Sets together.
+    // Soft-deletes the entry and its Sets together, taking the Exercise out of
+    // the Workout. In a Workout in progress, the next one to do becomes
+    // current when it was, and there's no going back to it.
     async removeExerciseFromWorkout(exerciseEntryId: string): Promise<void> {
       db.transaction(tx => {
+        const workout = workoutInProgressOf(tx, exerciseEntryId);
         const removed = softDelete(
           tx,
           exerciseEntries,
@@ -516,27 +737,65 @@ export function createWorkouts({
         );
         if (removed.length === 0) throw new Error('No such Exercise in a Workout');
         requireFinishedWorkoutKeepsASet(tx, exerciseEntryId);
+        if (!workout) return;
+        const current =
+          workout.currentEntryId === exerciseEntryId
+            ? nextToDo(entryFactsOf(tx, workout.id), null)
+            : workout.currentEntryId;
+        const cameFrom = workout.cameFromEntryId;
+        tx.update(workouts)
+          .set({
+            currentEntryId: current,
+            cameFromEntryId: cameFrom === exerciseEntryId || cameFrom === current ? null : cameFrom,
+          })
+          .where(eq(workouts.id, workout.id))
+          .run();
       });
     },
 
-    // Appends the Exercise after the ones already in the Workout.
+    // Adds the Exercise to the Workout. In one in progress it becomes current,
+    // at the place the lifter has reached in its order: just after the
+    // current Exercise when that has Sets, just before it when it has none, as
+    // the new one is done first, and at the end with none current. A finished
+    // Workout gets it at the end.
     async addExerciseToWorkout(workoutId: string, exerciseId: string): Promise<{ id: string }> {
-      const [workout] = await db
-        .select({ id: workouts.id })
-        .from(workouts)
-        .where(and(eq(workouts.id, workoutId), notDeleted(workouts)));
-      if (!workout) throw new Error('No such Workout');
-      const position = positionAfterLast(
-        db,
-        exerciseEntries,
-        exerciseEntries.position,
-        eq(exerciseEntries.workoutId, workoutId),
-      );
-      const [entry] = await db
-        .insert(exerciseEntries)
-        .values({ workoutId, exerciseId, position })
-        .returning({ id: exerciseEntries.id });
-      return entry;
+      return db.transaction(tx => {
+        const workout = tx
+          .select({
+            id: workouts.id,
+            finishedAt: workouts.finishedAt,
+            currentEntryId: workouts.currentEntryId,
+            cameFromEntryId: workouts.cameFromEntryId,
+          })
+          .from(workouts)
+          .where(and(eq(workouts.id, workoutId), notDeleted(workouts)))
+          .get();
+        if (!workout) throw new Error('No such Workout');
+        // At the end first, then moved into its place in a Workout in progress.
+        const entry = tx
+          .insert(exerciseEntries)
+          .values({
+            workoutId,
+            exerciseId,
+            position: positionAfterLast(
+              tx,
+              exerciseEntries,
+              exerciseEntries.position,
+              eq(exerciseEntries.workoutId, workoutId),
+            ),
+          })
+          .returning({ id: exerciseEntries.id })
+          .get();
+        if (workout.finishedAt !== null) return entry;
+        const entries = entryFactsOf(tx, workoutId);
+        const at = entries.findIndex(each => each.id === workout.currentEntryId);
+        if (at !== -1) {
+          const place = entries[at].hasSets ? at + 1 : at;
+          moveInList(tx, exerciseEntries, exerciseEntries.workoutId, entry.id, place);
+        }
+        makeCurrent(tx, workout, entries, entry.id);
+        return entry;
+      });
     },
 
     // Saved the moment it's logged, after the entry's earlier Sets. The weight is
@@ -556,19 +815,27 @@ export function createWorkouts({
 
     // Copies the entry's latest Set, weight unit and warm-up flag included.
     async logSameAsLastSet(exerciseEntryId: string): Promise<void> {
-      const [last] = await db
-        .select({
-          weight: sets.weight,
-          weightUnit: sets.weightUnit,
-          reps: sets.reps,
-          isWarmUp: sets.isWarmUp,
-        })
-        .from(sets)
-        .where(and(eq(sets.exerciseEntryId, exerciseEntryId), notDeleted(sets)))
-        .orderBy(desc(sets.position))
-        .limit(1);
-      if (!last) throw new Error('No Set to copy yet');
-      await insertSet(exerciseEntryId, last, last.weightUnit);
+      const loggedAt = now();
+      db.transaction(tx => {
+        // First, so an Exercise that isn't current is refused for that, Set
+        // or no Set to copy.
+        requireLoggable(tx, exerciseEntryId);
+        const last = tx
+          .select({
+            weight: sets.weight,
+            weightUnit: sets.weightUnit,
+            reps: sets.reps,
+            isWarmUp: sets.isWarmUp,
+          })
+          .from(sets)
+          .where(and(eq(sets.exerciseEntryId, exerciseEntryId), notDeleted(sets)))
+          .orderBy(desc(sets.position))
+          .limit(1)
+          .get();
+        if (!last) throw new Error('No Set to copy yet');
+        insertSetRow(tx, exerciseEntryId, last, last.weightUnit, loggedAt);
+      });
+      await startRest(exerciseEntryId, loggedAt);
     },
 
     // Logs the planned Set with the numbers the lifter confirms, in the unit it
@@ -658,8 +925,9 @@ export function createWorkouts({
           finishedAt,
         );
         tx.update(workouts)
-          // The rest belongs to the Workout in progress, so it ends here too.
-          .set({ finishedAt, restEndsAt: null })
+          // The rest and the current Exercise belong to the Workout in
+          // progress, so they end here too. Exercises with no Set stay in it.
+          .set({ finishedAt, restEndsAt: null, currentEntryId: null, cameFromEntryId: null })
           .where(eq(workouts.id, id))
           .run();
       });

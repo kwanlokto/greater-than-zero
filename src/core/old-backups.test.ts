@@ -159,14 +159,14 @@ function oldestPhone(): OldDatabase {
 }
 
 // Everything on a phone, as its Backup file holds it. When a row was deleted
-// is left out: a migration stamps the moment it runs, which isn't the same
-// for a phone updating and for a file being imported.
+// or last changed is left out: a migration stamps the moment it runs, which
+// isn't the same for a phone updating and for a file being imported.
 async function dataOn(tracker: Tracker) {
   const { tables } = JSON.parse(await tracker.exportBackup('1.0.0')) as { tables: Tables };
   return Object.fromEntries(
     Object.entries(tables).map(([name, rows]) => [
       name,
-      rows.map(row => ({ ...row, deleted_at: row.deleted_at !== null })),
+      rows.map(({ updated_at, ...row }) => ({ ...row, deleted_at: row.deleted_at !== null })),
     ]),
   );
 }
@@ -196,7 +196,10 @@ describe('A Backup file from an older version of Notch', () => {
       await newPhone.importBackup(file);
 
       expect(await dataOn(newPhone)).toEqual(await dataOn(createTracker(phone)));
-      expect((await newPhone.getWorkoutInProgress())?.categoryName).toBe('Pull');
+      expect(await newPhone.getWorkoutInProgress()).toMatchObject({
+        categoryName: 'Pull',
+        entries: [{ exercise: { name: 'Pull-up' }, state: 'current' }],
+      });
     },
   );
 

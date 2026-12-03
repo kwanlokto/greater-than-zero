@@ -1,5 +1,5 @@
 import { createTestDatabase } from '@/core/test-database';
-import { clockAt, doWorkout, startWorkoutWith } from '@/core/test-helpers';
+import { clockAt, doWorkoutWithEach, startWorkoutWith } from '@/core/test-helpers';
 import { createTracker, type Tracker } from '@/core/tracker';
 import { discardWorkout, finishWorkout } from '@/leave-workout';
 import type { Prompter } from '@/prompter';
@@ -52,7 +52,7 @@ describe('Finishing a Workout', () => {
     expect(
       await finishWorkout(tracker, prompter, await workoutInProgress(tracker), jest.fn()),
     ).toBe('kept');
-    // With no planned Sets left, the question says it all.
+    // With every Exercise done, the question says it all.
     expect(asked).toEqual([expect.objectContaining({ title: 'Finish workout?', message: undefined })]);
     expect(await tracker.getWorkoutInProgress()).not.toBeNull();
   });
@@ -76,13 +76,12 @@ describe('Finishing a Workout', () => {
     expect(await tracker.getWorkoutInProgress()).toBeNull();
   });
 
-  it('says first how many planned Sets were never logged, as finishing drops them', async () => {
+  it("says first how many Exercises weren't done, as they stay in it skipped", async () => {
     const tracker = createTracker(createTestDatabase());
-    const set = { weight: 100, reps: 5 };
-    const done = await doWorkout(tracker, 'Squat', [set, set, set]);
+    const done = await doWorkoutWithEach(tracker, ['Squat', 'Lunge', 'Leg Press']);
     await tracker.startWorkout({ repeatOf: done.id });
-    const [first] = (await workoutInProgress(tracker)).entries[0].plannedSets;
-    await tracker.confirmPlannedSet(first.id, set);
+    const [squat] = (await workoutInProgress(tracker)).entries;
+    await tracker.confirmPlannedSet(squat.plannedSets[0].id, { weight: 100, reps: 5 });
     const { prompter, asked } = scriptedPrompter([true]);
 
     await finishWorkout(tracker, prompter, await workoutInProgress(tracker), jest.fn());
@@ -90,8 +89,23 @@ describe('Finishing a Workout', () => {
     expect(asked).toEqual([
       expect.objectContaining({
         title: 'Finish workout?',
-        message: "2 planned sets weren't logged and will be dropped.",
+        message: "2 exercises weren't done.",
       }),
+    ]);
+  });
+
+  it("says so when one Exercise wasn't done", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const done = await doWorkoutWithEach(tracker, ['Squat', 'Lunge']);
+    await tracker.startWorkout({ repeatOf: done.id });
+    const [squat] = (await workoutInProgress(tracker)).entries;
+    await tracker.confirmPlannedSet(squat.plannedSets[0].id, { weight: 100, reps: 5 });
+    const { prompter, asked } = scriptedPrompter([true]);
+
+    await finishWorkout(tracker, prompter, await workoutInProgress(tracker), jest.fn());
+
+    expect(asked).toEqual([
+      expect.objectContaining({ title: 'Finish workout?', message: "1 exercise wasn't done." }),
     ]);
   });
 
