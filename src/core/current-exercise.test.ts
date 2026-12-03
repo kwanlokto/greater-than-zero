@@ -384,7 +384,7 @@ describe('A done Exercise in a Workout in progress', () => {
   });
 });
 
-describe('Finishing a Workout before the end of its routine', () => {
+describe('Finishing a Workout with Exercises not reached', () => {
   it('keeps the Exercises not done, in their places, skipped', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench, dip } = await repeatOfPushDay(tracker);

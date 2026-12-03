@@ -95,7 +95,7 @@ export type Workout = {
   categoryId: string | null;
   // That Category's name as it is now, e.g. after a rename. Null with none.
   categoryName: string | null;
-  // In the routine's order, which a repeat follows.
+  // In the Workout's order, which a repeat follows.
   entries: ExerciseEntry[];
   // While it's in progress: the current Exercise's entry, the one ending it
   // for today goes to, and the one the lifter left for it, which they can go
@@ -186,9 +186,9 @@ export function stateOf(entry: EntryFacts, workout: WorkoutFacts): ExerciseState
 }
 
 // The Exercise that ending the current one for today goes to: the first, in
-// the routine's order, still to do. So after doing another first, the lifter
+// the Workout's order, still to do. So after doing another first, the lifter
 // goes back to the one they put off. Null with none left. `entries` are in
-// the routine's order.
+// the Workout's order.
 export function nextToDo(entries: EntryFacts[], currentEntryId: string | null): string | null {
   const workout = { isFinished: false, currentEntryId };
   return entries.find(entry => stateOf(entry, workout) === 'to do')?.id ?? null;
@@ -396,7 +396,7 @@ export function createWorkouts({
       .get();
   }
 
-  // A Workout's Exercise entries still in it, in the routine's order, with
+  // A Workout's Exercise entries still in it, in its order, with
   // their places in it and what decides their states (see stateOf).
   // Synchronous, for use in a transaction.
   function entryFactsOf(
@@ -705,8 +705,8 @@ export function createWorkouts({
     },
 
     // Soft-deletes the entry and its Sets together, taking the Exercise out of
-    // the routine. In a Workout in progress, the next one to do becomes current
-    // when it was, and there's no going back to it.
+    // the Workout. In a Workout in progress, the next one to do becomes
+    // current when it was, and there's no going back to it.
     async removeExerciseFromWorkout(exerciseEntryId: string): Promise<void> {
       db.transaction(tx => {
         const workout = workoutInProgressOf(tx, exerciseEntryId);
@@ -735,7 +735,7 @@ export function createWorkouts({
     },
 
     // Adds the Exercise to the Workout. In one in progress it becomes current,
-    // at the place the lifter has reached in the routine: just after the
+    // at the place the lifter has reached in its order: just after the
     // current Exercise when that has Sets, just before it when it has none, as
     // the new one is done first, and at the end with none current. A finished
     // Workout gets it at the end.
@@ -767,7 +767,7 @@ export function createWorkouts({
         let position = atEnd();
         if (current) {
           position = current.hasSets ? current.position + 1 : current.position;
-          // The rest of the routine moves along to make room.
+          // The Exercises after it move along to make room.
           tx.update(exerciseEntries)
             .set({ position: sql`${exerciseEntries.position} + 1` })
             .where(and(inWorkout, gte(exerciseEntries.position, position)))

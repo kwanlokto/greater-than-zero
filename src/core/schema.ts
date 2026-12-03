@@ -166,8 +166,8 @@ export const exerciseEntries = sqliteTable(
     exerciseId: text('exercise_id')
       .notNull()
       .references(() => exercises.id),
-    // Its place in the routine, which a repeat follows, whatever order the
-    // Exercises were done in.
+    // Its place in the Workout's order, which a repeat follows, whatever
+    // order the Exercises were done in.
     position: integer('position').notNull(),
     // Ended for today with no Set logged, while the Workout was in progress.
     isSkipped: integer('is_skipped', { mode: 'boolean' }).notNull().default(false),

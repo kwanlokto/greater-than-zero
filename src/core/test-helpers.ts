@@ -85,8 +85,8 @@ export async function doWorkout(
 }
 
 // Starts a Workout, then adds each Exercise in turn and logs a Set of it, as
-// a lifter building a routine does, and finishes it. Its Exercises end up in
-// this order.
+// a lifter doing a new kind of Workout does, and finishes it. Its Exercises
+// end up in this order.
 export async function doWorkoutWithEach(
   tracker: Tracker,
   exerciseNames: string[],
