@@ -10,10 +10,11 @@ import { UnitPicker } from '@/components/unit-picker';
 import { tracker } from '@/database';
 import { formatCalories, formatGrams } from '@/food-labels';
 import { importBackupFromFile } from '@/import-backup-file';
+import { describeRefreshes } from '@/refresh-timings';
 import { runOrAlert } from '@/run-or-alert';
 import { shareBackup } from '@/share-backup';
 import { space } from '@/theme';
-import { useTrackerQuery } from '@/use-tracker-query';
+import { useRecentRefreshes, useTrackerQuery } from '@/use-tracker-query';
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -122,7 +123,23 @@ export default function SettingsScreen() {
           />
         </View>
       </Section>
+      {__DEV__ && <RefreshTimings />}
     </Screen>
+  );
+}
+
+// Development builds only: how many reads each of the last few changes set
+// off and how long they took, the most recent first. Log a Set, come here,
+// and it says what that cost on this phone.
+function RefreshTimings() {
+  const refreshes = useRecentRefreshes();
+
+  return (
+    <AppText variant="caption" tone="muted" style={styles.note}>
+      {refreshes.length === 0
+        ? 'Development build · no refreshes timed yet'
+        : `Development build · last refreshes: ${describeRefreshes(refreshes)}`}
+    </AppText>
   );
 }
 
