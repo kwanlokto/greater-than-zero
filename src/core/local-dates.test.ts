@@ -62,14 +62,14 @@ describe('Local dates', () => {
     expect(addMonths('2026-11', -12)).toBe('2025-11');
   });
 
-  it('lays a month out in weeks from Sunday, with gaps around it', () => {
+  it('lays a month out in weeks from Sunday, the first and last filled from the months either side', () => {
     // 1 September 2026 is a Tuesday, and the 30th a Wednesday.
     const weeks = calendarWeeks('2026-09');
 
     expect(weeks).toHaveLength(5);
     expect(weeks[0]).toEqual([
-      null,
-      null,
+      '2026-08-30',
+      '2026-08-31',
       '2026-09-01',
       '2026-09-02',
       '2026-09-03',
@@ -81,18 +81,31 @@ describe('Local dates', () => {
       '2026-09-28',
       '2026-09-29',
       '2026-09-30',
-      null,
-      null,
-      null,
+      '2026-10-01',
+      '2026-10-02',
+      '2026-10-03',
     ]);
-    expect(weeks.flat().filter(date => date !== null)).toHaveLength(30);
+    expect(weeks.flat().filter(date => date.startsWith('2026-09'))).toHaveLength(30);
   });
 
-  it('fills exactly four weeks for a February starting on a Sunday', () => {
+  it('crosses a year at either end', () => {
+    // 1 January 2027 is a Friday; 31 December 2026 a Thursday.
+    expect(calendarWeeks('2027-01')[0].slice(0, 5)).toEqual([
+      '2026-12-27',
+      '2026-12-28',
+      '2026-12-29',
+      '2026-12-30',
+      '2026-12-31',
+    ]);
+    expect(calendarWeeks('2026-12').at(-1)?.slice(5)).toEqual(['2027-01-01', '2027-01-02']);
+  });
+
+  it('fills exactly four weeks for a February starting on a Sunday, with no other month in them', () => {
     const weeks = calendarWeeks('2026-02');
 
     expect(weeks).toHaveLength(4);
     expect(weeks[0][0]).toBe('2026-02-01');
     expect(weeks[3][6]).toBe('2026-02-28');
+    expect(weeks.flat().every(date => date.startsWith('2026-02'))).toBe(true);
   });
 });

@@ -3,21 +3,33 @@ import { clockAt, doWorkout, startWorkoutWith, startWorkoutWithEach } from './te
 import { createTracker } from './tracker';
 
 describe('Training days', () => {
-  it('are the local dates in the month with a finished Workout, each listed once', async () => {
-    const clock = clockAt('2026-08-31T18:00:00-04:00');
+  it("are the local dates on the month's calendar with a finished Workout, each listed once", async () => {
+    const clock = clockAt('2026-08-20T18:00:00-04:00');
     const tracker = createTracker(createTestDatabase(), { now: clock.now });
     await doWorkout(tracker, 'Squat', [{ weight: 100, reps: 5 }]);
     for (const time of [
       '2026-09-03T18:00:00-04:00',
       '2026-09-12T07:00:00-04:00',
       '2026-09-12T18:00:00-04:00',
-      '2026-10-01T18:00:00-04:00',
+      '2026-10-10T18:00:00-04:00',
     ]) {
       clock.setTime(time);
       await doWorkout(tracker, 'Bench Press', [{ weight: 60, reps: 8 }]);
     }
 
     expect(await tracker.getTrainingDays('2026-09')).toEqual(['2026-09-03', '2026-09-12']);
+  });
+
+  it("include the days either side that fill the month's first and last weeks, and none beyond", async () => {
+    // September 2026's calendar runs from Sunday 30 August to Saturday 3 October.
+    const clock = clockAt('2026-08-29T18:00:00-04:00');
+    const tracker = createTracker(createTestDatabase(), { now: clock.now });
+    for (const date of ['2026-08-29', '2026-08-30', '2026-10-03', '2026-10-04']) {
+      clock.setTime(`${date}T18:00:00-04:00`);
+      await doWorkout(tracker, 'Squat', [{ weight: 100, reps: 5 }]);
+    }
+
+    expect(await tracker.getTrainingDays('2026-09')).toEqual(['2026-08-30', '2026-10-03']);
   });
 
   it("don't include today until its Workout is finished", async () => {
@@ -52,7 +64,8 @@ describe('Training days', () => {
     await tracker.finishWorkout(workout.id);
 
     expect(await tracker.getTrainingDays('2026-09')).toEqual(['2026-09-30']);
-    expect(await tracker.getTrainingDays('2026-10')).toEqual([]);
+    // October's calendar shows that day too, and would show the 1st.
+    expect(await tracker.getTrainingDays('2026-10')).toEqual(['2026-09-30']);
   });
 });
 

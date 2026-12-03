@@ -3,11 +3,11 @@
 // Sets, the rest between them, finishing, and backfilling or correcting past
 // ones.
 
-import { and, asc, desc, eq, inArray, isNotNull, like, sql, type SQL } from 'drizzle-orm';
+import { and, asc, between, desc, eq, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
 
 import type { Categories } from './categories';
 import type { Exercise } from './exercises';
-import { isLocalDate, localDateOf, relativeToToday } from './local-dates';
+import { calendarWeeks, isLocalDate, localDateOf, relativeToToday } from './local-dates';
 import { moveInList, notDeleted, positionAfterLast, softDelete } from './records';
 import {
   exerciseEntries,
@@ -967,13 +967,15 @@ export function createWorkouts({
       };
     },
 
-    // The local dates in a month, given as YYYY-MM, with at least one finished
-    // Workout, in order.
+    // The local dates on a month's calendar, given as YYYY-MM, with at least
+    // one finished Workout, in order: the month's own, and those of the days
+    // either side that fill its first and last weeks (see calendarWeeks).
     async getTrainingDays(month: string): Promise<string[]> {
+      const shown = calendarWeeks(month).flat();
       const days = await db
         .selectDistinct({ localDate: workouts.localDate })
         .from(workouts)
-        .where(and(finished(), like(workouts.localDate, `${month}-%`)))
+        .where(and(finished(), between(workouts.localDate, shown[0], shown[shown.length - 1])))
         .orderBy(asc(workouts.localDate));
       return days.map(day => day.localDate);
     },
