@@ -94,10 +94,9 @@ function planOf(db: TestDatabase, statement: string) {
 function tablesScanned(db: TestDatabase, statement: string) {
   // What each name in the plan stands for: a table, or the name a statement
   // gives one (from "sets" "workouts_entries_sets").
+  const named = /(?:from|join)\s+"(\w+)"(?:\s+(?:as\s+)?"(\w+)")?/gi;
   const tableOf = new Map<string, string>();
-  for (const [, table, alias] of statement.matchAll(/(?:from|join)\s+"(\w+)"(?:\s+"(\w+)")?/g)) {
-    tableOf.set(alias ?? table, table);
-  }
+  for (const [, table, alias] of statement.matchAll(named)) tableOf.set(alias ?? table, table);
   // A subquery is planned as a co-routine with the name of its table, and
   // reading the rows it hands over is worded as a scan of that name too. So a
   // name is scanned for real when it has more scans than co-routines.
