@@ -91,6 +91,20 @@ export function workingSetsOf<S extends Pick<WorkoutSet, 'isWarmUp'>>(loggedSets
 // A working Set of a past session, as entered.
 export type SessionSet = EnteredWeight & { reps: number };
 
+// What came before a Workout for one Exercise.
+export type LookBack = {
+  // Its working Sets from the most recent finished Workout with one of them:
+  // so a past or backfilled Workout sees the session before it, and a session
+  // where the Exercise was only warmed up doesn't hide the one before that.
+  // Null when there's none.
+  lastTime: LastTime | null;
+  // The working Sets of its most recent session: the latest finished Workout
+  // with any Set of it logged, warm-ups included. So a session where it was
+  // only warmed up counts, with no working Sets: it isn't one to go heavier
+  // from.
+  latestSession: SessionSet[];
+};
+
 type Dependencies = {
   getDisplayUnit: () => Promise<WeightUnit>;
 };
@@ -101,72 +115,110 @@ export function createSessionHistory(
   db: TrackerDatabase,
   { getDisplayUnit }: Dependencies,
 ) {
+  // The working Sets of these Exercises in these Workouts, as the lifter sees
+  // them. An Exercise can be in a Workout twice, so its Sets go in the order
+  // of its entries, then their own. They may include an Exercise's Sets from
+  // a Workout that was asked about for another.
+  async function workingSetsIn(sessions: { exerciseId: string; workoutId: string }[]) {
+    if (sessions.length === 0) return [];
+    const found = await db
+      .select({
+        exerciseId: exerciseEntries.exerciseId,
+        workoutId: exerciseEntries.workoutId,
+        id: sets.id,
+        weight: sets.weight,
+        weightUnit: sets.weightUnit,
+        reps: sets.reps,
+        isWarmUp: sets.isWarmUp,
+        loggedAt: sets.loggedAt,
+      })
+      .from(sets)
+      .innerJoin(exerciseEntries, eq(sets.exerciseEntryId, exerciseEntries.id))
+      .where(
+        and(
+          workingSetStillLogged(),
+          inArray(exerciseEntries.workoutId, [...new Set(sessions.map(each => each.workoutId))]),
+          inArray(exerciseEntries.exerciseId, [...new Set(sessions.map(each => each.exerciseId))]),
+        ),
+      )
+      .orderBy(asc(exerciseEntries.position), asc(sets.position));
+    const displayUnit = await getDisplayUnit();
+    return found.map(({ exerciseId, workoutId, ...set }) => ({
+      exerciseId,
+      workoutId,
+      set: withDisplayWeight(set, displayUnit),
+    }));
+  }
+
   return {
-    // An Exercise's working Sets from the most recent finished Workout, with a
-    // working Set of it, that comes before `before`: so a past or backfilled
-    // Workout sees the session before it, and one where the Exercise was only
-    // warmed up doesn't hide the one before that.
-    async lastTime(exerciseId: string, before: WorkoutPlace): Promise<LastTime | null> {
-      const workingSetOfExercise = () =>
-        and(eq(exerciseEntries.exerciseId, exerciseId), workingSetStillLogged());
-      const [latest] = await db
-        .select({ workoutId: workouts.id, localDate: workouts.localDate })
-        .from(sets)
-        .innerJoin(exerciseEntries, eq(sets.exerciseEntryId, exerciseEntries.id))
-        .innerJoin(workouts, eq(exerciseEntries.workoutId, workouts.id))
-        .where(and(workingSetOfExercise(), finished(), cameBefore(before)))
-        .orderBy(...latestWorkoutFirst)
-        .limit(1);
-      if (!latest) return null;
-      const lastSets = await db
+    // What came before `before` for each of these Exercises, read for all of
+    // them at once, so a Workout costs the same few statements however many
+    // Exercises it has. An Exercise never done before has no entry.
+    async lookBack(exerciseIds: string[], before: WorkoutPlace): Promise<Map<string, LookBack>> {
+      const found = new Map<string, LookBack>();
+      if (exerciseIds.length === 0) return found;
+      // Each Exercise's sessions before it: the finished Workouts with a Set
+      // of it still logged, numbered from the latest, and numbered again
+      // among those with a working Set and among those without.
+      const hasWorkingSet = sql<number>`max(${sets.isWarmUp} = 0)`;
+      const latestFirst = sql.join(latestWorkoutFirst, sql`, `);
+      const placeAmong = (those: SQL) =>
+        sql<number>`row_number() over (partition by ${those} order by ${latestFirst})`;
+      const ofExercise = sql`${exerciseEntries.exerciseId}`;
+      const sessions = db
         .select({
-          id: sets.id,
-          weight: sets.weight,
-          weightUnit: sets.weightUnit,
-          reps: sets.reps,
-          isWarmUp: sets.isWarmUp,
-          loggedAt: sets.loggedAt,
+          exerciseId: exerciseEntries.exerciseId,
+          workoutId: exerciseEntries.workoutId,
+          localDate: workouts.localDate,
+          hasWorkingSet: hasWorkingSet.as('has_working_set'),
+          place: placeAmong(ofExercise).as('place'),
+          placeInKind: placeAmong(sql`${ofExercise}, ${hasWorkingSet}`).as('place_in_kind'),
         })
         .from(sets)
         .innerJoin(exerciseEntries, eq(sets.exerciseEntryId, exerciseEntries.id))
-        .where(and(workingSetOfExercise(), eq(exerciseEntries.workoutId, latest.workoutId)))
-        .orderBy(asc(exerciseEntries.position), asc(sets.position));
-      const displayUnit = await getDisplayUnit();
-      return {
-        localDate: latest.localDate,
-        sets: lastSets.map(set => withDisplayWeight(set, displayUnit)),
-      };
-    },
-
-    // The working Sets of an Exercise's most recent session before `before`:
-    // the latest finished Workout with any Set of it logged, warm-ups
-    // included. So a session where it was only warmed up counts, with no
-    // working Sets: it isn't one to go heavier from. Undefined when it's never
-    // been done.
-    async latestSessionOf(
-      exerciseId: string,
-      before: WorkoutPlace,
-    ): Promise<SessionSet[] | undefined> {
-      const ofExercise = eq(exerciseEntries.exerciseId, exerciseId);
-      const setsOfIt = () =>
-        db
-          .select({
-            workoutId: workouts.id,
-            weight: sets.weight,
-            weightUnit: sets.weightUnit,
-            reps: sets.reps,
-          })
-          .from(sets)
-          .innerJoin(exerciseEntries, eq(sets.exerciseEntryId, exerciseEntries.id))
-          .innerJoin(workouts, eq(exerciseEntries.workoutId, workouts.id));
-      const [latest] = await setsOfIt()
-        .where(and(ofExercise, setStillLogged(), finished(), cameBefore(before)))
-        .orderBy(...latestWorkoutFirst)
-        .limit(1);
-      if (!latest) return undefined;
-      return setsOfIt().where(
-        and(ofExercise, workingSetStillLogged(), eq(workouts.id, latest.workoutId)),
-      );
+        .innerJoin(workouts, eq(exerciseEntries.workoutId, workouts.id))
+        .where(
+          and(
+            inArray(exerciseEntries.exerciseId, [...new Set(exerciseIds)]),
+            setStillLogged(),
+            finished(),
+            cameBefore(before),
+          ),
+        )
+        .groupBy(exerciseEntries.exerciseId, workouts.id)
+        .as('sessions');
+      // The latest of all, and the latest with a working Set: one session
+      // unless the Exercise was only warmed up since.
+      const latest = await db
+        .select()
+        .from(sessions)
+        .where(
+          or(
+            eq(sessions.place, 1),
+            and(eq(sessions.hasWorkingSet, 1), eq(sessions.placeInKind, 1)),
+          ),
+        );
+      const withWorkingSets = latest.filter(session => session.hasWorkingSet === 1);
+      const workingSets = await workingSetsIn(withWorkingSets);
+      for (const session of latest.filter(({ place }) => place === 1)) {
+        const { exerciseId } = session;
+        const lastWorked = withWorkingSets.find(worked => worked.exerciseId === exerciseId);
+        const lastTime = lastWorked
+          ? {
+              localDate: lastWorked.localDate,
+              sets: workingSets
+                .filter(
+                  each =>
+                    each.exerciseId === exerciseId && each.workoutId === lastWorked.workoutId,
+                )
+                .map(each => each.set),
+            }
+          : null;
+        // Only warmed up in its latest session: nothing to go heavier from.
+        const latestSession = lastWorked === session && lastTime ? lastTime.sets : [];
+        found.set(exerciseId, { lastTime, latestSession });
+      }
+      return found;
     },
 
     // Which of these Categories was done last: the Category of the most recent

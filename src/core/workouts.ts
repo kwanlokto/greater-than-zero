@@ -360,28 +360,24 @@ export function createWorkouts({
   // The Workouts matching `where`, in the order Workouts go in, each with its
   // Exercises and Sets in order. Deleted Workouts, removed Exercises and
   // deleted Sets are left out.
-  // Each entry with its Last time and hint.
+  // Each entry with its Last time and hint, looked back for once for the
+  // whole Workout.
   async function toLog(workout: Workout): Promise<WorkoutToLog> {
-    const entries: EntryToLog[] = [];
-    for (const entry of workout.entries) {
-      entries.push({
+    const exerciseIds = workout.entries.map(entry => entry.exercise.id);
+    const before = await history.lookBack(exerciseIds, workout);
+    const entries = workout.entries.map((entry): EntryToLog => {
+      const { lastTime = null, latestSession = [] } = before.get(entry.exercise.id) ?? {};
+      return {
         ...entry,
-        lastTime: await history.lastTime(entry.exercise.id, workout),
-        readyToGoHeavier: await readyToGoHeavier(workout, entry),
-      });
-    }
+        lastTime,
+        // See EntryToLog.readyToGoHeavier.
+        readyToGoHeavier:
+          workout.finishedAt === null &&
+          latestSession.length > 0 &&
+          latestSession.every(set => set.reps >= entry.exercise.maxReps),
+      };
+    });
     return { ...workout, entries };
-  }
-
-  // See EntryToLog.readyToGoHeavier.
-  async function readyToGoHeavier(workout: Workout, { exercise }: ExerciseEntry) {
-    if (workout.finishedAt !== null) return false;
-    const lastSession = await history.latestSessionOf(exercise.id, workout);
-    return (
-      lastSession !== undefined &&
-      lastSession.length > 0 &&
-      lastSession.every(set => set.reps >= exercise.maxReps)
-    );
   }
 
   // What repeating a finished Workout starts with: its Exercises in order, each
