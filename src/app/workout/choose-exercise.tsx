@@ -41,14 +41,16 @@ export default function ChooseExerciseScreen() {
 
   // Choosing what's next in the Workout in progress, its own Exercises still
   // to do and those skipped come first, as the search finds them. The library
-  // lists the rest, so picking one there adds another Exercise.
+  // lists the rest but the current one, so picking one there adds another
+  // Exercise.
   const inWorkout =
     params.nextIn !== undefined && workout?.id === params.nextIn ? workout.entries : [];
   const arrange = (found: Exercise[]) => {
     const isFound = (entry: EntryToLog) => found.some(({ id }) => id === entry.exercise.id);
     const toDo = inWorkout.filter(entry => entry.state === 'to do' && isFound(entry));
     const skipped = inWorkout.filter(entry => entry.state === 'skipped' && isFound(entry));
-    const listed = [...toDo, ...skipped].map(entry => entry.exercise.id);
+    const current = inWorkout.filter(entry => entry.state === 'current');
+    const listed = [...toDo, ...skipped, ...current].map(entry => entry.exercise.id);
     const library = found.filter(exercise => !listed.includes(exercise.id));
     const above =
       toDo.length + skipped.length === 0 ? null : (

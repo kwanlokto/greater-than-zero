@@ -91,8 +91,9 @@ export function ExerciseBrowser({
         contentContainerStyle={{
           paddingBottom: bottomInset + bottomSpace + (newExercise ? fabClearance : 0),
         }}
+        // Said only once the search is in, and nothing is listed at all.
         ListEmptyComponent={
-          exercises?.length === 0 ? (
+          exercises && !above ? (
             <EmptyState
               icon="search"
               title="No exercises match."
