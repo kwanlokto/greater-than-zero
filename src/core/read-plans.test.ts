@@ -2,7 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { createTestDatabase } from './test-database';
-import { clockAt, createRotationWith, doCategoryWorkout, granola, yogurt } from './test-helpers';
+import {
+  clockAt,
+  createRotationWith,
+  doCategoryWorkout,
+  granola,
+  startWorkoutWithEach,
+  yogurt,
+} from './test-helpers';
 import { createTracker, type Tracker } from './tracker';
 
 // The tables that grow with every Set logged and every Food item eaten. A
@@ -97,13 +104,18 @@ function tablesScanned(db: TestDatabase, statement: string) {
   const named = /(?:from|join)\s+"(\w+)"(?:\s+(?:as\s+)?"(\w+)")?/gi;
   const tableOf = new Map<string, string>();
   for (const [, table, alias] of statement.matchAll(named)) tableOf.set(alias ?? table, table);
+  // A subquery with a name of its own, ) "sessions", stands for no table.
+  for (const [, name] of statement.matchAll(/\)\s+"(\w+)"/g)) {
+    if (!tableOf.has(name)) tableOf.set(name, name);
+  }
   // A subquery is planned as a co-routine with the name of its table, and
   // reading the rows it hands over is worded as a scan of that name too. So a
-  // name is scanned for real when it has more scans than co-routines.
+  // name is scanned for real when it has more scans than co-routines. SQLite
+  // names the ones it makes up itself in brackets: (subquery-3).
   const scans = new Map<string, number>();
   for (const step of planOf(db, statement)) {
     const [, kind, name] = /^(SCAN|SEARCH|CO-ROUTINE|MATERIALIZE) (\S+)/.exec(step) ?? [];
-    if (!kind || kind === 'SEARCH') continue;
+    if (!kind || kind === 'SEARCH' || name.startsWith('(')) continue;
     if (!tableOf.has(name)) throw new Error(`The plan names ${name}, which isn't a table here.`);
     scans.set(name, (scans.get(name) ?? 0) + (kind === 'SCAN' ? 1 : -1));
   }
@@ -150,6 +162,29 @@ describe('The reads that run after every change', () => {
     expect(statements.length).toBeGreaterThan(0);
     const scanned = statements.flatMap(statement => tablesScanned(db, statement));
     expect([...new Set(scanned)].sort()).toEqual(scans);
+  });
+
+  it('reads the Workout in progress in as many statements, however many Exercises', async () => {
+    // A Workout in progress repeating one of these Exercises, each with a
+    // Last time to find.
+    const statementsFor = async (exerciseNames: string[]) => {
+      const db = createTestDatabase();
+      const clock = clockAt('2026-11-02T18:00:00-05:00');
+      const tracker = createTracker(db, clock);
+      const { workout, entries } = await startWorkoutWithEach(tracker, exerciseNames);
+      for (const entry of entries) await tracker.logSet(entry.id, { weight: 20, reps: 10 }, 'kg');
+      await tracker.finishWorkout(workout.id);
+      clock.setTime(`${today}T18:00:00-05:00`);
+      await tracker.startWorkout({ repeatOf: workout.id });
+      const read = await tracker.getWorkoutInProgress();
+      expect(read?.entries.map(entry => entry.lastTime?.sets.length)).toEqual(entries.map(() => 1));
+      return (await statementsOf(db, () => tracker.getWorkoutInProgress())).length;
+    };
+
+    expect(await statementsFor(['Squat'])).toBe(6);
+    expect(
+      await statementsFor(['Squat', 'Bench Press', 'Deadlift', 'Dip', 'Pull-up', 'Overhead Press']),
+    ).toBe(6);
   });
 
   it('would be caught reading a whole table', async () => {

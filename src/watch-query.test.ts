@@ -74,7 +74,7 @@ describe('Watching a query', () => {
       },
       () => {},
       source.onChange,
-      timer,
+      { timer },
     );
     await settle();
     expect(timed).toEqual([]);
@@ -86,12 +86,102 @@ describe('Watching a query', () => {
     expect(timed).toEqual([7, 7]);
   });
 
+  it('waits while hidden, then catches up with one run when shown again', async () => {
+    const source = changes();
+    let runs = 0;
+    const results: number[] = [];
+    const watch = watchQuery(
+      async () => ++runs,
+      value => results.push(value),
+      source.onChange,
+    );
+    await settle();
+
+    watch.setShown(false);
+    source.change();
+    await settle();
+    source.change();
+    await settle();
+    expect(runs).toBe(1);
+
+    watch.setShown(true);
+    await settle();
+    expect(results).toEqual([1, 2]);
+
+    // Up to date again, so showing it once more reads nothing.
+    watch.setShown(false);
+    watch.setShown(true);
+    await settle();
+    expect(runs).toBe(2);
+  });
+
+  it('runs once when it starts hidden, then waits like any other', async () => {
+    const source = changes();
+    let runs = 0;
+    const watch = watchQuery(
+      async () => ++runs,
+      () => {},
+      source.onChange,
+      { shown: false },
+    );
+    source.change();
+    await settle();
+    expect(runs).toBe(1);
+
+    watch.setShown(true);
+    await settle();
+    expect(runs).toBe(2);
+  });
+
+  it("leaves a change for later when it's hidden before the run starts", async () => {
+    const source = changes();
+    let runs = 0;
+    const watch = watchQuery(
+      async () => ++runs,
+      () => {},
+      source.onChange,
+    );
+    await settle();
+
+    // Logging a Set and hiding the Workout in the same moment.
+    source.change();
+    watch.setShown(false);
+    await settle();
+    expect(runs).toBe(1);
+
+    watch.setShown(true);
+    await settle();
+    expect(runs).toBe(2);
+  });
+
+  it('times the run that catches up', async () => {
+    const source = changes();
+    let at = 0;
+    const timed: number[] = [];
+    const timer = { now: () => at, record: (startedAt: number) => timed.push(at - startedAt) };
+    const watch = watchQuery(
+      async () => {
+        at += 7;
+      },
+      () => {},
+      source.onChange,
+      { timer, shown: false },
+    );
+    source.change();
+    await settle();
+    expect(timed).toEqual([]);
+
+    watch.setShown(true);
+    await settle();
+    expect(timed).toEqual([7]);
+  });
+
   it('hands over nothing more, and stops listening, once stopped', async () => {
     const source = changes();
     const { query, runs } = heldQuery();
     const results: number[] = [];
 
-    const stop = watchQuery(query, value => results.push(value), source.onChange);
+    const { stop } = watchQuery(query, value => results.push(value), source.onChange);
     source.change();
     stop();
     await settle();
