@@ -1,6 +1,7 @@
 import {
   dayNumberOf,
   type ExerciseEntry,
+  type ExerciseState,
   type PlannedSet,
   type Workout,
   type WorkoutSet,
@@ -86,6 +87,29 @@ export function moveOnLabel(
 // Exercise first and come back to this one; after, to choose what's next.
 export function otherExerciseLabel(current: Pick<ExerciseEntry, 'sets'>): string {
   return current.sets.length > 0 ? 'Choose another' : 'Do another first';
+}
+
+// How far along a Workout in progress is, at the top of its screen: "1 done ·
+// 3 to do", the current Exercise counting as to do until the lifter moves on,
+// then "· 1 skipped" when any are.
+export function workoutProgress(workout: Pick<Workout, 'entries'>): string {
+  const count = (...states: ExerciseState[]) =>
+    workout.entries.filter(entry => states.includes(entry.state)).length;
+  const skipped = count('skipped');
+  return [
+    `${count('done')} done`,
+    `${count('to do', 'current')} to do`,
+    ...(skipped > 0 ? [`${skipped} skipped`] : []),
+  ].join(' · ');
+}
+
+// What stands in for the Sets of an Exercise with none logged: "Skipped", or
+// how many are planned, e.g. "3 sets planned", or "No sets yet".
+export function unloggedLine(entry: Pick<ExerciseEntry, 'state' | 'plannedSets'>): string {
+  if (entry.state === 'skipped') return 'Skipped';
+  const planned = entry.plannedSets.length;
+  if (planned === 0) return 'No sets yet';
+  return planned === 1 ? '1 set planned' : `${planned} sets planned`;
 }
 
 // How long ago a Workout on `localDate` was done, against today: "today",

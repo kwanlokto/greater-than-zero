@@ -24,7 +24,7 @@ import { tracker } from '@/database';
 import { formatLocalDate } from '@/dates';
 import { confirmThenRun, runOrAlert } from '@/run-or-alert';
 import { minTouch, radius, space, useAppTheme } from '@/theme';
-import { setLabels } from '@/workout-labels';
+import { setLabels, unloggedLine } from '@/workout-labels';
 
 type Props = {
   entry: EntryToLog;
@@ -32,6 +32,9 @@ type Props = {
   // In a finished Workout, opened from History: there it's mostly read, so
   // the row for another Set waits behind a button.
   finished?: boolean;
+  // In the overview of a Workout in progress, for looking and correcting: its
+  // Sets can be corrected or deleted, and none logged.
+  overview?: boolean;
 };
 
 // The key to give each card. Swapping the Exercise starts its card afresh, so
@@ -43,7 +46,12 @@ export function entryCardKey(entry: Pick<EntryToLog, 'id' | 'exercise'>): string
 
 // One Exercise in a Workout: its Sets, each open to correction, the Sets still
 // planned, and a row to log another one.
-export function ExerciseEntryCard({ entry, displayUnit, finished = false }: Props) {
+export function ExerciseEntryCard({
+  entry,
+  displayUnit,
+  finished = false,
+  overview = false,
+}: Props) {
   const router = useRouter();
   const { colors } = useAppTheme();
   const { trackingType } = entry.exercise;
@@ -132,9 +140,14 @@ export function ExerciseEntryCard({ entry, displayUnit, finished = false }: Prop
           style={styles.more}
         />
       </View>
-      <LastTimeLine entry={entry} />
-      <ReadyToGoHeavierLine entry={entry} onPress={openSettings} />
-      {(entry.sets.length > 0 || hasPlanned) && (
+      {!overview && <LastTimeLine entry={entry} />}
+      {!overview && <ReadyToGoHeavierLine entry={entry} onPress={openSettings} />}
+      {overview && entry.sets.length === 0 && (
+        <AppText variant="caption" tone="muted">
+          {unloggedLine(entry)}
+        </AppText>
+      )}
+      {(entry.sets.length > 0 || (hasPlanned && !overview)) && (
         <View style={styles.sets}>
           {entry.sets.map((set, index) =>
             set.id === editingSetId ? (
@@ -154,19 +167,20 @@ export function ExerciseEntryCard({ entry, displayUnit, finished = false }: Prop
               />
             ),
           )}
-          {entry.plannedSets.map((planned, index) => (
-            <PlannedSetRow
-              key={planned.id}
-              planned={planned}
-              label={labels[entry.sets.length + index]}
-              trackingType={trackingType}
-              // The next one to do stands out.
-              isNext={index === 0}
-            />
-          ))}
+          {!overview &&
+            entry.plannedSets.map((planned, index) => (
+              <PlannedSetRow
+                key={planned.id}
+                planned={planned}
+                label={labels[entry.sets.length + index]}
+                trackingType={trackingType}
+                // The next one to do stands out.
+                isNext={index === 0}
+              />
+            ))}
         </View>
       )}
-      {addRowFolded ? (
+      {overview ? null : addRowFolded ? (
         <Button
           variant="ghost"
           size="small"

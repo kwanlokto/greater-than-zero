@@ -280,11 +280,11 @@ describe('The flow map', () => {
 
   it('is behind when a screen is listed but not drawn', () => {
     const row = '| S23 | Weigh-ins | `/weigh-ins` | `src/app/weigh-ins.tsx` |';
-    const added = '| S41 | Stats | `/stats` | `src/app/stats.tsx` |';
+    const added = '| S42 | Stats | `/stats` | `src/app/stats.tsx` |';
     const map = changed(realMap, row, `${row}\n${added}`);
 
     expect(problemsWith(map, sourcesWith('src/app/stats.tsx', ''))).toEqual([
-      'S41 is listed but not drawn.',
+      'S42 is listed but not drawn.',
     ]);
   });
 
@@ -319,8 +319,8 @@ describe('The flow map', () => {
   });
 
   it('follows a screen through the modules it imports, and through dialogs', () => {
-    // The Exercise card, on S09 and S11, opens S37 from the Exercise actions
-    // sheet, D06. On S09 the go-heavier pill opens it too.
+    // The Exercise card, on S09, S11 and S41, opens S37 from the Exercise
+    // actions sheet, D06. On S09 the go-heavier pill opens it too.
     const pill = '  S09 -->|the Ready to go heavier pill| S37\n';
     const sheet = '  D06 -->|Rest and rep range| S37["S37 Edit exercise"]\n';
     const throughSheet = changed(realMap, pill, '');
@@ -330,6 +330,7 @@ describe('The flow map', () => {
     expect(problemsWith(noWay, realSources)).toEqual([
       "src/app/workout/[id].tsx (S11) goes to /exercises/[id] (S37), and the map doesn't.",
       "src/app/workout/index.tsx (S09) goes to /exercises/[id] (S37), and the map doesn't.",
+      "src/app/workout/overview.tsx (S41) goes to /exercises/[id] (S37), and the map doesn't.",
     ]);
   });
 

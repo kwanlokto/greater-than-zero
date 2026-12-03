@@ -1,4 +1,4 @@
-import type { Workout } from '@/core/tracker';
+import type { ExerciseState, Workout } from '@/core/tracker';
 import { formatTimeOfDay } from '@/dates';
 
 import {
@@ -8,6 +8,8 @@ import {
   lastDone,
   moveOnLabel,
   otherExerciseLabel,
+  unloggedLine,
+  workoutProgress,
   plannedSetsDropped,
   setLabels,
   workoutExercises,
@@ -135,6 +137,33 @@ describe('Workout labels', () => {
     expect(moveOnLabel(started, undefined)).toBe('Done');
     expect(otherExerciseLabel(unstarted)).toBe('Do another first');
     expect(otherExerciseLabel(started)).toBe('Choose another');
+  });
+
+  it('counts what is done and to do in a Workout in progress, the current one to do', () => {
+    const entryIn = (state: ExerciseState) => ({ state }) as Workout['entries'][number];
+    const workoutOf = (...states: ExerciseState[]) =>
+      workoutWith({ finishedAt: null, entries: states.map(entryIn) });
+
+    expect(workoutProgress(workoutOf('done', 'current', 'to do', 'to do'))).toBe(
+      '1 done · 3 to do',
+    );
+    expect(workoutProgress(workoutOf('current', 'to do'))).toBe('0 done · 2 to do');
+    expect(workoutProgress(workoutOf('skipped', 'done', 'current'))).toBe(
+      '1 done · 1 to do · 1 skipped',
+    );
+    expect(workoutProgress(workoutOf('done', 'skipped', 'skipped'))).toBe(
+      '1 done · 0 to do · 2 skipped',
+    );
+  });
+
+  it('says what stands in for the Sets of an Exercise with none logged', () => {
+    const entryWith = (state: ExerciseState, planned: number) =>
+      ({ state, plannedSets: Array(planned).fill({}) }) as Workout['entries'][number];
+
+    expect(unloggedLine(entryWith('to do', 3))).toBe('3 sets planned');
+    expect(unloggedLine(entryWith('current', 1))).toBe('1 set planned');
+    expect(unloggedLine(entryWith('to do', 0))).toBe('No sets yet');
+    expect(unloggedLine(entryWith('skipped', 2))).toBe('Skipped');
   });
 
   it('names the day a backfilled Workout is for', () => {

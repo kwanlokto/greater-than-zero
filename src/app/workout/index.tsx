@@ -1,8 +1,10 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack, useRouter } from 'expo-router';
 import { useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { alertPrompter } from '@/alert-prompter';
+import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { EmptyState } from '@/components/empty-state';
 import { ExerciseEntryCard, entryCardKey } from '@/components/exercise-entry-card';
@@ -15,10 +17,16 @@ import { tracker } from '@/database';
 import { discardWorkout, finishWorkout, type Landing } from '@/leave-workout';
 import { runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
-import { space } from '@/theme';
+import { minTouch, space, useAppTheme } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
-import { backfillTitle, moveOnLabel, otherExerciseLabel, workoutName } from '@/workout-labels';
+import {
+  backfillTitle,
+  moveOnLabel,
+  otherExerciseLabel,
+  workoutName,
+  workoutProgress,
+} from '@/workout-labels';
 
 // The Workout in progress, one Exercise at a time: the current one, and the
 // ways on from it.
@@ -119,6 +127,12 @@ export default function WorkoutScreen() {
           ) : undefined
         }
       >
+        {workout.entries.length > 0 && (
+          <ProgressLine
+            progress={workoutProgress(workout)}
+            onPress={() => router.push('/workout/overview')}
+          />
+        )}
         {backTo && <BackTo key={backTo.id} entry={backTo} />}
         {current ? (
           <>
@@ -154,6 +168,26 @@ export default function WorkoutScreen() {
         <Button variant="ghost" destructive label="Discard workout" onPress={confirmDiscard} />
       </Screen>
     </>
+  );
+}
+
+// How far along the Workout is, e.g. "1 done · 3 to do". Opens the overview
+// of every Exercise in it.
+function ProgressLine({ progress, onPress }: { progress: string; onPress: () => void }) {
+  const { colors } = useAppTheme();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${progress}. Show every exercise`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.progress, pressed && styles.pressed]}
+    >
+      <AppText variant="label" tone="muted" style={styles.progressText}>
+        {progress}
+      </AppText>
+      <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+    </Pressable>
   );
 }
 
@@ -257,6 +291,19 @@ function NothingCurrent({ somethingToDo, canFinish, onFinish, onChoose }: Nothin
 }
 
 const styles = StyleSheet.create({
+  progress: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    minHeight: minTouch,
+    marginVertical: -space.md,
+  },
+  progressText: {
+    flex: 1,
+  },
+  pressed: {
+    opacity: 0.6,
+  },
   moveOn: {
     gap: space.xs,
   },
