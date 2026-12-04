@@ -9,6 +9,7 @@ import {
   exercisesNotDone,
   finishedWorkoutWhen,
   lastDone,
+  lastTimeForNextSet,
   loggedSetCount,
   moveOnLabel,
   nextSetHeading,
@@ -140,6 +141,22 @@ describe('Workout labels', () => {
     // A new Set marked as a warm-up says nothing while one is planned: the
     // planned Set is the next one.
     expect(nextSetHeading([], [working], { isWarmUp: true })).toBe('Set 1 of 1');
+  });
+
+  it('picks the Set from last time that the next one matches', () => {
+    const warmUp = { isWarmUp: true };
+    const working = { isWarmUp: false };
+    // Last time keeps working Sets only.
+    const last = ['60 × 8', '62.5 × 6', '65 × 5'];
+
+    expect(lastTimeForNextSet(last, [], [warmUp, working, working])).toBeUndefined();
+    expect(lastTimeForNextSet(last, [warmUp], [working, working])).toBe('60 × 8');
+    expect(lastTimeForNextSet(last, [warmUp, working], [working])).toBe('62.5 × 6');
+    // With nothing planned, the new Set: the next working one, or a warm-up.
+    expect(lastTimeForNextSet(last, [working], [])).toBe('62.5 × 6');
+    expect(lastTimeForNextSet(last, [working], [], { isWarmUp: true })).toBeUndefined();
+    // Past what last time had.
+    expect(lastTimeForNextSet(last, [working, working, working], [])).toBeUndefined();
   });
 
   it('counts the Sets logged so far', () => {
