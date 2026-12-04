@@ -5,7 +5,7 @@ import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { AppText } from '@/components/app-text';
 import { dayNumberOf } from '@/core/tracker';
 import { formatLocalDate } from '@/dates';
-import { space, useAppTheme } from '@/theme';
+import { fonts, space, useAppTheme } from '@/theme';
 
 // A value on a local date, as YYYY-MM-DD, and how it reads, e.g. "116.7 kg".
 export type ChartPoint = { localDate: string; value: number; label: string };
@@ -72,8 +72,8 @@ export function LineChart({ points, wholeNumbers = false, description, height = 
   return (
     <View style={styles.chart}>
       <View style={styles.readout}>
-        <AppText variant="heading">{points[selected].label}</AppText>
-        <AppText tone="muted">
+        <AppText variant="titleLarge">{points[selected].label}</AppText>
+        <AppText variant="bodyMedium" tone="muted">
           {touched ? '' : 'Latest · '}
           {formatLocalDate(points[selected].localDate)}
         </AppText>
@@ -96,28 +96,28 @@ export function LineChart({ points, wholeNumbers = false, description, height = 
                 x2={width - margin.right}
                 y1={yOf(tick)}
                 y2={yOf(tick)}
-                stroke={colors.border}
+                stroke={colors.outlineVariant}
                 strokeWidth={1}
               />
             ))}
             {ticks.map(tick => (
               <SvgText
-                fontFamily="sans-serif"
+                fontFamily={fonts.regular}
                 key={`tick-${tick}`}
                 x={margin.left - 6}
                 y={yOf(tick) + 4}
                 fontSize={12}
                 textAnchor="end"
-                fill={colors.textMuted}
+                fill={colors.onSurfaceVariant}
               >
                 {String(tick)}
               </SvgText>
             ))}
-            <Path d={wash} fill={colors.mark} opacity={0.1} />
+            <Path d={wash} fill={colors.primary} opacity={0.1} />
             <Path
               d={line}
               fill="none"
-              stroke={colors.mark}
+              stroke={colors.primary}
               strokeWidth={2}
               strokeLinejoin="round"
               strokeLinecap="round"
@@ -128,7 +128,7 @@ export function LineChart({ points, wholeNumbers = false, description, height = 
                 x2={xs[selected]}
                 y1={margin.top}
                 y2={baseline}
-                stroke={colors.textMuted}
+                stroke={colors.onSurfaceVariant}
                 strokeWidth={1}
                 opacity={0.6}
               />
@@ -139,30 +139,30 @@ export function LineChart({ points, wholeNumbers = false, description, height = 
                 cx={xs[index]}
                 cy={ys[index]}
                 r={index === selected ? 6 : 4}
-                fill={colors.mark}
+                fill={colors.primary}
                 // A ring in the card's colour keeps markers apart where they meet.
-                stroke={colors.surface}
+                stroke={colors.surfaceContainerLow}
                 strokeWidth={2}
               />
             ))}
             <SvgText
-              fontFamily="sans-serif"
+              fontFamily={fonts.regular}
               x={points.length === 1 ? xs[0] : margin.left}
               y={height - 6}
               fontSize={12}
               textAnchor={points.length === 1 ? 'middle' : 'start'}
-              fill={colors.textMuted}
+              fill={colors.onSurfaceVariant}
             >
               {formatLocalDate(points[0].localDate)}
             </SvgText>
             {points.length > 1 && (
               <SvgText
-                fontFamily="sans-serif"
+                fontFamily={fonts.regular}
                 x={width - margin.right}
                 y={height - 6}
                 fontSize={12}
                 textAnchor="end"
-                fill={colors.textMuted}
+                fill={colors.onSurfaceVariant}
               >
                 {formatLocalDate(points[points.length - 1].localDate)}
               </SvgText>

@@ -3,14 +3,14 @@ import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 're
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fabClearance } from '@/components/fab';
-import { space, useAppTheme } from '@/theme';
+import { radius, space, useAppTheme } from '@/theme';
 
 type Props = {
   children: ReactNode;
   // On a tab, the tab bar already keeps content clear of the system bar.
   onTab?: boolean;
-  // Stays at the bottom of the screen, above the system bar: the place for
-  // the screen's main action, where a thumb reaches it.
+  // A panel docked at the bottom of the screen, above the system bar, for
+  // what has to stay in view and under a thumb.
   footer?: ReactNode;
   // The screen's floating add button. The content leaves room for it at the
   // end, so the last of it can scroll clear.
@@ -25,8 +25,8 @@ export function useBottomInset(onTab = false): number {
   return onTab ? 0 : insets.bottom;
 }
 
-// A screen's frame: the background, even padding, content that scrolls and
-// stays clear of the system bar, and an optional footer for the main action.
+// A screen's frame: the surface, even padding, content that scrolls and
+// stays clear of the system bar, and an optional docked panel.
 export function Screen({ children, onTab = false, footer, fab, contentStyle }: Props) {
   const { colors } = useAppTheme();
   const bottomInset = useBottomInset(onTab);
@@ -34,7 +34,7 @@ export function Screen({ children, onTab = false, footer, fab, contentStyle }: P
   const bottomSpace = (fab ? fabClearance : space.xl) + (footer ? 0 : bottomInset);
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+    <View style={[styles.screen, { backgroundColor: colors.surface }]}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.content, contentStyle, { paddingBottom: bottomSpace }]}
@@ -46,9 +46,8 @@ export function Screen({ children, onTab = false, footer, fab, contentStyle }: P
           style={[
             styles.footer,
             {
-              backgroundColor: colors.background,
-              borderTopColor: colors.border,
-              paddingBottom: space.md + bottomInset,
+              backgroundColor: colors.surfaceContainer,
+              paddingBottom: space.lg + bottomInset,
             },
           ]}
         >
@@ -65,13 +64,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: space.lg,
+    paddingHorizontal: space.lg,
+    paddingTop: space.sm,
     gap: space.lg,
   },
   footer: {
     paddingHorizontal: space.lg,
     paddingTop: space.md,
     gap: space.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: radius.xxl,
+    borderTopRightRadius: radius.xxl,
   },
 });

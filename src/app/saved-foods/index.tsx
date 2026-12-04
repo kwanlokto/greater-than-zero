@@ -18,7 +18,7 @@ export default function SavedFoodsScreen() {
     <Screen fab={<Fab label="New saved food" onPress={() => router.push('/saved-foods/new')} />}>
       {savedFoods && savedFoods.length === 0 && (
         <EmptyState
-          icon="bookmark-outline"
+          icon="bookmark"
           title="No saved foods yet"
           message="Save a food you eat often, and add it to a meal in a couple of taps."
         />

@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { Fragment, useRef } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { EmptyState } from '@/components/empty-state';
@@ -34,28 +35,28 @@ export default function ChoosePastMealScreen() {
   }
 
   return (
-    <Screen contentStyle={{ gap: space.md }}>
-      {meals?.length === 0 && (
-        <EmptyState icon="restaurant-outline" title="No meals before today yet." />
-      )}
+    <Screen contentStyle={styles.content}>
+      {meals?.length === 0 && <EmptyState icon="restaurant" title="No meals before today yet." />}
       {meals && meals.length > 0 && (
-        <AppText tone="muted">Tap a meal to copy it into today, eaten now.</AppText>
+        <AppText variant="bodyMedium" tone="muted">
+          Tap a meal to copy it into today, eaten now.
+        </AppText>
       )}
       {meals?.map((meal, index) => (
         <Fragment key={meal.id}>
           {meal.localDate !== meals[index - 1]?.localDate && (
             <AppText
               accessibilityRole="header"
-              variant="overline"
+              variant="titleSmall"
               tone="muted"
-              style={{ marginTop: space.md, paddingHorizontal: space.xs }}
+              style={styles.day}
             >
               {formatLocalDateWithWeekday(meal.localDate)}
             </AppText>
           )}
           <MealCard
             meal={meal}
-            action={{ label: 'Copy', icon: 'copy-outline' }}
+            action={{ label: 'Copy', icon: 'content_copy' }}
             hint="Copies this meal into today"
             onPress={() => copy(meal)}
           />
@@ -64,3 +65,14 @@ export default function ChoosePastMealScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  content: {
+    gap: space.md,
+  },
+  // A day's name over its Meals, set apart from the day above.
+  day: {
+    marginTop: space.md,
+    paddingHorizontal: space.xs,
+  },
+});

@@ -1,19 +1,25 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRef, useState } from 'react';
 import {
   Pressable,
   StyleSheet,
   Text,
   TextInput,
+  View,
   type StyleProp,
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
 
-import type { IconName } from '@/components/button';
-import { maxFontScale, radius, space, useAppTheme } from '@/theme';
+import { AppText } from '@/components/app-text';
+import { Icon, type IconName } from '@/components/icon';
+import { fonts, maxFontScale, radius, space, type, useAppTheme } from '@/theme';
 
 type Props = Omit<TextInputProps, 'style'> & {
+  // What the box is for, set in its outline. A labelled box belongs on the
+  // screen itself, whose colour the label's gap in the outline is.
+  label?: string;
+  // A line of help under it.
+  hint?: string;
   // What the number is in, shown inside the box after it, e.g. "kg".
   suffix?: string;
   // An icon inside the box before the text, e.g. for a search.
@@ -21,126 +27,198 @@ type Props = Omit<TextInputProps, 'style'> & {
   // Shows a button that empties the box while there's text in it.
   onClear?: () => void;
   align?: 'left' | 'center' | 'right';
-  // Heavier text, for a name or a number that matters.
+  // Heavier text, for a name.
   strong?: boolean;
-  // Smaller, for a side note rather than a form's field.
-  dense?: boolean;
-  // The box itself: its width or how it flexes.
+  // Larger, heavier figures, for a number being logged.
+  numeral?: boolean;
+  // 48 high rather than 56, for a box in a row of them.
+  compact?: boolean;
+  // A search bar: a filled pill, with no outline.
+  search?: boolean;
+  // The box's place among its neighbours: its width or how it flexes.
   style?: StyleProp<ViewStyle>;
 };
 
-// The app's text box: 52 high, and the whole box takes the tap, including its
-// suffix.
+// The app's text box: outlined, 56 high, and the whole box takes the tap,
+// including its suffix. Its outline thickens in the accent while it's typed in.
 export function Input({
+  label,
+  hint,
   suffix,
   icon,
   onClear,
   align = 'left',
   strong = false,
-  dense = false,
+  numeral = false,
+  compact = false,
+  search = false,
   style,
   ...props
 }: Props) {
   const { colors } = useAppTheme();
   const input = useRef<TextInput>(null);
   const [focused, setFocused] = useState(false);
+  const ring = focused && !search;
 
   return (
-    <Pressable
-      // The text box inside is what screen readers land on.
-      accessible={false}
-      onPress={() => input.current?.focus()}
-      style={[
-        styles.box,
-        { backgroundColor: colors.field, borderColor: focused ? colors.primary : colors.border },
-        dense && styles.dense,
-        props.multiline && styles.multiline,
-        style,
-      ]}
-    >
-      {icon && <Ionicons name={icon} size={20} color={colors.textMuted} />}
-      <TextInput
-        ref={input}
-        maxFontSizeMultiplier={maxFontScale}
-        placeholderTextColor={colors.textFaint}
-        selectionColor={colors.primary}
-        cursorColor={colors.primary}
-        {...props}
-        onFocus={event => {
-          setFocused(true);
-          props.onFocus?.(event);
-        }}
-        onBlur={event => {
-          setFocused(false);
-          props.onBlur?.(event);
-        }}
+    <View style={[label !== undefined && styles.labelled, style]}>
+      <Pressable
+        // The text box inside is what screen readers land on.
+        accessible={false}
+        onPress={() => input.current?.focus()}
         style={[
-          styles.input,
-          { color: colors.text, textAlign: align },
-          strong && styles.strong,
-          dense && styles.denseInput,
-          props.multiline && styles.multilineInput,
+          styles.box,
+          search
+            ? [styles.search, { backgroundColor: colors.surfaceContainerHigh }]
+            : { borderColor: ring ? colors.primary : colors.outline },
+          compact && styles.compact,
+          // The thicker outline takes its room from the padding, so nothing moves.
+          ring && (compact ? styles.compactRing : styles.ring),
+          props.multiline && styles.multiline,
         ]}
-      />
-      {suffix !== undefined && (
-        <Text
+      >
+        {icon && <Icon name={icon} color={colors.onSurfaceVariant} />}
+        <TextInput
+          ref={input}
           maxFontSizeMultiplier={maxFontScale}
-          numberOfLines={1}
-          style={[styles.suffix, { color: colors.textMuted }]}
-        >
-          {suffix}
-        </Text>
+          placeholderTextColor={colors.onSurfaceVariant}
+          selectionColor={colors.primary}
+          cursorColor={colors.primary}
+          {...props}
+          // Its label names it, unless it's given a fuller name of its own.
+          accessibilityLabel={props.accessibilityLabel ?? label}
+          onFocus={event => {
+            setFocused(true);
+            props.onFocus?.(event);
+          }}
+          onBlur={event => {
+            setFocused(false);
+            props.onBlur?.(event);
+          }}
+          style={[
+            styles.input,
+            { color: colors.onSurface, textAlign: align },
+            strong && styles.strong,
+            numeral && styles.numeral,
+            props.multiline && styles.multilineInput,
+          ]}
+        />
+        {suffix !== undefined && (
+          <Text
+            maxFontSizeMultiplier={maxFontScale}
+            numberOfLines={1}
+            style={[type.bodyLarge, { color: colors.onSurfaceVariant }]}
+          >
+            {suffix}
+          </Text>
+        )}
+        {onClear && !!props.value && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Clear"
+            hitSlop={14}
+            onPress={onClear}
+          >
+            <Icon name="cancel" filled size={20} color={colors.onSurfaceVariant} />
+          </Pressable>
+        )}
+        {label !== undefined && (
+          <Text
+            maxFontSizeMultiplier={maxFontScale}
+            numberOfLines={1}
+            // The text box says it, as its own label.
+            importantForAccessibility="no"
+            accessibilityElementsHidden
+            style={[
+              type.bodySmall,
+              styles.label,
+              ring && styles.labelRing,
+              {
+                color: ring ? colors.primary : colors.onSurfaceVariant,
+                backgroundColor: colors.surface,
+              },
+            ]}
+          >
+            {label}
+          </Text>
+        )}
+      </Pressable>
+      {hint !== undefined && (
+        <AppText variant="bodySmall" tone="muted" style={styles.hint}>
+          {hint}
+        </AppText>
       )}
-      {onClear && !!props.value && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Clear"
-          hitSlop={14}
-          onPress={onClear}
-        >
-          <Ionicons name="close-circle" size={20} color={colors.textFaint} />
-        </Pressable>
-      )}
-    </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Room for the label, which stands half above the outline it sits in.
+  labelled: {
+    paddingTop: space.sm,
+  },
   box: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.xs,
-    minHeight: 52,
-    borderWidth: 1.5,
-    borderRadius: radius.md,
+    gap: space.sm,
+    minHeight: 56,
+    borderWidth: 1,
+    borderRadius: radius.xs,
+    paddingHorizontal: space.lg,
+  },
+  ring: {
+    borderWidth: 2,
+    paddingHorizontal: space.lg - 1,
+  },
+  compact: {
+    minHeight: 48,
     paddingHorizontal: space.md,
   },
-  dense: {
-    minHeight: 44,
+  compactRing: {
+    borderWidth: 2,
+    paddingHorizontal: space.md - 1,
   },
-  denseInput: {
-    fontSize: 15,
+  search: {
+    borderWidth: 0,
+    borderRadius: radius.full,
   },
   multiline: {
     alignItems: 'flex-start',
-    paddingVertical: space.md,
+    paddingVertical: space.lg,
   },
+  // No line height: Android would set the text off-centre in its box.
   input: {
     flex: 1,
     minWidth: 0,
-    fontSize: 17,
+    fontFamily: fonts.regular,
+    fontSize: 16,
     paddingVertical: 0,
     paddingHorizontal: 0,
+  },
+  strong: {
+    fontFamily: fonts.medium,
+  },
+  numeral: {
+    fontFamily: fonts.medium,
+    fontSize: 20,
   },
   multilineInput: {
     minHeight: 24,
     textAlignVertical: 'top',
   },
-  strong: {
-    fontWeight: '600',
+  // Sits in the outline, over a gap the colour of the screen.
+  label: {
+    position: 'absolute',
+    top: -9,
+    left: space.md,
+    paddingHorizontal: space.xs,
   },
-  suffix: {
-    fontSize: 14,
-    fontWeight: '500',
+  labelRing: {
+    top: -10,
+    left: space.md - 1,
+  },
+  hint: {
+    paddingTop: space.xs,
+    paddingHorizontal: space.lg,
   },
 });

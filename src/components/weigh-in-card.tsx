@@ -36,8 +36,8 @@ export function WeighInCard({ weighIn, displayUnit, onSave }: Props) {
     return (
       <Card style={styles.recorded}>
         <View style={styles.reading}>
-          <AppText variant="heading">{formatWeight(weighIn.displayWeight)}</AppText>
-          <AppText variant="caption" tone="muted">
+          <AppText variant="titleLarge">{formatWeight(weighIn.displayWeight)}</AppText>
+          <AppText variant="bodyMedium" tone="muted">
             at {formatTimeOfDay(weighIn.weighedAt)}
           </AppText>
         </View>
@@ -47,7 +47,7 @@ export function WeighInCard({ weighIn, displayUnit, onSave }: Props) {
   }
 
   return (
-    <Card style={styles.compact}>
+    <Card>
       <View style={styles.entry}>
         <Input
           value={text}
@@ -56,23 +56,24 @@ export function WeighInCard({ weighIn, displayUnit, onSave }: Props) {
           accessibilityLabel={`Body weight in ${displayUnit}`}
           placeholder={weighIn ? String(weighIn.displayWeight.value) : 'e.g. 82.4'}
           suffix={displayUnit}
-          strong
+          numeral
           style={styles.input}
         />
+        {/* As tall as the box it's paired with. */}
         <Button
+          size="large"
           label="Save"
           accessibilityLabel="Save weigh-in"
           disabled={weight === undefined}
           onPress={save}
-          style={styles.save}
         />
       </View>
       {problem && (
-        <AppText variant="caption" tone="danger" style={styles.problem}>
+        <AppText variant="bodySmall" tone="danger">
           {problem}
         </AppText>
       )}
-      {changing && <Button variant="ghost" label="Cancel" onPress={() => setChanging(false)} />}
+      {changing && <Button variant="text" label="Cancel" onPress={() => setChanging(false)} />}
     </Card>
   );
 }
@@ -83,16 +84,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    paddingVertical: space.md,
   },
   reading: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: space.sm,
-  },
-  compact: {
-    paddingVertical: space.md,
+    flexWrap: 'wrap',
+    columnGap: space.sm,
   },
   entry: {
     flexDirection: 'row',
@@ -101,12 +99,5 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-  },
-  problem: {
-    marginTop: space.sm,
-  },
-  save: {
-    minHeight: 52,
-    paddingHorizontal: space.xl,
   },
 });

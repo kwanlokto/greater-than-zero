@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { maxFontScale, minTouch, radius, space, useAppTheme } from '@/theme';
+import { alpha, maxFontScale, radius, space, type, useAppTheme } from '@/theme';
 
 type Props<T extends string> = {
   options: readonly T[];
@@ -11,14 +11,14 @@ type Props<T extends string> = {
   accessibilityLabels?: Record<T, string>;
   // What the choice is about, for a screen reader.
   accessibilityLabel?: string;
-  // Taller, for when the choice is the point of the screen.
-  large?: boolean;
   // Only as wide as its labels and drawn 32 high, to sit at the end of a list
   // row; still touched like 48.
   compact?: boolean;
 };
 
-// A row of equal-width choices, one of them selected, for a handful of options.
+// A handful of choices in one outlined pill, one of them chosen: Material's
+// segmented button. The chosen one is filled; it carries no tick, which two
+// long labels on a narrow phone have no room for.
 export function OptionPicker<T extends string>({
   options,
   labels,
@@ -26,7 +26,6 @@ export function OptionPicker<T extends string>({
   accessibilityLabel,
   value,
   onChange,
-  large = false,
   compact = false,
 }: Props<T>) {
   const { colors } = useAppTheme();
@@ -35,10 +34,11 @@ export function OptionPicker<T extends string>({
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={accessibilityLabel}
-      style={[styles.track, { backgroundColor: colors.field, borderColor: colors.border }]}
+      style={[styles.track, { borderColor: colors.outline }]}
     >
-      {options.map(option => {
+      {options.map((option, index) => {
         const selected = option === value;
+        const content = selected ? colors.onSecondaryContainer : colors.onSurface;
         return (
           <Pressable
             key={option}
@@ -46,19 +46,19 @@ export function OptionPicker<T extends string>({
             accessibilityLabel={accessibilityLabels?.[option]}
             accessibilityState={{ checked: selected }}
             onPress={() => onChange(option)}
-            hitSlop={compact ? { top: 8, bottom: 8 } : undefined}
-            android_ripple={{ color: colors.pressed }}
-            style={({ pressed }) => [
+            hitSlop={{ top: compact ? 8 : 4, bottom: compact ? 8 : 4 }}
+            android_ripple={{ color: alpha(content, 0.12) }}
+            style={[
               styles.option,
               compact ? styles.compact : styles.fill,
-              large && styles.large,
-              { backgroundColor: selected ? colors.primary : 'transparent' },
-              pressed && styles.pressed,
+              index > 0 && [styles.divided, { borderLeftColor: colors.outline }],
+              selected && { backgroundColor: colors.secondaryContainer },
             ]}
           >
             <Text
               maxFontSizeMultiplier={maxFontScale}
-              style={[styles.label, { color: selected ? colors.onPrimary : colors.text }]}
+              numberOfLines={1}
+              style={[type.labelLarge, styles.label, { color: content }]}
             >
               {labels[option]}
             </Text>
@@ -72,36 +72,27 @@ export function OptionPicker<T extends string>({
 const styles = StyleSheet.create({
   track: {
     flexDirection: 'row',
-    gap: space.xs,
-    padding: space.xs,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.md + space.xs,
-  },
-  option: {
-    minHeight: minTouch,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.md,
-    paddingHorizontal: space.sm,
+    borderWidth: 1,
+    borderRadius: radius.full,
     overflow: 'hidden',
   },
-  large: {
-    minHeight: 64,
+  option: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 40,
+    paddingHorizontal: space.md,
   },
   fill: {
     flex: 1,
   },
   compact: {
     minHeight: 32,
-    paddingHorizontal: space.lg,
-    borderRadius: radius.sm,
+  },
+  divided: {
+    borderLeftWidth: 1,
   },
   label: {
-    fontSize: 15,
-    fontWeight: '600',
+    flexShrink: 1,
     textAlign: 'center',
-  },
-  pressed: {
-    opacity: 0.8,
   },
 });

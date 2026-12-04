@@ -78,10 +78,20 @@ function measureOf(macro: Macro, value: number): string {
   return `${rounded(macro, value)} ${macroUnits[macro]}`;
 }
 
+// How much was eaten, then what it's measured in or against: ["701", "/ 2400
+// kcal"], or ["701", "kcal"] with no target set. Apart, so the amount can be
+// set larger than the rest.
+export function eatenParts(
+  macro: Macro,
+  { eaten, target }: MacroProgress,
+): [amount: string, against: string] {
+  const amount = String(rounded(macro, eaten));
+  return [amount, target === null ? macroUnits[macro] : `/ ${measureOf(macro, target)}`];
+}
+
 // "701 / 2400 kcal" eaten against a target, or "701 kcal" with none set.
-export function describeEaten(macro: Macro, { eaten, target }: MacroProgress): string {
-  if (target === null) return measureOf(macro, eaten);
-  return `${rounded(macro, eaten)} / ${measureOf(macro, target)}`;
+export function describeEaten(macro: Macro, progress: MacroProgress): string {
+  return eatenParts(macro, progress).join(' ');
 }
 
 // Whether it's gone over its target, going by the amounts as shown, so what's

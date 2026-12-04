@@ -32,7 +32,7 @@ export default function PastWorkoutScreen() {
   if (workout === null) {
     return (
       <Screen>
-        <EmptyState icon="trash-outline" title="This workout was deleted." />
+        <EmptyState icon="delete" title="This workout was deleted." />
       </Screen>
     );
   }
@@ -65,7 +65,7 @@ export default function PastWorkoutScreen() {
   };
 
   return (
-    <Screen contentStyle={styles.content}>
+    <Screen>
       <Stack.Screen
         options={{
           title: workoutName(workout),
@@ -73,20 +73,22 @@ export default function PastWorkoutScreen() {
           headerTitle: () => <WorkoutTitle workoutId={workout.id} title={workoutName(workout)} />,
         }}
       />
-      <AppText tone="muted" style={styles.times}>
+      <AppText variant="bodyMedium" tone="muted" style={styles.times}>
         {finishedWorkoutWhen(workout)}
       </AppText>
       {workoutInProgress === null && (
-        <Button icon="repeat" label="Repeat this workout" onPress={repeat} />
+        <Button size="large" icon="repeat" label="Repeat this workout" onPress={repeat} />
       )}
       {/* One Workout at a time, so repeating waits for the one in progress.
           The Workout bar is on the tabs, so this is the way back to it. */}
       {workoutInProgress && (
         <Card>
-          <AppText tone="muted">Finish the workout in progress to repeat this one.</AppText>
+          <AppText variant="bodyMedium" tone="muted">
+            Finish the workout in progress to repeat this one.
+          </AppText>
           <Button
             variant="tonal"
-            icon="barbell-outline"
+            icon="fitness_center"
             label="Go to the workout in progress"
             onPress={() => router.navigate('/workout')}
           />
@@ -96,7 +98,7 @@ export default function PastWorkoutScreen() {
         <ExerciseEntryCard key={entryCardKey(entry)} entry={entry} displayUnit={displayUnit} />
       ))}
       <Button
-        variant="secondary"
+        variant="outlined"
         size="large"
         icon="add"
         label="Add exercise"
@@ -104,17 +106,15 @@ export default function PastWorkoutScreen() {
           router.push({ pathname: '/workout/choose-exercise', params: { workoutId: workout.id } })
         }
       />
-      <Button variant="ghost" destructive label="Delete workout" onPress={confirmDelete} />
+      <Button variant="text" destructive label="Delete workout" onPress={confirmDelete} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    gap: space.lg,
-  },
+  // Under the title in the bar, which it belongs with.
   times: {
     paddingHorizontal: space.xs,
-    marginBottom: -space.sm,
+    marginTop: -space.sm,
   },
 });

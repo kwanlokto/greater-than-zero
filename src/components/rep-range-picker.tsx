@@ -27,7 +27,7 @@ export function RepRangePicker({ exercise }: { exercise: Exercise }) {
 
   return (
     <Section title="Rep range">
-      <Card>
+      <Card style={styles.card}>
         <View style={styles.range}>
           <Input
             value={boxes.minReps}
@@ -36,7 +36,8 @@ export function RepRangePicker({ exercise }: { exercise: Exercise }) {
             keyboardType="number-pad"
             accessibilityLabel="Fewest reps"
             align="center"
-            strong
+            numeral
+            compact
             selectTextOnFocus
             style={styles.box}
           />
@@ -48,18 +49,19 @@ export function RepRangePicker({ exercise }: { exercise: Exercise }) {
             keyboardType="number-pad"
             accessibilityLabel="Most reps"
             align="center"
-            strong
+            numeral
+            compact
             selectTextOnFocus
             style={styles.box}
           />
           <AppText tone="muted">reps</AppText>
         </View>
         {problem && (
-          <AppText variant="caption" tone="danger">
+          <AppText variant="bodySmall" tone="danger">
             {problem}
           </AppText>
         )}
-        <AppText variant="caption" tone="muted">
+        <AppText variant="bodySmall" tone="muted">
           {"Saved when you're done typing. \"Ready to go heavier\" shows once every working set of your last session reached the top."}
         </AppText>
       </Card>
@@ -68,6 +70,9 @@ export function RepRangePicker({ exercise }: { exercise: Exercise }) {
 }
 
 const styles = StyleSheet.create({
+  card: {
+    gap: space.md,
+  },
   range: {
     flexDirection: 'row',
     alignItems: 'center',

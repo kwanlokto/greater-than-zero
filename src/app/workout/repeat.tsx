@@ -10,7 +10,6 @@ import { Section } from '@/components/section';
 import type { Workout } from '@/core/tracker';
 import { tracker } from '@/database';
 import { runOrAlert } from '@/run-or-alert';
-import { space } from '@/theme';
 import { useToday } from '@/use-today';
 import { useTrackerQuery } from '@/use-tracker-query';
 import { lastDone, workoutExercises, workoutName } from '@/workout-labels';
@@ -50,24 +49,24 @@ export default function RepeatWorkoutScreen() {
   }
 
   return (
-    <Screen contentStyle={{ gap: space.md }}>
+    <Screen>
       {workouts?.length === 0 && (
         <EmptyState
-          icon="barbell-outline"
+          icon="fitness_center"
           title="No finished workouts yet"
           message="Once you finish a workout, you can start it again from here."
         />
       )}
       {workouts && workouts.length > 0 && (
         <>
-          <AppText tone="muted">
+          <AppText variant="bodyMedium" tone="muted">
             Tap a workout to start it again today, with the sets you logged then filled in.
           </AppText>
           <WorkoutRows workouts={workouts} today={today} onRepeat={repeat} />
           {earlierLimit === undefined && earlier && earlier.workouts.length > 0 && (
             <Button
-              variant="ghost"
-              icon="time-outline"
+              variant="text"
+              icon="history"
               label="Show earlier workouts"
               onPress={() => setEarlierLimit(earlierPage)}
             />
@@ -77,7 +76,7 @@ export default function RepeatWorkoutScreen() {
               <WorkoutRows workouts={earlier.workouts} today={today} onRepeat={repeat} />
               {earlier.more && (
                 <Button
-                  variant="ghost"
+                  variant="text"
                   label="Show more"
                   onPress={() => setEarlierLimit(earlierLimit + earlierPage)}
                 />
@@ -107,7 +106,7 @@ function WorkoutRows({ workouts, today, onRepeat }: RowsProps) {
           title={workoutName(workout)}
           subtitle={workoutExercises(workout)}
           value={lastDone(workout.localDate, today)}
-          trailingIcon="play"
+          trailingIcon="play_arrow"
           trailingIconTone="primary"
           accessibilityHint="Starts this workout again today"
           onPress={() => onRepeat(workout)}

@@ -21,7 +21,7 @@ export default function PortionScreen() {
   if (savedFood === null) {
     return (
       <Screen>
-        <EmptyState icon="trash-outline" title="This food was deleted." />
+        <EmptyState icon="delete" title="This food was deleted." />
       </Screen>
     );
   }

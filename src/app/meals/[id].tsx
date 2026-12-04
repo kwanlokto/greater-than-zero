@@ -1,5 +1,6 @@
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { StyleSheet } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -14,6 +15,7 @@ import { tracker } from '@/database';
 import { formatTimeOfDay } from '@/dates';
 import { describeFoodItem, describeMacros } from '@/food-labels';
 import { confirmThenRun, runOrAlert } from '@/run-or-alert';
+import { space } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 
 // One Meal: its name, when it was eaten, its Food items and their totals.
@@ -28,7 +30,7 @@ export default function MealScreen() {
   if (meal === null) {
     return (
       <Screen>
-        <EmptyState icon="trash-outline" title="This meal was deleted." />
+        <EmptyState icon="delete" title="This meal was deleted." />
       </Screen>
     );
   }
@@ -74,7 +76,7 @@ export default function MealScreen() {
       <Section title="Food">
         {meal.items.length === 0 ? (
           <Card>
-            <EmptyState icon="restaurant-outline" title="No food yet" />
+            <EmptyState icon="restaurant" title="No food yet" />
           </Card>
         ) : (
           <ListGroup>
@@ -99,10 +101,11 @@ export default function MealScreen() {
           icon="add"
           label="Add food"
           onPress={() => router.push({ pathname: '/meals/choose-food', params: { mealId: id } })}
+          style={styles.add}
         />
       </Section>
-      <Button variant="secondary" icon="copy-outline" label="Copy to today" onPress={copyToToday} />
-      <Button variant="ghost" destructive label="Delete meal" onPress={confirmDelete} />
+      <Button variant="outlined" icon="content_copy" label="Copy to today" onPress={copyToToday} />
+      <Button variant="text" destructive label="Delete meal" onPress={confirmDelete} />
     </Screen>
   );
 }
@@ -123,13 +126,20 @@ function MealTimeRow({ meal }: { meal: Meal }) {
 
   return (
     <ListRow
-      icon="time-outline"
+      icon="schedule"
       title={`Eaten at ${formatTimeOfDay(meal.eatenAt)}`}
       value="Change"
       valueTone="primary"
-      trailingIcon="chevron-forward"
+      // It opens the clock over this screen, not another screen.
+      opens={false}
       accessibilityHint="Picks another time"
       onPress={pickTime}
     />
   );
 }
+
+const styles = StyleSheet.create({
+  add: {
+    marginTop: space.sm,
+  },
+});

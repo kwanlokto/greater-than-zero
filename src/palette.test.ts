@@ -1,0 +1,73 @@
+import { alpha, contrast, dark, light, type Palette } from '@/palette';
+
+type Role = keyof Palette;
+
+// The surfaces text is set on: the screen, and the containers on it.
+const surfaces: Role[] = [
+  'surface',
+  'surfaceContainerLow',
+  'surfaceContainer',
+  'surfaceContainerHigh',
+  'surfaceContainerHighest',
+];
+
+// What's set as text straight on a surface: text, links, and the colours of
+// done and of a warning.
+const textRoles: Role[] = ['onSurface', 'onSurfaceVariant', 'primary', 'tertiary', 'error'];
+
+// Each "on" role with the role it's drawn on, then the accent as a label on
+// the containers, as "Next up" is.
+const pairs: [Role, Role][] = [
+  ['onPrimary', 'primary'],
+  ['onPrimaryContainer', 'primaryContainer'],
+  ['onSecondaryContainer', 'secondaryContainer'],
+  ['onTertiary', 'tertiary'],
+  ['onTertiaryContainer', 'tertiaryContainer'],
+  ['onError', 'error'],
+  ['onErrorContainer', 'errorContainer'],
+  ['primary', 'primaryContainer'],
+  ['primary', 'secondaryContainer'],
+];
+
+// The pairs that fall short of a ratio, named, so a failure says which.
+function tooFaint(palette: Palette, among: [Role, Role][], ratio: number): string[] {
+  return among
+    .filter(([text, background]) => contrast(palette[text], palette[background]) < ratio)
+    .map(([text, background]) => `${text} on ${background}`);
+}
+
+describe.each([
+  ['light', light],
+  ['dark', dark],
+])('The %s palette', (_name, palette) => {
+  it('reads as text on every surface, at 4.5 to 1', () => {
+    const onSurfaces = surfaces.flatMap(surface =>
+      textRoles.map((text): [Role, Role] => [text, surface]),
+    );
+
+    expect(tooFaint(palette, onSurfaces, 4.5)).toEqual([]);
+  });
+
+  it("reads on each role's own colour, at 4.5 to 1", () => {
+    expect(tooFaint(palette, pairs, 4.5)).toEqual([]);
+  });
+
+  it("draws a control's outline at 3 to 1 on the screen and on the containers", () => {
+    const outlines = surfaces.map((surface): [Role, Role] => ['outline', surface]);
+
+    expect(tooFaint(palette, outlines, 3)).toEqual([]);
+  });
+});
+
+describe('alpha', () => {
+  it('sees a colour through', () => {
+    expect(alpha('#0056D0', 0.12)).toBe('rgba(0, 86, 208, 0.12)');
+  });
+});
+
+describe('contrast', () => {
+  it('runs from 1 for the same colour to 21 for black on white', () => {
+    expect(contrast('#FFFFFF', '#FFFFFF')).toBe(1);
+    expect(contrast('#000000', '#FFFFFF')).toBeCloseTo(21);
+  });
+});

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 
-import { Field } from '@/components/field';
 import { Input } from '@/components/input';
 import { runOrAlert } from '@/run-or-alert';
 
@@ -22,16 +21,16 @@ export function NameField({ name: savedName, accessibilityLabel, failureTitle, r
   }
 
   return (
-    <Field label="Name" hint="Saved when you're done typing">
-      <Input
-        value={name}
-        onChangeText={setName}
-        onEndEditing={save}
-        autoCapitalize="words"
-        returnKeyType="done"
-        accessibilityLabel={accessibilityLabel}
-        strong
-      />
-    </Field>
+    <Input
+      label="Name"
+      hint="Saved when you're done typing"
+      value={name}
+      onChangeText={setName}
+      onEndEditing={save}
+      autoCapitalize="words"
+      returnKeyType="done"
+      accessibilityLabel={accessibilityLabel}
+      strong
+    />
   );
 }

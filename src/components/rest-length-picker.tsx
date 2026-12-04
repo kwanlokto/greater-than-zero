@@ -24,7 +24,7 @@ export function RestLengthPicker({ exercise }: { exercise: Exercise }) {
 
   return (
     <Section title="Rest between sets">
-      <Card>
+      <Card style={styles.card}>
         <View style={styles.chips}>
           <Chip
             label={
@@ -50,9 +50,14 @@ export function RestLengthPicker({ exercise }: { exercise: Exercise }) {
 }
 
 const styles = StyleSheet.create({
+  // The chips bring their own room above and below, which keeps their rows 48
+  // apart; the card gives up some of its own in turn.
+  card: {
+    paddingVertical: space.sm,
+  },
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: space.sm,
+    columnGap: space.sm,
   },
 });

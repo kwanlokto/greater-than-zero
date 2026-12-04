@@ -1,5 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ComponentProps } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -9,22 +7,32 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { maxFontScale, minTouch, radius, space, useAppTheme, type Palette } from '@/theme';
+import { Icon, type IconName } from '@/components/icon';
+import {
+  alpha,
+  maxFontScale,
+  minTouch,
+  radius,
+  space,
+  type,
+  useAppTheme,
+  type Palette,
+} from '@/theme';
 import { useGuardedPress } from '@/use-guarded-press';
 
-export type IconName = ComponentProps<typeof Ionicons>['name'];
-
-type Variant = 'primary' | 'secondary' | 'tonal' | 'ghost';
+type Variant = 'filled' | 'tonal' | 'outlined' | 'text';
 type Size = 'large' | 'medium' | 'small';
 
 type Props = {
   label: string;
   onPress: () => void | Promise<void>;
-  // primary: the screen's main action. secondary: an outlined alternative.
-  // tonal: a quieter filled button. ghost: just its label.
+  // filled: the screen's main action. tonal: a quieter filled button.
+  // outlined: an alternative beside it. text: just its label.
   variant?: Variant;
   // In the warning colour, for actions like deleting.
   destructive?: boolean;
+  // large: what a screen or form is for. medium: an action beside it, and one
+  // paired with a text box. small: one in a bar, a card or a section's title.
   size?: Size;
   icon?: IconName;
   disabled?: boolean;
@@ -35,41 +43,58 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-function coloursFor(colors: Palette, variant: Variant, destructive: boolean) {
+type Tint = { container: string; content: string; outline: string };
+
+function tintFor(colors: Palette, variant: Variant, destructive: boolean): Tint {
   switch (variant) {
-    case 'primary':
+    case 'filled':
       return destructive
-        ? { background: colors.danger, text: colors.onDanger, border: colors.danger }
-        : { background: colors.primary, text: colors.onPrimary, border: colors.primary };
+        ? { container: colors.error, content: colors.onError, outline: 'transparent' }
+        : { container: colors.primary, content: colors.onPrimary, outline: 'transparent' };
     case 'tonal':
       return destructive
-        ? { background: colors.dangerSoft, text: colors.onDangerSoft, border: colors.dangerSoft }
+        ? {
+            container: colors.errorContainer,
+            content: colors.onErrorContainer,
+            outline: 'transparent',
+          }
         : {
-            background: colors.primarySoft,
-            text: colors.onPrimarySoft,
-            border: colors.primarySoft,
+            container: colors.secondaryContainer,
+            content: colors.onSecondaryContainer,
+            outline: 'transparent',
           };
-    case 'secondary':
+    case 'outlined':
       return {
-        background: colors.surface,
-        text: destructive ? colors.danger : colors.text,
-        border: colors.border,
+        container: 'transparent',
+        content: destructive ? colors.error : colors.primary,
+        outline: colors.outlineVariant,
       };
-    case 'ghost':
+    case 'text':
       return {
-        background: 'transparent',
-        text: destructive ? colors.danger : colors.primary,
-        border: 'transparent',
+        container: 'transparent',
+        content: destructive ? colors.error : colors.primary,
+        outline: 'transparent',
       };
   }
 }
 
-// The app's button. Every size is at least 48 high to the touch, and a second
-// tap while its work is still running is ignored.
+// One that can't be pressed: its text at 38% of the text colour, on 12% of it
+// where the button is filled.
+function disabledTint(colors: Palette, variant: Variant): Tint {
+  const faint = alpha(colors.onSurface, 0.12);
+  return {
+    container: variant === 'filled' || variant === 'tonal' ? faint : 'transparent',
+    content: alpha(colors.onSurface, 0.38),
+    outline: variant === 'outlined' ? faint : 'transparent',
+  };
+}
+
+// The app's button, a pill. Every size is at least 48 high to the touch, and
+// a second tap while its work is still running is ignored.
 export function Button({
   label,
   onPress,
-  variant = 'primary',
+  variant = 'filled',
   destructive = false,
   size = 'medium',
   icon,
@@ -81,8 +106,7 @@ export function Button({
 }: Props) {
   const { colors } = useAppTheme();
   const { press, busy } = useGuardedPress(onPress);
-  const inactive = disabled || busy;
-  const tint = coloursFor(colors, variant, destructive);
+  const tint = disabled ? disabledTint(colors, variant) : tintFor(colors, variant, destructive);
   const shape = sizes[size];
 
   return (
@@ -90,26 +114,27 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: inactive }}
-      disabled={inactive}
+      accessibilityState={{ disabled: disabled || busy }}
+      disabled={disabled || busy}
       // The small size is 40 high; this brings its touch area up to 48.
       hitSlop={hitSlop ?? (size === 'small' ? { top: 4, bottom: 4 } : undefined)}
       onPress={press}
-      android_ripple={{ color: colors.pressed }}
-      style={({ pressed }) => [
+      android_ripple={{ color: alpha(tint.content, 0.12) }}
+      style={[
         styles.button,
         shape.button,
-        { backgroundColor: tint.background, borderColor: tint.border },
-        inactive && styles.inactive,
-        pressed && styles.pressed,
+        // An icon sits closer to the edge than a label does.
+        icon && { paddingLeft: shape.iconInset },
+        { backgroundColor: tint.container, borderColor: tint.outline },
+        busy && styles.busy,
         style,
       ]}
     >
-      {icon && <Ionicons name={icon} size={shape.icon} color={tint.text} />}
+      {icon && <Icon name={icon} size={shape.icon} color={tint.content} />}
       <Text
         maxFontSizeMultiplier={maxFontScale}
         numberOfLines={1}
-        style={[styles.label, shape.label, { color: tint.text }]}
+        style={[shape.label, styles.label, { color: tint.content }]}
       >
         {label}
       </Text>
@@ -124,34 +149,38 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: space.sm,
     borderWidth: 1,
+    borderRadius: radius.full,
     overflow: 'hidden',
   },
   label: {
-    fontWeight: '600',
     flexShrink: 1,
   },
-  inactive: {
-    opacity: 0.4,
-  },
-  pressed: {
-    opacity: 0.85,
+  // Its work is still running.
+  busy: {
+    opacity: 0.6,
   },
 });
 
-const sizes: Record<Size, { button: ViewStyle; label: TextStyle; icon: number }> = {
+const sizes: Record<
+  Size,
+  { button: ViewStyle; label: TextStyle; icon: number; iconInset: number }
+> = {
   large: {
-    button: { minHeight: 56, paddingHorizontal: space.xl, borderRadius: radius.lg },
-    label: { fontSize: 17 },
-    icon: 22,
+    button: { minHeight: 56, paddingHorizontal: space.xl },
+    label: type.titleMedium,
+    icon: 24,
+    iconInset: space.lg,
   },
   medium: {
-    button: { minHeight: minTouch, paddingHorizontal: space.lg, borderRadius: radius.md },
-    label: { fontSize: 16 },
+    button: { minHeight: minTouch, paddingHorizontal: space.xl },
+    label: type.labelLarge,
     icon: 20,
+    iconInset: space.lg,
   },
   small: {
-    button: { minHeight: 40, paddingHorizontal: space.md, borderRadius: radius.sm },
-    label: { fontSize: 14 },
+    button: { minHeight: 40, paddingHorizontal: space.lg },
+    label: type.labelLarge,
     icon: 18,
+    iconInset: space.md,
   },
 };

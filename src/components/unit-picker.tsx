@@ -6,7 +6,7 @@ const unitLabels: Record<WeightUnit, string> = {
   kg: 'Kilograms (kg)',
 };
 
-const unitNames: Record<WeightUnit, string> = {
+export const unitNames: Record<WeightUnit, string> = {
   lb: 'Pounds',
   kg: 'Kilograms',
 };
@@ -14,13 +14,11 @@ const unitNames: Record<WeightUnit, string> = {
 type Props = {
   value?: WeightUnit;
   onChange: (unit: WeightUnit) => void;
-  // Taller, for when the choice is the point of the screen.
-  large?: boolean;
   // Just "lb" and "kg", to sit at the end of a list row.
   compact?: boolean;
 };
 
-export function UnitPicker({ value, onChange, large, compact }: Props) {
+export function UnitPicker({ value, onChange, compact }: Props) {
   return (
     <OptionPicker
       options={weightUnits}
@@ -29,7 +27,6 @@ export function UnitPicker({ value, onChange, large, compact }: Props) {
       accessibilityLabel="Weight unit"
       value={value}
       onChange={onChange}
-      large={large}
       compact={compact}
     />
   );

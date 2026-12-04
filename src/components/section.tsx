@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { Button, type IconName } from '@/components/button';
+import { Button } from '@/components/button';
+import type { IconName } from '@/components/icon';
 import { space } from '@/theme';
 
 type Props = {
@@ -17,18 +18,18 @@ export function Section({ title, action, children }: Props) {
   return (
     <View style={styles.section}>
       <View style={styles.header}>
-        <AppText accessibilityRole="header" variant="overline" tone="muted" style={styles.title}>
+        <AppText accessibilityRole="header" variant="titleSmall" tone="muted" style={styles.title}>
           {title}
         </AppText>
         {action && (
           <Button
-            variant="ghost"
+            variant="text"
             size="small"
             label={action.label}
             icon={action.icon}
             onPress={action.onPress}
-            // Drawn 28 high to sit beside the title; touched like 48.
-            hitSlop={10}
+            // Drawn 32 high to sit beside the title; touched like 48.
+            hitSlop={8}
             style={styles.action}
           />
         )}
@@ -45,14 +46,15 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 28,
+    minHeight: 32,
     paddingHorizontal: space.xs,
   },
   title: {
     flex: 1,
   },
+  // Its label lines up with the cards' edge; the touch area runs past it.
   action: {
-    minHeight: 28,
+    minHeight: 32,
     paddingHorizontal: space.sm,
     marginRight: -space.sm,
   },

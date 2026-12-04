@@ -2,30 +2,33 @@ import { Text, type TextProps } from 'react-native';
 
 import { maxFontScale, type, useAppTheme, type Palette, type TextVariant } from '@/theme';
 
-export type TextTone = 'default' | 'muted' | 'faint' | 'primary' | 'danger';
+// default: text. muted: what supports it. primary: a link, or a label in the
+// accent. done: something finished. danger: a warning.
+export type TextTone = 'default' | 'muted' | 'primary' | 'done' | 'danger';
 
 type Props = TextProps & {
   variant?: TextVariant;
   tone?: TextTone;
 };
 
-export function toneColor(colors: Palette, tone: TextTone): string {
+function toneColor(colors: Palette, tone: TextTone): string {
   switch (tone) {
     case 'muted':
-      return colors.textMuted;
-    case 'faint':
-      return colors.textFaint;
+      return colors.onSurfaceVariant;
     case 'primary':
       return colors.primary;
+    case 'done':
+      return colors.tertiary;
     case 'danger':
-      return colors.danger;
+      return colors.error;
     default:
-      return colors.text;
+      return colors.onSurface;
   }
 }
 
-// Text in one of the app's sizes and colours.
-export function AppText({ variant = 'body', tone = 'default', style, ...props }: Props) {
+// Text in one of the type scale's sizes and one of the app's colours. On a
+// coloured container, pass the container's own text colour in `style`.
+export function AppText({ variant = 'bodyLarge', tone = 'default', style, ...props }: Props) {
   const { colors } = useAppTheme();
 
   return (

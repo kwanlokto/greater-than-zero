@@ -327,10 +327,10 @@ describe('The flow map', () => {
 
   it('follows a screen through the modules it imports, and through dialogs', () => {
     // The Exercise card, on S09, S11 and S41, opens S37 from the Exercise
-    // actions sheet, D06. On S09 the go-heavier pill opens it too.
-    const pill = '  S09 -->|the Ready to go heavier pill| S37\n';
+    // actions sheet, D06. On S09 the go-heavier chip opens it too.
+    const chip = '  S09 -->|the Ready to go heavier chip| S37\n';
     const sheet = '  D06 -->|Rest and rep range| S37["S37 Edit exercise"]\n';
-    const throughSheet = changed(realMap, pill, '');
+    const throughSheet = changed(realMap, chip, '');
     const noWay = changed(throughSheet, sheet, '');
 
     expect(problemsWith(throughSheet, realSources)).toEqual([]);

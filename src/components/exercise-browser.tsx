@@ -1,12 +1,12 @@
 import { useState, type ReactElement } from 'react';
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 
-import type { IconName } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { EmptyState } from '@/components/empty-state';
 import { Fab, fabClearance } from '@/components/fab';
+import type { IconName } from '@/components/icon';
 import { Input } from '@/components/input';
-import { Divider, ListRow } from '@/components/list-row';
+import { ListRow } from '@/components/list-row';
 import { useBottomInset } from '@/components/screen';
 import { muscleGroups, type Exercise, type MuscleGroup } from '@/core/tracker';
 import { tracker } from '@/database';
@@ -26,7 +26,8 @@ type Props = {
   arrange?: (found: Exercise[]) => { above: ReactElement | null; library: Exercise[] };
 };
 
-// The Exercise library with search by name and a muscle-group filter.
+// The Exercise library with a search bar and a muscle-group filter, its rows
+// running the width of the screen.
 export function ExerciseBrowser({
   renderExercise,
   bottomSpace = 0,
@@ -47,7 +48,7 @@ export function ExerciseBrowser({
     arrange && exercises ? arrange(exercises) : { above: null, library: exercises ?? [] };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <View style={[styles.container, { backgroundColor: colors.surface }]}>
       <Input
         value={query}
         onChangeText={setQuery}
@@ -56,6 +57,7 @@ export function ExerciseBrowser({
         placeholder="Search exercises"
         autoCorrect={false}
         returnKeyType="search"
+        search
         style={styles.search}
       />
       <ScrollView
@@ -87,7 +89,6 @@ export function ExerciseBrowser({
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         renderItem={({ item }) => renderExercise(item)}
-        ItemSeparatorComponent={Divider}
         contentContainerStyle={{
           paddingBottom: bottomInset + bottomSpace + (newExercise ? fabClearance : 0),
         }}
@@ -117,6 +118,7 @@ export function ExerciseBrowser({
 type RowProps = {
   exercise: Exercise;
   onPress?: () => void;
+  // What pressing it does: a chevron opens it, anything else acts on it.
   icon?: IconName;
 };
 
@@ -130,7 +132,7 @@ export function ExerciseRow({ exercise, onPress, icon }: RowProps) {
       title={exercise.name}
       subtitle={details}
       trailingIcon={icon}
-      trailingIconTone={icon === 'chevron-forward' ? 'muted' : 'primary'}
+      trailingIconTone={icon === 'chevron_right' ? 'muted' : 'primary'}
       onPress={onPress}
     />
   );
@@ -142,7 +144,7 @@ const styles = StyleSheet.create({
   },
   search: {
     marginHorizontal: space.lg,
-    marginTop: space.md,
+    marginTop: space.xs,
   },
   // Keeps its height: a ScrollView would otherwise give it up to the list.
   filterBar: {
@@ -152,9 +154,10 @@ const styles = StyleSheet.create({
   list: {
     flex: 1,
   },
+  // The chips bring their own room above and below.
   filters: {
     gap: space.sm,
     paddingHorizontal: space.lg,
-    paddingVertical: space.md,
+    paddingVertical: space.xs,
   },
 });

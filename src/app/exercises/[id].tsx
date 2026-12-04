@@ -56,14 +56,16 @@ export default function ExerciseScreen() {
         />
       ) : (
         <Card>
-          <AppText variant="bodyStrong">{exerciseDetails(exercise)}</AppText>
-          <AppText tone="muted">Built in, so only its rest and rep range can be changed.</AppText>
+          <AppText variant="titleMedium">{exerciseDetails(exercise)}</AppText>
+          <AppText variant="bodyMedium" tone="muted">
+            Built in, so only its rest and rep range can be changed.
+          </AppText>
         </Card>
       )}
       <RestLengthPicker exercise={exercise} />
       <RepRangePicker exercise={exercise} />
       {exercise.isCustom && (
-        <Button variant="ghost" destructive label="Hide exercise" onPress={confirmHide} />
+        <Button variant="text" destructive label="Hide exercise" onPress={confirmHide} />
       )}
     </Screen>
   );

@@ -1,16 +1,22 @@
+import { GoogleSansFlex_400Regular } from '@expo-google-fonts/google-sans-flex/400Regular';
+import { GoogleSansFlex_500Medium } from '@expo-google-fonts/google-sans-flex/500Medium';
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
+import { useFonts } from 'expo-font';
 import { Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AppBar } from '@/components/app-bar';
 import { AppText } from '@/components/app-text';
+import { DialogHost } from '@/components/dialog-host';
+import { IconButton } from '@/components/icon-button';
 import { RestNotificationSync } from '@/components/rest-notification-sync';
 import { problemOpeningData } from '@/core/tracker';
 import { database } from '@/database';
 import { FinishOnboardingContext, loadOnboardingDone, saveOnboardingDone } from '@/onboarding';
-import { navigationThemeFor, space, useAppTheme } from '@/theme';
+import { fonts, navigationThemeFor, space, useAppTheme } from '@/theme';
 import { useResumeWorkoutOnLaunch } from '@/use-resume-workout-on-launch';
 import migrations from '../../drizzle/migrations';
 
@@ -27,6 +33,12 @@ export default function RootLayout() {
     return problemOpeningData(database, migrations.journal.entries.length);
   }, [migration.error, migration.success]);
   const [onboarded, setOnboarded] = useState<boolean>();
+  // The fonts all text is set in. Should they fail to load, the phone's own
+  // font stands in rather than the app never opening.
+  const [fontsLoaded, fontsFailed] = useFonts({
+    [fonts.regular]: GoogleSansFlex_400Regular,
+    [fonts.medium]: GoogleSansFlex_500Medium,
+  });
 
   useEffect(() => {
     loadOnboardingDone()
@@ -34,7 +46,11 @@ export default function RootLayout() {
       .catch(() => setOnboarded(false));
   }, []);
 
-  const ready = migration.success && cantOpen === undefined && onboarded !== undefined;
+  const ready =
+    migration.success &&
+    cantOpen === undefined &&
+    onboarded !== undefined &&
+    (fontsLoaded || fontsFailed !== null);
   const resumeChecked = useResumeWorkoutOnLaunch(ready && onboarded === true);
 
   // Kept up until any Workout left in progress is on its way back, rather than
@@ -59,12 +75,9 @@ export default function RootLayout() {
       <FinishOnboardingContext value={finishOnboarding}>
         <Stack
           screenOptions={{
-            // Headers sit flat on the screen's own background.
-            headerStyle: { backgroundColor: colors.background },
-            headerShadowVisible: false,
-            headerTintColor: colors.text,
-            headerTitleStyle: { fontWeight: '700' },
-            contentStyle: { backgroundColor: colors.background },
+            // Every screen's bar is the app's own, flat on the screen's surface.
+            header: props => <StackAppBar {...props} />,
+            contentStyle: { backgroundColor: colors.surface },
           }}
         >
           <Stack.Protected guard={onboarded}>
@@ -126,9 +139,52 @@ export default function RootLayout() {
           </Stack.Protected>
         </Stack>
         {onboarded && <RestNotificationSync />}
+        {/* Over every screen, so a question or a refusal shows wherever it's raised. */}
+        <DialogHost />
       </FinishOnboardingContext>
       <StatusBar style="auto" />
     </ThemeProvider>
+  );
+}
+
+// What the Stack hands the function that draws a screen's bar.
+type StackOptions = Exclude<
+  NonNullable<ComponentProps<typeof Stack>['screenOptions']>,
+  (...args: never[]) => unknown
+>;
+type StackBarProps = Parameters<NonNullable<StackOptions['header']>>[0];
+
+// A screen's bar: its title, the way back before it and the screen's own
+// actions after it. A screen that slid up over the others closes with an X;
+// any other goes back with an arrow.
+function StackAppBar({ options, route, back, navigation }: StackBarProps) {
+  const { colors } = useAppTheme();
+  const title =
+    typeof options.headerTitle === 'string' ? options.headerTitle : (options.title ?? route.name);
+  const slidUp = options.presentation === 'modal' || options.presentation === 'fullScreenModal';
+  const item = { canGoBack: back !== undefined, tintColor: colors.onSurface };
+
+  return (
+    <AppBar
+      title={title}
+      titleElement={
+        typeof options.headerTitle === 'function'
+          ? options.headerTitle({ children: title, tintColor: colors.onSurface })
+          : undefined
+      }
+      left={
+        options.headerLeft
+          ? options.headerLeft(item)
+          : back && (
+              <IconButton
+                icon={slidUp ? 'close' : 'arrow_back'}
+                label={slidUp ? 'Close' : 'Back'}
+                onPress={navigation.goBack}
+              />
+            )
+      }
+      right={options.headerRight?.(item)}
+    />
   );
 }
 
@@ -136,8 +192,8 @@ function CantOpenData({ why }: { why: string }) {
   const { colors } = useAppTheme();
 
   return (
-    <View style={[styles.error, { backgroundColor: colors.background }]}>
-      <AppText variant="heading">Couldn't open your data</AppText>
+    <View style={[styles.error, { backgroundColor: colors.surface }]}>
+      <AppText variant="headlineSmall">Couldn't open your data</AppText>
       <AppText tone="muted">{why}</AppText>
       <StatusBar style="auto" />
     </View>

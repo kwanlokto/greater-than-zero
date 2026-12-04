@@ -17,7 +17,7 @@ export function choiceFor({ nextIn, workoutId, swapEntryId }: ChoiceParams) {
   if (swapEntryId) {
     return {
       title: 'Swap exercise',
-      icon: 'swap-horizontal',
+      icon: 'swap_horiz',
       failure: "Couldn't swap the exercise",
       params: { swapEntryId },
       // Adding and swapping return different things; only whether it ran
@@ -31,7 +31,7 @@ export function choiceFor({ nextIn, workoutId, swapEntryId }: ChoiceParams) {
     // chooseFromWorkout). One from the library is added, and done now.
     return {
       title: 'Choose exercise',
-      icon: 'add-circle-outline',
+      icon: 'add_circle',
       failure: "Couldn't add the exercise",
       params: { nextIn },
       put: (tracker: Tracker, exercise: Chosen): Promise<unknown> =>
@@ -41,7 +41,7 @@ export function choiceFor({ nextIn, workoutId, swapEntryId }: ChoiceParams) {
   if (workoutId) {
     return {
       title: 'Add exercise',
-      icon: 'add-circle-outline',
+      icon: 'add_circle',
       failure: "Couldn't add the exercise",
       params: { workoutId },
       put: (tracker: Tracker, exercise: Chosen): Promise<unknown> =>

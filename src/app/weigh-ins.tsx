@@ -1,7 +1,7 @@
-import { FlatList, StyleSheet } from 'react-native';
+import { FlatList } from 'react-native';
 
 import { EmptyState } from '@/components/empty-state';
-import { Divider, ListRow } from '@/components/list-row';
+import { ListRow } from '@/components/list-row';
 import { useBottomInset } from '@/components/screen';
 import { formatWeight } from '@/core/tracker';
 import { tracker } from '@/database';
@@ -17,24 +17,17 @@ export default function WeighInsScreen() {
 
   return (
     <FlatList
-      style={{ backgroundColor: colors.background }}
-      contentContainerStyle={[styles.list, { paddingBottom: space.xl + bottomInset }]}
+      style={{ backgroundColor: colors.surface }}
+      contentContainerStyle={{ paddingBottom: space.xl + bottomInset }}
       data={trend ? [...trend.points].reverse() : []}
       keyExtractor={point => point.localDate}
-      ItemSeparatorComponent={Divider}
       renderItem={({ item }) => (
         <ListRow
           title={formatLocalDateWithWeekday(item.localDate)}
           value={trend ? formatWeight({ value: item.displayValue, unit: trend.unit }) : ''}
         />
       )}
-      ListEmptyComponent={trend && <EmptyState icon="scale-outline" title="No weigh-ins yet." />}
+      ListEmptyComponent={trend && <EmptyState icon="monitor_weight" title="No weigh-ins yet." />}
     />
   );
 }
-
-const styles = StyleSheet.create({
-  list: {
-    paddingTop: space.sm,
-  },
-});

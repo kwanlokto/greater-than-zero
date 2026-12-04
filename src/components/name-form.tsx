@@ -1,7 +1,6 @@
 import { useState } from 'react';
 
 import { Button } from '@/components/button';
-import { Field } from '@/components/field';
 import { Input } from '@/components/input';
 import { Screen } from '@/components/screen';
 import { useGuardedPress } from '@/use-guarded-press';
@@ -25,18 +24,17 @@ export function NameForm({ placeholder, submitLabel, onSubmit }: Props) {
 
   return (
     <Screen>
-      <Field label="Name">
-        <Input
-          value={name}
-          onChangeText={setName}
-          placeholder={placeholder}
-          autoCapitalize="words"
-          autoFocus
-          returnKeyType="done"
-          onSubmitEditing={submit}
-          strong
-        />
-      </Field>
+      <Input
+        label="Name"
+        value={name}
+        onChangeText={setName}
+        placeholder={placeholder}
+        autoCapitalize="words"
+        autoFocus
+        returnKeyType="done"
+        onSubmitEditing={submit}
+        strong
+      />
       <Button size="large" label={submitLabel} disabled={!canSubmit} onPress={submit} />
     </Screen>
   );

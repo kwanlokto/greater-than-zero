@@ -21,7 +21,7 @@ export default function SavedFoodScreen() {
   if (savedFood === null) {
     return (
       <Screen>
-        <EmptyState icon="trash-outline" title="This food was deleted." />
+        <EmptyState icon="delete" title="This food was deleted." />
       </Screen>
     );
   }
@@ -51,7 +51,7 @@ export default function SavedFoodScreen() {
     <Screen>
       <Stack.Screen options={{ title: savedFood.name }} />
       <SavedFoodForm initial={savedFood} submitLabel="Save" onSubmit={save} />
-      <Button variant="ghost" destructive label="Delete saved food" onPress={confirmDelete} />
+      <Button variant="text" destructive label="Delete saved food" onPress={confirmDelete} />
     </Screen>
   );
 }

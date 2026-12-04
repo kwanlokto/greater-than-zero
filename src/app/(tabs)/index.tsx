@@ -1,12 +1,12 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { Card } from '@/components/card';
+import { Card, cardColors } from '@/components/card';
 import { DailyTotalsCard } from '@/components/daily-totals-card';
+import { Icon } from '@/components/icon';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { WeighInCard } from '@/components/weigh-in-card';
@@ -62,6 +62,9 @@ export default function TodayScreen() {
     router.navigate(rotations.result.length === 0 ? '/rotations/new' : '/rotations');
   }
 
+  // navigate, not push, so a double tap opens the list once.
+  const openRepeat = () => router.navigate('/workout/repeat');
+
   return (
     <Screen onTab contentStyle={styles.content}>
       {/* Only one Workout can be in progress; while one is, the Workout bar
@@ -81,7 +84,7 @@ export default function TodayScreen() {
               }
             />
             {nextUp && (
-              <AppText variant="caption" tone="muted" style={styles.nextUpLine}>
+              <AppText variant="bodyMedium" tone="muted" style={styles.nextUpLine}>
                 Next up: {nextUp.name}
               </AppText>
             )}
@@ -97,39 +100,65 @@ export default function TodayScreen() {
                 : undefined
             }
           >
-            {nextUp && (
-              <NextUp
-                name={nextUp.name}
-                detail={
-                  nextUp.latest
-                    ? // When comes first, so a long list of Exercises is what gets cut short.
-                      `${lastDone(nextUp.latest.localDate, today)} · ${workoutExercises(nextUp.latest)}`
-                    : 'Not done yet: starts empty'
-                }
-                // Repeats its latest Workout, or starts one empty in it. Guarded
-                // by the button: a double tap starts one Workout.
-                onStart={() => start(nextUp.start)}
-              />
-            )}
-            <View style={styles.ways}>
-              {/* Nothing to repeat until a Workout has been finished. */}
-              {toRepeat.length > 0 && (
-                <Button
-                  variant="tonal"
-                  icon="repeat"
-                  label="Repeat a workout"
-                  // navigate, not push, so a double tap opens the list once.
-                  onPress={() => router.navigate('/workout/repeat')}
+            {nextUp ? (
+              <>
+                <NextUp
+                  name={nextUp.name}
+                  detail={
+                    nextUp.latest
+                      ? // When comes first, so a long list of Exercises is what gets cut short.
+                        `${lastDone(nextUp.latest.localDate, today)} · ${workoutExercises(nextUp.latest)}`
+                      : 'Not done yet: starts empty'
+                  }
+                  // Repeats its latest Workout, or starts one empty in it. Guarded
+                  // by the button: a double tap starts one Workout.
+                  onStart={() => start(nextUp.start)}
                 />
-              )}
-              <Button
-                variant={toRepeat.length === 0 ? 'primary' : 'secondary'}
-                icon="add"
-                label="Empty workout"
-                accessibilityLabel="Start empty workout"
-                onPress={() => start()}
-              />
-            </View>
+                {/* The other ways to start, small beside the one above. On a
+                    narrow phone the second wraps under the first. */}
+                <View style={styles.otherWays}>
+                  {/* Nothing to repeat until a Workout has been finished. */}
+                  {toRepeat.length > 0 && (
+                    <Button
+                      variant="tonal"
+                      size="small"
+                      icon="repeat"
+                      label="Repeat a workout"
+                      onPress={openRepeat}
+                    />
+                  )}
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    icon="add"
+                    label="Empty workout"
+                    accessibilityLabel="Start empty workout"
+                    onPress={() => start()}
+                  />
+                </View>
+              </>
+            ) : (
+              // With nothing next up, the ways to start are the section
+              // itself: the likelier one leads.
+              <View style={styles.ways}>
+                {toRepeat.length > 0 && (
+                  <Button
+                    size="large"
+                    icon="repeat"
+                    label="Repeat a workout"
+                    onPress={openRepeat}
+                  />
+                )}
+                <Button
+                  variant={toRepeat.length === 0 ? 'filled' : 'outlined'}
+                  size={toRepeat.length === 0 ? 'large' : 'medium'}
+                  icon="add"
+                  label="Empty workout"
+                  accessibilityLabel="Start empty workout"
+                  onPress={() => start()}
+                />
+              </View>
+            )}
           </Section>
         ))}
       {dailyTotals && (
@@ -177,82 +206,100 @@ type NextUpProps = {
   onStart: () => Promise<void>;
 };
 
-// The active Rotation's next up, to start with one tap.
+// The active Rotation's next up, to start with one tap: the card the screen
+// leads with, in the accent's container.
 function NextUp({ name, detail, onStart }: NextUpProps) {
+  const { colors } = useAppTheme();
+  const { content } = cardColors(colors, 'primary');
+
   return (
-    <Card style={styles.nextUp}>
-      <View style={styles.nextUpText}>
-        <AppText accessibilityRole="header" variant="overline" tone="primary">
-          Next up
-        </AppText>
-        <AppText variant="heading" numberOfLines={1}>
-          {name}
-        </AppText>
-        <AppText variant="caption" tone="muted" numberOfLines={1}>
-          {detail}
-        </AppText>
+    <Card tone="primary" prominent>
+      <View style={styles.lead}>
+        <View style={styles.leadText}>
+          <AppText accessibilityRole="header" variant="labelLarge" tone="primary">
+            Next up
+          </AppText>
+          <AppText variant="headlineSmall" numberOfLines={1} style={{ color: content }}>
+            {name}
+          </AppText>
+        </View>
+        <Button
+          icon="play_arrow"
+          label="Start"
+          accessibilityLabel={`Start ${name}`}
+          accessibilityHint={detail}
+          onPress={onStart}
+        />
       </View>
-      <Button
-        icon="play"
-        label="Start"
-        accessibilityLabel={`Start ${name}`}
-        accessibilityHint={detail}
-        onPress={onStart}
-        style={styles.start}
-      />
+      {/* On a line of its own, so the list of Exercises has the card's width. */}
+      <AppText variant="bodyMedium" numberOfLines={1} style={{ color: content }}>
+        {detail}
+      </AppText>
     </Card>
   );
 }
 
-// The Workout finished today, in the Start section's place. Tapping it opens
-// the Workout, to correct a Set while it's fresh.
+// The Workout finished today, in the Start section's place, in the colour of
+// what's done. Tapping it opens the Workout, to correct a Set while it's fresh.
 function DoneToday({ workout, onPress }: { workout: Workout; onPress: () => void }) {
   const { colors } = useAppTheme();
+  const { content } = cardColors(colors, 'done');
 
   return (
     <Card
+      tone="done"
+      prominent
       onPress={onPress}
       accessibilityHint="Opens this workout, to look over or correct"
-      style={styles.nextUp}
+      style={styles.lead}
     >
-      <View style={styles.nextUpText}>
-        <AppText variant="overline" tone="primary">
-          Done
-        </AppText>
-        <AppText variant="heading" numberOfLines={1}>
+      <View style={styles.leadText}>
+        <View style={styles.doneLabel}>
+          <Icon name="check_circle" filled size={18} color={content} />
+          <AppText variant="labelLarge" style={{ color: content }}>
+            Done
+          </AppText>
+        </View>
+        <AppText variant="headlineSmall" numberOfLines={1} style={{ color: content }}>
           {workoutName(workout)}
         </AppText>
-        <AppText variant="caption" tone="muted" numberOfLines={1}>
+        <AppText variant="bodyMedium" numberOfLines={1} style={{ color: content }}>
           {doneWorkoutSummary(workout)}
         </AppText>
       </View>
-      <Ionicons name="chevron-forward" size={20} color={colors.textFaint} />
+      <Icon name="chevron_right" color={content} />
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
   content: {
-    gap: space.md,
+    gap: space.xl,
   },
-  nextUp: {
+  lead: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
   },
-  nextUpText: {
+  leadText: {
     flex: 1,
-    gap: 2,
   },
-  start: {
-    paddingHorizontal: space.xl,
+  doneLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
   },
   // Under the Done card, in line with its text.
   nextUpLine: {
     paddingHorizontal: space.xs,
   },
-  // The other ways to start, one under the other: side by side, their labels
-  // don't fit a narrow phone.
+  otherWays: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space.sm,
+  },
+  // One under the other: side by side at this size, their labels don't fit a
+  // narrow phone.
   ways: {
     gap: space.sm,
   },

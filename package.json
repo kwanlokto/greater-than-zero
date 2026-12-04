@@ -11,7 +11,7 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
-    "@expo/vector-icons": "^15.0.2",
+    "@expo-google-fonts/google-sans-flex": "^0.4.9",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/datetimepicker": "9.1.0",
     "drizzle-orm": "^0.45.2",

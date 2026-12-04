@@ -1,95 +1,20 @@
 import { DarkTheme, DefaultTheme, type Theme } from 'expo-router';
 import { StyleSheet, useColorScheme } from 'react-native';
 
-// The app's look in one place: colours for light and dark, spacing, corner
-// radii and text sizes. Components read these rather than choosing their own.
+import { dark, light, type Palette } from '@/palette';
 
-export type Palette = {
-  // The screen behind everything, and the cards and rows that sit on it.
-  background: string;
-  surface: string;
-  // Text boxes and other filled controls.
-  field: string;
-  border: string;
-  text: string;
-  // Secondary text, and the faintest text that's still readable: placeholders.
-  textMuted: string;
-  textFaint: string;
-  // The accent: main buttons, links, what's selected.
-  primary: string;
-  onPrimary: string;
-  // A quiet tint of the accent, for less prominent buttons and badges.
-  primarySoft: string;
-  onPrimarySoft: string;
-  // Deleting, and going over a target.
-  danger: string;
-  onDanger: string;
-  dangerSoft: string;
-  onDangerSoft: string;
-  // Chart lines and meter bars, with the track a meter fills.
-  mark: string;
-  markTrack: string;
-  markOver: string;
-  markOverTrack: string;
-  // Behind a sheet, and the wash a pressed control gets.
-  scrim: string;
-  pressed: string;
-};
+// The app's look in one place, after Material 3: colour roles for light and
+// dark (palette.ts), the type scale, spacing and corner radii. Components read
+// these rather than choosing their own.
 
-// Text and muted text meet WCAG AA (4.5:1) on every background they sit on;
-// faint text (placeholders) and icons meet 3:1. The mark colours pass the
-// chart palette checks on their own surface.
-const light: Palette = {
-  background: '#F4F5F7',
-  surface: '#FFFFFF',
-  field: '#EDEFF3',
-  border: '#DADEE5',
-  text: '#12161C',
-  textMuted: '#56606E',
-  textFaint: '#737D8B',
-  primary: '#1F5FD6',
-  onPrimary: '#FFFFFF',
-  primarySoft: '#E3ECFC',
-  onPrimarySoft: '#12449F',
-  danger: '#C02626',
-  onDanger: '#FFFFFF',
-  dangerSoft: '#FBE9E7',
-  onDangerSoft: '#9A1B1B',
-  mark: '#1F5FD6',
-  markTrack: '#DCE7FB',
-  markOver: '#D03B3B',
-  markOverTrack: '#F9DCDA',
-  scrim: 'rgba(12, 14, 18, 0.5)',
-  pressed: 'rgba(18, 22, 28, 0.08)',
-};
-
-const dark: Palette = {
-  background: '#0C0E12',
-  surface: '#171A20',
-  field: '#232832',
-  border: '#2F3541',
-  text: '#F1F3F6',
-  textMuted: '#A6AFBC',
-  textFaint: '#7C8694',
-  primary: '#7EB0FF',
-  onPrimary: '#06224F',
-  primarySoft: '#1B2F52',
-  onPrimarySoft: '#B9D2FF',
-  danger: '#FF8B82',
-  onDanger: '#4A0B08',
-  dangerSoft: '#3B1614',
-  onDangerSoft: '#FFB3AC',
-  mark: '#4A8FEA',
-  markTrack: '#22324F',
-  markOver: '#E66767',
-  markOverTrack: '#4A2222',
-  scrim: 'rgba(0, 0, 0, 0.6)',
-  pressed: 'rgba(241, 243, 246, 0.1)',
-};
+export { alpha, type Palette } from '@/palette';
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 
-export const radius = { sm: 10, md: 14, lg: 18, pill: 999 } as const;
+// Material's shape scale. xs: text boxes. sm: chips and a Set's pill. lg: the
+// floating button and the Workout bar. xl: cards and lists. xxl: the cards
+// that lead a screen, sheets and dialogs. full: buttons.
+export const radius = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, full: 999 } as const;
 
 // The smallest a control's touch area may be, in each direction.
 export const minTouch = 48;
@@ -98,24 +23,37 @@ export const minTouch = 48;
 // of numbers still fit.
 export const maxFontScale = 1.4;
 
+// Google Sans Flex, loaded at launch by the root layout. Each weight is a font
+// of its own, so text names one of these and never sets fontWeight, which
+// Android would answer by faking a bold.
+export const fonts = {
+  regular: 'GoogleSansFlex_400Regular',
+  medium: 'GoogleSansFlex_500Medium',
+} as const;
+
+// Material's type scale: regular for what's read, medium for what's pressed
+// or labels something.
 export const type = StyleSheet.create({
   // One big number, such as the rest countdown.
-  display: { fontSize: 40, lineHeight: 46, fontWeight: '700' },
-  title: { fontSize: 28, lineHeight: 34, fontWeight: '700' },
-  heading: { fontSize: 20, lineHeight: 26, fontWeight: '700' },
-  subheading: { fontSize: 17, lineHeight: 22, fontWeight: '600' },
-  body: { fontSize: 16, lineHeight: 22 },
-  bodyStrong: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
-  label: { fontSize: 14, lineHeight: 18, fontWeight: '600' },
-  caption: { fontSize: 13, lineHeight: 18 },
-  // The small capitals over a section.
-  overline: {
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  displayMedium: { fontFamily: fonts.regular, fontSize: 45, lineHeight: 52 },
+  // A tab's title.
+  headlineMedium: { fontFamily: fonts.regular, fontSize: 28, lineHeight: 36 },
+  // What leads a card: a name, or the number it's about.
+  headlineSmall: { fontFamily: fonts.regular, fontSize: 24, lineHeight: 32 },
+  // A screen's title, and a card's.
+  titleLarge: { fontFamily: fonts.regular, fontSize: 22, lineHeight: 28 },
+  titleMedium: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 24 },
+  // A section's title.
+  titleSmall: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 20 },
+  bodyLarge: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 24 },
+  // What supports the line above it.
+  bodyMedium: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 },
+  bodySmall: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16 },
+  // A button's or a chip's label.
+  labelLarge: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 20 },
+  labelMedium: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 16 },
+  // A number being logged, in its box: a weight, reps, a weigh-in.
+  numeral: { fontFamily: fonts.medium, fontSize: 20, lineHeight: 28 },
 });
 
 export type TextVariant = keyof typeof type;
@@ -126,7 +64,8 @@ export function useAppTheme(): { colors: Palette; dark: boolean } {
   return { colors: isDark ? dark : light, dark: isDark };
 }
 
-// The same colours for the navigator's own parts: headers and the tab bar.
+// The same colours for the navigator's own parts, such as the screen behind a
+// transition.
 export function navigationThemeFor(isDark: boolean): Theme {
   const base = isDark ? DarkTheme : DefaultTheme;
   const colors = isDark ? dark : light;
@@ -135,11 +74,11 @@ export function navigationThemeFor(isDark: boolean): Theme {
     colors: {
       ...base.colors,
       primary: colors.primary,
-      background: colors.background,
+      background: colors.surface,
       card: colors.surface,
-      text: colors.text,
-      border: colors.border,
-      notification: colors.danger,
+      text: colors.onSurface,
+      border: colors.outlineVariant,
+      notification: colors.error,
     },
   };
 }

@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { Field } from '@/components/field';
 import { Input } from '@/components/input';
 import type { Macro, MacroTargets } from '@/core/tracker';
 import { macroNames, macroUnits } from '@/food-labels';
@@ -28,8 +27,11 @@ export function MacroTargetsForm({ initial, submitLabel, onSubmit }: Props) {
     if (values) await onSubmit(values);
   }
 
-  const box = (macro: Macro) => (
+  // In the row of three, each takes a share of its width.
+  const box = (macro: Macro, label: string, inRow = false) => (
     <Input
+      key={macro}
+      label={label}
       value={text[macro]}
       onChangeText={value => setText(current => ({ ...current, [macro]: value }))}
       keyboardType="decimal-pad"
@@ -37,38 +39,42 @@ export function MacroTargetsForm({ initial, submitLabel, onSubmit }: Props) {
       placeholder="None"
       suffix={macroUnits[macro]}
       align="right"
-      strong
+      style={inRow && styles.column}
     />
   );
 
   return (
     <View style={styles.form}>
-      <Field label="Calories a day">{box('calories')}</Field>
-      <View style={styles.row}>
-        {gramMacros.map(macro => (
-          <Field key={macro} label={macroNames[macro]} style={styles.column}>
-            {box(macro)}
-          </Field>
-        ))}
-      </View>
-      <AppText variant="caption" tone="muted">
+      {box('calories', 'Calories a day')}
+      <View style={styles.row}>{gramMacros.map(macro => box(macro, macroNames[macro], true))}</View>
+      <AppText variant="bodySmall" tone="muted" style={styles.note}>
         Leave any blank for no target.
       </AppText>
-      {problem && <AppText tone="danger">{problem}</AppText>}
+      {problem && (
+        <AppText variant="bodyMedium" tone="danger">
+          {problem}
+        </AppText>
+      )}
       <Button size="large" label={submitLabel} disabled={!values} onPress={submit} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Each box brings the room its label stands in.
   form: {
     gap: space.lg,
   },
   row: {
     flexDirection: 'row',
-    gap: space.sm,
+    gap: space.md,
   },
   column: {
     flex: 1,
+  },
+  // Under the boxes, where a box's own hint would go.
+  note: {
+    marginTop: -space.sm,
+    paddingHorizontal: space.lg,
   },
 });

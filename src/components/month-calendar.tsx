@@ -1,11 +1,10 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { Card } from '@/components/card';
 import { IconButton } from '@/components/icon-button';
 import { addMonths, calendarWeeks, monthOf, partsOf, relativeToToday } from '@/core/tracker';
 import { formatLocalDateWithWeekday, formatMonth, weekdayInitials } from '@/dates';
-import { space, useAppTheme } from '@/theme';
+import { alpha, space, useAppTheme } from '@/theme';
 
 type Props = {
   // YYYY-MM.
@@ -27,30 +26,32 @@ export function MonthCalendar({ month, trainingDays, today, onChangeMonth, onPre
   const count = trainingDays.filter(localDate => monthOf(localDate) === month).length;
 
   return (
-    <Card style={styles.card}>
+    <View>
       <View style={styles.header}>
-        <IconButton
-          icon="chevron-back"
-          label="Previous month"
-          onPress={() => onChangeMonth(addMonths(month, -1))}
-        />
         <View style={styles.title}>
-          <AppText accessibilityRole="header" variant="heading">
+          <AppText accessibilityRole="header" variant="titleMedium">
             {formatMonth(month)}
           </AppText>
-          <AppText variant="caption" tone="muted">
+          <AppText variant="bodyMedium" tone="muted">
             {count === 1 ? '1 day trained' : `${count} days trained`}
           </AppText>
         </View>
         <IconButton
-          icon="chevron-forward"
+          icon="chevron_left"
+          label="Previous month"
+          tone="muted"
+          onPress={() => onChangeMonth(addMonths(month, -1))}
+        />
+        <IconButton
+          icon="chevron_right"
           label="Next month"
+          tone="muted"
           onPress={() => onChangeMonth(addMonths(month, 1))}
         />
       </View>
       <View style={styles.week} importantForAccessibility="no-hide-descendants">
         {weekdayInitials.map((initial, place) => (
-          <AppText key={place} variant="label" tone="muted" style={styles.weekday}>
+          <AppText key={place} variant="labelMedium" tone="muted" style={styles.weekday}>
             {initial}
           </AppText>
         ))}
@@ -73,18 +74,18 @@ export function MonthCalendar({ month, trainingDays, today, onChangeMonth, onPre
       <View style={styles.legend}>
         <View style={styles.key}>
           <DayMark trained inMonth isToday={false} small />
-          <AppText variant="caption" tone="muted">
+          <AppText variant="bodyMedium" tone="muted">
             Trained
           </AppText>
         </View>
         <View style={styles.key}>
           <DayMark trained={false} inMonth isToday small />
-          <AppText variant="caption" tone="muted">
+          <AppText variant="bodyMedium" tone="muted">
             Today
           </AppText>
         </View>
       </View>
-    </Card>
+    </View>
   );
 }
 
@@ -99,9 +100,10 @@ type CalendarDayProps = {
   onPress: () => void;
 };
 
-// A trained day is filled in; today is ringed; days still to come are muted.
-// A day of the month before or after is fainter still: its number faint, and
-// its fill pale when it was trained.
+// A trained day is filled in, in the colour of what's done; today is ringed
+// in the accent; days still to come are muted. A day of the month before or
+// after is fainter still: its number faint, and its fill pale when it was
+// trained.
 function CalendarDay({
   localDate,
   inMonth,
@@ -113,13 +115,15 @@ function CalendarDay({
   const { colors } = useAppTheme();
   const numberColor = trained
     ? inMonth
-      ? colors.onPrimary
-      : colors.onPrimarySoft
+      ? colors.onTertiary
+      : colors.onTertiaryContainer
     : !inMonth
-      ? colors.textFaint
-      : isAhead
-        ? colors.textMuted
-        : colors.text;
+      ? colors.outline
+      : isToday
+        ? colors.primary
+        : isAhead
+          ? colors.onSurfaceVariant
+          : colors.onSurface;
   const label = [formatLocalDateWithWeekday(localDate), isToday && 'today', trained && 'trained']
     .filter(Boolean)
     .join(', ');
@@ -129,11 +133,12 @@ function CalendarDay({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [styles.place, pressed && styles.pressed]}
+      android_ripple={{ color: alpha(colors.onSurface, 0.12), borderless: true, radius: 24 }}
+      style={styles.place}
     >
       <DayMark trained={trained} inMonth={inMonth} isToday={isToday}>
         <AppText
-          variant={isToday || trained ? 'bodyStrong' : 'body'}
+          variant={isToday || trained ? 'titleMedium' : 'bodyLarge'}
           style={{ color: numberColor }}
         >
           {partsOf(localDate).day}
@@ -153,11 +158,12 @@ type DayMarkProps = {
 };
 
 // The ring around today, and inside it the fill of a trained day, so a day
-// that's both shows both. The fill is pale for a day of another month.
+// that's both shows both, a sliver apart. The fill is pale for a day of
+// another month.
 function DayMark({ trained, inMonth, isToday, small = false, children }: DayMarkProps) {
   const { colors } = useAppTheme();
-  const size = small ? 18 : 42;
-  const ring = small ? 2 : 2.5;
+  const size = small ? 16 : 40;
+  const ring = 2;
   const inner = isToday ? size - ring * 4 : size;
 
   return (
@@ -183,8 +189,8 @@ function DayMark({ trained, inMonth, isToday, small = false, children }: DayMark
             backgroundColor: !trained
               ? 'transparent'
               : inMonth
-                ? colors.primary
-                : colors.primarySoft,
+                ? colors.tertiary
+                : colors.tertiaryContainer,
           },
         ]}
       >
@@ -195,36 +201,31 @@ function DayMark({ trained, inMonth, isToday, small = false, children }: DayMark
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: 0,
-    paddingHorizontal: space.sm,
-    paddingTop: space.sm,
-  },
+  // The month's name lines up with the screen's titles; the arrows' touch
+  // areas run to its edge.
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingBottom: space.md,
+    paddingLeft: space.xs,
+    marginRight: -space.sm,
+    paddingBottom: space.sm,
   },
   title: {
     flex: 1,
-    alignItems: 'center',
   },
   week: {
     flexDirection: 'row',
   },
   place: {
     flex: 1,
-    height: 50,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  pressed: {
-    opacity: 0.5,
   },
   weekday: {
     flex: 1,
     textAlign: 'center',
-    paddingBottom: space.xs,
+    paddingVertical: space.sm,
   },
   mark: {
     alignItems: 'center',
@@ -234,7 +235,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     gap: space.xl,
-    paddingTop: space.md,
+    paddingTop: space.lg,
   },
   key: {
     flexDirection: 'row',

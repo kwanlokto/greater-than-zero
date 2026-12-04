@@ -57,7 +57,7 @@ A screen opened for a record that's gone (a deleted Meal, Rotation or Workout) s
 |---|---|---|---|
 | D01 | Finish workout? | S09, Finish, once a Set is logged | Finish: the Workout finishes and closes onto S05, or a backfilled one onto its S12. Cancel: stays. It says first how many Exercises weren't done, which stay in the Workout as skipped. |
 | D05 | Discard this workout? | S09, Discard | Discard: closes onto S05, or a backfilled one onto its S12. Keep it: stays. |
-| D06 | Exercise actions (bottom sheet) | S09, S11, S41: an Exercise's ⋯ | Swap exercise (before any Set is logged, and not on S41): S10. Rest and rep range: S37. Progress: S22. Remove exercise: D07, or removed at once with no Sets. |
+| D06 | Exercise actions (bottom sheet) | S09, S11, S41: an Exercise's ⋮ | Swap exercise (before any Set is logged, and not on S41): S10. Rest and rep range: S37. Progress: S22. Remove exercise: D07, or removed at once with no Sets. |
 | D07 | Remove *Exercise* and its *n* sets? | D06, Remove exercise | Remove or Cancel; stays. |
 | D08 | Delete this workout? | S11, Delete workout | Delete: back. |
 | D09 | Delete *Meal*? | S13, Delete meal | Delete: back. |
@@ -76,6 +76,8 @@ A screen opened for a record that's gone (a deleted Meal, Rotation or Workout) s
 Retired with Templates: D03 Update Template?, D04 Raise the target?, D12 Delete Template?, D13 Remove from Template?
 
 Retired when Finish stopped being offered before a Set is logged: D02 No sets logged yet.
+
+The dialogs not marked Android are the app's own, drawn over whatever screen is open; tapping outside one, or going back, declines it.
 
 Any command can be refused. A "Couldn't …" alert then says why, and the screen stays as it was.
 
@@ -130,11 +132,11 @@ flowchart LR
   S09 -->|Skip or Done: the next Exercise, or none left| S09
   S09 -->|Back to the Exercise just left| S09
   S09 -->|the count line, e.g. 1 done · 3 to do| S41["S41 Workout overview"]
-  S41 -->|an Exercise's ⋯| D06
-  S09 -->|an Exercise's ⋯| D06{{"D06 Exercise actions"}}
+  S41 -->|an Exercise's ⋮| D06
+  S09 -->|an Exercise's ⋮| D06{{"D06 Exercise actions"}}
   D06 -->|Swap exercise| S10
   D06 -->|Rest and rep range| S37["S37 Edit exercise"]
-  S09 -->|the Ready to go heavier pill| S37
+  S09 -->|the Ready to go heavier chip| S37
   D06 -->|Progress| S22["S22 Exercise progress"]
   D06 -->|Remove exercise, with Sets| D07{{"D07 Remove and its sets?"}}
   S10 -->|pick an Exercise| S09
@@ -167,7 +169,7 @@ flowchart TD
   S12 -->|Add workout, on a past day| S09["S09 Workout in progress"]
   S12 -->|Go to the workout in progress| S09
   S11 -->|Add exercise| S10["S10 Choose exercise"]
-  S11 -->|an Exercise's ⋯| D06{{"D06 Exercise actions"}}
+  S11 -->|an Exercise's ⋮| D06{{"D06 Exercise actions"}}
   D06 -->|Swap exercise| S10
   S10 -->|pick an Exercise| S11
   S11 -->|Repeat this workout: opens over S05| S09
@@ -178,7 +180,7 @@ flowchart TD
   D08 -->|Delete| S12
 ```
 
-S11 also opens from S05's Done card, and a deleted Workout goes back to where it was opened: S12 or S05. S10 opened from S11 offers S36 as it does from S09, and S36 then returns to S11. D06 opens S37 and S22 from S11 as it does from S09, and "back" from either returns to the Workout it was opened from. The "Ready to go heavier" pill only shows in a Workout in progress. An Exercise skipped in a Workout shows "Skipped" on S11 and on S12, and a Set forgotten can still be added to it there.
+S11 also opens from S05's Done card, and a deleted Workout goes back to where it was opened: S12 or S05. S10 opened from S11 offers S36 as it does from S09, and S36 then returns to S11. D06 opens S37 and S22 from S11 as it does from S09, and "back" from either returns to the Workout it was opened from. The "Ready to go heavier" chip only shows in a Workout in progress. An Exercise skipped in a Workout shows "Skipped" on S11 and on S12, and a Set forgotten can still be added to it there.
 
 ### Meals
 
@@ -254,7 +256,7 @@ flowchart LR
   D16 -->|Hide| S35
 ```
 
-S25 returns to whichever screen opened it: S05 or S24. S36 opened from S10, while choosing an Exercise for a Workout, puts the new one in that Workout and returns there instead of to S35. If the new Exercise is made but can't be put in the Workout, S36 closes onto S10 after the alert, where it's now listed to pick. S37 opened from a Workout, by D06 or the "Ready to go heavier" pill, returns to that Workout on Save and after D16's Hide, instead of to S35. Changing the weight unit, and an Exercise's rest length and rep range, happen on the screen itself.
+S25 returns to whichever screen opened it: S05 or S24. S36 opened from S10, while choosing an Exercise for a Workout, puts the new one in that Workout and returns there instead of to S35. If the new Exercise is made but can't be put in the Workout, S36 closes onto S10 after the alert, where it's now listed to pick. S37 opened from a Workout, by D06 or the "Ready to go heavier" chip, returns to that Workout on Save and after D16's Hide, instead of to S35. Changing the weight unit, and an Exercise's rest length and rep range, happen on the screen itself.
 
 ### Categories and Rotations
 

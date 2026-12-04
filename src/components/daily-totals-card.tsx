@@ -1,10 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Card } from '@/components/card';
+import { Icon } from '@/components/icon';
 import type { DailyTotals, Macro, MacroProgress } from '@/core/tracker';
-import { describeEaten, describeLeft, isOver, macroNames } from '@/food-labels';
+import { describeEaten, describeLeft, eatenParts, isOver, macroNames } from '@/food-labels';
 import { space, useAppTheme } from '@/theme';
 
 type Props = {
@@ -18,33 +18,39 @@ const gramMacros: Macro[] = ['protein', 'carbs', 'fat'];
 
 // A day's calories and macros, each against its target when one is set: how
 // much was eaten, a bar filling towards the target, and what's left or over.
-// Calories lead, with what's left beside the bar; protein, carbs and fat sit
-// side by side under them.
+// Calories lead, their number the largest thing on the card; protein, carbs
+// and fat sit side by side under them, each laid out the same way.
 export function DailyTotalsCard({ totals, hint, onPress }: Props) {
+  const [eaten, against] = eatenParts('calories', totals.calories);
+
   return (
-    <Card onPress={onPress} accessibilityHint={hint} style={styles.card}>
+    <Card onPress={onPress} accessibilityHint={hint}>
       <View style={styles.row}>
-        <AppText variant="bodyStrong">{macroNames.calories}</AppText>
-        <AppText variant="bodyStrong">{describeEaten('calories', totals.calories)}</AppText>
+        <AppText variant="bodySmall" tone="muted">
+          {macroNames.calories}
+        </AppText>
+        <Left macro="calories" progress={totals.calories} large />
       </View>
-      {totals.calories.target !== null && (
-        <View style={styles.meterRow}>
-          <Meter
-            progress={totals.calories}
-            over={isOver('calories', totals.calories)}
-            thick
-            style={styles.flex}
-          />
-          <Left macro="calories" progress={totals.calories} />
-        </View>
-      )}
+      <AppText variant="headlineSmall">
+        {eaten}
+        <AppText variant="bodyMedium" tone="muted">
+          {' '}
+          {against}
+        </AppText>
+      </AppText>
+      <Meter progress={totals.calories} over={isOver('calories', totals.calories)} thick />
       <View style={styles.columns}>
         {gramMacros.map(macro => (
           <View key={macro} style={styles.column}>
-            <AppText variant="caption" tone="muted">
+            <AppText variant="bodySmall" tone="muted">
               {macroNames[macro]}
             </AppText>
-            <AppText variant="label" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+            <AppText
+              variant="labelLarge"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
               {describeEaten(macro, totals[macro])}
             </AppText>
             <Meter progress={totals[macro]} over={isOver(macro, totals[macro])} />
@@ -60,38 +66,45 @@ type MeterProps = {
   progress: MacroProgress;
   over: boolean;
   thick?: boolean;
-  style?: object;
 };
 
-// A bar filling towards the target; nothing with no target to fill towards.
-// Past the target it turns to the warning colour, track and all.
-function Meter({ progress, over, thick = false, style }: MeterProps) {
+// A bar filling towards the target, as Material draws progress: what's done,
+// a gap, then the track with a dot where it ends. Nothing with no target to
+// fill towards. Past the target it turns to the warning colour.
+function Meter({ progress, over, thick = false }: MeterProps) {
   const { colors } = useAppTheme();
   // Only a target above 0 to fill towards; one imported below that isn't.
   if (progress.target === null || progress.target <= 0) return null;
-  const filled = Math.min(1, progress.eaten / progress.target);
+  const filled = Math.max(0, Math.min(1, progress.eaten / progress.target));
+  const height = thick ? 8 : 4;
+  const ends = { minWidth: height, borderRadius: height / 2 };
+  const active = over ? colors.error : colors.primary;
 
   return (
-    <View
-      style={[
-        styles.track,
-        thick && styles.thick,
-        { backgroundColor: over ? colors.markOverTrack : colors.markTrack },
-        style,
-      ]}
-    >
-      <View
-        style={[
-          styles.fill,
-          { backgroundColor: over ? colors.markOver : colors.mark, width: `${filled * 100}%` },
-        ]}
-      />
+    <View style={[styles.meter, { height }]}>
+      {filled > 0 && <View style={[ends, { flex: filled, backgroundColor: active }]} />}
+      {filled < 1 && (
+        <View
+          style={[
+            styles.track,
+            ends,
+            {
+              flex: 1 - filled,
+              backgroundColor: over ? colors.errorContainer : colors.secondaryContainer,
+            },
+          ]}
+        >
+          <View style={[styles.stop, thick && styles.stopInset, { backgroundColor: active }]} />
+        </View>
+      )}
     </View>
   );
 }
 
+type LeftProps = { macro: Macro; progress: MacroProgress; large?: boolean };
+
 // "1699 kcal left", or "9 g over" with a warning mark once past the target.
-function Left({ macro, progress }: { macro: Macro; progress: MacroProgress }) {
+function Left({ macro, progress, large = false }: LeftProps) {
   const { colors } = useAppTheme();
   const left = describeLeft(macro, progress);
   if (!left) return null;
@@ -99,9 +112,9 @@ function Left({ macro, progress }: { macro: Macro; progress: MacroProgress }) {
 
   return (
     <View style={styles.left}>
-      {over && <Ionicons name="alert-circle" size={14} color={colors.danger} />}
+      {over && <Icon name="error" filled size={14} color={colors.error} />}
       <AppText
-        variant="caption"
+        variant={large ? 'bodyMedium' : 'bodySmall'}
         tone={over ? 'danger' : 'muted'}
         numberOfLines={1}
         adjustsFontSizeToFit
@@ -115,23 +128,11 @@ function Left({ macro, progress }: { macro: Macro; progress: MacroProgress }) {
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: space.sm,
-    paddingVertical: space.md,
-  },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'baseline',
-    gap: space.sm,
-  },
-  meterRow: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: space.md,
-  },
-  flex: {
-    flex: 1,
+    gap: space.sm,
   },
   columns: {
     flexDirection: 'row',
@@ -140,20 +141,24 @@ const styles = StyleSheet.create({
   },
   column: {
     flex: 1,
-    gap: 3,
+    gap: space.xs,
+  },
+  meter: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 4,
   },
   track: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
   },
-  thick: {
-    height: 10,
-    borderRadius: 5,
+  stop: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
   },
-  fill: {
-    height: '100%',
-    borderRadius: 5,
+  stopInset: {
+    marginRight: 2,
   },
   left: {
     flexDirection: 'row',

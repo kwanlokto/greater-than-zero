@@ -5,7 +5,6 @@ import { StyleSheet, View } from 'react-native';
 import { alertPrompter } from '@/alert-prompter';
 import { AppText } from '@/components/app-text';
 import { ExerciseBrowser, ExerciseRow } from '@/components/exercise-browser';
-import { Divider } from '@/components/list-row';
 import type { EntryToLog, Exercise } from '@/core/tracker';
 import { tracker } from '@/database';
 import {
@@ -88,15 +87,13 @@ function EntryGroup({ title, entries, onPress }: EntryGroupProps) {
   return (
     <>
       <GroupTitle title={title} />
-      {entries.map((entry, index) => (
-        <View key={entry.id}>
-          {index > 0 && <Divider />}
-          <ExerciseRow
-            exercise={entry.exercise}
-            icon="arrow-forward-circle-outline"
-            onPress={() => onPress(entry)}
-          />
-        </View>
+      {entries.map(entry => (
+        <ExerciseRow
+          key={entry.id}
+          exercise={entry.exercise}
+          icon="arrow_circle_right"
+          onPress={() => onPress(entry)}
+        />
       ))}
     </>
   );
@@ -104,7 +101,7 @@ function EntryGroup({ title, entries, onPress }: EntryGroupProps) {
 
 function GroupTitle({ title }: { title: string }) {
   return (
-    <AppText accessibilityRole="header" variant="overline" tone="muted" style={styles.title}>
+    <AppText accessibilityRole="header" variant="titleSmall" tone="muted" style={styles.title}>
       {title}
     </AppText>
   );

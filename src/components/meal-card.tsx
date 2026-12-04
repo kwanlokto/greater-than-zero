@@ -1,9 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import type { IconName } from '@/components/button';
 import { Card } from '@/components/card';
+import { Icon, type IconName } from '@/components/icon';
 import { MacroSummary } from '@/components/macro-summary';
 import type { Meal } from '@/core/tracker';
 import { formatTimeOfDay } from '@/dates';
@@ -20,7 +19,7 @@ type Props = {
 };
 
 // A Meal: its name and time, its totals, then each Food item with its amount
-// and calories.
+// and calories. A chevron says it opens; a badge says what else pressing it does.
 export function MealCard({ meal, hint = 'Opens this meal for editing', action, onPress }: Props) {
   const { colors } = useAppTheme();
 
@@ -28,31 +27,34 @@ export function MealCard({ meal, hint = 'Opens this meal for editing', action, o
     <Card onPress={onPress} accessibilityHint={hint} style={styles.card}>
       <View style={styles.header}>
         <View style={styles.title}>
-          <AppText variant="subheading">{meal.name}</AppText>
-          <AppText variant="caption" tone="muted">
-            {formatTimeOfDay(meal.eatenAt)}
-          </AppText>
+          <AppText variant="titleLarge">{meal.name}</AppText>
+          <View style={styles.time}>
+            <Icon name="schedule" size={18} color={colors.onSurfaceVariant} />
+            <AppText variant="bodyMedium" tone="muted">
+              {formatTimeOfDay(meal.eatenAt)}
+            </AppText>
+          </View>
         </View>
         {action ? (
-          <View style={[styles.action, { backgroundColor: colors.primarySoft }]}>
-            <Ionicons name={action.icon} size={16} color={colors.onPrimarySoft} />
-            <AppText variant="label" style={{ color: colors.onPrimarySoft }}>
+          <View style={[styles.action, { backgroundColor: colors.secondaryContainer }]}>
+            <Icon name={action.icon} size={18} color={colors.onSecondaryContainer} />
+            <AppText variant="labelLarge" style={{ color: colors.onSecondaryContainer }}>
               {action.label}
             </AppText>
           </View>
         ) : (
-          <Ionicons name="chevron-forward" size={20} color={colors.textFaint} />
+          <Icon name="chevron_right" color={colors.onSurfaceVariant} />
         )}
       </View>
       <MacroSummary macros={meal.totals} />
       {meal.items.length > 0 && (
-        <View style={[styles.items, { borderTopColor: colors.border }]}>
+        <View style={[styles.items, { borderTopColor: colors.outlineVariant }]}>
           {meal.items.map(item => (
             <View key={item.id} style={styles.item}>
               <AppText numberOfLines={1} style={styles.itemName}>
                 {describeFoodItem(item)}
               </AppText>
-              <AppText variant="caption" tone="muted">
+              <AppText variant="bodyMedium" tone="muted">
                 {formatCalories(item.calories)} kcal
               </AppText>
             </View>
@@ -60,7 +62,7 @@ export function MealCard({ meal, hint = 'Opens this meal for editing', action, o
         </View>
       )}
       {meal.items.length === 0 && (
-        <AppText variant="caption" tone="muted">
+        <AppText variant="bodyMedium" tone="muted">
           No food yet
         </AppText>
       )}
@@ -74,19 +76,26 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: space.sm,
   },
   title: {
     flex: 1,
+    gap: space.xs,
+  },
+  time: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
   },
   action: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.xs,
-    borderRadius: radius.pill,
-    paddingHorizontal: space.md,
-    paddingVertical: 6,
+    gap: space.sm,
+    minHeight: 32,
+    borderRadius: radius.sm,
+    paddingLeft: space.sm,
+    paddingRight: space.md,
   },
   items: {
     gap: space.xs,

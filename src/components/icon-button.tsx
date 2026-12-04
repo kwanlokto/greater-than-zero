@@ -1,8 +1,7 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import type { IconName } from '@/components/button';
-import { minTouch, useAppTheme } from '@/theme';
+import { Icon, type IconName } from '@/components/icon';
+import { alpha, minTouch, useAppTheme } from '@/theme';
 import { useGuardedPress } from '@/use-guarded-press';
 
 type Props = {
@@ -10,21 +9,23 @@ type Props = {
   // What it does, for screen readers.
   label: string;
   disabled?: boolean;
+  // default: an icon in a bar. muted: one in a row or a card. danger: one
+  // that's about to lose something.
   tone?: 'default' | 'muted' | 'primary' | 'danger';
   // A tinted circle behind the icon, for one that should stand out.
-  filled?: boolean;
+  tonal?: boolean;
   size?: number;
   onPress: () => void | Promise<unknown>;
   style?: StyleProp<ViewStyle>;
 };
 
-// A button that's just an icon, 48 square to the touch.
+// A button that's just an icon: 48 square to the touch, around a 40 circle.
 export function IconButton({
   icon,
   label,
   disabled = false,
   tone = 'default',
-  filled = false,
+  tonal = false,
   size = 24,
   onPress,
   style,
@@ -35,21 +36,23 @@ export function IconButton({
     await onPress();
   });
   const inactive = disabled || busy;
-  const color =
-    tone === 'primary'
-      ? colors.primary
-      : tone === 'danger'
-        ? colors.danger
-        : tone === 'muted'
-          ? colors.textMuted
-          : colors.text;
-  const background = !filled
-    ? 'transparent'
-    : tone === 'danger'
-      ? colors.dangerSoft
+  const danger = tone === 'danger';
+  const color = tonal
+    ? danger
+      ? colors.onErrorContainer
+      : colors.onSecondaryContainer
+    : danger
+      ? colors.error
       : tone === 'primary'
-        ? colors.primarySoft
-        : colors.field;
+        ? colors.primary
+        : tone === 'muted'
+          ? colors.onSurfaceVariant
+          : colors.onSurface;
+  const container = !tonal
+    ? 'transparent'
+    : danger
+      ? colors.errorContainer
+      : colors.secondaryContainer;
 
   return (
     <Pressable
@@ -58,32 +61,33 @@ export function IconButton({
       accessibilityState={{ disabled: inactive }}
       disabled={inactive}
       onPress={press}
-      android_ripple={{ color: colors.pressed, borderless: true, radius: minTouch / 2 }}
-      style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: background },
-        inactive && styles.inactive,
-        pressed && styles.pressed,
-        style,
-      ]}
+      android_ripple={{ color: alpha(color, 0.12), borderless: true, radius: circle / 2 }}
+      style={[styles.button, inactive && styles.inactive, style]}
     >
-      <Ionicons name={icon} size={size} color={color} />
+      <View style={[styles.circle, { backgroundColor: container }]}>
+        <Icon name={icon} size={size} color={color} />
+      </View>
     </Pressable>
   );
 }
+
+const circle = 40;
 
 const styles = StyleSheet.create({
   button: {
     width: minTouch,
     height: minTouch,
-    borderRadius: minTouch / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  circle: {
+    width: circle,
+    height: circle,
+    borderRadius: circle / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   inactive: {
-    opacity: 0.3,
-  },
-  pressed: {
-    opacity: 0.6,
+    opacity: 0.38,
   },
 });

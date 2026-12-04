@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack, useRouter } from 'expo-router';
 import { useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -8,6 +7,7 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { EmptyState } from '@/components/empty-state';
 import { ExerciseEntryCard, entryCardKey } from '@/components/exercise-entry-card';
+import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import { RestTimer } from '@/components/rest-timer';
 import { Screen } from '@/components/screen';
@@ -17,7 +17,7 @@ import { tracker } from '@/database';
 import { discardWorkout, finishWorkout, type Landing } from '@/leave-workout';
 import { runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
-import { minTouch, space, useAppTheme } from '@/theme';
+import { alpha, radius, space, useAppTheme } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 import {
@@ -39,7 +39,7 @@ export default function WorkoutScreen() {
   if (workout === null) {
     return (
       <Screen>
-        <EmptyState icon="barbell-outline" title="No workout in progress." />
+        <EmptyState icon="fitness_center" title="No workout in progress." />
       </Screen>
     );
   }
@@ -88,10 +88,9 @@ export default function WorkoutScreen() {
           // Hides the Workout without ending it; the Workout bar brings it back.
           headerLeft: () => (
             <IconButton
-              icon="chevron-down"
+              icon="keyboard_arrow_down"
               label="Hide workout"
               onPress={() => router.back()}
-              style={{ marginLeft: -space.sm, marginRight: space.xs }}
             />
           ),
           // The exit that works now: one started by mistake is discarded from
@@ -103,24 +102,23 @@ export default function WorkoutScreen() {
                 label="Finish"
                 accessibilityLabel="Finish workout"
                 onPress={confirmFinish}
-                style={{ marginRight: space.sm }}
+                style={styles.exit}
               />
             ) : (
               <Button
-                variant="ghost"
+                variant="text"
                 destructive
                 size="small"
                 label="Discard"
                 accessibilityLabel="Discard workout"
                 onPress={confirmDiscard}
-                style={{ marginRight: space.sm }}
+                style={styles.exit}
               />
             ),
         }}
       />
       <Screen
-        contentStyle={{ gap: space.lg }}
-        // The rest countdown stays in view, at the foot of the screen.
+        // The rest countdown stays in view, in the panel at the foot of the screen.
         footer={
           workout.restEndsAt ? (
             <RestTimer workoutId={workout.id} restEndsAt={workout.restEndsAt} />
@@ -151,7 +149,7 @@ export default function WorkoutScreen() {
         ) : workout.entries.length === 0 ? (
           <>
             <EmptyState
-              icon="barbell-outline"
+              icon="fitness_center"
               title="No exercises yet"
               message="Add an exercise to start logging sets."
             />
@@ -165,14 +163,14 @@ export default function WorkoutScreen() {
             onChoose={chooseNext}
           />
         )}
-        <Button variant="ghost" destructive label="Discard workout" onPress={confirmDiscard} />
+        <Button variant="text" destructive label="Discard workout" onPress={confirmDiscard} />
       </Screen>
     </>
   );
 }
 
-// How far along the Workout is, e.g. "1 done · 3 to do". Opens the overview
-// of every Exercise in it.
+// How far along the Workout is, e.g. "1 done · 3 to do", as a chip. Opens the
+// overview of every Exercise in it.
 function ProgressLine({ progress, onPress }: { progress: string; onPress: () => void }) {
   const { colors } = useAppTheme();
 
@@ -180,13 +178,15 @@ function ProgressLine({ progress, onPress }: { progress: string; onPress: () => 
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${progress}. Show every exercise`}
+      // Drawn 32 high; touched like 48.
+      hitSlop={8}
       onPress={onPress}
-      style={({ pressed }) => [styles.progress, pressed && styles.pressed]}
+      android_ripple={{ color: alpha(colors.onSurface, 0.12) }}
+      style={[styles.progress, { borderColor: colors.outlineVariant }]}
     >
-      <AppText variant="label" tone="muted" style={styles.progressText}>
-        {progress}
-      </AppText>
-      <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+      <Icon name="checklist" size={18} color={colors.primary} />
+      <AppText variant="labelLarge">{progress}</AppText>
+      <Icon name="chevron_right" size={18} color={colors.onSurfaceVariant} />
     </Pressable>
   );
 }
@@ -218,13 +218,13 @@ function MoveOn({ current, next, onChooseAnother }: MoveOnProps) {
     <View style={styles.moveOn}>
       <Button
         size="large"
-        variant={planDone ? 'primary' : 'secondary'}
-        icon={done ? 'checkmark' : 'play-skip-forward'}
+        variant={planDone ? 'filled' : 'outlined'}
+        icon={done ? 'check' : 'skip_next'}
         label={moveOnLabel(current, next)}
         onPress={moveOn}
       />
       <Button
-        variant="ghost"
+        variant="text"
         icon="list"
         label={otherExerciseLabel(current)}
         onPress={onChooseAnother}
@@ -246,12 +246,11 @@ function BackTo({ entry }: { entry: EntryToLog }) {
 
   return (
     <Button
-      variant="ghost"
+      variant="text"
       size="small"
-      icon="arrow-undo"
+      icon="undo"
       label={`Back to ${entry.exercise.name}`}
       onPress={goBack}
-      hitSlop={10}
       style={styles.backTo}
     />
   );
@@ -270,7 +269,7 @@ function NothingCurrent({ somethingToDo, canFinish, onFinish, onChoose }: Nothin
   return (
     <>
       <EmptyState
-        icon="checkmark-done"
+        icon="done_all"
         title={somethingToDo ? 'Choose what to do next' : "That's every exercise"}
         message={
           canFinish
@@ -278,11 +277,9 @@ function NothingCurrent({ somethingToDo, canFinish, onFinish, onChoose }: Nothin
             : 'Nothing is logged yet: add an exercise, or discard the workout.'
         }
       />
-      {canFinish && (
-        <Button size="large" icon="checkmark" label="Finish workout" onPress={onFinish} />
-      )}
+      {canFinish && <Button size="large" icon="check" label="Finish workout" onPress={onFinish} />}
       <Button
-        variant={canFinish ? 'secondary' : 'primary'}
+        variant={canFinish ? 'outlined' : 'filled'}
         size="large"
         icon="add"
         label={somethingToDo ? 'Choose an exercise' : 'Add another exercise'}
@@ -293,25 +290,27 @@ function NothingCurrent({ somethingToDo, canFinish, onFinish, onChoose }: Nothin
 }
 
 const styles = StyleSheet.create({
+  // Clear of the bar's edge, where an icon button would bring its own room.
+  exit: {
+    marginRight: space.sm,
+  },
   progress: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.xs,
-    minHeight: minTouch,
-    marginVertical: -space.md,
-  },
-  progressText: {
-    flex: 1,
-  },
-  pressed: {
-    opacity: 0.6,
+    alignSelf: 'flex-start',
+    gap: space.sm,
+    minHeight: 32,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    paddingHorizontal: space.sm,
+    overflow: 'hidden',
   },
   moveOn: {
     gap: space.xs,
   },
+  // Its icon lines up with the cards' edge; the touch area runs past it.
   backTo: {
     alignSelf: 'flex-start',
-    marginLeft: -space.md,
-    marginBottom: -space.sm,
+    marginLeft: -space.sm,
   },
 });

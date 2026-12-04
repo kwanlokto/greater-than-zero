@@ -5,7 +5,6 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Chip } from '@/components/chip';
-import { Field } from '@/components/field';
 import { Input } from '@/components/input';
 import { MacroSummary } from '@/components/macro-summary';
 import { portionOf, type SavedFood } from '@/core/tracker';
@@ -35,13 +34,14 @@ export function PortionForm({ savedFood, onSubmit }: Props) {
   return (
     <View style={styles.form}>
       <Card>
-        <AppText variant="label" tone="muted">
+        <AppText variant="titleSmall" tone="muted">
           Per {describeServing(savedFood)}
         </AppText>
         <MacroSummary macros={savedFood} />
       </Card>
-      <Field label="Amount">
+      <View>
         <Input
+          label="Amount"
           value={quantity}
           onChangeText={setQuantity}
           keyboardType="decimal-pad"
@@ -50,7 +50,7 @@ export function PortionForm({ savedFood, onSubmit }: Props) {
           selectTextOnFocus
           suffix={servingUnit}
           align="right"
-          strong
+          numeral
         />
         <View style={styles.chips}>
           {servingMultiples.map(multiple => {
@@ -65,16 +65,20 @@ export function PortionForm({ savedFood, onSubmit }: Props) {
             );
           })}
         </View>
-      </Field>
+      </View>
       {typed !== undefined && (
         <Card>
-          <AppText variant="label" tone="muted">
+          <AppText variant="titleSmall" tone="muted">
             This portion
           </AppText>
           <MacroSummary macros={portionOf(savedFood, typed)} large />
         </Card>
       )}
-      {problem && <AppText tone="danger">{problem}</AppText>}
+      {problem && (
+        <AppText variant="bodyMedium" tone="danger">
+          {problem}
+        </AppText>
+      )}
       <Button
         size="large"
         label="Add to meal"
@@ -87,11 +91,12 @@ export function PortionForm({ savedFood, onSubmit }: Props) {
 
 const styles = StyleSheet.create({
   form: {
-    gap: space.xl,
+    gap: space.lg,
   },
+  // The chips bring their own room above and below.
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: space.sm,
+    columnGap: space.sm,
   },
 });

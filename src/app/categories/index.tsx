@@ -19,16 +19,16 @@ export default function CategoriesScreen() {
   const categories = useTrackerQuery(() => tracker.getCategories(), []);
 
   return (
-    <Screen contentStyle={{ gap: space.md }}>
+    <Screen contentStyle={styles.content}>
       {categories?.length === 0 && (
         <EmptyState
-          icon="pricetag-outline"
+          icon="sell"
           title="No categories yet"
           message="Give a workout a category, such as Push, by tapping its title. Repeating it keeps the category, and a rotation puts categories in order."
         />
       )}
       {categories && categories.length > 0 && (
-        <AppText tone="muted">
+        <AppText variant="bodyMedium" tone="muted">
           {"Renaming a category renames it on every workout in it. A new name is saved when you're done typing."}
         </AppText>
       )}
@@ -77,10 +77,11 @@ function CategoryCard({ category }: { category: Category }) {
         strong
         style={styles.name}
       />
+      {/* Plain, not red: the question that follows is where the warning goes. */}
       <IconButton
-        icon="trash-outline"
+        icon="delete"
         label={`Delete ${category.name}`}
-        tone="danger"
+        tone="muted"
         onPress={confirmDelete}
       />
     </Card>
@@ -88,10 +89,16 @@ function CategoryCard({ category }: { category: Category }) {
 }
 
 const styles = StyleSheet.create({
+  content: {
+    gap: space.md,
+  },
+  // The button's touch area runs to the card's edge.
   category: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.sm,
+    gap: space.xs,
+    paddingVertical: space.md,
+    paddingRight: space.xs,
   },
   name: {
     flex: 1,

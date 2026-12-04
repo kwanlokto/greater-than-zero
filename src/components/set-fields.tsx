@@ -83,9 +83,9 @@ type Props = {
   onChangeReps: (text: string) => void;
 };
 
-// Weight and reps boxes for a Set, read as "60 kg × 8". They share whatever
-// room the row has, so they fit beside a Set's number and its Log button on a
-// narrow phone.
+// Weight and reps boxes for a Set, read as "60 kg × 8", their figures large
+// enough to read from the floor. They share whatever room the row has, so
+// they fit beside a Set's number and its Log button on a narrow phone.
 export function SetFields({
   trackingType,
   unit,
@@ -106,13 +106,12 @@ export function SetFields({
         accessibilityLabel={weightField.accessibilityLabel}
         suffix={unit}
         align="right"
-        strong
+        numeral
+        compact
         selectTextOnFocus
         style={styles.weight}
       />
-      <AppText tone="muted" style={styles.times}>
-        ×
-      </AppText>
+      <AppText tone="muted">×</AppText>
       <Input
         value={reps}
         onChangeText={onChangeReps}
@@ -120,7 +119,8 @@ export function SetFields({
         placeholder="reps"
         accessibilityLabel="Reps"
         align="center"
-        strong
+        numeral
+        compact
         selectTextOnFocus
         style={styles.reps}
       />
@@ -131,15 +131,8 @@ export function SetFields({
 const styles = StyleSheet.create({
   weight: {
     flex: 1.35,
-    minHeight: 48,
-    paddingHorizontal: 10,
-  },
-  times: {
-    fontSize: 18,
   },
   reps: {
     flex: 1,
-    minHeight: 48,
-    paddingHorizontal: 10,
   },
 });

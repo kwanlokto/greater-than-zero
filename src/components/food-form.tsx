@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { Field } from '@/components/field';
 import { Input } from '@/components/input';
 import type { FoodValues } from '@/core/tracker';
 import { formatCalories } from '@/food-labels';
@@ -63,80 +62,79 @@ export function FoodForm({
 
   return (
     <View style={styles.form}>
-      <Field label="Name">
-        <Input
-          {...box('name')}
-          placeholder="e.g. Greek yogurt"
-          autoCapitalize="sentences"
-          autoFocus={!initial}
-          strong
-        />
-      </Field>
+      <Input
+        label="Name"
+        {...box('name')}
+        placeholder="e.g. Greek yogurt"
+        autoCapitalize="sentences"
+        autoFocus={!initial}
+        strong
+      />
       <View>
         <View style={styles.row}>
-          <Field label={amountLabel} style={styles.amount}>
-            <Input
-              {...box('amount')}
-              keyboardType="decimal-pad"
-              accessibilityLabel={amountLabel}
-              align="right"
-              strong
-            />
-          </Field>
-          <Field label="Unit" style={styles.unit}>
-            <Input
-              {...box('unit')}
-              autoCapitalize="none"
-              accessibilityLabel="Unit"
-              placeholder="g, ml, scoop…"
-            />
-          </Field>
+          <Input
+            label={amountLabel}
+            {...box('amount')}
+            keyboardType="decimal-pad"
+            align="right"
+            style={styles.amount}
+          />
+          <Input
+            label="Unit"
+            {...box('unit')}
+            autoCapitalize="none"
+            placeholder="g, ml, scoop…"
+            style={styles.unit}
+          />
         </View>
         {amountHint && (
-          <AppText variant="caption" tone="muted" style={styles.hint}>
+          <AppText variant="bodySmall" tone="muted" style={styles.hint}>
             {amountHint}
           </AppText>
         )}
       </View>
-      <Field label="Calories" hint="Leave blank to work them out from the macros.">
-        <Input
-          {...box('calories')}
-          keyboardType="decimal-pad"
-          accessibilityLabel="Calories"
-          placeholder={workedOut === undefined ? '' : formatCalories(workedOut)}
-          suffix="kcal"
-          align="right"
-          strong
-        />
-      </Field>
+      <Input
+        label="Calories"
+        hint="Leave blank to work them out from the macros."
+        {...box('calories')}
+        keyboardType="decimal-pad"
+        placeholder={workedOut === undefined ? '' : formatCalories(workedOut)}
+        suffix="kcal"
+        align="right"
+      />
       <View style={styles.row}>
         {macroFields.map(({ key, label }) => (
-          <Field key={key} label={label} style={styles.macro}>
-            <Input
-              {...box(key)}
-              keyboardType="decimal-pad"
-              accessibilityLabel={`${label} in grams`}
-              placeholder="0"
-              suffix="g"
-              align="right"
-              strong
-            />
-          </Field>
+          <Input
+            key={key}
+            label={label}
+            {...box(key)}
+            keyboardType="decimal-pad"
+            accessibilityLabel={`${label} in grams`}
+            placeholder="0"
+            suffix="g"
+            align="right"
+            style={styles.macro}
+          />
         ))}
       </View>
-      {problem && <AppText tone="danger">{problem}</AppText>}
+      {problem && (
+        <AppText variant="bodyMedium" tone="danger">
+          {problem}
+        </AppText>
+      )}
       <Button size="large" label={submitLabel} disabled={!values} onPress={submit} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Each box brings the room its label stands in.
   form: {
-    gap: space.xl,
+    gap: space.lg,
   },
   row: {
     flexDirection: 'row',
-    gap: space.sm,
+    gap: space.md,
   },
   amount: {
     flex: 1,
@@ -148,6 +146,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   hint: {
-    marginTop: space.sm,
+    paddingTop: space.xs,
+    paddingHorizontal: space.lg,
   },
 });

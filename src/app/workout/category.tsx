@@ -35,9 +35,16 @@ export default function ChooseWorkoutCategoryScreen() {
 
   if (!categories || workout === undefined) return null;
 
+  // A filled radio button marks the one the Workout is in.
+  const mark = (chosen: boolean) =>
+    ({
+      trailingIcon: chosen ? 'radio_button_checked' : 'radio_button_unchecked',
+      trailingIconTone: chosen ? 'primary' : 'muted',
+    }) as const;
+
   return (
-    <Screen contentStyle={{ gap: space.lg }}>
-      <AppText tone="muted">
+    <Screen>
+      <AppText variant="bodyMedium" tone="muted">
         A category names a kind of workout, such as Push. Repeating this workout keeps it, and a
         rotation puts categories in order.
       </AppText>
@@ -52,7 +59,9 @@ export default function ChooseWorkoutCategoryScreen() {
           onSubmitEditing={() => newName.trim() && choose({ name: newName })}
           style={styles.name}
         />
+        {/* As tall as the box it's paired with. */}
         <Button
+          size="large"
           label="Add"
           icon="add"
           disabled={!newName.trim()}
@@ -65,18 +74,14 @@ export default function ChooseWorkoutCategoryScreen() {
           <ListRow
             key={category.id}
             title={category.name}
-            trailingIcon={
-              workout?.categoryId === category.id ? 'radio-button-on' : 'radio-button-off'
-            }
-            trailingIconTone={workout?.categoryId === category.id ? 'primary' : 'muted'}
+            {...mark(workout?.categoryId === category.id)}
             accessibilityHint="Puts this workout in this category"
             onPress={() => choose({ id: category.id })}
           />
         ))}
         <ListRow
           title="No category"
-          trailingIcon={workout?.categoryId === null ? 'radio-button-on' : 'radio-button-off'}
-          trailingIconTone={workout?.categoryId === null ? 'primary' : 'muted'}
+          {...mark(workout?.categoryId === null)}
           onPress={() => choose(null)}
         />
       </ListGroup>

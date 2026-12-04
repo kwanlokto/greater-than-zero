@@ -47,16 +47,22 @@ export default function ChooseRotationCategoryScreen() {
   const { added, addable } = categories;
 
   return (
-    <Screen contentStyle={{ gap: space.lg }}>
+    <Screen>
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Button variant="ghost" size="small" label="Done" onPress={() => router.back()} />
+            <Button
+              variant="text"
+              size="small"
+              label="Done"
+              onPress={() => router.back()}
+              style={styles.done}
+            />
           ),
         }}
       />
       {/* What's in it so far, so each tap is seen to land, in order. */}
-      {added && <AppText variant="bodyStrong">{added}</AppText>}
+      {added && <AppText variant="titleMedium">{added}</AppText>}
       <View style={styles.newCategory}>
         <Input
           value={newName}
@@ -68,7 +74,9 @@ export default function ChooseRotationCategoryScreen() {
           onSubmitEditing={() => newName.trim() && add({ name: newName })}
           style={styles.name}
         />
+        {/* As tall as the box it's paired with. */}
         <Button
+          size="large"
           label="Add"
           icon="add"
           disabled={!newName.trim()}
@@ -83,7 +91,7 @@ export default function ChooseRotationCategoryScreen() {
               key={category.id}
               title={category.name}
               accessibilityLabel={`Add ${category.name}`}
-              trailingIcon="add-circle"
+              trailingIcon="add_circle"
               trailingIconTone="primary"
               // Guarded by the row, and by the core: a double tap adds it once.
               onPress={() => add({ id: category.id })}
@@ -91,7 +99,7 @@ export default function ChooseRotationCategoryScreen() {
           ))}
         </ListGroup>
       ) : (
-        <AppText tone="muted">
+        <AppText variant="bodyMedium" tone="muted">
           Every category you have is in this rotation. Type a name to add a new one: starting it
           from Today begins an empty workout in it.
         </AppText>
@@ -101,6 +109,10 @@ export default function ChooseRotationCategoryScreen() {
 }
 
 const styles = StyleSheet.create({
+  // Clear of the bar's edge, where an icon button would bring its own room.
+  done: {
+    marginRight: space.sm,
+  },
   newCategory: {
     flexDirection: 'row',
     alignItems: 'center',

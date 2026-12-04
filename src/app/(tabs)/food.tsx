@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { DailyTotalsCard } from '@/components/daily-totals-card';
 import { EmptyState } from '@/components/empty-state';
 import { Fab } from '@/components/fab';
@@ -39,24 +40,20 @@ export default function FoodScreen() {
   }
 
   return (
-    <Screen
-      onTab
-      contentStyle={styles.content}
-      fab={<Fab label="Add meal" onTab onPress={addMeal} />}
-    >
+    <Screen onTab fab={<Fab label="Add meal" onTab onPress={addMeal} />}>
       {dailyTotals && <DailyTotalsCard totals={dailyTotals} />}
       <View style={styles.shortcuts}>
         <Button
-          variant="secondary"
-          icon="copy-outline"
+          variant="outlined"
+          icon="content_copy"
           label="Copy a meal"
           accessibilityLabel="Copy a past meal"
           onPress={() => router.navigate('/meals/choose-past-meal')}
           style={styles.shortcut}
         />
         <Button
-          variant="secondary"
-          icon="bookmark-outline"
+          variant="outlined"
+          icon="bookmark"
           label="Saved foods"
           onPress={() => router.navigate('/saved-foods')}
           style={styles.shortcut}
@@ -65,11 +62,13 @@ export default function FoodScreen() {
       {meals && (
         <Section title="Today's meals">
           {meals.length === 0 ? (
-            <EmptyState
-              icon="restaurant-outline"
-              title="No meals yet today"
-              message="Add one with the button below, or copy one you've had before."
-            />
+            <Card>
+              <EmptyState
+                icon="restaurant"
+                title="No meals yet today"
+                message="Add one with the button below, or copy one you've had before."
+              />
+            </Card>
           ) : (
             <ListGroup>
               {meals.map(meal => (
@@ -94,13 +93,11 @@ export default function FoodScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: {
-    gap: space.md,
-  },
   shortcuts: {
     flexDirection: 'row',
-    gap: space.md,
+    gap: space.sm,
   },
+  // Each takes half the row, its padding given up so its label fits.
   shortcut: {
     flex: 1,
     paddingHorizontal: space.sm,

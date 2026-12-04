@@ -1,0 +1,118 @@
+// The app's colours, as Material 3 colour roles for light and dark. A role
+// says what a colour is for, and every "on" role is the text and icons that go
+// on the role it's named after. palette.test.ts holds them to WCAG AA.
+
+export type Palette = {
+  // The screen itself, then the tonal containers that sit on it: cards and
+  // list rows on the low one, the bars on the middle one, dialogs and filled
+  // fields on the high ones.
+  surface: string;
+  surfaceContainerLow: string;
+  surfaceContainer: string;
+  surfaceContainerHigh: string;
+  surfaceContainerHighest: string;
+  // Text and icons, and the quieter text and icons beside them.
+  onSurface: string;
+  onSurfaceVariant: string;
+  // The line around a control, and the fainter line that only divides.
+  outline: string;
+  outlineVariant: string;
+  // The accent: main buttons, links, what's selected.
+  primary: string;
+  onPrimary: string;
+  // Next up and the floating button.
+  primaryContainer: string;
+  onPrimaryContainer: string;
+  // Quieter filled controls: tonal buttons, the open tab, a chosen chip.
+  secondaryContainer: string;
+  onSecondaryContainer: string;
+  // What's done: a trained day, a logged Set, a finished Workout.
+  tertiary: string;
+  onTertiary: string;
+  tertiaryContainer: string;
+  onTertiaryContainer: string;
+  // Deleting, and going over a target.
+  error: string;
+  onError: string;
+  errorContainer: string;
+  onErrorContainer: string;
+  // Behind a sheet or a dialog.
+  scrim: string;
+};
+
+// Tones of four palettes: a vivid blue (hue 270), a cool blue-grey for
+// surfaces and text (hue 250), a green for what's done (hue 150) and
+// Material's error red.
+export const light: Palette = {
+  surface: '#FFFFFF',
+  surfaceContainerLow: '#F0F4FC',
+  surfaceContainer: '#EAEEF6',
+  surfaceContainerHigh: '#E4E8F1',
+  surfaceContainerHighest: '#DEE3EB',
+  onSurface: '#171C22',
+  onSurfaceVariant: '#42474E',
+  outline: '#72777F',
+  outlineVariant: '#C2C7CF',
+  primary: '#0056D0',
+  onPrimary: '#FFFFFF',
+  primaryContainer: '#D6E3FF',
+  onPrimaryContainer: '#001847',
+  secondaryContainer: '#CFE5FF',
+  onSecondaryContainer: '#001D34',
+  tertiary: '#2F6A39',
+  onTertiary: '#FFFFFF',
+  tertiaryContainer: '#C0EEC8',
+  onTertiaryContainer: '#00210D',
+  error: '#BA1A1A',
+  onError: '#FFFFFF',
+  errorContainer: '#FFDAD6',
+  onErrorContainer: '#410002',
+  scrim: 'rgba(0, 0, 0, 0.32)',
+};
+
+export const dark: Palette = {
+  surface: '#0F141A',
+  surfaceContainerLow: '#171C22',
+  surfaceContainer: '#1B2026',
+  surfaceContainerHigh: '#252A31',
+  surfaceContainerHighest: '#30353C',
+  onSurface: '#DEE3EB',
+  onSurfaceVariant: '#C2C7CF',
+  outline: '#8C9199',
+  outlineVariant: '#42474E',
+  primary: '#B1C5FF',
+  onPrimary: '#002C72',
+  primaryContainer: '#0040A0',
+  onPrimaryContainer: '#D6E3FF',
+  secondaryContainer: '#20496D',
+  onSecondaryContainer: '#CFE5FF',
+  tertiary: '#A5D1AD',
+  onTertiary: '#0E381E',
+  tertiaryContainer: '#274F33',
+  onTertiaryContainer: '#C0EEC8',
+  error: '#FFB4AB',
+  onError: '#690005',
+  errorContainer: '#93000A',
+  onErrorContainer: '#FFDAD6',
+  scrim: 'rgba(0, 0, 0, 0.5)',
+};
+
+// A colour seen through, e.g. the wash a pressed control gets: its own text
+// colour at 12%. `color` is one of the palette's, as #RRGGBB.
+export function alpha(color: string, opacity: number): string {
+  const channel = (start: number) => parseInt(color.slice(start, start + 2), 16);
+  return `rgba(${channel(1)}, ${channel(3)}, ${channel(5)}, ${opacity})`;
+}
+
+// How far apart two colours are in lightness, by WCAG 2: 1 for the same
+// colour, 21 for black on white.
+export function contrast(one: string, other: string): number {
+  const luminance = (color: string) => {
+    const [red, green, blue] = [1, 3, 5]
+      .map(start => parseInt(color.slice(start, start + 2), 16) / 255)
+      .map(value => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  };
+  const [lighter, darker] = [luminance(one), luminance(other)].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+}

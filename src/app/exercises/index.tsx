@@ -14,7 +14,7 @@ export default function ExerciseLibraryScreen() {
           // Every Exercise opens, for its rest length; custom ones also for editing.
           <ExerciseRow
             exercise={exercise}
-            icon="chevron-forward"
+            icon="chevron_right"
             onPress={() =>
               router.push({ pathname: '/exercises/[id]', params: { id: exercise.id } })
             }

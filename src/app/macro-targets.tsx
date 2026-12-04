@@ -23,7 +23,9 @@ export default function MacroTargetsScreen() {
 
   return (
     <Screen>
-      <AppText tone="muted">Today and the Food tab measure each day's food against these.</AppText>
+      <AppText variant="bodyMedium" tone="muted">
+        Today and the Food tab measure each day's food against these.
+      </AppText>
       <MacroTargetsForm initial={targets} submitLabel="Save targets" onSubmit={save} />
     </Screen>
   );

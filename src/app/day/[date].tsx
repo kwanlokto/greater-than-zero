@@ -26,7 +26,7 @@ import { useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 
 // What was recorded on one local date, opened from the History calendar: a
-// section for each kind of record. Arrows in the header step a day either way.
+// section for each kind of record. Arrows in the bar step a day either way.
 export default function DayScreen() {
   const { date } = useLocalSearchParams<{ date: string }>();
   const router = useRouter();
@@ -38,7 +38,7 @@ export default function DayScreen() {
   if (!isLocalDate(date)) {
     return (
       <Screen>
-        <EmptyState icon="help-circle-outline" title="No such date." />
+        <EmptyState icon="help" title="No such date." />
       </Screen>
     );
   }
@@ -61,13 +61,15 @@ export default function DayScreen() {
           headerRight: () => (
             <View style={styles.stepper}>
               <IconButton
-                icon="chevron-back"
+                icon="chevron_left"
                 label="Day before"
+                tone="muted"
                 onPress={() => router.setParams({ date: addDays(date, -1) })}
               />
               <IconButton
-                icon="chevron-forward"
+                icon="chevron_right"
                 label="Day after"
+                tone="muted"
                 // Nothing's recorded ahead of today.
                 disabled={relativeToToday(date, today) !== 'past'}
                 onPress={() => router.setParams({ date: addDays(date, 1) })}
@@ -79,7 +81,7 @@ export default function DayScreen() {
       {day && (
         <Section title="Workouts">
           {day.workouts.length === 0 && (
-            <AppText tone="muted" style={styles.note}>
+            <AppText variant="bodyMedium" tone="muted" style={styles.note}>
               No workouts.
             </AppText>
           )}
@@ -94,16 +96,18 @@ export default function DayScreen() {
             />
           ))}
           {canAdd && workoutInProgress === null && (
-            <Button variant="secondary" icon="add" label="Add workout" onPress={addWorkout} />
+            <Button variant="outlined" icon="add" label="Add workout" onPress={addWorkout} />
           )}
           {/* One Workout at a time, so a backfill waits for the one in progress.
               The Workout bar is on the tabs, so this is the way back to it. */}
           {canAdd && workoutInProgress && (
             <Card>
-              <AppText tone="muted">Finish the workout in progress to add one to this day.</AppText>
+              <AppText variant="bodyMedium" tone="muted">
+                Finish the workout in progress to add one to this day.
+              </AppText>
               <Button
                 variant="tonal"
-                icon="barbell-outline"
+                icon="fitness_center"
                 label="Go to the workout in progress"
                 onPress={() => router.navigate('/workout')}
               />
@@ -114,7 +118,7 @@ export default function DayScreen() {
       {day && (
         <Section title="Meals">
           {day.meals.length === 0 && (
-            <AppText tone="muted" style={styles.note}>
+            <AppText variant="bodyMedium" tone="muted" style={styles.note}>
               No meals.
             </AppText>
           )}
@@ -131,13 +135,13 @@ export default function DayScreen() {
         <Section title="Weigh-in">
           {day.weighIn ? (
             <Card style={styles.weighIn}>
-              <AppText variant="heading">{formatWeight(day.weighIn.displayWeight)}</AppText>
-              <AppText variant="caption" tone="muted">
+              <AppText variant="titleLarge">{formatWeight(day.weighIn.displayWeight)}</AppText>
+              <AppText variant="bodyMedium" tone="muted">
                 at {formatTimeOfDay(day.weighIn.weighedAt)}
               </AppText>
             </Card>
           ) : (
-            <AppText tone="muted" style={styles.note}>
+            <AppText variant="bodyMedium" tone="muted" style={styles.note}>
               No weigh-in.
             </AppText>
           )}
@@ -150,7 +154,6 @@ export default function DayScreen() {
 const styles = StyleSheet.create({
   stepper: {
     flexDirection: 'row',
-    marginRight: -space.sm,
   },
   note: {
     paddingHorizontal: space.xs,

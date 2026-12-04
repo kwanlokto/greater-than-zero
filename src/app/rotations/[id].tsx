@@ -6,6 +6,7 @@ import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
 import { IconButton } from '@/components/icon-button';
+import { ListGroup, ListRow } from '@/components/list-row';
 import { NameField } from '@/components/name-field';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
@@ -28,7 +29,7 @@ export default function RotationScreen() {
   if (rotation === null) {
     return (
       <Screen>
-        <EmptyState icon="trash-outline" title="This rotation was deleted." />
+        <EmptyState icon="delete" title="This rotation was deleted." />
       </Screen>
     );
   }
@@ -64,19 +65,19 @@ export default function RotationScreen() {
         failureTitle="Couldn't rename the rotation"
         rename={name => tracker.renameRotation(id, name)}
       />
-      <Card style={styles.active}>
-        <View style={styles.text}>
-          <AppText variant="bodyStrong">Active</AppText>
-          <AppText variant="caption" tone="muted">
-            Today shows what's next up in it
-          </AppText>
-        </View>
-        <Toggle
-          accessibilityLabel="Active rotation"
-          value={rotation.isActive}
-          onValueChange={setActive}
+      <ListGroup>
+        <ListRow
+          title="Active"
+          subtitle="Today shows what's next up in it"
+          trailing={
+            <Toggle
+              accessibilityLabel="Active rotation"
+              value={rotation.isActive}
+              onValueChange={setActive}
+            />
+          }
         />
-      </Card>
+      </ListGroup>
       <Section title="Categories, in order">
         {rotation.entries.length === 0 ? (
           <Card>
@@ -87,21 +88,24 @@ export default function RotationScreen() {
             />
           </Card>
         ) : (
-          rotation.entries.map((entry, index) => (
-            <RotationEntryRow key={entry.id} rotation={rotation} entry={entry} index={index} />
-          ))
+          <ListGroup>
+            {rotation.entries.map((entry, index) => (
+              <RotationEntryRow key={entry.id} rotation={rotation} entry={entry} index={index} />
+            ))}
+          </ListGroup>
         )}
         <Button
-          variant={rotation.entries.length === 0 ? 'primary' : 'secondary'}
+          variant={rotation.entries.length === 0 ? 'filled' : 'outlined'}
           size="large"
           icon="add"
           label="Add category"
           onPress={() =>
             router.push({ pathname: '/rotations/choose-category', params: { rotationId: id } })
           }
+          style={styles.add}
         />
       </Section>
-      <Button variant="ghost" destructive label="Delete rotation" onPress={confirmDelete} />
+      <Button variant="text" destructive label="Delete rotation" onPress={confirmDelete} />
     </Screen>
   );
 }
@@ -112,7 +116,8 @@ type RowProps = {
   index: number;
 };
 
-// A Category at its place in the Rotation.
+// A Category at its place in the Rotation, with buttons to move it and to
+// take it out.
 function RotationEntryRow({ rotation, entry, index }: RowProps) {
   const { colors } = useAppTheme();
   const { name } = entry.category;
@@ -138,63 +143,58 @@ function RotationEntryRow({ rotation, entry, index }: RowProps) {
   };
 
   return (
-    <Card style={styles.entry}>
-      <View style={[styles.number, { backgroundColor: colors.primarySoft }]}>
-        <AppText variant="label" style={{ color: colors.onPrimarySoft }}>
-          {index + 1}
-        </AppText>
-      </View>
-      <AppText variant="bodyStrong" style={styles.text}>
-        {name}
-      </AppText>
-      <IconButton
-        icon="arrow-up"
-        label={`Move ${name} up`}
-        tone="muted"
-        size={22}
-        disabled={index === 0}
-        onPress={() => moveTo(index - 1)}
-      />
-      <IconButton
-        icon="arrow-down"
-        label={`Move ${name} down`}
-        tone="muted"
-        size={22}
-        disabled={isLast}
-        onPress={() => moveTo(index + 1)}
-      />
-      <IconButton
-        icon="trash-outline"
-        label={`Remove ${name}`}
-        tone="danger"
-        size={22}
-        onPress={confirmRemove}
-      />
-    </Card>
+    <ListRow
+      title={name}
+      leading={
+        <View style={[styles.place, { backgroundColor: colors.secondaryContainer }]}>
+          <AppText variant="labelLarge" style={{ color: colors.onSecondaryContainer }}>
+            {index + 1}
+          </AppText>
+        </View>
+      }
+      trailing={
+        <View style={styles.buttons}>
+          <IconButton
+            icon="arrow_upward"
+            label={`Move ${name} up`}
+            tone="muted"
+            disabled={index === 0}
+            onPress={() => moveTo(index - 1)}
+          />
+          <IconButton
+            icon="arrow_downward"
+            label={`Move ${name} down`}
+            tone="muted"
+            disabled={isLast}
+            onPress={() => moveTo(index + 1)}
+          />
+          {/* Plain, not red: the question that follows is where the warning goes. */}
+          <IconButton
+            icon="delete"
+            label={`Remove ${name}`}
+            tone="muted"
+            onPress={confirmRemove}
+          />
+        </View>
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  active: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
+  add: {
+    marginTop: space.sm,
   },
-  text: {
-    flex: 1,
-  },
-  entry: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    paddingVertical: space.xs,
-    paddingRight: space.xs,
-  },
-  number: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+  place: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  // The last button's touch area runs to the row's edge.
+  buttons: {
+    flexDirection: 'row',
+    marginRight: -space.md,
   },
 });

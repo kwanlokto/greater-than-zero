@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -9,6 +8,7 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Chip } from '@/components/chip';
+import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import { SetFields, setPresentationFor, useSetFields } from '@/components/set-fields';
 import { Toggle } from '@/components/toggle';
@@ -24,7 +24,8 @@ import { tracker } from '@/database';
 import { formatLocalDate } from '@/dates';
 import { actionsFor, removeExercise, type ExerciseAction } from '@/exercise-actions';
 import { runOrAlert } from '@/run-or-alert';
-import { minTouch, radius, space, useAppTheme } from '@/theme';
+import { unbroken } from '@/text';
+import { alpha, minTouch, radius, space, useAppTheme } from '@/theme';
 import { setCount, setLabels, unloggedLine } from '@/workout-labels';
 
 // What a card offers goes by where its Exercise stands, and by whether it's in
@@ -93,7 +94,10 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
     }
   }
 
-  // navigate, not push, so a double tap opens the chooser once.
+  // Only before a Set is logged for it, as Sets belong to the Exercise they
+  // were done on: from the ⋯ sheet. navigate, not push, so a double tap opens
+  // the chooser once.
+  const canSwap = canSwapExercise(entry) && !overview;
   const swap = () =>
     router.navigate({ pathname: '/workout/choose-exercise', params: { swapEntryId: entry.id } });
 
@@ -125,14 +129,15 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
   }));
 
   return (
-    <Card style={styles.card}>
+    <Card prominent style={styles.card}>
       <View style={styles.header}>
-        <AppText variant="heading" style={styles.name}>
+        <AppText variant="titleLarge" style={styles.name}>
           {entry.exercise.name}
         </AppText>
         <IconButton
-          icon="ellipsis-horizontal"
+          icon="more_vert"
           label={`More for ${entry.exercise.name}`}
+          tone="muted"
           onPress={() => setMenuOpen(true)}
           style={styles.more}
         />
@@ -140,7 +145,7 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
       {!inOverview && <LastTimeLine entry={entry} />}
       {!inOverview && <ReadyToGoHeavierLine entry={entry} onPress={openSettings} />}
       {!logging && entry.sets.length === 0 && (
-        <AppText variant="caption" tone="muted">
+        <AppText variant="bodyMedium" tone="muted">
           {unloggedLine(entry)}
         </AppText>
       )}
@@ -150,15 +155,16 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
           accessibilityState={{ expanded: showingSets }}
           accessibilityHint={showingSets ? 'Hides its sets' : 'Shows its sets, to correct them'}
           onPress={() => setShowingSets(!showingSets)}
-          style={({ pressed }) => [styles.setCount, pressed && styles.pressed]}
+          android_ripple={{ color: alpha(colors.onSurface, 0.12) }}
+          style={styles.setCount}
         >
-          <AppText variant="label" tone="muted">
+          <AppText variant="labelLarge" tone="muted">
             {setCount(entry.sets.length)}
           </AppText>
-          <Ionicons
-            name={showingSets ? 'chevron-up' : 'chevron-down'}
-            size={16}
-            color={colors.textMuted}
+          <Icon
+            name={showingSets ? 'keyboard_arrow_up' : 'keyboard_arrow_down'}
+            size={20}
+            color={colors.onSurfaceVariant}
           />
         </Pressable>
       )}
@@ -198,7 +204,7 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
       )}
       {inOverview ? null : addRowFolded ? (
         <Button
-          variant="ghost"
+          variant="text"
           size="small"
           icon="add"
           label="Add a set or warm-up"
@@ -206,15 +212,15 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
           style={styles.reveal}
         />
       ) : (
-        <View style={[styles.another, { borderTopColor: colors.border }]}>
-          <AppText variant="overline" tone="muted">
+        <View style={[styles.another, { borderTopColor: colors.outlineVariant }]}>
+          <AppText variant="titleSmall" tone="muted">
             {hasPlanned ? 'Add another set' : 'Add a set'}
           </AppText>
           <View style={styles.inputs}>
             <SetBadge kind="new" label={next.isWarmUp ? 'W' : '+'} />
             <SetFields {...next.fields} />
             <Button
-              variant={hasPlanned ? 'tonal' : 'primary'}
+              variant={hasPlanned ? 'tonal' : 'filled'}
               label="Log"
               accessibilityLabel={next.isWarmUp ? 'Log warm-up' : 'Log set'}
               disabled={!next.values}
@@ -231,9 +237,9 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
             />
             {entry.sets.length > 0 && (
               <Button
-                variant="ghost"
+                variant="text"
                 size="small"
-                icon="copy-outline"
+                icon="content_copy"
                 label="Same as last set"
                 onPress={async () => {
                   await runOrAlert("Couldn't copy the last Set", () =>
@@ -244,7 +250,7 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
             )}
           </View>
           {hint && (
-            <AppText variant="caption" tone="muted">
+            <AppText variant="bodySmall" tone="muted">
               {hint}
             </AppText>
           )}
@@ -267,7 +273,8 @@ type SetBadgeProps = {
   label: string;
 };
 
-// The mark at the start of each Set's row, lining the rows up.
+// The mark at the start of each Set's row, lining the rows up: outlined until
+// the Set is logged, then filled in the colour of what's done.
 function SetBadge({ kind, label }: SetBadgeProps) {
   const { colors } = useAppTheme();
   const done = kind === 'done';
@@ -279,11 +286,14 @@ function SetBadge({ kind, label }: SetBadgeProps) {
       style={[
         styles.badge,
         done
-          ? { backgroundColor: colors.primarySoft, borderColor: colors.primarySoft }
-          : { borderColor: colors.border },
+          ? { backgroundColor: colors.tertiaryContainer, borderColor: 'transparent' }
+          : { borderColor: colors.outlineVariant },
       ]}
     >
-      <AppText variant="label" style={{ color: done ? colors.onPrimarySoft : colors.textMuted }}>
+      <AppText
+        variant="labelLarge"
+        style={{ color: done ? colors.onTertiaryContainer : colors.onSurfaceVariant }}
+      >
         {label}
       </AppText>
     </View>
@@ -305,14 +315,14 @@ function SetRow({ set, label, trackingType, onPress }: SetRowProps) {
       accessibilityRole="button"
       accessibilityHint="Opens this set for correcting"
       onPress={onPress}
-      android_ripple={{ color: colors.pressed }}
-      style={({ pressed }) => [styles.setRow, pressed && styles.pressed]}
+      android_ripple={{ color: alpha(colors.onSurface, 0.12) }}
+      style={styles.setRow}
     >
       <SetBadge kind="done" label={label} />
-      <AppText variant="bodyStrong" style={styles.setText}>
+      <AppText variant="titleMedium" style={styles.setText}>
         {describeSet(trackingType, set)}
       </AppText>
-      <Ionicons name="create-outline" size={20} color={colors.textFaint} />
+      <Icon name="edit" size={20} color={colors.onSurfaceVariant} />
     </Pressable>
   );
 }
@@ -341,7 +351,7 @@ function PlannedSetRow({ planned, label, trackingType, isNext }: PlannedSetRowPr
         <SetBadge kind="planned" label={label} />
         <SetFields {...fields.fields} />
         <Button
-          variant={isNext ? 'primary' : 'tonal'}
+          variant={isNext ? 'filled' : 'tonal'}
           label="Log"
           accessibilityLabel={planned.isWarmUp ? 'Log warm-up' : `Log set ${label}`}
           disabled={!fields.values}
@@ -357,7 +367,7 @@ function PlannedSetRow({ planned, label, trackingType, isNext }: PlannedSetRowPr
 // Why a Set's row can't be logged yet, under it.
 function SetProblem({ problem }: { problem: string }) {
   return (
-    <AppText variant="caption" tone="danger">
+    <AppText variant="bodySmall" tone="danger">
       {problem}
     </AppText>
   );
@@ -388,7 +398,7 @@ function SetEditor({ set, trackingType, onDone }: SetEditorProps) {
   }
 
   return (
-    <View style={[styles.editor, { borderColor: colors.primary }]}>
+    <View style={[styles.editor, { backgroundColor: colors.surfaceContainerHigh }]}>
       <View style={styles.inputs}>
         <SetFields {...edit.fields} />
       </View>
@@ -403,8 +413,8 @@ function SetEditor({ set, trackingType, onDone }: SetEditorProps) {
       </View>
       <View style={styles.editorActions}>
         <Button label="Save" disabled={!edit.values} onPress={save} style={styles.editorAction} />
-        <Button variant="secondary" label="Cancel" onPress={onDone} style={styles.editorAction} />
-        <IconButton icon="trash-outline" label="Delete" tone="danger" filled onPress={remove} />
+        <Button variant="outlined" label="Cancel" onPress={onDone} style={styles.editorAction} />
+        <IconButton icon="delete" label="Delete" tone="danger" tonal onPress={remove} />
       </View>
     </View>
   );
@@ -417,16 +427,14 @@ function LastTimeLine({ entry }: { entry: EntryToLog }) {
   const { lastTime, exercise } = entry;
   if (!lastTime) return null;
 
-  const describe = (set: WorkoutSet) => describeSet(exercise.trackingType, set);
+  // Each Set stays in one piece where the line wraps.
+  const describe = (set: WorkoutSet) => unbroken(describeSet(exercise.trackingType, set));
   return (
     <View style={styles.lastTime}>
-      <Ionicons
-        name="time-outline"
-        size={16}
-        color={colors.textMuted}
-        style={styles.lastTimeIcon}
-      />
-      <AppText variant="caption" tone="muted" style={styles.setText}>
+      <View style={styles.lastTimeIcon}>
+        <Icon name="history" size={18} color={colors.onSurfaceVariant} />
+      </View>
+      <AppText variant="bodyMedium" tone="muted" style={styles.setText}>
         Last time, {formatLocalDate(lastTime.localDate)}: {lastTime.sets.map(describe).join(', ')}
       </AppText>
     </View>
@@ -444,20 +452,17 @@ function ReadyToGoHeavierLine({ entry, onPress }: { entry: EntryToLog; onPress: 
     <Pressable
       accessibilityRole="button"
       accessibilityHint="Opens this exercise's rep range, which the hint goes by"
-      // Drawn as a pill; touched like a button 48 high.
-      hitSlop={10}
+      // Drawn as a chip; touched like a button 48 high.
+      hitSlop={8}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.ready,
-        { backgroundColor: colors.primarySoft },
-        pressed && styles.pressed,
-      ]}
+      android_ripple={{ color: alpha(colors.onTertiaryContainer, 0.12) }}
+      style={[styles.ready, { backgroundColor: colors.tertiaryContainer }]}
     >
-      <Ionicons name="trending-up" size={16} color={colors.onPrimarySoft} />
-      <AppText variant="label" style={{ color: colors.onPrimarySoft }}>
+      <Icon name="trending_up" size={18} color={colors.onTertiaryContainer} />
+      <AppText variant="labelLarge" style={{ color: colors.onTertiaryContainer }}>
         Ready to go heavier
       </AppText>
-      <Ionicons name="chevron-forward" size={14} color={colors.onPrimarySoft} />
+      <Icon name="chevron_right" size={18} color={colors.onTertiaryContainer} />
     </Pressable>
   );
 }
@@ -465,6 +470,7 @@ function ReadyToGoHeavierLine({ entry, onPress }: { entry: EntryToLog; onPress: 
 const styles = StyleSheet.create({
   card: {
     gap: space.md,
+    padding: space.lg,
   },
   header: {
     flexDirection: 'row',
@@ -491,17 +497,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: space.xs,
   },
+  // Level with the first line of the text beside it.
   lastTimeIcon: {
-    marginTop: 1,
+    paddingTop: 1,
   },
   ready: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    gap: space.xs,
-    borderRadius: radius.pill,
-    paddingHorizontal: space.md,
-    paddingVertical: space.xs,
+    gap: space.sm,
+    minHeight: 32,
+    borderRadius: radius.sm,
+    paddingHorizontal: space.sm,
+    overflow: 'hidden',
   },
   sets: {
     gap: space.sm,
@@ -515,14 +523,11 @@ const styles = StyleSheet.create({
   setText: {
     flex: 1,
   },
-  pressed: {
-    opacity: 0.6,
-  },
   badge: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -551,7 +556,6 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   editor: {
-    borderWidth: 1.5,
     borderRadius: radius.md,
     padding: space.md,
     gap: space.md,

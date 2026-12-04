@@ -1,10 +1,17 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { radius, space, useAppTheme } from '@/theme';
+import { alpha, radius, space, useAppTheme, type Palette } from '@/theme';
+
+// surface: a card like any other. primary: what to do next. done: what's
+// been finished.
+export type CardTone = 'surface' | 'primary' | 'done';
 
 type Props = {
   children: ReactNode;
+  tone?: CardTone;
+  // Rounder and roomier, for the card a screen leads with.
+  prominent?: boolean;
   // Makes the whole card a button.
   onPress?: () => void;
   accessibilityLabel?: string;
@@ -12,10 +19,36 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-// A panel that groups related things on the screen.
-export function Card({ children, onPress, accessibilityLabel, accessibilityHint, style }: Props) {
+// A card's colour, and the colour of the text and icons on it. Text on a
+// coloured card is given `content` itself, as it has no muted form.
+export function cardColors(
+  colors: Palette,
+  tone: CardTone,
+): { container: string; content: string } {
+  switch (tone) {
+    case 'primary':
+      return { container: colors.primaryContainer, content: colors.onPrimaryContainer };
+    case 'done':
+      return { container: colors.tertiaryContainer, content: colors.onTertiaryContainer };
+    default:
+      return { container: colors.surfaceContainerLow, content: colors.onSurface };
+  }
+}
+
+// A panel that groups related things on the screen: a tonal container, with
+// no outline and no shadow.
+export function Card({
+  children,
+  tone = 'surface',
+  prominent = false,
+  onPress,
+  accessibilityLabel,
+  accessibilityHint,
+  style,
+}: Props) {
   const { colors } = useAppTheme();
-  const look = [styles.card, { backgroundColor: colors.surface, borderColor: colors.border }];
+  const { container, content } = cardColors(colors, tone);
+  const look = [styles.card, prominent && styles.prominent, { backgroundColor: container }];
 
   if (!onPress) return <View style={[look, style]}>{children}</View>;
 
@@ -25,8 +58,8 @@ export function Card({ children, onPress, accessibilityLabel, accessibilityHint,
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       onPress={onPress}
-      android_ripple={{ color: colors.pressed }}
-      style={({ pressed }) => [look, pressed && styles.pressed, style]}
+      android_ripple={{ color: alpha(content, 0.12) }}
+      style={[look, style]}
     >
       {children}
     </Pressable>
@@ -35,13 +68,13 @@ export function Card({ children, onPress, accessibilityLabel, accessibilityHint,
 
 const styles = StyleSheet.create({
   card: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     padding: space.lg,
     gap: space.sm,
     overflow: 'hidden',
   },
-  pressed: {
-    opacity: 0.85,
+  prominent: {
+    borderRadius: radius.xxl,
+    padding: 20,
   },
 });

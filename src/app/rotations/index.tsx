@@ -26,7 +26,9 @@ export default function RotationsScreen() {
       )}
       {rotations && rotations.length > 0 && (
         <>
-          <AppText tone="muted">The active rotation decides what's next up on Today.</AppText>
+          <AppText variant="bodyMedium" tone="muted">
+            The active rotation decides what's next up on Today.
+          </AppText>
           <ListGroup>
             {rotations.map(rotation => (
               <ListRow
@@ -50,8 +52,8 @@ function ActiveBadge() {
   const { colors } = useAppTheme();
 
   return (
-    <View style={[styles.badge, { backgroundColor: colors.primarySoft }]}>
-      <AppText variant="label" style={{ color: colors.onPrimarySoft }}>
+    <View style={[styles.badge, { backgroundColor: colors.secondaryContainer }]}>
+      <AppText variant="labelLarge" style={{ color: colors.onSecondaryContainer }}>
         Active
       </AppText>
     </View>
@@ -60,7 +62,7 @@ function ActiveBadge() {
 
 const styles = StyleSheet.create({
   badge: {
-    borderRadius: radius.pill,
+    borderRadius: radius.sm,
     paddingHorizontal: space.md,
     paddingVertical: space.xs,
   },

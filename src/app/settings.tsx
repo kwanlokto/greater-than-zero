@@ -1,8 +1,7 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { Button } from '@/components/button';
 import { ListGroup, ListRow } from '@/components/list-row';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
@@ -13,6 +12,7 @@ import { importBackupFromFile } from '@/import-backup-file';
 import { describeRefreshes } from '@/refresh-timings';
 import { runOrAlert } from '@/run-or-alert';
 import { shareBackup } from '@/share-backup';
+import { unbroken } from '@/text';
 import { space } from '@/theme';
 import { useRecentRefreshes, useTrackerQuery } from '@/use-tracker-query';
 
@@ -33,15 +33,15 @@ export default function SettingsScreen() {
       targets.fat !== null && `F ${formatGrams(targets.fat)} g`,
     ]
       // Wrapped, if at all, between targets: never inside one.
-      .map(part => part && part.replace(/ /g, '\u00a0'))
+      .map(part => part && unbroken(part))
       .filter(Boolean)
       .join(' · ');
 
   return (
-    <Screen contentStyle={styles.content}>
+    <Screen>
       <ListGroup>
         <ListRow
-          icon="scale"
+          icon="weight"
           title="Weight unit"
           trailing={
             <UnitPicker
@@ -57,7 +57,7 @@ export default function SettingsScreen() {
       <Section title="Training">
         <ListGroup>
           <ListRow
-            icon="pricetag"
+            icon="sell"
             title="Categories"
             subtitle={
               categories &&
@@ -74,7 +74,7 @@ export default function SettingsScreen() {
             onPress={() => router.navigate('/rotations')}
           />
           <ListRow
-            icon="barbell"
+            icon="fitness_center"
             title="Exercise library"
             subtitle="Rest times and your own exercises"
             onPress={() => router.navigate('/exercises')}
@@ -97,31 +97,31 @@ export default function SettingsScreen() {
           />
         </ListGroup>
       </Section>
+      {/* All of the lifter's data as one file. Neither row opens a screen:
+          Export hands the file to Android's share sheet, Import asks for one. */}
       <Section title="Backup">
-        <AppText variant="caption" tone="muted" style={styles.note}>
-          All your data in one file, to keep in Drive or email and restore on a new phone.
-        </AppText>
-        <View style={styles.backup}>
-          <Button
-            icon="share-outline"
-            label="Export"
+        <ListGroup>
+          <ListRow
+            icon="upload"
+            title="Export"
+            subtitle="All your data in one file, to keep in Drive or email"
             accessibilityLabel="Export backup"
+            opens={false}
             onPress={async () => {
               await runOrAlert("Couldn't export the backup", shareBackup);
             }}
-            style={styles.flex}
           />
-          <Button
-            variant="secondary"
-            icon="download-outline"
-            label="Import"
+          <ListRow
+            icon="download"
+            title="Import"
+            subtitle="Restore a backup file on this phone"
             accessibilityLabel="Import backup"
+            opens={false}
             onPress={async () => {
               await runOrAlert("Couldn't import the backup", importBackupFromFile);
             }}
-            style={styles.flex}
           />
-        </View>
+        </ListGroup>
       </Section>
       {__DEV__ && <RefreshTimings />}
     </Screen>
@@ -135,7 +135,7 @@ function RefreshTimings() {
   const refreshes = useRecentRefreshes();
 
   return (
-    <AppText variant="caption" tone="muted" style={styles.note}>
+    <AppText variant="bodySmall" tone="muted" style={styles.note}>
       {refreshes.length === 0
         ? 'Development build · no refreshes timed yet'
         : `Development build · last refreshes: ${describeRefreshes(refreshes)}`}
@@ -144,17 +144,7 @@ function RefreshTimings() {
 }
 
 const styles = StyleSheet.create({
-  content: {
-    gap: space.md,
-  },
   note: {
     paddingHorizontal: space.xs,
-  },
-  backup: {
-    flexDirection: 'row',
-    gap: space.md,
-  },
-  flex: {
-    flex: 1,
   },
 });

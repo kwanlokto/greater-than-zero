@@ -35,15 +35,14 @@ export function ExerciseForm({ initial, trackingTypeFixed = false, submitLabel, 
 
   return (
     <View style={styles.form}>
-      <Field label="Name">
-        <Input
-          value={name}
-          onChangeText={setName}
-          placeholder="e.g. Arnold Press"
-          autoCapitalize="words"
-          strong
-        />
-      </Field>
+      <Input
+        label="Name"
+        value={name}
+        onChangeText={setName}
+        placeholder="e.g. Arnold Press"
+        autoCapitalize="words"
+        strong
+      />
       <Field
         label="Tracking type"
         hint={
@@ -53,7 +52,7 @@ export function ExerciseForm({ initial, trackingTypeFixed = false, submitLabel, 
         }
       >
         {trackingTypeFixed ? (
-          <AppText variant="bodyStrong">{trackingTypeLabels[trackingType]}</AppText>
+          <AppText variant="titleMedium">{trackingTypeLabels[trackingType]}</AppText>
         ) : (
           <OptionPicker
             options={trackingTypes}
@@ -84,9 +83,11 @@ const styles = StyleSheet.create({
   form: {
     gap: space.xl,
   },
+  // The chips bring their own room above and below, which keeps their rows 48
+  // apart.
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: space.sm,
+    columnGap: space.sm,
   },
 });

@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { maxFontScale, space, useAppTheme } from '@/theme';
+import { Icon } from '@/components/icon';
+import { alpha, maxFontScale, radius, space, type, useAppTheme } from '@/theme';
 import { useGuardedPress } from '@/use-guarded-press';
 
 type Props = {
@@ -16,7 +16,7 @@ type Props = {
 export const fabClearance = 80;
 
 // The screen's "add" action, floating over the bottom corner where a thumb
-// reaches it.
+// reaches it: the one thing in the app that casts a shadow.
 export function Fab({ label, onTab = false, onPress }: Props) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -29,21 +29,20 @@ export function Fab({ label, onTab = false, onPress }: Props) {
       accessibilityState={{ disabled: busy }}
       disabled={busy}
       onPress={press}
-      android_ripple={{ color: colors.pressed }}
-      style={({ pressed }) => [
+      android_ripple={{ color: alpha(colors.onPrimaryContainer, 0.12) }}
+      style={[
         styles.fab,
         {
-          backgroundColor: colors.primary,
+          backgroundColor: colors.primaryContainer,
           bottom: space.lg + (onTab ? 0 : insets.bottom),
-          shadowColor: '#000000',
         },
-        (pressed || busy) && styles.pressed,
+        busy && styles.busy,
       ]}
     >
-      <Ionicons name="add" size={24} color={colors.onPrimary} />
+      <Icon name="add" color={colors.onPrimaryContainer} />
       <Text
         maxFontSizeMultiplier={maxFontScale}
-        style={[styles.label, { color: colors.onPrimary }]}
+        style={[type.labelLarge, { color: colors.onPrimaryContainer }]}
       >
         {label}
       </Text>
@@ -60,19 +59,16 @@ const styles = StyleSheet.create({
     gap: space.sm,
     minHeight: 56,
     paddingLeft: space.lg,
-    paddingRight: space.xl,
-    borderRadius: 28,
+    paddingRight: 20,
+    borderRadius: radius.lg,
     overflow: 'hidden',
-    elevation: 4,
+    elevation: 3,
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 6,
   },
-  label: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  pressed: {
-    opacity: 0.85,
+  busy: {
+    opacity: 0.6,
   },
 });

@@ -26,15 +26,15 @@ export default function WorkoutOverviewScreen() {
   if (workout === null) {
     return (
       <Screen>
-        <EmptyState icon="barbell-outline" title="No workout in progress." />
+        <EmptyState icon="fitness_center" title="No workout in progress." />
       </Screen>
     );
   }
 
   return (
-    <Screen contentStyle={{ gap: space.lg }}>
+    <Screen>
       {workout.entries.length === 0 && (
-        <EmptyState icon="barbell-outline" title="No exercises yet" />
+        <EmptyState icon="fitness_center" title="No exercises yet" />
       )}
       {groups.map(state => {
         const entries = workout.entries.filter(entry => entry.state === state);

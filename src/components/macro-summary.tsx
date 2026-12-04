@@ -33,17 +33,17 @@ export function MacroSummary({ macros, large = false }: Props) {
       {columns.map(column => (
         <View key={column.name} style={styles.column}>
           <AppText
-            variant={large ? 'heading' : 'bodyStrong'}
+            variant={large ? 'titleLarge' : 'titleMedium'}
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.7}
           >
             {column.value}
-            <AppText variant="caption" tone="muted">
+            <AppText variant="bodySmall" tone="muted">
               {column.unit}
             </AppText>
           </AppText>
-          <AppText variant="caption" tone="muted">
+          <AppText variant="bodySmall" tone="muted">
             {column.name}
           </AppText>
         </View>

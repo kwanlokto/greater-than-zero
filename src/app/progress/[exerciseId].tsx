@@ -34,7 +34,7 @@ export default function ExerciseProgressScreen() {
   if (exercise === null || measure === undefined || series === null) {
     return (
       <Screen>
-        <EmptyState icon="help-circle-outline" title="No such exercise." />
+        <EmptyState icon="help" title="No such exercise." />
       </Screen>
     );
   }
@@ -57,7 +57,7 @@ export default function ExerciseProgressScreen() {
         onChange={setChosen}
       />
       {points.length === 0 ? (
-        <EmptyState icon="stats-chart-outline" title="No finished workouts with it yet." />
+        <EmptyState icon="monitoring" title="No finished workouts with it yet." />
       ) : (
         <>
           <Card>

@@ -12,16 +12,17 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-// A labelled part of a form, e.g. "Name" over its text box.
+// A labelled choice in a form, e.g. "Main muscle group" over its chips. A
+// text box carries its own label, in its outline (see Input).
 export function Field({ label, hint, children, style }: Props) {
   return (
     <View style={[styles.field, style]}>
-      <AppText variant="label" tone="muted">
+      <AppText variant="titleSmall" tone="muted">
         {label}
       </AppText>
       {children}
       {hint !== undefined && (
-        <AppText variant="caption" tone="muted">
+        <AppText variant="bodySmall" tone="muted">
           {hint}
         </AppText>
       )}

@@ -30,7 +30,7 @@ export default function FoodItemScreen() {
   if (loaded === null) {
     return (
       <Screen>
-        <EmptyState icon="help-circle-outline" title="This food is no longer in the meal." />
+        <EmptyState icon="help" title="This food is no longer in the meal." />
       </Screen>
     );
   }
@@ -59,7 +59,7 @@ export default function FoodItemScreen() {
       <FoodItemForm initial={item} submitLabel={item ? 'Save' : 'Add food'} onSubmit={save} />
       {item && (
         <Button
-          variant="ghost"
+          variant="text"
           destructive
           label="Remove food"
           onPress={() => confirmRemove(item)}

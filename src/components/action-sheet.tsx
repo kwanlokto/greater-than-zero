@@ -1,10 +1,9 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
-import type { IconName } from '@/components/button';
-import { radius, space, useAppTheme } from '@/theme';
+import { Icon, type IconName } from '@/components/icon';
+import { alpha, radius, space, useAppTheme } from '@/theme';
 
 export type SheetAction = {
   label: string;
@@ -21,8 +20,9 @@ type Props = {
   onClose: () => void;
 };
 
-// A menu that slides up from the bottom of the screen, within reach of a thumb.
-// Tapping outside it, or the back button, closes it.
+// A menu that slides up from the bottom of the screen, within reach of a
+// thumb: Material's bottom sheet. Tapping outside it, or the back button,
+// closes it.
 export function ActionSheet({ visible, title, actions, onClose }: Props) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -46,34 +46,37 @@ export function ActionSheet({ visible, title, actions, onClose }: Props) {
           accessible={false}
           style={[
             styles.sheet,
-            { backgroundColor: colors.surface, paddingBottom: space.md + insets.bottom },
+            {
+              backgroundColor: colors.surfaceContainerLow,
+              paddingBottom: space.lg + insets.bottom,
+            },
           ]}
         >
-          <View style={[styles.handle, { backgroundColor: colors.border }]} />
-          <AppText accessibilityRole="header" variant="subheading" style={styles.title}>
+          <View style={[styles.handle, { backgroundColor: alpha(colors.onSurfaceVariant, 0.4) }]} />
+          <AppText accessibilityRole="header" variant="titleMedium" style={styles.title}>
             {title}
           </AppText>
-          {actions.map(action => (
-            <Pressable
-              key={action.label}
-              accessibilityRole="button"
-              android_ripple={{ color: colors.pressed }}
-              onPress={() => {
-                onClose();
-                action.onPress();
-              }}
-              style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-            >
-              <Ionicons
-                name={action.icon}
-                size={22}
-                color={action.destructive ? colors.danger : colors.text}
-              />
-              <AppText variant="bodyStrong" tone={action.destructive ? 'danger' : 'default'}>
-                {action.label}
-              </AppText>
-            </Pressable>
-          ))}
+          {actions.map(action => {
+            const color = action.destructive ? colors.error : colors.onSurface;
+            return (
+              <Pressable
+                key={action.label}
+                accessibilityRole="button"
+                android_ripple={{ color: alpha(color, 0.12) }}
+                onPress={() => {
+                  onClose();
+                  action.onPress();
+                }}
+                style={styles.action}
+              >
+                <Icon
+                  name={action.icon}
+                  color={action.destructive ? colors.error : colors.onSurfaceVariant}
+                />
+                <AppText tone={action.destructive ? 'danger' : 'default'}>{action.label}</AppText>
+              </Pressable>
+            );
+          })}
         </Pressable>
       </Pressable>
     </Modal>
@@ -86,15 +89,16 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
-    borderTopLeftRadius: radius.lg + 4,
-    borderTopRightRadius: radius.lg + 4,
-    paddingTop: space.sm,
+    borderTopLeftRadius: radius.xxl,
+    borderTopRightRadius: radius.xxl,
+    overflow: 'hidden',
   },
   handle: {
     alignSelf: 'center',
-    width: 36,
+    width: 32,
     height: 4,
     borderRadius: 2,
+    marginTop: space.lg,
     marginBottom: space.sm,
   },
   title: {
@@ -107,8 +111,5 @@ const styles = StyleSheet.create({
     gap: space.lg,
     minHeight: 56,
     paddingHorizontal: space.xl,
-  },
-  pressed: {
-    opacity: 0.6,
   },
 });

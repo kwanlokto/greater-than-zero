@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Card } from '@/components/card';
+import { Icon } from '@/components/icon';
 import { describeSet, type ExerciseEntry, type Workout } from '@/core/tracker';
 import { radius, space, useAppTheme } from '@/theme';
 import { setLabels, workoutName, workoutTimes } from '@/workout-labels';
@@ -14,21 +14,24 @@ type Props = {
 
 // A finished Workout as it was recorded: its name and when it took place, then
 // each Exercise with its Sets, weights in the display unit. Pressing it opens
-// it for editing.
+// it, to repeat or correct.
 export function WorkoutCard({ workout, onPress }: Props) {
   const { colors } = useAppTheme();
 
   return (
     <Card onPress={onPress} accessibilityHint="Opens this workout for editing" style={styles.card}>
-      <View style={styles.heading}>
-        <AppText variant="heading">{workoutName(workout)}</AppText>
-        <View style={styles.header}>
-          <Ionicons name="time-outline" size={16} color={colors.textMuted} />
-          <AppText variant="label" tone="muted" style={styles.time}>
-            {workoutTimes(workout)}
-          </AppText>
-          <Ionicons name="create-outline" size={20} color={colors.textFaint} />
+      <View style={styles.header}>
+        {/* The name sits close to the time under it, which belongs with it. */}
+        <View style={styles.title}>
+          <AppText variant="titleLarge">{workoutName(workout)}</AppText>
+          <View style={styles.time}>
+            <Icon name="schedule" size={18} color={colors.onSurfaceVariant} />
+            <AppText variant="bodyMedium" tone="muted">
+              {workoutTimes(workout)}
+            </AppText>
+          </View>
         </View>
+        <Icon name="chevron_right" color={colors.onSurfaceVariant} />
       </View>
       {workout.entries.map(entry => (
         <RecordedExerciseEntry key={entry.id} entry={entry} />
@@ -45,20 +48,25 @@ function RecordedExerciseEntry({ entry }: { entry: ExerciseEntry }) {
 
   return (
     <View style={styles.entry}>
-      <AppText variant="subheading">{entry.exercise.name}</AppText>
+      <AppText variant="titleMedium">{entry.exercise.name}</AppText>
       {entry.state === 'skipped' ? (
         // Kept in the Workout's order for its next repeat.
-        <AppText variant="caption" tone="muted">
+        <AppText variant="bodyMedium" tone="muted">
           Skipped
         </AppText>
       ) : (
         <View style={styles.sets}>
           {entry.sets.map((set, index) => (
-            <View key={set.id} style={[styles.set, { backgroundColor: colors.field }]}>
-              <AppText variant="label" tone="muted">
+            <View
+              key={set.id}
+              style={[styles.set, { backgroundColor: colors.surfaceContainerHighest }]}
+            >
+              <AppText variant="labelLarge" tone="muted">
                 {labels[index]}
               </AppText>
-              <AppText variant="caption">{describeSet(entry.exercise.trackingType, set)}</AppText>
+              <AppText variant="bodyMedium">
+                {describeSet(entry.exercise.trackingType, set)}
+              </AppText>
             </View>
           ))}
         </View>
@@ -71,17 +79,19 @@ const styles = StyleSheet.create({
   card: {
     gap: space.lg,
   },
-  // The name sits close to the time under it, which belongs with it.
-  heading: {
-    gap: space.xs,
-  },
   header: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    gap: space.sm,
+  },
+  title: {
+    flex: 1,
     gap: space.xs,
   },
   time: {
-    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
   },
   entry: {
     gap: space.xs,
@@ -90,14 +100,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: space.xs,
-    marginTop: 2,
   },
   set: {
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: 6,
     borderRadius: radius.sm,
-    paddingHorizontal: space.sm,
+    paddingHorizontal: 10,
     paddingVertical: space.xs,
   },
 });

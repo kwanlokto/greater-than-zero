@@ -1,5 +1,5 @@
 // Asking the lifter something and telling them something: the seam between an
-// app flow and how it's shown. On the phone it's Android's alert dialog
+// app flow and how it's shown. On the phone it's the app's alert dialog
 // (alert-prompter.ts); tests script the answers (scripted-prompter.ts).
 
 export type Question = {

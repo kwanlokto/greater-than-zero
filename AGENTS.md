@@ -19,3 +19,7 @@ Screen IDs (S01…, dialogs D01…) and diagrams of every way between screens ar
 ## Flows
 
 A flow that decides something lives in `src/`, takes the tracker and a prompter, and has a test; screens pass in theirs. `src/leave-workout.ts` shows the shape.
+
+## Design
+
+The look is Material 3, drawn by the app's own components: see `docs/adr/0004-material-3-in-the-apps-own-components.md`. A screen is built from `src/components/`, with colours from the roles in `src/palette.ts` and type, shape and spacing from `src/theme.ts`, never values of its own. Icons are named in `src/components/icon-paths.ts`.

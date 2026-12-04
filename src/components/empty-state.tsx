@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { Button, type IconName } from '@/components/button';
+import { Button } from '@/components/button';
+import { Icon, type IconName } from '@/components/icon';
 import { space, useAppTheme } from '@/theme';
 
 type Props = {
@@ -21,15 +21,15 @@ export function EmptyState({ icon, title, message, action }: Props) {
   return (
     <View style={styles.container}>
       {icon && (
-        <View style={[styles.icon, { backgroundColor: colors.field }]}>
-          <Ionicons name={icon} size={24} color={colors.textMuted} />
+        <View style={[styles.icon, { backgroundColor: colors.surfaceContainerHigh }]}>
+          <Icon name={icon} color={colors.onSurfaceVariant} />
         </View>
       )}
-      <AppText variant="subheading" style={styles.centred}>
+      <AppText variant="titleMedium" style={styles.centred}>
         {title}
       </AppText>
       {message !== undefined && (
-        <AppText tone="muted" style={styles.centred}>
+        <AppText variant="bodyMedium" tone="muted" style={styles.centred}>
           {message}
         </AppText>
       )}
@@ -54,12 +54,12 @@ const styles = StyleSheet.create({
     paddingVertical: space.lg,
   },
   icon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: space.xs,
+    marginBottom: space.sm,
   },
   centred: {
     textAlign: 'center',
