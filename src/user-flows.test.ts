@@ -11,6 +11,13 @@ type Sources = Map<string, string>;
 
 const root = path.join(__dirname, '..');
 
+// A file as git keeps it, each line ending in a newline alone. On Windows git
+// can check files out with a carriage return before it, which the map's rows
+// and diagram lines would otherwise end with.
+function textOf(file: string) {
+  return fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
+}
+
 function readSources(): Sources {
   const sources: Sources = new Map();
   const read = (folder: string) => {
@@ -18,7 +25,7 @@ function readSources(): Sources {
       const file = `${folder}/${entry.name}`;
       if (entry.isDirectory()) read(file);
       else if (/\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file)) {
-        sources.set(file, fs.readFileSync(path.join(root, file), 'utf8'));
+        sources.set(file, textOf(file));
       }
     }
   };
@@ -232,7 +239,7 @@ function problemsWith(map: string, sources: Sources): string[] {
   return [...new Set(problems)];
 }
 
-const realMap = fs.readFileSync(path.join(root, 'docs/user-flows.md'), 'utf8');
+const realMap = textOf('docs/user-flows.md');
 const realSources = readSources();
 
 // The map or a source file with one piece of it changed.
