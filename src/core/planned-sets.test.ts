@@ -1,3 +1,6 @@
+import { eq } from 'drizzle-orm';
+
+import { plannedSets as plannedSetRows } from './schema';
 import { createTestDatabase } from './test-database';
 import {
   clockAt,
@@ -74,6 +77,24 @@ describe('Confirming a planned Set', () => {
     ).rejects.toThrow('A weighted Set needs a weight');
     const [entry] = await entriesOf(tracker, workout.id);
     expect([entry.sets.length, entry.plannedSets.length]).toEqual([0, 3]);
+  });
+
+  it('is refused for one left on a finished Workout, as an imported file could hold', async () => {
+    const db = createTestDatabase();
+    const tracker = createTracker(db);
+    const workout = await repeatOfPushDay(tracker);
+    const [{ plannedSets }] = await entriesOf(tracker, workout.id);
+    await tracker.confirmPlannedSet(plannedSets[0].id, { weight: 60, reps: 8 });
+    await tracker.finishWorkout(workout.id);
+    db.update(plannedSetRows)
+      .set({ deletedAt: null })
+      .where(eq(plannedSetRows.id, plannedSets[1].id))
+      .run();
+
+    await expect(
+      tracker.confirmPlannedSet(plannedSets[1].id, { weight: 60, reps: 8 }),
+    ).rejects.toThrow('A Set can only be logged for the current Exercise');
+    expect(await setsOf(tracker, workout.id)).toHaveLength(1);
   });
 
   it("can't happen twice", async () => {
@@ -164,6 +185,51 @@ describe('The plan running out', () => {
     expect((await entryToLog(tracker, workout.id, id)).planDone).toBe(false);
   });
 
+  it("doesn't say so when every planned Set was skipped, with nothing logged", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await repeatOfPushDay(tracker);
+    const [{ id, plannedSets }] = await entriesOf(tracker, workout.id);
+
+    for (const planned of plannedSets) await tracker.skipPlannedSet(planned.id);
+
+    expect((await entryToLog(tracker, workout.id, id)).planDone).toBe(false);
+  });
+
+  it('stops saying so once the Sets logged from the plan are deleted', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await repeatOfPushDay(tracker);
+    const [bench] = await entriesOf(tracker, workout.id);
+    await confirmEachPlanned(tracker, workout.id, bench.id);
+    expect((await entryToLog(tracker, workout.id, bench.id)).planDone).toBe(true);
+
+    for (const set of await setsOf(tracker, workout.id)) await tracker.deleteSet(set.id);
+
+    expect((await entryToLog(tracker, workout.id, bench.id)).planDone).toBe(false);
+  });
+
+  it("doesn't say so for an Exercise swapped in after the plan was skipped", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await repeatOfPushDay(tracker);
+    const [{ id, plannedSets }] = await entriesOf(tracker, workout.id);
+    for (const planned of plannedSets) await tracker.skipPlannedSet(planned.id);
+    const squat = await findExerciseByName(tracker, 'Squat');
+
+    await tracker.swapExercise(id, squat.id);
+
+    expect((await entryToLog(tracker, workout.id, id)).planDone).toBe(false);
+  });
+
+  it('is never said of a finished Workout', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await repeatOfPushDay(tracker);
+    const [bench] = await entriesOf(tracker, workout.id);
+    await confirmEachPlanned(tracker, workout.id, bench.id);
+
+    await tracker.finishWorkout(workout.id);
+
+    expect((await entryToLog(tracker, workout.id, bench.id)).planDone).toBe(false);
+  });
+
   it('never says so for an Exercise that had nothing planned', async () => {
     const tracker = createTracker(createTestDatabase());
     const {
@@ -225,7 +291,7 @@ describe('Skipping a planned Set', () => {
     const [, dip] = await entriesOf(tracker, workout.id);
 
     await expect(tracker.skipPlannedSet(dip.plannedSets[0].id)).rejects.toThrow(
-      "Only the current Exercise's planned Sets can be logged or skipped",
+      "Only the current Exercise's planned Sets can be skipped",
     );
     const [, after] = await entriesOf(tracker, workout.id);
     expect(after.plannedSets).toHaveLength(1);

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { alertPrompter } from '@/alert-prompter';
@@ -22,6 +22,7 @@ import {
 } from '@/core/tracker';
 import { tracker } from '@/database';
 import { formatLocalDate } from '@/dates';
+import { setBoxesOf } from '@/form-values';
 import { actionsFor, removeExercise, type ExerciseAction } from '@/exercise-actions';
 import { runOrAlert } from '@/run-or-alert';
 import { unbroken } from '@/text';
@@ -89,7 +90,19 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
   const [addingAnother, setAddingAnother] = useState(false);
   // After logging, the weight and the warm-up mark stay; reps clear, so a stray
   // tap can't log a duplicate Set. "Same as last set" is for repeating one.
-  const next = useSetFields(trackingType, displayUnit);
+  // Once the plan is done, the row for a Set more starts at the weight the
+  // last Set was logged at, in its unit; otherwise blank, in the display unit.
+  const lastSet = entry.sets[entry.sets.length - 1];
+  const next = useSetFields(
+    trackingType,
+    entry.planDone && lastSet ? lastSet.weightUnit : displayUnit,
+  );
+  const { onChangeWeight } = next.fields;
+  useEffect(() => {
+    if (entry.planDone && lastSet) onChangeWeight(setBoxesOf(lastSet).weight);
+    // Only as the plan comes to be done: from then on the box keeps what's
+    // typed in it.
+  }, [entry.planDone]);
   const labels = setLabels(entry.sets, entry.plannedSets);
   const { hint } = setPresentationFor[trackingType];
   const hasPlanned = entry.plannedSets.length > 0;
@@ -365,8 +378,8 @@ type NextPlannedSetProps = {
 // The current Exercise's next Set while Sets are planned: the first planned
 // one, pre-filled from the Set it repeats, in that Set's unit. Logging it
 // confirms it, with any numbers changed on the day; skipping it drops it.
-// Either way the next planned Set takes its place, or with none left, the
-// next Exercise comes up.
+// Either way the next planned Set takes its place, or with none left, the row
+// for a Set more.
 function NextPlannedSet({ planned, heading, label, trackingType }: NextPlannedSetProps) {
   const fields = useSetFields(trackingType, planned.weightUnit, planned);
   // One tap does it: once logged or skipped, the row gives way to the next.

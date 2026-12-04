@@ -204,8 +204,9 @@ function MoveOn({ current, next, onChooseAnother }: MoveOnProps) {
   const moving = useRef(false);
   // Ending it is Done once it has a Set, and Skip before.
   const done = endsAs(current) === 'done';
-  // Once its planned Sets are all logged, ending it is the thing to do.
-  const planDone = done && current.plannedSets.length === 0;
+  // Once it has Sets and nothing is left planned, ending it is the thing to
+  // do: a Set more is the lifter's choice.
+  const nothingPlannedLeft = done && current.plannedSets.length === 0;
 
   async function moveOn() {
     if (moving.current) return;
@@ -218,7 +219,7 @@ function MoveOn({ current, next, onChooseAnother }: MoveOnProps) {
     <View style={styles.moveOn}>
       <Button
         size="large"
-        variant={planDone ? 'filled' : 'outlined'}
+        variant={nothingPlannedLeft ? 'filled' : 'outlined'}
         icon={done ? 'check' : 'skip_next'}
         label={moveOnLabel(current, next)}
         onPress={moveOn}

@@ -110,11 +110,15 @@ export function start(entryIds: string[]): Standing {
   return { currentEntryId: entryIds[0] ?? null, leftEntryId: null };
 }
 
+// Why a Set can't be logged for an Exercise, however it's logged: it isn't
+// the current one.
+export const onlyCurrentTakesSets = 'A Set can only be logged for the current Exercise';
+
 // Logging a Set, which only the current Exercise takes. It closes the
 // Exercise left.
 export function logSet(standing: Standing, entryId: string): Standing {
   if (standing.currentEntryId !== entryId) {
-    throw new Error('A Set can only be logged for the current Exercise');
+    throw new Error(onlyCurrentTakesSets);
   }
   return { currentEntryId: entryId, leftEntryId: null };
 }
@@ -136,20 +140,6 @@ export function end(
     ...makeCurrent(standing, entries, nextToDo(entries, entryId)),
     skipChange: endsAs({ hasSets }) === 'skipped' ? { entryId, isSkipped: true } : undefined,
   };
-}
-
-// Skipping a planned Set, which only the current Exercise's are. It stays
-// current, even once its plan has run out: the lifter may do a Set more, and
-// it's Done or Skip that moves on.
-export function skipPlannedSet(
-  standing: Standing | undefined,
-  entries: EntryFacts[],
-  entryId: string,
-): Moved {
-  if (standing?.currentEntryId !== entryId) {
-    throw new Error("Only the current Exercise's planned Sets can be logged or skipped");
-  }
-  return standing;
 }
 
 // Doing an Exercise still to do, or skipped, now: before the next one, or

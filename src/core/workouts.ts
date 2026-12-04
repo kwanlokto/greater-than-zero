@@ -133,10 +133,11 @@ export type EntryToLog = ExerciseEntry & {
   // stored. False otherwise: after a session with no working Set of it, or
   // when it's never been done.
   readyToGoHeavier: boolean;
-  // In a Workout in progress, the Exercise had Sets planned and each one has
-  // been logged or skipped, so it's for the lifter to do a Set more or say
-  // Done. False with planned Sets left, with none ever planned, and in a
-  // finished Workout.
+  // The current Exercise of a Workout in progress had Sets planned, each one
+  // has been logged or skipped, and it has Sets logged: what's left is a Set
+  // more, or Done. False for every other Exercise, with planned Sets left,
+  // with none ever planned, and with nothing logged, as when every planned Set
+  // was skipped.
   planDone: boolean;
 };
 
@@ -436,6 +437,20 @@ export function createWorkouts({
     if (workout) saveStanding(tx, workout, moved);
   }
 
+  // Planned Sets are a Workout in progress's, and only its current Exercise's
+  // are logged or skipped: not another's, nor any left on a finished Workout.
+  // As part of the transaction taking one off the plan; `refusal` says why
+  // when it can't be.
+  function requireCurrentToTakeFromPlan(
+    tx: TrackerDatabase,
+    exerciseEntryId: string,
+    refusal: string,
+  ) {
+    if (workoutInProgressOf(tx, exerciseEntryId)?.currentEntryId !== exerciseEntryId) {
+      throw new Error(refusal);
+    }
+  }
+
   // Deleted Sets can't change.
   async function updateSet(setId: string, values: Partial<typeof sets.$inferInsert>) {
     const changed = await db
@@ -474,9 +489,13 @@ export function createWorkouts({
   // whole Workout.
   async function toLog(workout: Workout): Promise<WorkoutToLog> {
     const exerciseIds = workout.entries.map(entry => entry.exercise.id);
-    const before = await history.lookBack(exerciseIds, workout);
-    const inProgress = workout.finishedAt === null;
-    const planTaken = inProgress ? await entriesWithPlanTaken(workout) : new Set<string>();
+    const isInProgress = workout.finishedAt === null;
+    const [before, currentPlanTaken] = await Promise.all([
+      history.lookBack(exerciseIds, workout),
+      isInProgress && workout.currentEntryId
+        ? hasPlanTaken(workout.currentEntryId)
+        : Promise.resolve(false),
+    ]);
     const entries = workout.entries.map((entry): EntryToLog => {
       const { lastTime = null, latestSession = [] } = before.get(entry.exercise.id) ?? {};
       return {
@@ -484,29 +503,32 @@ export function createWorkouts({
         lastTime,
         // See EntryToLog.readyToGoHeavier.
         readyToGoHeavier:
-          inProgress &&
+          isInProgress &&
           latestSession.length > 0 &&
           latestSession.every(set => set.reps >= entry.exercise.maxReps),
         // See EntryToLog.planDone.
-        planDone: entry.plannedSets.length === 0 && planTaken.has(entry.id),
+        planDone:
+          entry.id === workout.currentEntryId &&
+          currentPlanTaken &&
+          entry.plannedSets.length === 0 &&
+          entry.sets.length > 0,
       };
     });
     return { ...workout, entries };
   }
 
-  // The entries of a Workout in progress that have had planned Sets taken off
-  // their plan, logged or skipped: every planned Set no longer there, as
-  // planned Sets are only dropped otherwise at Finish.
-  async function entriesWithPlanTaken(workout: Workout): Promise<Set<string>> {
-    const entryIds = workout.entries.map(entry => entry.id);
-    if (entryIds.length === 0) return new Set();
-    const taken = await db
-      .selectDistinct({ entryId: plannedSets.exerciseEntryId })
+  // Whether an entry of a Workout in progress has had planned Sets taken off
+  // its plan, logged or skipped: any planned Set of it no longer there, since
+  // otherwise planned Sets are only dropped at Finish.
+  async function hasPlanTaken(exerciseEntryId: string): Promise<boolean> {
+    const [taken] = await db
+      .select({ id: plannedSets.id })
       .from(plannedSets)
       .where(
-        and(inArray(plannedSets.exerciseEntryId, entryIds), isNotNull(plannedSets.deletedAt)),
-      );
-    return new Set(taken.map(row => row.entryId));
+        and(eq(plannedSets.exerciseEntryId, exerciseEntryId), isNotNull(plannedSets.deletedAt)),
+      )
+      .limit(1);
+    return taken !== undefined;
   }
 
   // What repeating a finished Workout starts with: its Exercises in its order,
@@ -804,6 +826,11 @@ export function createWorkouts({
       const loggedAt = now();
       // Taken off the plan and logged together, so a double tap logs it once.
       db.transaction(tx => {
+        requireCurrentToTakeFromPlan(
+          tx,
+          planned.exerciseEntryId,
+          currentExercise.onlyCurrentTakesSets,
+        );
         const taken = softDelete(tx, plannedSets, eq(plannedSets.id, plannedSetId), loggedAt);
         if (taken.length === 0) throw new Error('No such planned Set');
         // A warm-up as planned, unless the lifter says otherwise.
@@ -827,8 +854,12 @@ export function createWorkouts({
           .where(and(eq(plannedSets.id, plannedSetId), plannedSetStillThere()))
           .get();
         if (!planned) throw new Error('No such planned Set');
+        requireCurrentToTakeFromPlan(
+          tx,
+          planned.exerciseEntryId,
+          "Only the current Exercise's planned Sets can be skipped",
+        );
         softDelete(tx, plannedSets, eq(plannedSets.id, plannedSetId), now());
-        makeMove(tx, planned.exerciseEntryId, currentExercise.skipPlannedSet);
       });
     },
 
