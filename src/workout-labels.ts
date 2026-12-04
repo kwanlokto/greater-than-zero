@@ -21,6 +21,27 @@ export function setLabels(
   return [...sets.map(label), ...planned.map(label)];
 }
 
+// The heading over the current Exercise's next Set. While Sets are planned,
+// it's the first planned one, and the heading says where it stands among
+// those of its kind, warm-ups and working Sets counted apart as setLabels
+// numbers them: "Warm-up 1 of 2", "Set 2 of 4". The total takes in the Sets
+// logged beyond the plan. With none planned, the next Set is a new one, and
+// the heading is the number the next working Set gets, "Set 3", or "Warm-up"
+// when the new one is marked as one.
+export function nextSetHeading(
+  sets: Pick<WorkoutSet, 'isWarmUp'>[],
+  planned: Pick<PlannedSet, 'isWarmUp'>[],
+  newSet: { isWarmUp: boolean } = { isWarmUp: false },
+): string {
+  const ofKind = (isWarmUp: boolean, list: { isWarmUp: boolean }[]) =>
+    list.filter(set => set.isWarmUp === isWarmUp).length;
+  const [next] = planned;
+  if (!next) return newSet.isWarmUp ? 'Warm-up' : `Set ${ofKind(false, sets) + 1}`;
+  const done = ofKind(next.isWarmUp, sets);
+  const total = done + ofKind(next.isWarmUp, planned);
+  return `${next.isWarmUp ? 'Warm-up' : 'Set'} ${done + 1} of ${total}`;
+}
+
 // When a Workout took place, e.g. "6:00 PM – 7:05 PM". A backfilled one's
 // times are only when it was entered, so they aren't shown.
 export function workoutTimes(workout: Workout): string {
@@ -67,6 +88,12 @@ export function doneWorkoutSummary(workout: Workout): string {
 // "1 set", "4 sets": warm-ups count as Sets.
 export function setCount(sets: number): string {
   return sets === 1 ? '1 set' : `${sets} sets`;
+}
+
+// What the current Exercise's logged Sets fold behind, above its next Set:
+// "2 sets logged".
+export function loggedSetCount(sets: number): string {
+  return `${setCount(sets)} logged`;
 }
 
 // What each part of a Workout in progress is headed, where they're listed.

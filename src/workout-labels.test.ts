@@ -9,7 +9,9 @@ import {
   exercisesNotDone,
   finishedWorkoutWhen,
   lastDone,
+  loggedSetCount,
   moveOnLabel,
+  nextSetHeading,
   otherExerciseLabel,
   setCount,
   setLabels,
@@ -118,6 +120,31 @@ describe('Workout labels', () => {
     expect(setLabels([], [warmUp, working, working])).toEqual(['W', '1', '2']);
     expect(setLabels([working], [warmUp, working])).toEqual(['1', 'W', '2']);
     expect(setLabels([])).toEqual([]);
+  });
+
+  it('heads the next Set with where it stands, warm-ups and working Sets counted apart', () => {
+    const warmUp = { isWarmUp: true };
+    const working = { isWarmUp: false };
+
+    // A repeat, its two warm-ups first.
+    expect(nextSetHeading([], [warmUp, warmUp, working, working, working])).toBe('Warm-up 1 of 2');
+    expect(nextSetHeading([warmUp], [warmUp, working, working, working])).toBe('Warm-up 2 of 2');
+    expect(nextSetHeading([warmUp, warmUp], [working, working, working])).toBe('Set 1 of 3');
+    expect(nextSetHeading([warmUp, warmUp, working], [working, working])).toBe('Set 2 of 3');
+    // An extra Set logged beyond the plan counts in the total.
+    expect(nextSetHeading([working, working], [working, working])).toBe('Set 3 of 4');
+    // With nothing planned, the number the next working Set gets, or a warm-up.
+    expect(nextSetHeading([], [])).toBe('Set 1');
+    expect(nextSetHeading([warmUp, working, working], [])).toBe('Set 3');
+    expect(nextSetHeading([working], [], { isWarmUp: true })).toBe('Warm-up');
+    // A new Set marked as a warm-up says nothing while one is planned: the
+    // planned Set is the next one.
+    expect(nextSetHeading([], [working], { isWarmUp: true })).toBe('Set 1 of 1');
+  });
+
+  it('counts the Sets logged so far', () => {
+    expect(loggedSetCount(1)).toBe('1 set logged');
+    expect(loggedSetCount(3)).toBe('3 sets logged');
   });
 
   it("says how many Exercises finishing leaves not done, and nothing when they're all done", async () => {
