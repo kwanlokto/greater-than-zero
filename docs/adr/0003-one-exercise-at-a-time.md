@@ -14,3 +14,15 @@ A Workout in progress shows only its current Exercise, and only that one takes a
 - A skipped Exercise stays in the Workout, so the next repeat brings it, planned from the last Workout it was done in. That changes ADR 0001's rule that planned Sets come from the Workout repeated, for skipped Exercises only.
 - A finished Workout takes Sets for any Exercise, as before: History is for putting things right.
 - The Workout stores which Exercise is current and which was left. Data a phone opens with this version stops an older version at launch, as the check from #54 intends.
+
+## Amendment: the plan running out moves on (#63)
+
+Logging or skipping the current Exercise's last planned Set now ends it, as Done would (or Skip, with no Set logged), and the next Exercise still to do comes up by itself. Until then the app never moved on without a tap. But the lifter asked to be shown only what's next: the next Set, or the next Exercise once one is complete. With the card showing one Set at a time, a finished plan would leave nothing on it to do but tap Done. An Exercise with nothing planned still ends only when the lifter says so, since nothing says when it's complete.
+
+- **Keep the tap, with a card saying every planned Set is done.** Rejected: a tap between every two Exercises that decides nothing.
+- **Ask before moving on.** Rejected: a dialog between every two Exercises.
+
+Consequences:
+
+- An extra Set after the plan, such as a drop set, is reached through "Back to …", which reopens the Exercise until a Set is logged on the next one.
+- The last Set of the last Exercise leaves none current. Finishing still waits for the lifter's tap.
