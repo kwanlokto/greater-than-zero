@@ -138,6 +138,24 @@ export function end(
   };
 }
 
+// Taking a Set off the current Exercise's plan, by logging it or skipping it.
+// While Sets are still planned, it stays current. Once its plan has run out,
+// it ends for today as Done or Skip would end it (see end), so the next one
+// comes up by itself. Refused for any other Exercise: only the current one's
+// planned Sets are logged or skipped. `stillPlanned` counts its planned Sets
+// left after this one.
+export function takeFromPlan(
+  standing: Standing | undefined,
+  entries: EntryFacts[],
+  entryId: string,
+  stillPlanned: number,
+): Moved {
+  if (standing?.currentEntryId !== entryId) {
+    throw new Error("Only the current Exercise's planned Sets can be logged or skipped");
+  }
+  return stillPlanned > 0 ? standing : end(standing, entries, entryId);
+}
+
 // Doing an Exercise still to do, or skipped, now: before the next one, or
 // after all. It becomes current, and the one left for it stays to do when it
 // has no Set. Nothing changes when it's current already. Refused for a done

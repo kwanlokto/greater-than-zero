@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { alertPrompter } from '@/alert-prompter';
@@ -26,12 +26,19 @@ import { actionsFor, removeExercise, type ExerciseAction } from '@/exercise-acti
 import { runOrAlert } from '@/run-or-alert';
 import { unbroken } from '@/text';
 import { alpha, minTouch, radius, space, useAppTheme } from '@/theme';
-import { setCount, setLabels, unloggedLine } from '@/workout-labels';
+import {
+  loggedSetCount,
+  nextSetHeading,
+  setCount,
+  setLabels,
+  unloggedLine,
+} from '@/workout-labels';
 
 // What a card offers goes by where its Exercise stands, and by whether it's in
 // the Workout overview:
-// - The current Exercise, outside the overview, is being logged: it takes
-//   Sets.
+// - The current Exercise, outside the overview, is being logged, one Set at a
+//   time: it shows only its next Set, the first planned one or with none
+//   planned a new one, and its logged Sets wait behind their count.
 // - Any other Exercise outside the overview is a finished Workout's, opened
 //   from History. It's mostly read there, so the row for another Set waits
 //   behind a button.
@@ -57,8 +64,8 @@ export function entryCardKey(entry: Pick<EntryToLog, 'id' | 'exercise'>): string
   return `${entry.id}:${entry.exercise.id}`;
 }
 
-// One Exercise in a Workout: its Sets, each open to correction, the Sets still
-// planned, and a row to log another one.
+// One Exercise in a Workout: its Sets, each open to correction, its next Set
+// while it's being logged, and a row to log another one.
 export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Props) {
   const router = useRouter();
   const { colors } = useAppTheme();
@@ -67,9 +74,14 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
   const logging = !inOverview && entry.state === 'current';
   const [editingSetId, setEditingSetId] = useState<string>();
   const [menuOpen, setMenuOpen] = useState(false);
-  // In the overview, Sets show once the lifter opens them.
+  // In the overview, and while the Exercise is being logged, its Sets show
+  // once the lifter opens them. Each Exercise that comes up starts afresh
+  // (see entryCardKey), so they're folded then.
+  const folded = inOverview || logging;
   const [showingSets, setShowingSets] = useState(false);
-  const setsShown = entry.sets.length > 0 && (!inOverview || showingSets);
+  const setsShown = entry.sets.length > 0 && (!folded || showingSets);
+  // Being logged, only the first planned Set shows.
+  const [nextPlanned] = logging ? entry.plannedSets : [];
   // While Sets are still planned, the row for another one waits behind a
   // button, so a long Workout is less to scroll through. In a finished
   // Workout it waits there too, so a stray tap can't add a Set to History.
@@ -81,6 +93,8 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
   const { hint } = setPresentationFor[trackingType];
   const hasPlanned = entry.plannedSets.length > 0;
   const addRowFolded = (hasPlanned || !logging) && !addingAnother;
+  // Being logged with nothing planned, the row for a new Set is the next Set.
+  const newIsNext = logging && !hasPlanned;
 
   async function logSet() {
     const { values } = next;
@@ -146,7 +160,7 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
           {unloggedLine(entry)}
         </AppText>
       )}
-      {inOverview && entry.sets.length > 0 && (
+      {folded && entry.sets.length > 0 && (
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: showingSets }}
@@ -156,7 +170,7 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
           style={styles.setCount}
         >
           <AppText variant="labelLarge" tone="muted">
-            {setCount(entry.sets.length)}
+            {inOverview ? setCount(entry.sets.length) : loggedSetCount(entry.sets.length)}
           </AppText>
           <Icon
             name={showingSets ? 'keyboard_arrow_up' : 'keyboard_arrow_down'}
@@ -165,39 +179,38 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
           />
         </Pressable>
       )}
-      {(setsShown || (hasPlanned && !inOverview)) && (
+      {setsShown && (
         <View style={styles.sets}>
-          {setsShown &&
-            entry.sets.map((set, index) =>
-              set.id === editingSetId ? (
-                <SetEditor
-                  key={set.id}
-                  set={set}
-                  trackingType={trackingType}
-                  onDone={() => setEditingSetId(undefined)}
-                />
-              ) : (
-                <SetRow
-                  key={set.id}
-                  set={set}
-                  label={labels[index]}
-                  trackingType={trackingType}
-                  onPress={() => setEditingSetId(set.id)}
-                />
-              ),
-            )}
-          {!inOverview &&
-            entry.plannedSets.map((planned, index) => (
-              <PlannedSetRow
-                key={planned.id}
-                planned={planned}
-                label={labels[entry.sets.length + index]}
+          {entry.sets.map((set, index) =>
+            set.id === editingSetId ? (
+              <SetEditor
+                key={set.id}
+                set={set}
                 trackingType={trackingType}
-                // The next one to do stands out.
-                isNext={index === 0}
+                onDone={() => setEditingSetId(undefined)}
               />
-            ))}
+            ) : (
+              <SetRow
+                key={set.id}
+                set={set}
+                label={labels[index]}
+                trackingType={trackingType}
+                onPress={() => setEditingSetId(set.id)}
+              />
+            ),
+          )}
         </View>
+      )}
+      {nextPlanned && (
+        <NextPlannedSet
+          // Made afresh for each planned Set, so its boxes hold its own numbers
+          // and a second tap can't log or skip the one after it.
+          key={nextPlanned.id}
+          planned={nextPlanned}
+          heading={nextSetHeading(entry.sets, entry.plannedSets)}
+          label={labels[entry.sets.length]}
+          trackingType={trackingType}
+        />
       )}
       {inOverview ? null : addRowFolded ? (
         <Button
@@ -209,9 +222,20 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
           style={styles.reveal}
         />
       ) : (
-        <View style={[styles.another, { borderTopColor: colors.outlineVariant }]}>
-          <AppText variant="titleSmall" tone="muted">
-            {hasPlanned ? 'Add another set' : 'Add a set'}
+        <View
+          style={[
+            styles.another,
+            // Set apart from the planned Set above it, or from the Sets of a
+            // finished Workout; as the next Set, it's the card's main row.
+            !newIsNext && [styles.anotherApart, { borderTopColor: colors.outlineVariant }],
+          ]}
+        >
+          <AppText variant="titleSmall" tone={newIsNext ? 'default' : 'muted'}>
+            {newIsNext
+              ? nextSetHeading(entry.sets, [], { isWarmUp: next.isWarmUp })
+              : hasPlanned
+                ? 'Add another set'
+                : 'Add a set'}
           </AppText>
           <View style={styles.inputs}>
             <SetBadge kind="new" label={next.isWarmUp ? 'W' : '+'} />
@@ -324,31 +348,48 @@ function SetRow({ set, label, trackingType, onPress }: SetRowProps) {
   );
 }
 
-type PlannedSetRowProps = {
+type NextPlannedSetProps = {
   planned: PlannedSet;
+  // Where it stands, e.g. "Set 2 of 4" (see nextSetHeading).
+  heading: string;
+  // Its badge's mark (see setLabels).
   label: string;
   trackingType: TrackingType;
-  isNext: boolean;
 };
 
-// A planned Set, pre-filled from the Set it repeats, in that Set's unit.
-// Logging it confirms it, with any numbers changed on the day.
-function PlannedSetRow({ planned, label, trackingType, isNext }: PlannedSetRowProps) {
+// The current Exercise's next Set while Sets are planned: the first planned
+// one, pre-filled from the Set it repeats, in that Set's unit. Logging it
+// confirms it, with any numbers changed on the day; skipping it drops it.
+// Either way the next planned Set takes its place, or with none left, the
+// next Exercise comes up.
+function NextPlannedSet({ planned, heading, label, trackingType }: NextPlannedSetProps) {
   const fields = useSetFields(trackingType, planned.weightUnit, planned);
+  // One tap does it: once logged or skipped, the row gives way to the next.
+  const acting = useRef(false);
 
-  async function confirm() {
+  async function act(failureTitle: string, command: () => Promise<void>) {
+    if (acting.current) return;
+    acting.current = true;
+    if (!(await runOrAlert(failureTitle, command))) acting.current = false;
+  }
+
+  function confirm() {
     const { values } = fields;
     if (!values) return;
-    await runOrAlert("Couldn't log the Set", () => tracker.confirmPlannedSet(planned.id, values));
+    void act("Couldn't log the Set", () => tracker.confirmPlannedSet(planned.id, values));
+  }
+
+  function skip() {
+    void act("Couldn't skip the Set", () => tracker.skipPlannedSet(planned.id));
   }
 
   return (
-    <>
+    <View style={styles.next}>
+      <AppText variant="titleSmall">{heading}</AppText>
       <View style={styles.inputs}>
         <SetBadge kind="planned" label={label} />
         <SetFields {...fields.fields} />
         <Button
-          variant={isNext ? 'filled' : 'tonal'}
           label="Log"
           accessibilityLabel={planned.isWarmUp ? 'Log warm-up' : `Log set ${label}`}
           disabled={!fields.values}
@@ -357,7 +398,15 @@ function PlannedSetRow({ planned, label, trackingType, isNext }: PlannedSetRowPr
         />
       </View>
       {fields.problem && <SetProblem problem={fields.problem} />}
-    </>
+      <Button
+        variant="text"
+        size="small"
+        label="Skip set"
+        accessibilityLabel={planned.isWarmUp ? 'Skip warm-up' : `Skip set ${label}`}
+        onPress={skip}
+        style={styles.reveal}
+      />
+    </View>
   );
 }
 
@@ -541,8 +590,13 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     marginLeft: -space.md,
   },
+  next: {
+    gap: space.sm,
+  },
   another: {
     gap: space.sm,
+  },
+  anotherApart: {
     paddingTop: space.md,
     borderTopWidth: StyleSheet.hairlineWidth,
   },

@@ -431,6 +431,20 @@ export function createWorkouts({
     if (workout) saveStanding(tx, workout, moved);
   }
 
+  // Once a planned Set is taken off an entry's plan, logged or skipped: the
+  // Exercise stays current while Sets are still planned, and ends for today
+  // once none is (see takeFromPlan). As part of the transaction that took it.
+  function afterTakingFromPlan(tx: TrackerDatabase, exerciseEntryId: string) {
+    const stillPlanned = tx
+      .select({ id: plannedSets.id })
+      .from(plannedSets)
+      .where(and(eq(plannedSets.exerciseEntryId, exerciseEntryId), notDeleted(plannedSets)))
+      .all().length;
+    makeMove(tx, exerciseEntryId, (standing, entries, entryId) =>
+      currentExercise.takeFromPlan(standing, entries, entryId, stillPlanned),
+    );
+  }
+
   // Deleted Sets can't change.
   async function updateSet(setId: string, values: Partial<typeof sets.$inferInsert>) {
     const changed = await db
@@ -761,7 +775,8 @@ export function createWorkouts({
 
     // Logs the planned Set with the numbers the lifter confirms, in the unit it
     // was planned in, and takes it off the plan. From then on it's a logged Set
-    // like any other, so it starts the rest.
+    // like any other, so it starts the rest. The last one planned ends the
+    // Exercise for today, and the next one comes up (see takeFromPlan).
     async confirmPlannedSet(plannedSetId: string, set: SetValues): Promise<void> {
       const [planned] = await db
         .select({
@@ -777,15 +792,36 @@ export function createWorkouts({
       if (!planned) throw new Error('No such planned Set');
       requireValidSet(planned.trackingType, set);
       const loggedAt = now();
-      // Taken off the plan and logged together, so a double tap logs it once.
+      // Taken off the plan, logged and moved on from together, so a double
+      // tap logs it once and can't log a Set on the next Exercise.
       db.transaction(tx => {
         const taken = softDelete(tx, plannedSets, eq(plannedSets.id, plannedSetId), loggedAt);
         if (taken.length === 0) throw new Error('No such planned Set');
         // A warm-up as planned, unless the lifter says otherwise.
         const confirmed = { ...set, isWarmUp: set.isWarmUp ?? planned.isWarmUp };
         insertSetRow(tx, planned.exerciseEntryId, confirmed, planned.weightUnit, loggedAt);
+        afterTakingFromPlan(tx, planned.exerciseEntryId);
       });
       await startRest(planned.exerciseEntryId, loggedAt);
+    },
+
+    // Drops a planned Set of the current Exercise the lifter won't do today,
+    // for good: it isn't logged, so the next repeat doesn't bring it either.
+    // Nothing was done, so no rest starts. Skipping the last one planned ends
+    // the Exercise for today, done or skipped by whether it has Sets, and the
+    // next one comes up (see takeFromPlan).
+    async skipPlannedSet(plannedSetId: string): Promise<void> {
+      db.transaction(tx => {
+        const planned = tx
+          .select({ exerciseEntryId: plannedSets.exerciseEntryId })
+          .from(plannedSets)
+          .innerJoin(exerciseEntries, eq(plannedSets.exerciseEntryId, exerciseEntries.id))
+          .where(and(eq(plannedSets.id, plannedSetId), plannedSetStillThere()))
+          .get();
+        if (!planned) throw new Error('No such planned Set');
+        softDelete(tx, plannedSets, eq(plannedSets.id, plannedSetId), now());
+        afterTakingFromPlan(tx, planned.exerciseEntryId);
+      });
     },
 
     // Soft delete: the others keep their positions, so their order holds.

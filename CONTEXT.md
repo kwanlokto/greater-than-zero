@@ -17,8 +17,12 @@ To start a Workout from a finished one. The new Workout is an editable copy that
 _Avoid_: Copy, clone, template
 
 **Planned set**:
-A Set filled in ahead in a Workout in progress. It becomes a Set only when the lifter confirms it.
+A Set filled in ahead in a Workout in progress. It becomes a Set only when the lifter confirms it, and is dropped for good when they skip it.
 _Avoid_: Target, draft set
+
+**Next set**:
+The one Set the current Exercise shows to be logged: its first planned Set, or a new one when none is planned.
+_Avoid_: Current set
 
 **Exercise entry**:
 One Exercise as done in one Workout, holding the Sets logged for it. "Entry" on its own always means this.
@@ -28,7 +32,7 @@ The order of a Workout's Exercises, which a repeat follows. Doing them in anothe
 _Avoid_: Routine (that's a Category)
 
 **Current Exercise**:
-The one Exercise of a Workout in progress on its screen, and the only one a Set can be logged for. Ending it for today, Skip before a Set or Done after, makes the next one still to do current.
+The one Exercise of a Workout in progress on its screen, and the only one a Set can be logged for. Ending it for today, Skip before a Set or Done after, makes the next one still to do current. So does logging or skipping its last planned Set, which ends it the same way.
 _Avoid_: Active exercise, next up (that's a Category)
 
 **To do, done, skipped**:
