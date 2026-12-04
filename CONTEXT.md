@@ -32,7 +32,7 @@ The order of a Workout's Exercises, which a repeat follows. Doing them in anothe
 _Avoid_: Routine (that's a Category)
 
 **Current Exercise**:
-The one Exercise of a Workout in progress on its screen, and the only one a Set can be logged for. Ending it for today, Skip before a Set or Done after, makes the next one still to do current. So does logging or skipping its last planned Set, which ends it the same way.
+The one Exercise of a Workout in progress on its screen, and the only one a Set can be logged for. Ending it for today, Skip before a Set or Done after, makes the next one still to do current. Logging or skipping its last planned Set leaves it current, for a Set more.
 _Avoid_: Active exercise, next up (that's a Category)
 
 **To do, done, skipped**:

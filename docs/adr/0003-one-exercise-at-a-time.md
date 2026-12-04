@@ -15,14 +15,14 @@ A Workout in progress shows only its current Exercise, and only that one takes a
 - A finished Workout takes Sets for any Exercise, as before: History is for putting things right.
 - The Workout stores which Exercise is current and which was left. Data a phone opens with this version stops an older version at launch, as the check from #54 intends.
 
-## Amendment: the plan running out moves on (#63)
+## Amendment: the plan running out moved on (#63), then stopped
 
-Logging or skipping the current Exercise's last planned Set now ends it, as Done would (or Skip, with no Set logged), and the next Exercise still to do comes up by itself. Until then the app never moved on without a tap. But the lifter asked to be shown only what's next: the next Set, or the next Exercise once one is complete. With the card showing one Set at a time, a finished plan would leave nothing on it to do but tap Done. An Exercise with nothing planned still ends only when the lifter says so, since nothing says when it's complete.
+#63 had logging or skipping the current Exercise's last planned Set end it, as Done would, and bring up the next Exercise by itself. The lifter had asked to be shown only what's next, the next Set or, once an Exercise is complete, the next Exercise. Using it, though, they wanted a Set more after the plan without going back for it. So the Exercise now stays current once its plan is done: the card says every planned Set is done, offers the row for a Set more, and Done moves on. The app again never moves on by itself. One Set at a time stays.
 
-- **Keep the tap, with a card saying every planned Set is done.** Rejected: a tap between every two Exercises that decides nothing.
+- **Keep moving on by itself, and offer "Add a set to …" on the next Exercise.** Rejected by the lifter: the Set more belongs on the Exercise it's for.
 - **Ask before moving on.** Rejected: a dialog between every two Exercises.
 
 Consequences:
 
-- An extra Set after the plan, such as a drop set, is reached through "Back to …", which reopens the Exercise until a Set is logged on the next one.
-- The last Set of the last Exercise leaves none current. Finishing still waits for the lifter's tap.
+- Every Exercise ends with a tap on Done (or Skip), as it did before #63.
+- "Back to …" goes back to being for undoing a move the lifter made.

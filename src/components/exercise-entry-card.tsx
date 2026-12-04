@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { alertPrompter } from '@/alert-prompter';
@@ -22,6 +22,7 @@ import {
 } from '@/core/tracker';
 import { tracker } from '@/database';
 import { formatLocalDate } from '@/dates';
+import { setBoxesOf } from '@/form-values';
 import { actionsFor, removeExercise, type ExerciseAction } from '@/exercise-actions';
 import { runOrAlert } from '@/run-or-alert';
 import { unbroken } from '@/text';
@@ -89,14 +90,26 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
   const [addingAnother, setAddingAnother] = useState(false);
   // After logging, the weight and the warm-up mark stay; reps clear, so a stray
   // tap can't log a duplicate Set. "Same as last set" is for repeating one.
-  const next = useSetFields(trackingType, displayUnit);
+  // Once the plan is done, the row for a Set more starts at the weight the
+  // last Set was logged at, in its unit; otherwise blank, in the display unit.
+  const lastSet = entry.sets[entry.sets.length - 1];
+  const next = useSetFields(
+    trackingType,
+    entry.planDone && lastSet ? lastSet.weightUnit : displayUnit,
+  );
+  const { onChangeWeight } = next.fields;
+  useEffect(() => {
+    if (entry.planDone && lastSet) onChangeWeight(setBoxesOf(lastSet).weight);
+    // Only as the plan comes to be done: from then on the box keeps what's
+    // typed in it.
+  }, [entry.planDone]);
   const labels = setLabels(entry.sets, entry.plannedSets);
   const { hint } = setPresentationFor[trackingType];
   const hasPlanned = entry.plannedSets.length > 0;
-  // Being logged with nothing planned, the row for a new Set is the next Set.
-  // While Sets are planned there's none: they're logged one at a time, and a
-  // Set more comes once they're done, by going back to the Exercise. The
-  // overview logs nothing.
+  // Being logged with nothing planned, the row for a new Set is the next Set:
+  // once every planned Set is logged or skipped, it's there for a Set more,
+  // under a line saying so. While Sets are planned there's none: they're
+  // logged one at a time. The overview logs nothing.
   const newIsNext = logging && !hasPlanned;
   const showsNewRow = newIsNext || (!logging && !inOverview);
   const addRowFolded = !logging && !addingAnother;
@@ -221,6 +234,7 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
           trackingType={trackingType}
         />
       )}
+      {logging && entry.planDone && <PlanDoneLine />}
       {!showsNewRow ? null : addRowFolded ? (
         <Button
           variant="text"
@@ -364,8 +378,8 @@ type NextPlannedSetProps = {
 // The current Exercise's next Set while Sets are planned: the first planned
 // one, pre-filled from the Set it repeats, in that Set's unit. Logging it
 // confirms it, with any numbers changed on the day; skipping it drops it.
-// Either way the next planned Set takes its place, or with none left, the
-// next Exercise comes up.
+// Either way the next planned Set takes its place, or with none left, the row
+// for a Set more.
 function NextPlannedSet({ planned, heading, label, trackingType }: NextPlannedSetProps) {
   const fields = useSetFields(trackingType, planned.weightUnit, planned);
   // One tap does it: once logged or skipped, the row gives way to the next.
@@ -470,6 +484,21 @@ function SetEditor({ set, trackingType, onDone }: SetEditorProps) {
   );
 }
 
+// Above the row for a Set more, once every planned Set of the current Exercise
+// is logged or skipped: what's left is a Set more, or Done.
+function PlanDoneLine() {
+  const { colors } = useAppTheme();
+
+  return (
+    <View style={styles.planDone}>
+      <Icon name="check_circle" filled size={18} color={colors.tertiary} />
+      <AppText variant="labelLarge" tone="done">
+        All planned sets done
+      </AppText>
+    </View>
+  );
+}
+
 // Working Sets from the Exercise's finished Workout before this one, to beat:
 // `sets`, chosen from them by the card. Nothing when it wasn't done before,
 // or none are chosen.
@@ -546,6 +575,11 @@ const styles = StyleSheet.create({
   },
   lastTime: {
     flexDirection: 'row',
+    gap: space.xs,
+  },
+  planDone: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: space.xs,
   },
   // Level with the first line of the text beside it.

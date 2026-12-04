@@ -121,8 +121,8 @@ describe('Repeating a Workout', () => {
     clock.setTime('2026-11-09T18:00:00-05:00');
     const second = await tracker.startWorkout({ repeatOf: first.id });
     const [bench, dip] = await entriesOf(tracker, second.id);
-    // Its only planned Set ends Bench Press, and Dip comes up.
     await tracker.confirmPlannedSet(bench.plannedSets[0].id, { weight: 62.5, reps: 10 });
+    await tracker.endExercise(bench.id);
     await tracker.endExercise(dip.id);
     await tracker.finishWorkout(second.id);
     clock.setTime('2026-11-16T18:00:00-05:00');
