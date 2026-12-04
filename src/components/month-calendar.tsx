@@ -4,6 +4,7 @@ import { AppText } from '@/components/app-text';
 import { IconButton } from '@/components/icon-button';
 import { addMonths, calendarWeeks, monthOf, partsOf, relativeToToday } from '@/core/tracker';
 import { formatLocalDateWithWeekday, formatMonth, weekdayInitials } from '@/dates';
+import { dayColors, type DayFacts } from '@/day-colors';
 import { alpha, space, useAppTheme } from '@/theme';
 
 type Props = {
@@ -21,9 +22,12 @@ type Props = {
 // move a month either way. Its first and last weeks are filled with the days
 // of the months either side, fainter, so a week is seen whole.
 export function MonthCalendar({ month, trainingDays, today, onChangeMonth, onPressDay }: Props) {
+  const { colors } = useAppTheme();
   const trained = new Set(trainingDays);
   // Only the month's own days: it's said under the month's name.
   const count = trainingDays.filter(localDate => monthOf(localDate) === month).length;
+  // The legend shows the marks as the month's own days wear them.
+  const ownDay: DayFacts = { inMonth: true, trained: false, isToday: false, isAhead: false };
 
   return (
     <View>
@@ -73,13 +77,13 @@ export function MonthCalendar({ month, trainingDays, today, onChangeMonth, onPre
       ))}
       <View style={styles.legend}>
         <View style={styles.key}>
-          <DayMark trained inMonth isToday={false} small />
+          <DayMark fill={dayColors(colors, { ...ownDay, trained: true }).fill} small />
           <AppText variant="bodyMedium" tone="muted">
             Trained
           </AppText>
         </View>
         <View style={styles.key}>
-          <DayMark trained={false} inMonth isToday small />
+          <DayMark ring={dayColors(colors, { ...ownDay, isToday: true }).ring} small />
           <AppText variant="bodyMedium" tone="muted">
             Today
           </AppText>
@@ -89,42 +93,22 @@ export function MonthCalendar({ month, trainingDays, today, onChangeMonth, onPre
   );
 }
 
-type CalendarDayProps = {
+type CalendarDayProps = DayFacts & {
   localDate: string;
-  // Whether it's one of the month's own days, or one from the month before
-  // or after.
-  inMonth: boolean;
-  trained: boolean;
-  isToday: boolean;
-  isAhead: boolean;
   onPress: () => void;
 };
 
 // A trained day is filled in, in the colour of what's done; today is ringed
 // in the accent; days still to come are muted. A day of the month before or
-// after is fainter still: its number faint, and its fill pale when it was
-// trained.
-function CalendarDay({
-  localDate,
-  inMonth,
-  trained,
-  isToday,
-  isAhead,
-  onPress,
-}: CalendarDayProps) {
+// after is fainter than any of them. day-colors.ts has the colour of each.
+function CalendarDay({ localDate, onPress, ...day }: CalendarDayProps) {
   const { colors } = useAppTheme();
-  const numberColor = trained
-    ? inMonth
-      ? colors.onTertiary
-      : colors.onTertiaryContainer
-    : !inMonth
-      ? colors.outline
-      : isToday
-        ? colors.primary
-        : isAhead
-          ? colors.onSurfaceVariant
-          : colors.onSurface;
-  const label = [formatLocalDateWithWeekday(localDate), isToday && 'today', trained && 'trained']
+  const look = dayColors(colors, day);
+  const label = [
+    formatLocalDateWithWeekday(localDate),
+    day.isToday && 'today',
+    day.trained && 'trained',
+  ]
     .filter(Boolean)
     .join(', ');
 
@@ -136,10 +120,10 @@ function CalendarDay({
       android_ripple={{ color: alpha(colors.onSurface, 0.12), borderless: true, radius: 24 }}
       style={styles.place}
     >
-      <DayMark trained={trained} inMonth={inMonth} isToday={isToday}>
+      <DayMark fill={look.fill} ring={look.ring}>
         <AppText
-          variant={isToday || trained ? 'titleMedium' : 'bodyLarge'}
-          style={{ color: numberColor }}
+          variant={day.isToday || day.trained ? 'titleMedium' : 'bodyLarge'}
+          style={{ color: look.number }}
         >
           {partsOf(localDate).day}
         </AppText>
@@ -149,23 +133,27 @@ function CalendarDay({
 }
 
 type DayMarkProps = {
-  trained: boolean;
-  inMonth: boolean;
-  isToday: boolean;
+  // Each only on a day that has it: a trained day's fill, and today's ring.
+  fill?: string;
+  ring?: string;
   // For the legend.
   small?: boolean;
   children?: React.ReactNode;
 };
 
 // The ring around today, and inside it the fill of a trained day, so a day
-// that's both shows both, a sliver apart. The fill is pale for a day of
-// another month.
-function DayMark({ trained, inMonth, isToday, small = false, children }: DayMarkProps) {
-  const { colors } = useAppTheme();
+// that's both shows both, a sliver apart.
+function DayMark({ fill, ring, small = false, children }: DayMarkProps) {
   const size = small ? 16 : 40;
-  const ring = 2;
-  const inner = isToday ? size - ring * 4 : size;
+  const ringWidth = 2;
+  const inner = ring ? size - ringWidth * 4 : size;
 
+  // Both are views of their own from the first render, though most days draw
+  // neither: the ring always has its border, see-through, and the fill is
+  // told not to collapse. Android builds a view that only starts drawing on a
+  // later render from that render's changes alone, so a day found to be
+  // trained once the calendar is up got its colour without its rounded
+  // corners: a square.
   return (
     <View
       style={[
@@ -174,23 +162,20 @@ function DayMark({ trained, inMonth, isToday, small = false, children }: DayMark
           width: size,
           height: size,
           borderRadius: size / 2,
-          borderWidth: ring,
-          borderColor: isToday ? colors.primary : 'transparent',
+          borderWidth: ringWidth,
+          borderColor: ring ?? 'transparent',
         },
       ]}
     >
       <View
+        collapsable={false}
         style={[
           styles.mark,
           {
             width: inner,
             height: inner,
             borderRadius: inner / 2,
-            backgroundColor: !trained
-              ? 'transparent'
-              : inMonth
-                ? colors.tertiary
-                : colors.tertiaryContainer,
+            backgroundColor: fill ?? 'transparent',
           },
         ]}
       >
