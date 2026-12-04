@@ -12,7 +12,7 @@ import { IconButton } from '@/components/icon-button';
 import { RestTimer } from '@/components/rest-timer';
 import { Screen } from '@/components/screen';
 import { WorkoutTitle } from '@/components/workout-title';
-import { canFinishWorkout, type EntryToLog } from '@/core/tracker';
+import { canFinishWorkout, endsAs, type EntryToLog } from '@/core/tracker';
 import { tracker } from '@/database';
 import { discardWorkout, finishWorkout, type Landing } from '@/leave-workout';
 import { runOrAlert } from '@/run-or-alert';
@@ -202,8 +202,10 @@ type MoveOnProps = {
 // second tap before the next one shows can't end that one too.
 function MoveOn({ current, next, onChooseAnother }: MoveOnProps) {
   const moving = useRef(false);
+  // Ending it is Done once it has a Set, and Skip before.
+  const done = endsAs(current) === 'done';
   // Once its planned Sets are all logged, ending it is the thing to do.
-  const planDone = current.sets.length > 0 && current.plannedSets.length === 0;
+  const planDone = done && current.plannedSets.length === 0;
 
   async function moveOn() {
     if (moving.current) return;
@@ -217,7 +219,7 @@ function MoveOn({ current, next, onChooseAnother }: MoveOnProps) {
       <Button
         size="large"
         variant={planDone ? 'primary' : 'secondary'}
-        icon={current.sets.length > 0 ? 'checkmark' : 'play-skip-forward'}
+        icon={done ? 'checkmark' : 'play-skip-forward'}
         label={moveOnLabel(current, next)}
         onPress={moveOn}
       />
