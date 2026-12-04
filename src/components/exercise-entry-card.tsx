@@ -94,10 +94,7 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
     }
   }
 
-  // Only before a Set is logged for it, as Sets belong to the Exercise they
-  // were done on: from the ⋯ sheet. navigate, not push, so a double tap opens
-  // the chooser once.
-  const canSwap = canSwapExercise(entry) && !overview;
+  // navigate, not push, so a double tap opens the chooser once.
   const swap = () =>
     router.navigate({ pathname: '/workout/choose-exercise', params: { swapEntryId: entry.id } });
 
@@ -114,11 +111,11 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
   // The ⋯ sheet. Which actions it offers, and removing the Exercise, are
   // decided in exercise-actions.ts; how each looks and where it goes is here.
   const sheet: Record<ExerciseAction, Omit<SheetAction, 'label'>> = {
-    'Swap exercise': { icon: 'swap-horizontal', onPress: swap },
-    'Rest and rep range': { icon: 'timer-outline', onPress: openSettings },
-    Progress: { icon: 'stats-chart-outline', onPress: openProgress },
+    'Swap exercise': { icon: 'swap_horiz', onPress: swap },
+    'Rest and rep range': { icon: 'timer', onPress: openSettings },
+    Progress: { icon: 'monitoring', onPress: openProgress },
     'Remove exercise': {
-      icon: 'trash-outline',
+      icon: 'delete',
       destructive: true,
       onPress: () => void removeExercise(tracker, alertPrompter, entry),
     },
