@@ -181,10 +181,11 @@ describe('The reads that run after every change', () => {
       return (await statementsOf(db, () => tracker.getWorkoutInProgress())).length;
     };
 
-    expect(await statementsFor(['Squat'])).toBe(6);
+    // One of them finds which Exercises' plans are done, for the whole Workout.
+    expect(await statementsFor(['Squat'])).toBe(7);
     expect(
       await statementsFor(['Squat', 'Bench Press', 'Deadlift', 'Dip', 'Pull-up', 'Overhead Press']),
-    ).toBe(6);
+    ).toBe(7);
   });
 
   it('would be caught reading a whole table', async () => {

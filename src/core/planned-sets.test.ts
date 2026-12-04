@@ -2,6 +2,7 @@ import { createTestDatabase } from './test-database';
 import {
   clockAt,
   entriesOf,
+  entryToLog,
   findExerciseByName,
   setsOf,
   startWorkoutWithEach,
@@ -103,43 +104,12 @@ async function confirmEachPlanned(tracker: Tracker, workoutId: string, entryId: 
 }
 
 describe('The plan running out', () => {
-  it('leaves the Exercise current while Sets are still planned', async () => {
-    const tracker = createTracker(createTestDatabase());
-    const workout = await repeatOfPushDay(tracker);
-    const [{ plannedSets }] = await entriesOf(tracker, workout.id);
-
-    await tracker.confirmPlannedSet(plannedSets[0].id, { weight: 60, reps: 8 });
-    await tracker.confirmPlannedSet(plannedSets[1].id, { weight: 60, reps: 8 });
-
-    expect(await statesIn(tracker, workout.id)).toEqual([
-      ['Bench Press', 'current'],
-      ['Dip', 'to do'],
-    ]);
-  });
-
-  it('ends the Exercise once its last planned Set is logged, and the next one comes up', async () => {
+  it('leaves the Exercise current, to do a Set more', async () => {
     const tracker = createTracker(createTestDatabase());
     const workout = await repeatOfPushDay(tracker);
     const [bench] = await entriesOf(tracker, workout.id);
 
     await confirmEachPlanned(tracker, workout.id, bench.id);
-
-    expect(await statesIn(tracker, workout.id)).toEqual([
-      ['Bench Press', 'done'],
-      ['Dip', 'current'],
-    ]);
-    // The rest from the last Set runs on while the next Exercise shows.
-    expect((await tracker.getWorkout(workout.id))?.restEndsAt).not.toBeNull();
-  });
-
-  it('can be gone back on, to do a Set more', async () => {
-    const tracker = createTracker(createTestDatabase());
-    const workout = await repeatOfPushDay(tracker);
-    const [bench] = await entriesOf(tracker, workout.id);
-    await confirmEachPlanned(tracker, workout.id, bench.id);
-    expect((await tracker.getWorkout(workout.id))?.backToEntryId).toBe(bench.id);
-
-    await tracker.goBackToExercise(bench.id);
     await tracker.logSet(bench.id, { weight: 50, reps: 12 }, 'kg');
 
     expect(await statesIn(tracker, workout.id)).toEqual([
@@ -154,26 +124,47 @@ describe('The plan running out', () => {
     ]);
   });
 
-  it('leaves none current after the last Exercise, with the Workout still in progress', async () => {
+  it('moves on only when the lifter says Done', async () => {
     const tracker = createTracker(createTestDatabase());
     const workout = await repeatOfPushDay(tracker);
-    const [bench, dip] = await entriesOf(tracker, workout.id);
+    const [bench] = await entriesOf(tracker, workout.id);
     await confirmEachPlanned(tracker, workout.id, bench.id);
 
-    await confirmEachPlanned(tracker, workout.id, dip.id);
+    await tracker.endExercise(bench.id);
 
     expect(await statesIn(tracker, workout.id)).toEqual([
       ['Bench Press', 'done'],
-      ['Dip', 'done'],
+      ['Dip', 'current'],
     ]);
-    expect(await tracker.getWorkout(workout.id)).toMatchObject({
-      currentEntryId: null,
-      nextEntryId: null,
-      finishedAt: null,
-    });
   });
 
-  it("doesn't end an Exercise that had nothing planned", async () => {
+  it('says the plan is done once every planned Set is logged or skipped', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await repeatOfPushDay(tracker);
+    const [{ id, plannedSets }] = await entriesOf(tracker, workout.id);
+    const planDone = async () => (await entryToLog(tracker, workout.id, id)).planDone;
+    expect(await planDone()).toBe(false);
+
+    await tracker.confirmPlannedSet(plannedSets[0].id, { weight: 60, reps: 8 });
+    await tracker.confirmPlannedSet(plannedSets[1].id, { weight: 60, reps: 8 });
+    expect(await planDone()).toBe(false);
+    await tracker.skipPlannedSet(plannedSets[2].id);
+
+    expect(await planDone()).toBe(true);
+  });
+
+  it("doesn't say so while planned Sets are left, after ending early", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await repeatOfPushDay(tracker);
+    const [{ id, plannedSets }] = await entriesOf(tracker, workout.id);
+    await tracker.confirmPlannedSet(plannedSets[0].id, { weight: 60, reps: 8 });
+
+    await tracker.endExercise(id);
+
+    expect((await entryToLog(tracker, workout.id, id)).planDone).toBe(false);
+  });
+
+  it('never says so for an Exercise that had nothing planned', async () => {
     const tracker = createTracker(createTestDatabase());
     const {
       workout,
@@ -182,10 +173,7 @@ describe('The plan running out', () => {
 
     await tracker.logSet(bench.id, { weight: 60, reps: 8 }, 'kg');
 
-    expect(await statesIn(tracker, workout.id)).toEqual([
-      ['Bench Press', 'current'],
-      ['Dip', 'to do'],
-    ]);
+    expect((await entryToLog(tracker, workout.id, bench.id)).planDone).toBe(false);
   });
 });
 
@@ -213,28 +201,18 @@ describe('Skipping a planned Set', () => {
     expect((await tracker.getWorkout(workout.id))?.restEndsAt).toBeNull();
   });
 
-  it('ends the Exercise as done when the last one is skipped after Sets were logged', async () => {
+  it('leaves the Exercise current when the last one is skipped, for Done or Skip to end', async () => {
     const tracker = createTracker(createTestDatabase());
     const workout = await repeatOfPushDay(tracker);
-    const [{ plannedSets }] = await entriesOf(tracker, workout.id);
-    await tracker.confirmPlannedSet(plannedSets[0].id, { weight: 60, reps: 8 });
-    await tracker.confirmPlannedSet(plannedSets[1].id, { weight: 60, reps: 8 });
-
-    await tracker.skipPlannedSet(plannedSets[2].id);
-
-    expect(await statesIn(tracker, workout.id)).toEqual([
-      ['Bench Press', 'done'],
-      ['Dip', 'current'],
-    ]);
-  });
-
-  it('ends the Exercise as skipped when none was logged', async () => {
-    const tracker = createTracker(createTestDatabase());
-    const workout = await repeatOfPushDay(tracker);
-    const [{ plannedSets }] = await entriesOf(tracker, workout.id);
+    const [{ id, plannedSets }] = await entriesOf(tracker, workout.id);
 
     for (const planned of plannedSets) await tracker.skipPlannedSet(planned.id);
 
+    expect(await statesIn(tracker, workout.id)).toEqual([
+      ['Bench Press', 'current'],
+      ['Dip', 'to do'],
+    ]);
+    await tracker.endExercise(id);
     expect(await statesIn(tracker, workout.id)).toEqual([
       ['Bench Press', 'skipped'],
       ['Dip', 'current'],
@@ -270,6 +248,7 @@ describe('Skipping a planned Set', () => {
     const [bench, dip] = await entriesOf(tracker, workout.id);
     await tracker.skipPlannedSet(bench.plannedSets[0].id);
     await confirmEachPlanned(tracker, workout.id, bench.id);
+    await tracker.endExercise(bench.id);
     await confirmEachPlanned(tracker, workout.id, dip.id);
     await tracker.finishWorkout(workout.id);
 
