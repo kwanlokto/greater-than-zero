@@ -27,6 +27,7 @@ import { runOrAlert } from '@/run-or-alert';
 import { unbroken } from '@/text';
 import { alpha, minTouch, radius, space, useAppTheme } from '@/theme';
 import {
+  lastTimeForNextSet,
   loggedSetCount,
   nextSetHeading,
   setCount,
@@ -38,7 +39,8 @@ import {
 // the Workout overview:
 // - The current Exercise, outside the overview, is being logged, one Set at a
 //   time: it shows only its next Set, the first planned one or with none
-//   planned a new one, and its logged Sets wait behind their count.
+//   planned a new one, and of last time only the Set that one matches. Its
+//   logged Sets wait behind their count.
 // - Any other Exercise outside the overview is a finished Workout's, opened
 //   from History. It's mostly read there, so the row for another Set waits
 //   behind a button.
@@ -82,9 +84,8 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
   const setsShown = entry.sets.length > 0 && (!folded || showingSets);
   // Being logged, only the first planned Set shows.
   const [nextPlanned] = logging ? entry.plannedSets : [];
-  // While Sets are still planned, the row for another one waits behind a
-  // button, so a long Workout is less to scroll through. In a finished
-  // Workout it waits there too, so a stray tap can't add a Set to History.
+  // In a finished Workout the row for another Set waits behind a button, so a
+  // stray tap can't add a Set to History.
   const [addingAnother, setAddingAnother] = useState(false);
   // After logging, the weight and the warm-up mark stay; reps clear, so a stray
   // tap can't log a duplicate Set. "Same as last set" is for repeating one.
@@ -92,9 +93,17 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
   const labels = setLabels(entry.sets, entry.plannedSets);
   const { hint } = setPresentationFor[trackingType];
   const hasPlanned = entry.plannedSets.length > 0;
-  const addRowFolded = (hasPlanned || !logging) && !addingAnother;
   // Being logged with nothing planned, the row for a new Set is the next Set.
+  // While Sets are planned there's none: they're logged one at a time, and a
+  // Set more comes once they're done, by going back to the Exercise. The
+  // overview logs nothing.
   const newIsNext = logging && !hasPlanned;
+  const showsNewRow = newIsNext || (!logging && !inOverview);
+  const addRowFolded = !logging && !addingAnother;
+  // Last time's Sets, to beat: being logged, only the one the next Set
+  // matches, and none when nothing matches it.
+  const matched = lastTimeForNextSet(entry.lastTime?.sets ?? [], entry.sets, entry.plannedSets, next);
+  const lastTimeShown = logging ? (matched ? [matched] : []) : (entry.lastTime?.sets ?? []);
 
   async function logSet() {
     const { values } = next;
@@ -153,7 +162,7 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
           style={styles.more}
         />
       </View>
-      {!inOverview && <LastTimeLine entry={entry} />}
+      {!inOverview && <LastTimeLine entry={entry} sets={lastTimeShown} />}
       {!inOverview && <ReadyToGoHeavierLine entry={entry} onPress={openSettings} />}
       {!logging && entry.sets.length === 0 && (
         <AppText variant="bodyMedium" tone="muted">
@@ -212,7 +221,7 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
           trackingType={trackingType}
         />
       )}
-      {inOverview ? null : addRowFolded ? (
+      {!showsNewRow ? null : addRowFolded ? (
         <Button
           variant="text"
           size="small"
@@ -225,23 +234,18 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
         <View
           style={[
             styles.another,
-            // Set apart from the planned Set above it, or from the Sets of a
-            // finished Workout; as the next Set, it's the card's main row.
+            // Set apart from the Sets of a finished Workout; as the next Set,
+            // it's the card's main row.
             !newIsNext && [styles.anotherApart, { borderTopColor: colors.outlineVariant }],
           ]}
         >
           <AppText variant="titleSmall" tone={newIsNext ? 'default' : 'muted'}>
-            {newIsNext
-              ? nextSetHeading(entry.sets, [], { isWarmUp: next.isWarmUp })
-              : hasPlanned
-                ? 'Add another set'
-                : 'Add a set'}
+            {newIsNext ? nextSetHeading(entry.sets, [], { isWarmUp: next.isWarmUp }) : 'Add a set'}
           </AppText>
           <View style={styles.inputs}>
             <SetBadge kind="new" label={next.isWarmUp ? 'W' : '+'} />
             <SetFields {...next.fields} />
             <Button
-              variant={hasPlanned ? 'tonal' : 'filled'}
               label="Log"
               accessibilityLabel={next.isWarmUp ? 'Log warm-up' : 'Log set'}
               disabled={!next.values}
@@ -466,12 +470,13 @@ function SetEditor({ set, trackingType, onDone }: SetEditorProps) {
   );
 }
 
-// The Exercise's working Sets from the finished Workout before this one, to
-// beat. Nothing when it wasn't done before.
-function LastTimeLine({ entry }: { entry: EntryToLog }) {
+// Working Sets from the Exercise's finished Workout before this one, to beat:
+// `sets`, chosen from them by the card. Nothing when it wasn't done before,
+// or none are chosen.
+function LastTimeLine({ entry, sets }: { entry: EntryToLog; sets: WorkoutSet[] }) {
   const { colors } = useAppTheme();
   const { lastTime, exercise } = entry;
-  if (!lastTime) return null;
+  if (!lastTime || sets.length === 0) return null;
 
   // Each Set stays in one piece where the line wraps.
   const describe = (set: WorkoutSet) => unbroken(describeSet(exercise.trackingType, set));
@@ -481,7 +486,7 @@ function LastTimeLine({ entry }: { entry: EntryToLog }) {
         <Icon name="history" size={18} color={colors.onSurfaceVariant} />
       </View>
       <AppText variant="bodyMedium" tone="muted" style={styles.setText}>
-        Last time, {formatLocalDate(lastTime.localDate)}: {lastTime.sets.map(describe).join(', ')}
+        Last time, {formatLocalDate(lastTime.localDate)}: {sets.map(describe).join(', ')}
       </AppText>
     </View>
   );

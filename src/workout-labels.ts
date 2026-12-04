@@ -33,13 +33,41 @@ export function nextSetHeading(
   planned: Pick<PlannedSet, 'isWarmUp'>[],
   newSet: { isWarmUp: boolean } = { isWarmUp: false },
 ): string {
-  const ofKind = (isWarmUp: boolean, list: { isWarmUp: boolean }[]) =>
-    list.filter(set => set.isWarmUp === isWarmUp).length;
-  const [next] = planned;
-  if (!next) return newSet.isWarmUp ? 'Warm-up' : `Set ${ofKind(false, sets) + 1}`;
-  const done = ofKind(next.isWarmUp, sets);
-  const total = done + ofKind(next.isWarmUp, planned);
-  return `${next.isWarmUp ? 'Warm-up' : 'Set'} ${done + 1} of ${total}`;
+  const { isWarmUp, number } = nextSetPlace(sets, planned, newSet);
+  if (planned.length === 0) return isWarmUp ? 'Warm-up' : `Set ${number}`;
+  const total = number - 1 + ofKind(isWarmUp, planned);
+  return `${isWarmUp ? 'Warm-up' : 'Set'} ${number} of ${total}`;
+}
+
+// The Set from last time that the next Set matches, to beat: last time's
+// working Set in the same place, its second against "Set 2". None for a
+// warm-up, as last time keeps working Sets only, nor past the Sets it had.
+export function lastTimeForNextSet<T>(
+  lastTime: T[],
+  sets: Pick<WorkoutSet, 'isWarmUp'>[],
+  planned: Pick<PlannedSet, 'isWarmUp'>[],
+  newSet: { isWarmUp: boolean } = { isWarmUp: false },
+): T | undefined {
+  const { isWarmUp, number } = nextSetPlace(sets, planned, newSet);
+  return isWarmUp ? undefined : lastTime[number - 1];
+}
+
+// Where the current Exercise's next Set stands: whether it's a warm-up, and
+// its number among those of its kind, as setLabels numbers them. While Sets
+// are planned it's the first planned one; with none, it's a new one, a
+// working Set unless marked as a warm-up.
+function nextSetPlace(
+  sets: Pick<WorkoutSet, 'isWarmUp'>[],
+  planned: Pick<PlannedSet, 'isWarmUp'>[],
+  newSet: { isWarmUp: boolean },
+): { isWarmUp: boolean; number: number } {
+  const isWarmUp = planned[0]?.isWarmUp ?? newSet.isWarmUp;
+  return { isWarmUp, number: ofKind(isWarmUp, sets) + 1 };
+}
+
+// How many of these Sets are warm-ups, or working Sets.
+function ofKind(isWarmUp: boolean, list: { isWarmUp: boolean }[]): number {
+  return list.filter(set => set.isWarmUp === isWarmUp).length;
 }
 
 // When a Workout took place, e.g. "6:00 PM – 7:05 PM". A backfilled one's
