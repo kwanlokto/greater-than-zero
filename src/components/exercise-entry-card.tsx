@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { alertPrompter } from '@/alert-prompter';
 import { ActionSheet, type SheetAction } from '@/components/action-sheet';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -12,7 +13,6 @@ import { IconButton } from '@/components/icon-button';
 import { SetFields, setPresentationFor, useSetFields } from '@/components/set-fields';
 import { Toggle } from '@/components/toggle';
 import {
-  canSwapExercise,
   describeSet,
   type EntryToLog,
   type PlannedSet,
@@ -22,25 +22,31 @@ import {
 } from '@/core/tracker';
 import { tracker } from '@/database';
 import { formatLocalDate } from '@/dates';
-import { confirmThenRun, runOrAlert } from '@/run-or-alert';
+import { actionsFor, removeExercise, type ExerciseAction } from '@/exercise-actions';
+import { runOrAlert } from '@/run-or-alert';
 import { minTouch, radius, space, useAppTheme } from '@/theme';
 import { setCount, setLabels, unloggedLine } from '@/workout-labels';
 
-// Where a card is shown, which decides what it offers:
-// - logging: the current Exercise of a Workout in progress, taking Sets
-// - finished: an Exercise of a finished Workout, opened from History. It's
-//   mostly read there, so the row for another Set waits behind a button.
-// - overview: an Exercise in the overview of a Workout in progress, for
+// What a card offers goes by where its Exercise stands, and by whether it's in
+// the Workout overview:
+// - The current Exercise, outside the overview, is being logged: it takes
+//   Sets.
+// - Any other Exercise outside the overview is a finished Workout's, opened
+//   from History. It's mostly read there, so the row for another Set waits
+//   behind a button.
+// - In the overview of a Workout in progress, an Exercise is there for
 //   looking and correcting. Its Set count opens to its Sets, which can be
 //   corrected or deleted, and nothing is logged or swapped, so nothing there
 //   changes what comes next.
-// Outside logging, an Exercise with no Set says why: skipped, or planned.
-export type CardMode = 'logging' | 'finished' | 'overview';
-
+// Unless it's being logged, an Exercise with no Set says why: skipped, or
+// planned.
+// Telling the first two apart by the Exercise's state rests on where cards are
+// shown: the Workout screen (S09) shows only the current Exercise, and a past
+// Workout's screen (S11) opens only for finished Workouts, which have none.
 type Props = {
   entry: EntryToLog;
   displayUnit: WeightUnit;
-  mode?: CardMode;
+  inOverview?: boolean;
 };
 
 // The key to give each card. Swapping the Exercise starts its card afresh, so
@@ -52,16 +58,17 @@ export function entryCardKey(entry: Pick<EntryToLog, 'id' | 'exercise'>): string
 
 // One Exercise in a Workout: its Sets, each open to correction, the Sets still
 // planned, and a row to log another one.
-export function ExerciseEntryCard({ entry, displayUnit, mode = 'logging' }: Props) {
+export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Props) {
   const router = useRouter();
   const { colors } = useAppTheme();
   const { trackingType } = entry.exercise;
-  const overview = mode === 'overview';
+  // See Props for what this goes by.
+  const logging = !inOverview && entry.state === 'current';
   const [editingSetId, setEditingSetId] = useState<string>();
   const [menuOpen, setMenuOpen] = useState(false);
   // In the overview, Sets show once the lifter opens them.
   const [showingSets, setShowingSets] = useState(false);
-  const setsShown = entry.sets.length > 0 && (!overview || showingSets);
+  const setsShown = entry.sets.length > 0 && (!inOverview || showingSets);
   // While Sets are still planned, the row for another one waits behind a
   // button, so a long Workout is less to scroll through. In a finished
   // Workout it waits there too, so a stray tap can't add a Set to History.
@@ -72,7 +79,7 @@ export function ExerciseEntryCard({ entry, displayUnit, mode = 'logging' }: Prop
   const labels = setLabels(entry.sets, entry.plannedSets);
   const { hint } = setPresentationFor[trackingType];
   const hasPlanned = entry.plannedSets.length > 0;
-  const addRowFolded = (hasPlanned || mode === 'finished') && !addingAnother;
+  const addRowFolded = (hasPlanned || !logging) && !addingAnother;
 
   async function logSet() {
     const { values } = next;
@@ -86,29 +93,7 @@ export function ExerciseEntryCard({ entry, displayUnit, mode = 'logging' }: Prop
     }
   }
 
-  function confirmRemove() {
-    const remove = () => tracker.removeExerciseFromWorkout(entry.id);
-    if (entry.sets.length === 0) {
-      runOrAlert("Couldn't remove the exercise", remove);
-      return;
-    }
-    // Its Sets go with it, so check first.
-    confirmThenRun(
-      {
-        title: `Remove ${entry.exercise.name} and its ${setCount(entry.sets.length)}?`,
-        decline: 'Cancel',
-        accept: 'Remove',
-        destructive: true,
-      },
-      "Couldn't remove the exercise",
-      remove,
-    );
-  }
-
-  // Only before a Set is logged for it, as Sets belong to the Exercise they
-  // were done on: from the ⋯ sheet. navigate, not push, so a double tap opens
-  // the chooser once.
-  const canSwap = canSwapExercise(entry) && !overview;
+  // navigate, not push, so a double tap opens the chooser once.
   const swap = () =>
     router.navigate({ pathname: '/workout/choose-exercise', params: { swapEntryId: entry.id } });
 
@@ -122,14 +107,22 @@ export function ExerciseEntryCard({ entry, displayUnit, mode = 'logging' }: Prop
       params: { exerciseId: entry.exercise.id },
     });
 
-  const actions: SheetAction[] = [
-    ...(canSwap
-      ? [{ label: 'Swap exercise', icon: 'swap-horizontal' as const, onPress: swap }]
-      : []),
-    { label: 'Rest and rep range', icon: 'timer-outline', onPress: openSettings },
-    { label: 'Progress', icon: 'stats-chart-outline', onPress: openProgress },
-    { label: 'Remove exercise', icon: 'trash-outline', destructive: true, onPress: confirmRemove },
-  ];
+  // The ⋯ sheet. Which actions it offers, and removing the Exercise, are
+  // decided in exercise-actions.ts; how each looks and where it goes is here.
+  const sheet: Record<ExerciseAction, Omit<SheetAction, 'label'>> = {
+    'Swap exercise': { icon: 'swap-horizontal', onPress: swap },
+    'Rest and rep range': { icon: 'timer-outline', onPress: openSettings },
+    Progress: { icon: 'stats-chart-outline', onPress: openProgress },
+    'Remove exercise': {
+      icon: 'trash-outline',
+      destructive: true,
+      onPress: () => void removeExercise(tracker, alertPrompter, entry),
+    },
+  };
+  const actions: SheetAction[] = actionsFor(entry, { inOverview }).map(label => ({
+    label,
+    ...sheet[label],
+  }));
 
   return (
     <Card style={styles.card}>
@@ -144,14 +137,14 @@ export function ExerciseEntryCard({ entry, displayUnit, mode = 'logging' }: Prop
           style={styles.more}
         />
       </View>
-      {!overview && <LastTimeLine entry={entry} />}
-      {!overview && <ReadyToGoHeavierLine entry={entry} onPress={openSettings} />}
-      {mode !== 'logging' && entry.sets.length === 0 && (
+      {!inOverview && <LastTimeLine entry={entry} />}
+      {!inOverview && <ReadyToGoHeavierLine entry={entry} onPress={openSettings} />}
+      {!logging && entry.sets.length === 0 && (
         <AppText variant="caption" tone="muted">
           {unloggedLine(entry)}
         </AppText>
       )}
-      {overview && entry.sets.length > 0 && (
+      {inOverview && entry.sets.length > 0 && (
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: showingSets }}
@@ -169,7 +162,7 @@ export function ExerciseEntryCard({ entry, displayUnit, mode = 'logging' }: Prop
           />
         </Pressable>
       )}
-      {(setsShown || (hasPlanned && !overview)) && (
+      {(setsShown || (hasPlanned && !inOverview)) && (
         <View style={styles.sets}>
           {setsShown &&
             entry.sets.map((set, index) =>
@@ -190,7 +183,7 @@ export function ExerciseEntryCard({ entry, displayUnit, mode = 'logging' }: Prop
                 />
               ),
             )}
-          {!overview &&
+          {!inOverview &&
             entry.plannedSets.map((planned, index) => (
               <PlannedSetRow
                 key={planned.id}
@@ -203,7 +196,7 @@ export function ExerciseEntryCard({ entry, displayUnit, mode = 'logging' }: Prop
             ))}
         </View>
       )}
-      {overview ? null : addRowFolded ? (
+      {inOverview ? null : addRowFolded ? (
         <Button
           variant="ghost"
           size="small"

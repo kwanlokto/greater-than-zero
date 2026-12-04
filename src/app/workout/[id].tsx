@@ -93,12 +93,7 @@ export default function PastWorkoutScreen() {
         </Card>
       )}
       {workout.entries.map(entry => (
-        <ExerciseEntryCard
-          key={entryCardKey(entry)}
-          entry={entry}
-          displayUnit={displayUnit}
-          mode="finished"
-        />
+        <ExerciseEntryCard key={entryCardKey(entry)} entry={entry} displayUnit={displayUnit} />
       ))}
       <Button
         variant="secondary"

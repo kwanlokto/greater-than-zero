@@ -47,7 +47,7 @@ export default function WorkoutOverviewScreen() {
                   key={entryCardKey(entry)}
                   entry={entry}
                   displayUnit={displayUnit}
-                  mode="overview"
+                  inOverview
                 />
               ))}
             </View>
