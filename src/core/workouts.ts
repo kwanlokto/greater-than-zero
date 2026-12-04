@@ -805,6 +805,25 @@ export function createWorkouts({
       await startRest(planned.exerciseEntryId, loggedAt);
     },
 
+    // Drops a planned Set of the current Exercise the lifter won't do today,
+    // for good: it isn't logged, so the next repeat doesn't bring it either.
+    // Nothing was done, so no rest starts. Skipping the last one planned ends
+    // the Exercise for today, done or skipped by whether it has Sets, and the
+    // next one comes up (see takeFromPlan).
+    async skipPlannedSet(plannedSetId: string): Promise<void> {
+      db.transaction(tx => {
+        const planned = tx
+          .select({ exerciseEntryId: plannedSets.exerciseEntryId })
+          .from(plannedSets)
+          .innerJoin(exerciseEntries, eq(plannedSets.exerciseEntryId, exerciseEntries.id))
+          .where(and(eq(plannedSets.id, plannedSetId), plannedSetStillThere()))
+          .get();
+        if (!planned) throw new Error('No such planned Set');
+        softDelete(tx, plannedSets, eq(plannedSets.id, plannedSetId), now());
+        afterTakingFromPlan(tx, planned.exerciseEntryId);
+      });
+    },
+
     // Soft delete: the others keep their positions, so their order holds.
     async deleteSet(setId: string): Promise<void> {
       db.transaction(tx => {

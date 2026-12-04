@@ -189,6 +189,100 @@ describe('The plan running out', () => {
   });
 });
 
+describe('Skipping a planned Set', () => {
+  it('drops it, logs nothing and leaves the Exercise current while others are planned', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await repeatOfPushDay(tracker);
+    const [{ plannedSets }] = await entriesOf(tracker, workout.id);
+
+    await tracker.skipPlannedSet(plannedSets[0].id);
+
+    const [bench] = await entriesOf(tracker, workout.id);
+    expect(bench.sets).toEqual([]);
+    expect(bench.plannedSets.map(set => set.id)).toEqual([plannedSets[1].id, plannedSets[2].id]);
+    expect(bench.state).toBe('current');
+  });
+
+  it("doesn't start a rest", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await repeatOfPushDay(tracker);
+    const [{ plannedSets }] = await entriesOf(tracker, workout.id);
+
+    await tracker.skipPlannedSet(plannedSets[0].id);
+
+    expect((await tracker.getWorkout(workout.id))?.restEndsAt).toBeNull();
+  });
+
+  it('ends the Exercise as done when the last one is skipped after Sets were logged', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await repeatOfPushDay(tracker);
+    const [{ plannedSets }] = await entriesOf(tracker, workout.id);
+    await tracker.confirmPlannedSet(plannedSets[0].id, { weight: 60, reps: 8 });
+    await tracker.confirmPlannedSet(plannedSets[1].id, { weight: 60, reps: 8 });
+
+    await tracker.skipPlannedSet(plannedSets[2].id);
+
+    expect(await statesIn(tracker, workout.id)).toEqual([
+      ['Bench Press', 'done'],
+      ['Dip', 'current'],
+    ]);
+  });
+
+  it('ends the Exercise as skipped when none was logged', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await repeatOfPushDay(tracker);
+    const [{ plannedSets }] = await entriesOf(tracker, workout.id);
+
+    for (const planned of plannedSets) await tracker.skipPlannedSet(planned.id);
+
+    expect(await statesIn(tracker, workout.id)).toEqual([
+      ['Bench Press', 'skipped'],
+      ['Dip', 'current'],
+    ]);
+  });
+
+  it("is refused for an Exercise that isn't current, leaving it planned", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await repeatOfPushDay(tracker);
+    const [, dip] = await entriesOf(tracker, workout.id);
+
+    await expect(tracker.skipPlannedSet(dip.plannedSets[0].id)).rejects.toThrow(
+      "Only the current Exercise's planned Sets can be logged or skipped",
+    );
+    const [, after] = await entriesOf(tracker, workout.id);
+    expect(after.plannedSets).toHaveLength(1);
+  });
+
+  it("can't happen twice", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await repeatOfPushDay(tracker);
+    const [{ plannedSets }] = await entriesOf(tracker, workout.id);
+    await tracker.skipPlannedSet(plannedSets[0].id);
+
+    await expect(tracker.skipPlannedSet(plannedSets[0].id)).rejects.toThrow('No such planned Set');
+    const [bench] = await entriesOf(tracker, workout.id);
+    expect(bench.plannedSets).toHaveLength(2);
+  });
+
+  it('leaves it out of the next repeat', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await repeatOfPushDay(tracker);
+    const [bench, dip] = await entriesOf(tracker, workout.id);
+    await tracker.skipPlannedSet(bench.plannedSets[0].id);
+    await confirmEachPlanned(tracker, workout.id, bench.id);
+    await confirmEachPlanned(tracker, workout.id, dip.id);
+    await tracker.finishWorkout(workout.id);
+
+    const next = await tracker.startWorkout({ repeatOf: workout.id });
+
+    const [nextBench] = await entriesOf(tracker, next.id);
+    expect(weightsAndReps(nextBench.plannedSets)).toEqual([
+      [60, 8],
+      [60, 8],
+    ]);
+  });
+});
+
 describe('Swapping an Exercise with planned Sets', () => {
   it('keeps the planned Sets and their reps, but not the weight', async () => {
     const tracker = createTracker(createTestDatabase());
