@@ -33,7 +33,7 @@ export {
   type WeighIn,
 } from './body-weight';
 export { type Category, type CategoryChoice } from './categories';
-export { type ExerciseState } from './current-exercise';
+export { endsAs, type ExerciseState } from './current-exercise';
 export {
   problemWithRepRange,
   type Exercise,

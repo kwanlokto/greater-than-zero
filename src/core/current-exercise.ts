@@ -43,9 +43,15 @@ function entryOf(entries: EntryFacts[], id: string | null): EntryFacts | undefin
 }
 
 // What ending an Exercise for today makes it: done with a Set logged, skipped
-// with none. A finished Workout's Exercises stand the same way.
-function endsAs(entry: Pick<EntryFacts, 'hasSets'>): 'done' | 'skipped' {
-  return entry.hasSets ? 'done' : 'skipped';
+// with none. A finished Workout's Exercises stand the same way. Ending the
+// current Exercise enforces it; screens use it to word the button that ends
+// it, and to say what finishing a Workout leaves not done. It takes an entry
+// as it's read, with its Sets, or just whether it has any.
+export function endsAs(
+  entry: { sets: readonly unknown[] } | { hasSets: boolean },
+): 'done' | 'skipped' {
+  const hasSets = 'sets' in entry ? entry.sets.length > 0 : entry.hasSets;
+  return hasSets ? 'done' : 'skipped';
 }
 
 // See ExerciseState.

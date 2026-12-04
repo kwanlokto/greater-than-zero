@@ -1,5 +1,6 @@
 import {
   dayNumberOf,
+  endsAs,
   type ExerciseEntry,
   type ExerciseState,
   type PlannedSet,
@@ -80,9 +81,9 @@ export const stateTitles: Record<ExerciseState, string> = {
 // Exercises with no Set logged, which stay in it, skipped, for its next
 // repeat. Undefined when every one has a Set.
 export function exercisesNotDone(workout: Pick<Workout, 'entries'>): string | undefined {
-  const left = workout.entries.filter(entry => entry.sets.length === 0).length;
-  if (left === 0) return undefined;
-  return left === 1 ? "1 exercise wasn't done." : `${left} exercises weren't done.`;
+  const notDone = workout.entries.filter(entry => endsAs(entry) === 'skipped').length;
+  if (notDone === 0) return undefined;
+  return notDone === 1 ? "1 exercise wasn't done." : `${notDone} exercises weren't done.`;
 }
 
 // The button that ends the current Exercise for today: "Skip" before a Set is
@@ -92,14 +93,14 @@ export function moveOnLabel(
   current: Pick<ExerciseEntry, 'sets'>,
   next: Pick<ExerciseEntry, 'exercise'> | undefined,
 ): string {
-  const end = current.sets.length > 0 ? 'Done' : 'Skip';
+  const end = endsAs(current) === 'done' ? 'Done' : 'Skip';
   return next ? `${end} · next: ${next.exercise.name}` : end;
 }
 
 // The button that opens the chooser instead: before a Set, to do another
 // Exercise first and come back to this one; after, to choose what's next.
 export function otherExerciseLabel(current: Pick<ExerciseEntry, 'sets'>): string {
-  return current.sets.length > 0 ? 'Choose another' : 'Do another first';
+  return endsAs(current) === 'done' ? 'Choose another' : 'Do another first';
 }
 
 // How far along a Workout in progress is, at the top of its screen: "1 done ·
