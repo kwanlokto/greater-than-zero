@@ -33,6 +33,7 @@ export {
   type WeighIn,
 } from './body-weight';
 export { type Category, type CategoryChoice } from './categories';
+export { type ExerciseState } from './current-exercise';
 export {
   problemWithRepRange,
   type Exercise,
@@ -99,7 +100,6 @@ export {
   restSecondsLeft,
   type EntryToLog,
   type ExerciseEntry,
-  type ExerciseState,
   type LastTime,
   type NewWorkout,
   type PlannedSet,

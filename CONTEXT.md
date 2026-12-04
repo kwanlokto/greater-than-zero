@@ -38,6 +38,10 @@ Where the other Exercises of a Workout in progress stand: to do with no Set yet,
 A done Exercise that takes no more Sets in its Workout, once a Set is logged for one after it. Until then the lifter can go back to it.
 _Avoid_: Locked, finished (that's a Workout)
 
+**Exercise left**:
+The Exercise the lifter can go back to from the current one: the one they just left, or a done one left before it while those left since have no Set. A Workout in progress has at most one, and none once a Set is logged for the current Exercise, which is what closes a done one.
+_Avoid_: Previous exercise, came from; "left" for Exercises still to do (they're to do)
+
 **Meal**:
 Something eaten at one time, made of Food items. It counts once it has a Food item: until then it's listed on its day, adds nothing to the day's totals and isn't offered to copy.
 _Avoid_: Empty meal as a kind of Meal (it's one that doesn't count yet)
