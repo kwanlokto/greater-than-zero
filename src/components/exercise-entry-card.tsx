@@ -93,10 +93,10 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
   const labels = setLabels(entry.sets, entry.plannedSets);
   const { hint } = setPresentationFor[trackingType];
   const hasPlanned = entry.plannedSets.length > 0;
-  // Being logged with nothing planned, the row for a new Set is the next Set.
-  // While Sets are planned there's none: they're logged one at a time, and a
-  // Set more comes once they're done, by going back to the Exercise. The
-  // overview logs nothing.
+  // Being logged with nothing planned, the row for a new Set is the next Set:
+  // once every planned Set is logged or skipped, it's there for a Set more,
+  // under a line saying so. While Sets are planned there's none: they're
+  // logged one at a time. The overview logs nothing.
   const newIsNext = logging && !hasPlanned;
   const showsNewRow = newIsNext || (!logging && !inOverview);
   const addRowFolded = !logging && !addingAnother;
@@ -221,6 +221,7 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
           trackingType={trackingType}
         />
       )}
+      {logging && entry.planDone && <PlanDoneLine />}
       {!showsNewRow ? null : addRowFolded ? (
         <Button
           variant="text"
@@ -470,6 +471,21 @@ function SetEditor({ set, trackingType, onDone }: SetEditorProps) {
   );
 }
 
+// Above the row for a Set more, once every planned Set of the current Exercise
+// is logged or skipped: what's left is a Set more, or Done.
+function PlanDoneLine() {
+  const { colors } = useAppTheme();
+
+  return (
+    <View style={styles.planDone}>
+      <Icon name="check_circle" filled size={18} color={colors.tertiary} />
+      <AppText variant="labelLarge" tone="done">
+        All planned sets done
+      </AppText>
+    </View>
+  );
+}
+
 // Working Sets from the Exercise's finished Workout before this one, to beat:
 // `sets`, chosen from them by the card. Nothing when it wasn't done before,
 // or none are chosen.
@@ -546,6 +562,11 @@ const styles = StyleSheet.create({
   },
   lastTime: {
     flexDirection: 'row',
+    gap: space.xs,
+  },
+  planDone: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: space.xs,
   },
   // Level with the first line of the text beside it.
