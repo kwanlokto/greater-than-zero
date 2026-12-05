@@ -118,6 +118,7 @@ describe('Workout labels', () => {
   });
 
   it('counts the Sets logged so far', () => {
+    expect(loggedSetCount(0)).toBe('No sets logged yet');
     expect(loggedSetCount(1)).toBe('1 set logged');
     expect(loggedSetCount(3)).toBe('3 sets logged');
   });

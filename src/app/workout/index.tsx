@@ -126,13 +126,17 @@ export default function WorkoutScreen() {
           ) : undefined
         }
       >
+        {/* "Back to …" shares the progress chip's row, as tall with it as
+            without, so its coming and going moves nothing. */}
         {workout.entries.length > 0 && (
-          <ProgressLine
-            progress={workoutProgress(workout)}
-            onPress={() => router.push('/workout/overview')}
-          />
+          <View style={styles.topRow}>
+            <ProgressLine
+              progress={workoutProgress(workout)}
+              onPress={() => router.push('/workout/overview')}
+            />
+            {backTo && <BackTo key={backTo.id} entry={backTo} />}
+          </View>
         )}
-        {backTo && <BackTo key={backTo.id} entry={backTo} />}
         {current ? (
           <>
             <ExerciseEntryCard
@@ -164,7 +168,10 @@ export default function WorkoutScreen() {
             onChoose={chooseNext}
           />
         )}
-        <Button variant="text" destructive label="Discard workout" onPress={confirmDiscard} />
+        {/* Until a Set is logged, the bar's own button is Discard. */}
+        {canFinish && (
+          <Button variant="text" destructive label="Discard workout" onPress={confirmDiscard} />
+        )}
       </Screen>
     </>
   );
@@ -309,9 +316,18 @@ const styles = StyleSheet.create({
   moveOn: {
     gap: space.xs,
   },
-  // Its icon lines up with the cards' edge; the touch area runs past it.
+  // As tall as "Back to …", whether or not it's there.
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
+    minHeight: 40,
+  },
+  // Its label ends at the cards' edge; a long name is cut short rather than
+  // pushing the row taller.
   backTo: {
-    alignSelf: 'flex-start',
-    marginLeft: -space.sm,
+    flexShrink: 1,
+    marginRight: -space.lg,
   },
 });

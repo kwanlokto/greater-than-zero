@@ -10,6 +10,7 @@ import { Card } from '@/components/card';
 import { Chip } from '@/components/chip';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
+import { ProblemLine } from '@/components/problem-line';
 import { SetFields, setPresentationFor, useSetFields } from '@/components/set-fields';
 import { Toggle } from '@/components/toggle';
 import {
@@ -28,7 +29,7 @@ import { actionsFor, removeExercise, type ExerciseAction } from '@/exercise-acti
 import { newSetBadge, nextSetOf } from '@/next-set';
 import { runOrAlert } from '@/run-or-alert';
 import { unbroken } from '@/text';
-import { alpha, minTouch, radius, space, useAppTheme } from '@/theme';
+import { alpha, minTouch, radius, space, type, useAppTheme } from '@/theme';
 import { loggedSetCount, setCount, setLabels, unloggedLine } from '@/workout-labels';
 
 // What a card offers goes by where its Exercise stands, and by whether it's in
@@ -202,6 +203,15 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
           />
         </Pressable>
       )}
+      {/* Being logged, the count's line is there before the first Set too, so
+          logging it doesn't push the next Set down under the lifter's thumb. */}
+      {logging && entry.sets.length === 0 && (
+        <View style={styles.setCount}>
+          <AppText variant="labelLarge" tone="muted">
+            {loggedSetCount(0)}
+          </AppText>
+        </View>
+      )}
       {setsShown && (
         <View style={styles.sets}>
           {entry.sets.map((set, index) =>
@@ -254,9 +264,11 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
             !newNext && [styles.anotherApart, { borderTopColor: colors.outlineVariant }],
           ]}
         >
-          <AppText variant="titleSmall" tone={newNext ? 'default' : 'muted'}>
-            {newNext?.heading ?? 'Add a set'}
-          </AppText>
+          <SetHeading
+            heading={newNext?.heading ?? 'Add a set'}
+            muted={!newNext}
+            problem={next.problem}
+          />
           <View style={styles.inputs}>
             <SetBadge kind="new" label={newSetBadge(next.isWarmUp)} />
             <SetFields {...next.fields} />
@@ -268,7 +280,6 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
               style={styles.log}
             />
           </View>
-          {next.problem && <SetProblem problem={next.problem} />}
           <View style={styles.options}>
             <Chip
               label="Warm-up"
@@ -403,7 +414,7 @@ function NextPlannedSet({ planned, heading, badge, trackingType }: NextPlannedSe
 
   return (
     <View style={styles.next}>
-      <AppText variant="titleSmall">{heading}</AppText>
+      <SetHeading heading={heading} problem={fields.problem} />
       <View style={styles.inputs}>
         <SetBadge kind="planned" label={badge} />
         <SetFields {...fields.fields} />
@@ -415,7 +426,6 @@ function NextPlannedSet({ planned, heading, badge, trackingType }: NextPlannedSe
           style={styles.log}
         />
       </View>
-      {fields.problem && <SetProblem problem={fields.problem} />}
       <Button
         variant="text"
         size="small"
@@ -428,12 +438,26 @@ function NextPlannedSet({ planned, heading, badge, trackingType }: NextPlannedSe
   );
 }
 
-// Why a Set's row can't be logged yet, under it.
-function SetProblem({ problem }: { problem: string }) {
+type SetHeadingProps = {
+  heading: string;
+  muted?: boolean;
+  // Why the row under it can't be logged yet, said in the heading's place
+  // while it holds, so nothing under the row moves as the lifter types.
+  problem?: string;
+};
+
+// What a row for a Set is, e.g. "Set 2 of 3", over its boxes.
+function SetHeading({ heading, muted = false, problem }: SetHeadingProps) {
   return (
-    <AppText variant="bodySmall" tone="danger">
-      {problem}
-    </AppText>
+    <View style={styles.heading}>
+      {problem ? (
+        <ProblemLine problem={problem} />
+      ) : (
+        <AppText variant="titleSmall" tone={muted ? 'muted' : 'default'}>
+          {heading}
+        </AppText>
+      )}
+    </View>
   );
 }
 
@@ -466,7 +490,7 @@ function SetEditor({ set, trackingType, onDone }: SetEditorProps) {
       <View style={styles.inputs}>
         <SetFields {...edit.fields} />
       </View>
-      {edit.problem && <SetProblem problem={edit.problem} />}
+      {edit.problem && <ProblemLine problem={edit.problem} />}
       <View style={styles.warmUp}>
         <AppText style={styles.setText}>Warm-up</AppText>
         <Toggle
@@ -500,22 +524,24 @@ function PlanDoneLine() {
 }
 
 // Working Sets from the Exercise's finished Workout before this one, to beat:
-// `sets`, chosen from them by the card. Nothing when it wasn't done before,
-// or none are chosen.
+// `sets`, chosen from them by the card. Nothing when it wasn't done before.
+// With none chosen, e.g. for a warm-up, just when that was: the line stays,
+// so the Set under it doesn't move as the lifter goes from Set to Set.
 function LastTimeLine({ entry, sets }: { entry: EntryToLog; sets: LastTime['sets'] }) {
   const { colors } = useAppTheme();
   const { lastTime, exercise } = entry;
-  if (!lastTime || sets.length === 0) return null;
+  if (!lastTime) return null;
 
   // Each Set stays in one piece where the line wraps.
   const describe = (set: LastTime['sets'][number]) => unbroken(describeSet(exercise.trackingType, set));
+  const when = `Last time, ${formatLocalDate(lastTime.localDate)}`;
   return (
     <View style={styles.lastTime}>
       <View style={styles.lastTimeIcon}>
         <Icon name="history" size={18} color={colors.onSurfaceVariant} />
       </View>
       <AppText variant="bodyMedium" tone="muted" style={styles.setText}>
-        Last time, {formatLocalDate(lastTime.localDate)}: {sets.map(describe).join(', ')}
+        {sets.length === 0 ? when : `${when}: ${sets.map(describe).join(', ')}`}
       </AppText>
     </View>
   );
@@ -630,6 +656,11 @@ const styles = StyleSheet.create({
   },
   next: {
     gap: space.sm,
+  },
+  // As tall as the heading, so a problem said in its place moves nothing.
+  heading: {
+    minHeight: type.titleSmall.lineHeight,
+    justifyContent: 'center',
   },
   another: {
     gap: space.sm,

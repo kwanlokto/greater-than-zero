@@ -64,9 +64,10 @@ export function setCount(sets: number): string {
 }
 
 // What the current Exercise's logged Sets fold behind, above its next Set:
-// "2 sets logged".
+// "2 sets logged". Said before the first too, so the line is there from the
+// start and the next Set doesn't move down when it's logged.
 export function loggedSetCount(sets: number): string {
-  return `${setCount(sets)} logged`;
+  return sets === 0 ? 'No sets logged yet' : `${setCount(sets)} logged`;
 }
 
 // What each part of a Workout in progress is headed, where they're listed.
