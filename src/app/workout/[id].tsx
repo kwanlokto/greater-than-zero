@@ -28,7 +28,12 @@ export default function PastWorkoutScreen() {
   const displayUnit = useTrackerQuery(() => tracker.getDisplayUnit(), []);
   const workoutInProgress = useWorkoutInProgress();
 
-  if (workout === undefined || displayUnit === undefined) return null;
+  // Drawn once all of it has loaded: what's under the title depends on
+  // whether a Workout is in progress, and arriving late it would push the
+  // Exercises down.
+  if (workout === undefined || displayUnit === undefined || workoutInProgress === undefined) {
+    return null;
+  }
   if (workout === null) {
     return (
       <Screen>

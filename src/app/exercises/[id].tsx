@@ -18,8 +18,9 @@ export default function ExerciseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const exercise = useTrackerQuery(() => tracker.getExercise(id), [id]);
+  const defaultRestSeconds = useTrackerQuery(() => tracker.getFallbackRestSeconds(), []);
 
-  if (!exercise) return null;
+  if (!exercise || defaultRestSeconds === undefined) return null;
 
   const confirmHide = async () => {
     const done = await confirmThenRun(
@@ -62,7 +63,7 @@ export default function ExerciseScreen() {
           </AppText>
         </Card>
       )}
-      <RestLengthPicker exercise={exercise} />
+      <RestLengthPicker exercise={exercise} defaultSeconds={defaultRestSeconds} />
       <RepRangePicker exercise={exercise} />
       {exercise.isCustom && (
         <Button variant="text" destructive label="Hide exercise" onPress={confirmHide} />

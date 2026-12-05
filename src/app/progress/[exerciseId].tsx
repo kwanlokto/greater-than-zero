@@ -34,6 +34,7 @@ export default function ExerciseProgressScreen() {
   if (exercise === null || measure === undefined || series === null) {
     return (
       <Screen>
+        <Stack.Screen options={{ title: 'Progress' }} />
         <EmptyState icon="help" title="No such exercise." />
       </Screen>
     );

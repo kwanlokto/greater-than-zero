@@ -30,6 +30,7 @@ export default function FoodItemScreen() {
   if (loaded === null) {
     return (
       <Screen>
+        <Stack.Screen options={{ title: 'Food' }} />
         <EmptyState icon="help" title="This food is no longer in the meal." />
       </Screen>
     );

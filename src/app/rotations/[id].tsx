@@ -29,6 +29,7 @@ export default function RotationScreen() {
   if (rotation === null) {
     return (
       <Screen>
+        <Stack.Screen options={{ title: 'Rotation' }} />
         <EmptyState icon="delete" title="This rotation was deleted." />
       </Screen>
     );

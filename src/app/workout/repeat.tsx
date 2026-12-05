@@ -48,22 +48,26 @@ export default function RepeatWorkoutScreen() {
     else starting.current = false;
   }
 
+  // Drawn once both have loaded, so "Show earlier workouts" doesn't appear
+  // after the rest.
+  if (workouts === undefined || earlier === undefined) return null;
+
   return (
     <Screen>
-      {workouts?.length === 0 && (
+      {workouts.length === 0 && (
         <EmptyState
           icon="fitness_center"
           title="No finished workouts yet"
           message="Once you finish a workout, you can start it again from here."
         />
       )}
-      {workouts && workouts.length > 0 && (
+      {workouts.length > 0 && (
         <>
           <Note>
             Tap a workout to start it again today, with the sets you logged then filled in.
           </Note>
           <WorkoutRows workouts={workouts} today={today} onRepeat={repeat} />
-          {earlierLimit === undefined && earlier && earlier.workouts.length > 0 && (
+          {earlierLimit === undefined && earlier.workouts.length > 0 && (
             <Button
               variant="text"
               icon="history"
@@ -71,7 +75,7 @@ export default function RepeatWorkoutScreen() {
               onPress={() => setEarlierLimit(earlierPage)}
             />
           )}
-          {earlierLimit !== undefined && earlier && (
+          {earlierLimit !== undefined && (
             <Section title="Earlier workouts">
               <WorkoutRows workouts={earlier.workouts} today={today} onRepeat={repeat} />
               {earlier.more && (

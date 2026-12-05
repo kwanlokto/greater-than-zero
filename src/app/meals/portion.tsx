@@ -21,6 +21,7 @@ export default function PortionScreen() {
   if (savedFood === null) {
     return (
       <Screen>
+        <Stack.Screen options={{ title: 'Add food' }} />
         <EmptyState icon="delete" title="This food was deleted." />
       </Screen>
     );

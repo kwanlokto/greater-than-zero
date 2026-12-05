@@ -8,14 +8,19 @@ import { tracker } from '@/database';
 import { formatDuration } from '@/durations';
 import { runOrAlert } from '@/run-or-alert';
 import { space } from '@/theme';
-import { useTrackerQuery } from '@/use-tracker-query';
 
 const restChoices = [30, 45, 60, 90, 120, 150, 180, 240, 300];
 
-// The rest after a Set of this Exercise. Saved as soon as it's chosen.
-export function RestLengthPicker({ exercise }: { exercise: Exercise }) {
-  const defaultSeconds = useTrackerQuery(() => tracker.getFallbackRestSeconds(), []);
+type Props = {
+  exercise: Exercise;
+  // The rest the app falls back on, which the Default chip names. Loaded by
+  // the screen with the rest of it, so the chip's label never grows after it
+  // shows, moving the chips after it to another row.
+  defaultSeconds: number;
+};
 
+// The rest after a Set of this Exercise. Saved as soon as it's chosen.
+export function RestLengthPicker({ exercise, defaultSeconds }: Props) {
   function choose(seconds: number | null) {
     runOrAlert("Couldn't change the rest length", () =>
       tracker.setExerciseDefaultRest(exercise.id, seconds),
@@ -27,11 +32,7 @@ export function RestLengthPicker({ exercise }: { exercise: Exercise }) {
       <Card style={styles.card}>
         <View style={styles.chips}>
           <Chip
-            label={
-              defaultSeconds === undefined
-                ? 'Default'
-                : `Default (${formatDuration(defaultSeconds)})`
-            }
+            label={`Default (${formatDuration(defaultSeconds)})`}
             selected={exercise.defaultRestSeconds === null}
             onPress={() => choose(null)}
           />

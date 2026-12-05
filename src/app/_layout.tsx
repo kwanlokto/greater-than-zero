@@ -86,33 +86,35 @@ export default function RootLayout() {
             <Stack.Screen name="macro-targets" options={{ title: 'Macro targets' }} />
             <Stack.Screen name="exercises/index" options={{ title: 'Exercise library' }} />
             <Stack.Screen name="exercises/new" options={{ title: 'New exercise' }} />
-            <Stack.Screen name="exercises/[id]" options={{ title: 'Edit exercise' }} />
+            {/* A screen named after what it opens, here and below, has a blank
+                title until that's loaded, so no stand-in word shows first. */}
+            <Stack.Screen name="exercises/[id]" options={{ title: '' }} />
             <Stack.Screen name="categories/index" options={{ title: 'Categories' }} />
             <Stack.Screen name="rotations/index" options={{ title: 'Rotations' }} />
             <Stack.Screen name="rotations/new" options={{ title: 'New rotation' }} />
-            <Stack.Screen name="rotations/[id]" options={{ title: 'Rotation' }} />
+            <Stack.Screen name="rotations/[id]" options={{ title: '' }} />
             <Stack.Screen
               name="rotations/choose-category"
               options={{ title: 'Add category', presentation: 'modal' }}
             />
             <Stack.Screen name="day/[date]" options={{ title: 'Day' }} />
             <Stack.Screen name="progress/all" options={{ title: 'Exercises' }} />
-            <Stack.Screen name="progress/[exerciseId]" options={{ title: 'Progress' }} />
+            <Stack.Screen name="progress/[exerciseId]" options={{ title: '' }} />
             <Stack.Screen name="weigh-ins" options={{ title: 'Weigh-ins' }} />
-            <Stack.Screen name="meals/[id]" options={{ title: 'Meal' }} />
-            <Stack.Screen name="meals/food-item" options={{ title: 'Food' }} />
+            <Stack.Screen name="meals/[id]" options={{ title: '' }} />
+            <Stack.Screen name="meals/food-item" options={{ title: '' }} />
             <Stack.Screen
               name="meals/choose-food"
               options={{ title: 'Add food', presentation: 'modal' }}
             />
-            <Stack.Screen name="meals/portion" options={{ title: 'Add food' }} />
+            <Stack.Screen name="meals/portion" options={{ title: '' }} />
             <Stack.Screen
               name="meals/choose-past-meal"
               options={{ title: 'Copy a past meal', presentation: 'modal' }}
             />
             <Stack.Screen name="saved-foods/index" options={{ title: 'Saved foods' }} />
             <Stack.Screen name="saved-foods/new" options={{ title: 'New saved food' }} />
-            <Stack.Screen name="saved-foods/[id]" options={{ title: 'Saved food' }} />
+            <Stack.Screen name="saved-foods/[id]" options={{ title: '' }} />
             {/* The Workout takes over the screen, covering the tabs. */}
             <Stack.Screen
               name="workout/index"

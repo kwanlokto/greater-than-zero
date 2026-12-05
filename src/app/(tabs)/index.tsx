@@ -45,6 +45,20 @@ export default function TodayScreen() {
   const weighIn = useTrackerQuery(() => tracker.getWeighIn(today), [today]);
   const displayUnit = useTrackerQuery(() => tracker.getDisplayUnit(), []);
 
+  // Drawn once all of it has loaded, so no section pushes another down as it
+  // arrives.
+  if (
+    workoutInProgress === undefined ||
+    toRepeat === undefined ||
+    nextUp === undefined ||
+    day === undefined ||
+    dailyTotals === undefined ||
+    weighIn === undefined ||
+    displayUnit === undefined
+  ) {
+    return null;
+  }
+
   async function start(workout?: NewWorkout) {
     const started = await runOrAlert("Couldn't start the workout", () =>
       tracker.startWorkout(workout),
@@ -71,7 +85,7 @@ export default function TodayScreen() {
       {/* Only one Workout can be in progress; while one is, the Workout bar
           returns to it. Once one's finished today, it takes the Start
           section's place, which "Start another" brings back. */}
-      {workoutInProgress === null && toRepeat && nextUp !== undefined && day &&
+      {workoutInProgress === null &&
         (doneToday && !startingAnother ? (
           <Section
             title="Today's workout"
@@ -160,40 +174,36 @@ export default function TodayScreen() {
             )}
           </Section>
         ))}
-      {dailyTotals && (
-        <Section
-          title="Today's food"
-          action={
-            hasMacroTargets(dailyTotals)
-              ? { label: 'Meals', onPress: () => router.navigate('/food') }
-              : { label: 'Set daily targets', onPress: () => router.navigate('/macro-targets') }
+      <Section
+        title="Today's food"
+        action={
+          hasMacroTargets(dailyTotals)
+            ? { label: 'Meals', onPress: () => router.navigate('/food') }
+            : { label: 'Set daily targets', onPress: () => router.navigate('/macro-targets') }
+        }
+      >
+        <DailyTotalsCard
+          totals={dailyTotals}
+          hint="Opens today's meals"
+          onPress={() => router.navigate('/food')}
+        />
+      </Section>
+      <Section
+        title="Today's weigh-in"
+        action={{ label: 'All weigh-ins', onPress: () => router.navigate('/weigh-ins') }}
+      >
+        <WeighInCard
+          weighIn={weighIn}
+          displayUnit={displayUnit}
+          onSave={async weight =>
+            Boolean(
+              await runOrAlert("Couldn't save the weigh-in", () =>
+                tracker.setWeighIn(weight, displayUnit),
+              ),
+            )
           }
-        >
-          <DailyTotalsCard
-            totals={dailyTotals}
-            hint="Opens today's meals"
-            onPress={() => router.navigate('/food')}
-          />
-        </Section>
-      )}
-      {weighIn !== undefined && displayUnit && (
-        <Section
-          title="Today's weigh-in"
-          action={{ label: 'All weigh-ins', onPress: () => router.navigate('/weigh-ins') }}
-        >
-          <WeighInCard
-            weighIn={weighIn}
-            displayUnit={displayUnit}
-            onSave={async weight =>
-              Boolean(
-                await runOrAlert("Couldn't save the weigh-in", () =>
-                  tracker.setWeighIn(weight, displayUnit),
-                ),
-              )
-            }
-          />
-        </Section>
-      )}
+        />
+      </Section>
     </Screen>
   );
 }

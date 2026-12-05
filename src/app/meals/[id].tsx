@@ -30,6 +30,7 @@ export default function MealScreen() {
   if (meal === null) {
     return (
       <Screen>
+        <Stack.Screen options={{ title: 'Meal' }} />
         <EmptyState icon="delete" title="This meal was deleted." />
       </Screen>
     );
