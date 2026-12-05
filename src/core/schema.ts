@@ -198,7 +198,12 @@ export const sets = sqliteTable(
     // for a Set logged any other way.
     plannedSetId: text('planned_set_id').references(() => plannedSets.id),
   },
-  table => [index('sets_exercise_entry_id').on(table.exerciseEntryId)],
+  table => [
+    index('sets_exercise_entry_id').on(table.exerciseEntryId),
+    // So SQLite checks the reference without reading every Set, as when a
+    // Backup file's Sets go in before its planned Sets.
+    index('sets_planned_set_id').on(table.plannedSetId),
+  ],
 );
 
 // A Set a Workout plans to do, pre-filled from what was logged in the finished

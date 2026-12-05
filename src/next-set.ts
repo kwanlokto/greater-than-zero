@@ -11,19 +11,19 @@ export type NextSet = {
   // working Set gets, "Set 3", or "Warm-up".
   heading: string;
   // The mark on its row: a planned working Set's number, as the logged Sets
-  // are numbered; W for a warm-up; + for a new working Set.
+  // are numbered; W for a warm-up; + for a new working Set (see newSetBadge).
   badge: string;
   // The Set from last time it's to beat: last time's working Set in the same
   // place, its second against "Set 2". None for a warm-up, as last time keeps
   // working Sets only, nor past the Sets it had.
   lastTime: LastTime['sets'][number] | undefined;
-  // Nothing planned is left and a Set logged from the plan is still there, so
+  // Nothing planned is left and one of the logged Sets came from the plan, so
   // the card says every planned Set is done. Skipping them all isn't doing
   // the plan.
   planDone: boolean;
   // Once the plan is done, where the new Set's boxes start: the weight the
-  // last Set was logged at, in its unit. Undefined otherwise: blank, in the
-  // display unit.
+  // last working Set was logged at, in its unit. Undefined otherwise, and
+  // when only warm-ups were logged: blank, in the display unit.
   startsFrom: Pick<WorkoutSet, 'weight' | 'weightUnit'> | undefined;
   // A Set more: the Exercise has Sets and nothing planned is left, so another
   // is the lifter's choice, and ending the Exercise is the thing to do.
@@ -46,7 +46,7 @@ export function nextSetOf(
   const number = ofKind(isWarmUp, sets) + 1;
   const kind = isWarmUp ? 'Warm-up' : 'Set';
   const planDone = !planned && sets.some(set => set.fromPlan);
-  const lastSet = sets[sets.length - 1];
+  const lastWorking = [...sets].reverse().find(set => !set.isWarmUp);
   return {
     planned,
     heading: planned
@@ -54,13 +54,21 @@ export function nextSetOf(
       : isWarmUp
         ? kind
         : `${kind} ${number}`,
-    badge: isWarmUp ? 'W' : planned ? String(number) : '+',
+    badge: !planned ? newSetBadge(isWarmUp) : isWarmUp ? 'W' : String(number),
     lastTime: isWarmUp ? undefined : entry.lastTime?.sets[number - 1],
     planDone,
     startsFrom:
-      planDone && lastSet ? { weight: lastSet.weight, weightUnit: lastSet.weightUnit } : undefined,
+      planDone && lastWorking
+        ? { weight: lastWorking.weight, weightUnit: lastWorking.weightUnit }
+        : undefined,
     isSetMore: !planned && sets.length > 0,
   };
+}
+
+// The mark on a new Set's row, whether or not it's the Next set: W for a
+// warm-up, + for a working Set.
+export function newSetBadge(isWarmUp: boolean): string {
+  return isWarmUp ? 'W' : '+';
 }
 
 // How many of these Sets are warm-ups, or working Sets.

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "22e72926-8285-4088-8846-2f42a35204cc",
+  "id": "5863d307-0791-45e0-b296-9c49fa8f305a",
   "prevId": "ed515b32-686b-4507-aae1-cb154962cb20",
   "tables": {
     "categories": {
@@ -918,6 +918,13 @@
           "name": "sets_exercise_entry_id",
           "columns": [
             "exercise_entry_id"
+          ],
+          "isUnique": false
+        },
+        "sets_planned_set_id": {
+          "name": "sets_planned_set_id",
+          "columns": [
+            "planned_set_id"
           ],
           "isUnique": false
         }

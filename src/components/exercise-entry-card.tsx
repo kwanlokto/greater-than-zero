@@ -25,7 +25,7 @@ import { tracker } from '@/database';
 import { formatLocalDate } from '@/dates';
 import { weightBoxOf } from '@/form-values';
 import { actionsFor, removeExercise, type ExerciseAction } from '@/exercise-actions';
-import { nextSetOf } from '@/next-set';
+import { newSetBadge, nextSetOf } from '@/next-set';
 import { runOrAlert } from '@/run-or-alert';
 import { unbroken } from '@/text';
 import { alpha, minTouch, radius, space, useAppTheme } from '@/theme';
@@ -81,10 +81,14 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
   // In a finished Workout the row for another Set waits behind a button, so a
   // stray tap can't add a Set to History.
   const [addingAnother, setAddingAnother] = useState(false);
+  // The unit of the new Set's weight: the display unit, until the plan is
+  // done and its box starts at the last working Set's weight, which keeps that
+  // Set's unit from then on.
+  const [startedIn, setStartedIn] = useState<WeightUnit>();
   // The row for a new Set. After logging, the weight and the warm-up mark
   // stay; reps clear, so a stray tap can't log a duplicate Set. "Same as last
   // set" is for repeating one.
-  const next = useSetFields(trackingType, displayUnit);
+  const next = useSetFields(trackingType, startedIn ?? displayUnit);
   // Being logged, the one Set to log, its heading, badge and Last time.
   const nextSet = logging ? nextSetOf(entry, next) : undefined;
   // With nothing planned, the row for a new Set is the Next set: once every
@@ -94,15 +98,16 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
   const newNext = nextSet && !nextSet.planned ? nextSet : undefined;
   const showsNewRow = newNext !== undefined || (!logging && !inOverview);
   const addRowFolded = !logging && !addingAnother;
-  // Once the plan is done, the row for a Set more starts at the last Set's
-  // weight, in its unit; otherwise blank, in the display unit.
+  // Once the plan is done, the row for a Set more starts at the last working
+  // Set's weight, in its unit (see NextSet.startsFrom).
   const startsFrom = nextSet?.startsFrom;
-  const newUnit = startsFrom?.weightUnit ?? displayUnit;
   const { onChangeWeight } = next.fields;
   useEffect(() => {
-    if (startsFrom) onChangeWeight(weightBoxOf(startsFrom.weight));
+    if (!startsFrom) return;
+    onChangeWeight(weightBoxOf(startsFrom.weight));
+    setStartedIn(startsFrom.weightUnit);
     // Only as the plan comes to be done: from then on the box keeps what's
-    // typed in it.
+    // typed in it, in that unit.
   }, [nextSet?.planDone]);
   const labels = setLabels(entry.sets);
   const { hint } = setPresentationFor[trackingType];
@@ -119,7 +124,7 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
     if (!values) return;
     // In the unit its box showed.
     const logged = await runOrAlert("Couldn't log the Set", () =>
-      tracker.logSet(entry.id, values, newUnit),
+      tracker.logSet(entry.id, values, next.fields.unit),
     );
     if (logged) {
       next.clearReps();
@@ -253,8 +258,8 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
             {newNext?.heading ?? 'Add a set'}
           </AppText>
           <View style={styles.inputs}>
-            <SetBadge kind="new" label={newNext?.badge ?? (next.isWarmUp ? 'W' : '+')} />
-            <SetFields {...next.fields} unit={newUnit} />
+            <SetBadge kind="new" label={newSetBadge(next.isWarmUp)} />
+            <SetFields {...next.fields} />
             <Button
               label="Log"
               accessibilityLabel={next.isWarmUp ? 'Log warm-up' : 'Log set'}
@@ -479,8 +484,8 @@ function SetEditor({ set, trackingType, onDone }: SetEditorProps) {
   );
 }
 
-// Above the row for a Set more, once every planned Set of the current Exercise
-// is logged or skipped: what's left is a Set more, or Done.
+// Above the row for a Set more, once the current Exercise's plan is done (see
+// NextSet.planDone): what's left is a Set more, or Done.
 function PlanDoneLine() {
   const { colors } = useAppTheme();
 

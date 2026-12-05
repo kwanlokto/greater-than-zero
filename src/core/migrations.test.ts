@@ -175,4 +175,35 @@ describe('Migrations', () => {
       ]);
     });
   });
+
+  it('link the Sets confirmed from a plan to their planned Sets, not those skipped or logged otherwise', async () => {
+    const db = createTestDatabaseBefore('0025_set_logged_from_plan');
+    const at = (minute: number) => Date.parse('2026-12-05T18:00:00-05:00') + minute * 60_000;
+    db.run(sql`INSERT INTO workouts (id, local_date, started_at)
+               VALUES ('workout-1', '2026-12-05', ${at(0)})`);
+    db.run(sql`INSERT INTO exercise_entries (id, workout_id, exercise_id, position)
+               SELECT 'entry-1', 'workout-1', id, 0 FROM exercises WHERE name = 'Bench Press'`);
+    db.run(sql`UPDATE workouts SET current_entry_id = 'entry-1'`);
+    // Confirming a planned Set took it off the plan as the Set's logged time;
+    // skipping one logged nothing.
+    db.run(sql`INSERT INTO planned_sets (id, exercise_entry_id, position, weight, weight_unit, reps, deleted_at)
+               VALUES ('planned-1', 'entry-1', 0, 60, 'kg', 8, ${at(5)}),
+                      ('planned-2', 'entry-1', 1, 60, 'kg', 8, ${at(8)}),
+                      ('planned-3', 'entry-1', 2, 60, 'kg', 8, ${at(11)})`);
+    db.run(sql`INSERT INTO sets (id, exercise_entry_id, position, weight, weight_unit, reps, logged_at)
+               VALUES ('set-1', 'entry-1', 0, 60, 'kg', 8, ${at(5)}),
+                      ('set-2', 'entry-1', 1, 60, 'kg', 8, ${at(11)}),
+                      ('set-3', 'entry-1', 2, 50, 'kg', 12, ${at(14)})`);
+
+    migrateToLatest(db);
+
+    expect(db.all(sql`PRAGMA foreign_key_check`)).toEqual([]);
+    expect(db.all(sql`SELECT id, planned_set_id FROM sets ORDER BY position`)).toEqual([
+      { id: 'set-1', planned_set_id: 'planned-1' },
+      { id: 'set-2', planned_set_id: 'planned-3' },
+      { id: 'set-3', planned_set_id: null },
+    ]);
+    const inProgress = await createTracker(db).getWorkoutInProgress();
+    expect(inProgress?.entries[0].sets.map(set => set.fromPlan)).toEqual([true, true, false]);
+  });
 });

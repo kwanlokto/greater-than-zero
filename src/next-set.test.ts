@@ -232,6 +232,18 @@ describe('The plan running out', () => {
     });
   });
 
+  it("starts the Set more blank when only the plan's warm-ups were logged", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workoutId, bench } = await repeatOfBenchDay(tracker);
+    await confirmNext(tracker, workoutId, bench.id);
+    await confirmNext(tracker, workoutId, bench.id);
+
+    for (const planned of bench.plannedSets.slice(2)) await tracker.skipPlannedSet(planned.id);
+
+    const next = await nextOf(tracker, workoutId, bench.id);
+    expect([next?.planDone, next?.startsFrom]).toEqual([true, undefined]);
+  });
+
   it('makes another Set a Set more once there are Sets and nothing planned is left', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workoutId, bench } = await repeatOfBenchDay(tracker);

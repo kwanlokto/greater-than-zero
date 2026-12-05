@@ -17,7 +17,7 @@ To start a Workout from a finished one. The new Workout is an editable copy that
 _Avoid_: Copy, clone, template
 
 **Planned set**:
-A Set filled in ahead in a Workout in progress. It becomes a Set only when the lifter confirms it, and is dropped for good when they skip it. The current Exercise's plan is done once none is left and at least one was logged: skipping them all isn't doing the plan.
+A Set filled in ahead in a Workout in progress. It becomes a Set only when the lifter confirms it, and is dropped for good when they skip it. The current Exercise's plan is done once none is left and one of its logged Sets came from the plan: skipping them all isn't doing the plan.
 _Avoid_: Target, draft set
 
 **Next set**:
