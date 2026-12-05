@@ -54,6 +54,7 @@ export function createWorkoutReads(
                 reps: true,
                 isWarmUp: true,
                 loggedAt: true,
+                plannedSetId: true,
               },
             },
             plannedSets: {
@@ -86,7 +87,10 @@ export function createWorkoutReads(
         categoryName: category?.name ?? null,
         entries: workout.entries.map(({ isSkipped, ...entry }, index) => ({
           ...entry,
-          sets: entry.sets.map(set => withDisplayWeight(set, displayUnit)),
+          sets: entry.sets.map(({ plannedSetId, ...set }) => ({
+            ...withDisplayWeight(set, displayUnit),
+            fromPlan: plannedSetId !== null,
+          })),
           state: states[index],
         })),
         ...standing,

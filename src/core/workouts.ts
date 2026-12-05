@@ -46,6 +46,8 @@ export type WorkoutSet = {
   reps: number;
   isWarmUp: boolean;
   loggedAt: Date;
+  // Logged by confirming a planned Set, rather than any other way.
+  fromPlan: boolean;
 };
 
 // A Set a Workout plans to do, pre-filled for the lifter to confirm as they do
@@ -133,11 +135,10 @@ export type EntryToLog = ExerciseEntry & {
   // stored. False otherwise: after a session with no working Set of it, or
   // when it's never been done.
   readyToGoHeavier: boolean;
-  // The current Exercise of a Workout in progress had Sets planned, each one
-  // has been logged or skipped, and it has Sets logged: what's left is a Set
-  // more, or Done. False for every other Exercise, with planned Sets left,
-  // with none ever planned, and with nothing logged, as when every planned Set
-  // was skipped.
+  // The current Exercise of a Workout in progress has no planned Set left,
+  // and a Set logged from its plan: what's left is a Set more, or Done. False
+  // for every other Exercise, with planned Sets left, and when no Set logged
+  // from the plan is still there, as when every planned Set was skipped.
   planDone: boolean;
 };
 
@@ -149,7 +150,7 @@ export type WorkoutToLog = Omit<Workout, 'entries'> & { entries: EntryToLog[] };
 export type LastTime = {
   // The local date of the Workout they're from.
   localDate: string;
-  sets: WorkoutSet[];
+  sets: Omit<WorkoutSet, 'fromPlan'>[];
 };
 
 // Why a Set can't be logged for an Exercise of this tracking type, or undefined
@@ -258,13 +259,15 @@ export function createWorkouts({
 
   // Adds a Set after the entry's earlier ones, with its weight in weightUnit,
   // as part of a larger transaction, once the entry can take one (see
-  // takeSet). The caller starts its rest.
+  // takeSet). The caller starts its rest. `plannedSetId` is the planned Set
+  // it's logged from, when it's confirmed from the plan.
   function insertSetRow(
     tx: TrackerDatabase,
     exerciseEntryId: string,
     set: SetValues,
     weightUnit: WeightUnit,
     loggedAt: Date,
+    plannedSetId: string | null = null,
   ) {
     takeSet(tx, exerciseEntryId);
     tx.insert(sets)
@@ -276,6 +279,7 @@ export function createWorkouts({
         reps: set.reps,
         isWarmUp: set.isWarmUp ?? false,
         loggedAt,
+        plannedSetId,
       })
       .run();
   }
@@ -482,20 +486,12 @@ export function createWorkouts({
     return exercise.trackingType;
   }
 
-  // The Workouts matching `where`, in the order Workouts go in, each with its
-  // Exercises and Sets in order. Deleted Workouts, removed Exercises and
-  // deleted Sets are left out.
   // Each entry with its Last time and hint, looked back for once for the
   // whole Workout.
   async function toLog(workout: Workout): Promise<WorkoutToLog> {
     const exerciseIds = workout.entries.map(entry => entry.exercise.id);
     const isInProgress = workout.finishedAt === null;
-    const [before, currentPlanTaken] = await Promise.all([
-      history.lookBack(exerciseIds, workout),
-      isInProgress && workout.currentEntryId
-        ? hasPlanTaken(workout.currentEntryId)
-        : Promise.resolve(false),
-    ]);
+    const before = await history.lookBack(exerciseIds, workout);
     const entries = workout.entries.map((entry): EntryToLog => {
       const { lastTime = null, latestSession = [] } = before.get(entry.exercise.id) ?? {};
       return {
@@ -508,27 +504,13 @@ export function createWorkouts({
           latestSession.every(set => set.reps >= entry.exercise.maxReps),
         // See EntryToLog.planDone.
         planDone:
+          isInProgress &&
           entry.id === workout.currentEntryId &&
-          currentPlanTaken &&
           entry.plannedSets.length === 0 &&
-          entry.sets.length > 0,
+          entry.sets.some(set => set.fromPlan),
       };
     });
     return { ...workout, entries };
-  }
-
-  // Whether an entry of a Workout in progress has had planned Sets taken off
-  // its plan, logged or skipped: any planned Set of it no longer there, since
-  // otherwise planned Sets are only dropped at Finish.
-  async function hasPlanTaken(exerciseEntryId: string): Promise<boolean> {
-    const [taken] = await db
-      .select({ id: plannedSets.id })
-      .from(plannedSets)
-      .where(
-        and(eq(plannedSets.exerciseEntryId, exerciseEntryId), isNotNull(plannedSets.deletedAt)),
-      )
-      .limit(1);
-    return taken !== undefined;
   }
 
   // What repeating a finished Workout starts with: its Exercises in its order,
@@ -835,7 +817,14 @@ export function createWorkouts({
         if (taken.length === 0) throw new Error('No such planned Set');
         // A warm-up as planned, unless the lifter says otherwise.
         const confirmed = { ...set, isWarmUp: set.isWarmUp ?? planned.isWarmUp };
-        insertSetRow(tx, planned.exerciseEntryId, confirmed, planned.weightUnit, loggedAt);
+        insertSetRow(
+          tx,
+          planned.exerciseEntryId,
+          confirmed,
+          planned.weightUnit,
+          loggedAt,
+          plannedSetId,
+        );
       });
       await startRest(planned.exerciseEntryId, loggedAt);
     },

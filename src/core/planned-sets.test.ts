@@ -42,6 +42,20 @@ describe('Confirming a planned Set', () => {
     expect(entry.plannedSets.map(set => set.id)).toEqual([plannedSets[1].id, plannedSets[2].id]);
   });
 
+  it('marks the Set as logged from the plan, unlike one logged otherwise or copied', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await repeatOfPushDay(tracker);
+    const [{ id, plannedSets }] = await entriesOf(tracker, workout.id);
+    await tracker.confirmPlannedSet(plannedSets[0].id, { weight: 60, reps: 8 });
+    for (const planned of plannedSets.slice(1)) await tracker.skipPlannedSet(planned.id);
+
+    await tracker.logSet(id, { weight: 50, reps: 10 }, 'kg');
+    await tracker.logSameAsLastSet(id);
+
+    const [entry] = await entriesOf(tracker, workout.id);
+    expect(entry.sets.map(set => set.fromPlan)).toEqual([true, false, false]);
+  });
+
   it('logs the numbers as changed on the day', async () => {
     const tracker = createTracker(createTestDatabase());
     const workout = await repeatOfPushDay(tracker);
@@ -217,6 +231,42 @@ describe('The plan running out', () => {
     await tracker.swapExercise(id, squat.id);
 
     expect((await entryToLog(tracker, workout.id, id)).planDone).toBe(false);
+  });
+
+  it("doesn't say so once a Set is logged for an Exercise swapped in after the plan was skipped", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await repeatOfPushDay(tracker);
+    const [{ id, plannedSets }] = await entriesOf(tracker, workout.id);
+    for (const planned of plannedSets) await tracker.skipPlannedSet(planned.id);
+    const squat = await findExerciseByName(tracker, 'Squat');
+    await tracker.swapExercise(id, squat.id);
+
+    await tracker.logSet(id, { weight: 100, reps: 5 }, 'kg');
+
+    expect((await entryToLog(tracker, workout.id, id)).planDone).toBe(false);
+  });
+
+  it("doesn't say so when every planned Set was skipped and a Set more logged", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await repeatOfPushDay(tracker);
+    const [{ id, plannedSets }] = await entriesOf(tracker, workout.id);
+    for (const planned of plannedSets) await tracker.skipPlannedSet(planned.id);
+
+    await tracker.logSet(id, { weight: 50, reps: 10 }, 'kg');
+
+    expect((await entryToLog(tracker, workout.id, id)).planDone).toBe(false);
+  });
+
+  it('says so with one planned Set logged and the rest skipped', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await repeatOfPushDay(tracker);
+    const [{ id, plannedSets }] = await entriesOf(tracker, workout.id);
+    await tracker.skipPlannedSet(plannedSets[0].id);
+    await tracker.confirmPlannedSet(plannedSets[1].id, { weight: 60, reps: 8 });
+
+    await tracker.skipPlannedSet(plannedSets[2].id);
+
+    expect((await entryToLog(tracker, workout.id, id)).planDone).toBe(true);
   });
 
   it('is never said of a finished Workout', async () => {

@@ -15,6 +15,7 @@ import { Toggle } from '@/components/toggle';
 import {
   describeSet,
   type EntryToLog,
+  type LastTime,
   type PlannedSet,
   type TrackingType,
   type WeightUnit,
@@ -502,13 +503,13 @@ function PlanDoneLine() {
 // Working Sets from the Exercise's finished Workout before this one, to beat:
 // `sets`, chosen from them by the card. Nothing when it wasn't done before,
 // or none are chosen.
-function LastTimeLine({ entry, sets }: { entry: EntryToLog; sets: WorkoutSet[] }) {
+function LastTimeLine({ entry, sets }: { entry: EntryToLog; sets: LastTime['sets'] }) {
   const { colors } = useAppTheme();
   const { lastTime, exercise } = entry;
   if (!lastTime || sets.length === 0) return null;
 
   // Each Set stays in one piece where the line wraps.
-  const describe = (set: WorkoutSet) => unbroken(describeSet(exercise.trackingType, set));
+  const describe = (set: LastTime['sets'][number]) => unbroken(describeSet(exercise.trackingType, set));
   return (
     <View style={styles.lastTime}>
       <View style={styles.lastTimeIcon}>

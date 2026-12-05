@@ -26,6 +26,7 @@ import m0021 from './0021_templates_become_categories.sql';
 import m0022 from './0022_drop_workouts_rotation_id.sql';
 import m0023 from './0023_add_read_indexes.sql';
 import m0024 from './0024_one_exercise_at_a_time.sql';
+import m0025 from './0025_set_logged_from_plan.sql';
 
   export default {
     journal,
@@ -54,7 +55,8 @@ m0020,
 m0021,
 m0022,
 m0023,
-m0024
+m0024,
+m0025
     }
   }
   

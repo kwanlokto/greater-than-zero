@@ -194,6 +194,9 @@ export const sets = sqliteTable(
     // Warm-ups are left out of charts, the go-heavier hint and "last time".
     isWarmUp: integer('is_warm_up', { mode: 'boolean' }).notNull().default(false),
     loggedAt: integer('logged_at', { mode: 'timestamp_ms' }).notNull(),
+    // The planned Set it was logged from, when the lifter confirmed one. Empty
+    // for a Set logged any other way.
+    plannedSetId: text('planned_set_id').references(() => plannedSets.id),
   },
   table => [index('sets_exercise_entry_id').on(table.exerciseEntryId)],
 );

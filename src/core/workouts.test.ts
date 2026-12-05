@@ -196,6 +196,7 @@ describe('Sets', () => {
         reps: 8,
         isWarmUp: false,
         loggedAt: new Date('2026-09-12T18:00:00-04:00'),
+        fromPlan: false,
       },
       {
         id: expect.any(String),
@@ -205,6 +206,7 @@ describe('Sets', () => {
         reps: 6,
         isWarmUp: false,
         loggedAt: new Date('2026-09-12T18:03:00-04:00'),
+        fromPlan: false,
       },
     ]);
   });
