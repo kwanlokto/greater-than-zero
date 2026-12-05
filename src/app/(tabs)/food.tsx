@@ -16,7 +16,7 @@ import { formatCalories } from '@/food-labels';
 import { runOrAlert } from '@/run-or-alert';
 import { space } from '@/theme';
 import { useToday } from '@/use-today';
-import { useTrackerQuery } from '@/use-tracker-query';
+import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 
 // "8:10 AM · 3 foods", under a Meal's name.
 function mealDetails(meal: Meal): string {
@@ -32,12 +32,17 @@ export default function FoodScreen() {
   const today = useToday();
   const meals = useTrackerQuery(() => tracker.getMeals(today), [today]);
   const dailyTotals = useTrackerQuery(() => tracker.getDailyTotals(today), [today]);
+  // Drawn once both have loaded, so the totals don't push the rest down as
+  // they arrive.
+  const ready = useAllLoaded([meals, dailyTotals]);
 
   // A new Meal, eaten now and named for the time of day, opened to add food.
   async function addMeal() {
     const added = await runOrAlert("Couldn't add a meal", () => tracker.createMeal());
     if (added) router.push({ pathname: '/meals/[id]', params: { id: added.result.id } });
   }
+
+  if (!ready) return null;
 
   return (
     <Screen onTab fab={<Fab label="Add meal" onTab onPress={addMeal} />}>

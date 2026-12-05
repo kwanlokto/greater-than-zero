@@ -11,6 +11,15 @@ export { alpha, type Palette } from '@/palette';
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 
+// How far text set straight on the screen, rather than in a card or a box,
+// stands in from the cards' edge: a section's title, a line of help or a note,
+// an empty list's line. Every such text starts at the same place.
+export const textInset = space.xs;
+
+// How far a box's help or error line stands in from the box's edge: level
+// with the text inside the box.
+export const supportingInset = space.lg;
+
 // Material's shape scale. xs: text boxes. sm: chips and a Set's pill. lg: the
 // floating button and the Workout bar. xl: cards and lists. xxl: the cards
 // that lead a screen, sheets and dialogs. full: buttons.
@@ -18,6 +27,10 @@ export const radius = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, full: 999
 
 // The smallest a control's touch area may be, in each direction.
 export const minTouch = 48;
+
+// How tall a button is drawn, by size (see Button). A row that keeps a
+// button's place whether or not it's there is as tall as the button.
+export const buttonHeight = { small: 40, medium: minTouch, large: 56 } as const;
 
 // Text may grow with the phone's font size setting, up to a point where rows
 // of numbers still fit.

@@ -7,6 +7,7 @@ import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
 import { IconButton } from '@/components/icon-button';
 import { MealCard } from '@/components/meal-card';
+import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { WorkoutCard } from '@/components/workout-card';
@@ -22,7 +23,7 @@ import { formatLocalDateWithWeekday, formatTimeOfDay } from '@/dates';
 import { runOrAlert } from '@/run-or-alert';
 import { space } from '@/theme';
 import { useToday } from '@/use-today';
-import { useTrackerQuery } from '@/use-tracker-query';
+import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 
 // What was recorded on one local date, opened from the History calendar: a
@@ -33,6 +34,9 @@ export default function DayScreen() {
   const today = useToday();
   const day = useTrackerQuery(() => tracker.getDay(date), [date]);
   const workoutInProgress = useWorkoutInProgress();
+  // Drawn once both have loaded: whether a Workout is in progress decides
+  // what's under Workouts, and arriving late it would push Meals down.
+  const ready = useAllLoaded([day, workoutInProgress]);
 
   // The calendar only opens real dates, but a link can name any.
   if (!isLocalDate(date)) {
@@ -78,13 +82,9 @@ export default function DayScreen() {
           ),
         }}
       />
-      {day && (
+      {ready && day && (
         <Section title="Workouts">
-          {day.workouts.length === 0 && (
-            <AppText variant="bodyMedium" tone="muted" style={styles.note}>
-              No workouts.
-            </AppText>
-          )}
+          {day.workouts.length === 0 && <Note>No workouts.</Note>}
           {day.workouts.map(workout => (
             <WorkoutCard
               key={workout.id}
@@ -115,13 +115,9 @@ export default function DayScreen() {
           )}
         </Section>
       )}
-      {day && (
+      {ready && day && (
         <Section title="Meals">
-          {day.meals.length === 0 && (
-            <AppText variant="bodyMedium" tone="muted" style={styles.note}>
-              No meals.
-            </AppText>
-          )}
+          {day.meals.length === 0 && <Note>No meals.</Note>}
           {day.meals.map(meal => (
             <MealCard
               key={meal.id}
@@ -131,19 +127,17 @@ export default function DayScreen() {
           ))}
         </Section>
       )}
-      {day && (
+      {ready && day && (
         <Section title="Weigh-in">
           {day.weighIn ? (
             <Card style={styles.weighIn}>
-              <AppText variant="titleLarge">{formatWeight(day.weighIn.displayWeight)}</AppText>
+              <AppText variant="headlineSmall">{formatWeight(day.weighIn.displayWeight)}</AppText>
               <AppText variant="bodyMedium" tone="muted">
                 at {formatTimeOfDay(day.weighIn.weighedAt)}
               </AppText>
             </Card>
           ) : (
-            <AppText variant="bodyMedium" tone="muted" style={styles.note}>
-              No weigh-in.
-            </AppText>
+            <Note>No weigh-in.</Note>
           )}
         </Section>
       )}
@@ -154,9 +148,6 @@ export default function DayScreen() {
 const styles = StyleSheet.create({
   stepper: {
     flexDirection: 'row',
-  },
-  note: {
-    paddingHorizontal: space.xs,
   },
   weighIn: {
     flexDirection: 'row',

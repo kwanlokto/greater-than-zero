@@ -51,6 +51,10 @@ export function PortionForm({ savedFood, onSubmit }: Props) {
           suffix={servingUnit}
           align="right"
           numeral
+          // The help line is always there, so a refused amount, said in its
+          // place right under the box, moves nothing.
+          hint="Type an amount, or pick one below."
+          error={problem}
         />
         <View style={styles.chips}>
           {servingMultiples.map(multiple => {
@@ -66,19 +70,17 @@ export function PortionForm({ savedFood, onSubmit }: Props) {
           })}
         </View>
       </View>
-      {typed !== undefined && (
-        <Card>
-          <AppText variant="titleSmall" tone="muted">
-            This portion
-          </AppText>
-          <MacroSummary macros={portionOf(savedFood, typed)} large />
-        </Card>
-      )}
-      {problem && (
-        <AppText variant="bodyMedium" tone="danger">
-          {problem}
+      {/* Always there, so the button under it stays put: dashes until an
+          amount that can be added is typed. */}
+      <Card>
+        <AppText variant="titleSmall" tone="muted">
+          This portion
         </AppText>
-      )}
+        <MacroSummary
+          macros={typed === undefined ? undefined : portionOf(savedFood, typed)}
+          large
+        />
+      </Card>
       <Button
         size="large"
         label="Add to meal"

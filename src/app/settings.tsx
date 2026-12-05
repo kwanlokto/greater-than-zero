@@ -1,8 +1,7 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet } from 'react-native';
 
-import { AppText } from '@/components/app-text';
 import { ListGroup, ListRow } from '@/components/list-row';
+import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { UnitPicker } from '@/components/unit-picker';
@@ -13,8 +12,7 @@ import { describeRefreshes } from '@/refresh-timings';
 import { runOrAlert } from '@/run-or-alert';
 import { shareBackup } from '@/share-backup';
 import { unbroken } from '@/text';
-import { space } from '@/theme';
-import { useRecentRefreshes, useTrackerQuery } from '@/use-tracker-query';
+import { useAllLoaded, useRecentRefreshes, useTrackerQuery } from '@/use-tracker-query';
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -22,6 +20,10 @@ export default function SettingsScreen() {
   const targets = useTrackerQuery(() => tracker.getMacroTargets(), []);
   const categories = useTrackerQuery(() => tracker.getCategories(), []);
   const rotations = useTrackerQuery(() => tracker.getRotations(), []);
+  // Drawn once all of it has loaded, so no row grows a line, pushing the rows
+  // under it down, as it arrives. Should a read fail, the rest still shows:
+  // Backup is the way out when the data has a problem.
+  const ready = useAllLoaded([displayUnit, targets, categories, rotations]);
   const activeRotation = rotations?.find(rotation => rotation.isActive);
 
   const targetSummary =
@@ -36,6 +38,8 @@ export default function SettingsScreen() {
       .map(part => part && unbroken(part))
       .filter(Boolean)
       .join(' · ');
+
+  if (!ready) return null;
 
   return (
     <Screen>
@@ -135,16 +139,10 @@ function RefreshTimings() {
   const refreshes = useRecentRefreshes();
 
   return (
-    <AppText variant="bodySmall" tone="muted" style={styles.note}>
+    <Note small>
       {refreshes.length === 0
         ? 'Development build · no refreshes timed yet'
         : `Development build · last refreshes: ${describeRefreshes(refreshes)}`}
-    </AppText>
+    </Note>
   );
 }
-
-const styles = StyleSheet.create({
-  note: {
-    paddingHorizontal: space.xs,
-  },
-});

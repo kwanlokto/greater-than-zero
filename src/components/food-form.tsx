@@ -4,10 +4,11 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Input } from '@/components/input';
+import { ProblemLine } from '@/components/problem-line';
 import type { FoodValues } from '@/core/tracker';
 import { formatCalories } from '@/food-labels';
 import { caloriesWorkedOut, foodBoxesOf, readFood, type FoodBoxes } from '@/form-values';
-import { space } from '@/theme';
+import { space, supportingInset } from '@/theme';
 
 type Props = {
   // The food being changed; a new one starts blank, in grams.
@@ -117,12 +118,9 @@ export function FoodForm({
           />
         ))}
       </View>
-      {problem && (
-        <AppText variant="bodyMedium" tone="danger">
-          {problem}
-        </AppText>
-      )}
       <Button size="large" label={submitLabel} disabled={!values} onPress={submit} />
+      {/* Under the button, so it doesn't move while a number is typed. */}
+      {problem && <ProblemLine problem={problem} inset />}
     </View>
   );
 }
@@ -147,6 +145,6 @@ const styles = StyleSheet.create({
   },
   hint: {
     paddingTop: space.xs,
-    paddingHorizontal: space.lg,
+    paddingHorizontal: supportingInset,
   },
 });

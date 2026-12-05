@@ -6,27 +6,31 @@ import { formatCalories, formatGrams } from '@/food-labels';
 import { space } from '@/theme';
 
 type Props = {
-  macros: Macros;
+  // Undefined while there's nothing to total, e.g. before an amount is typed:
+  // dashes keep the numbers' place.
+  macros: Macros | undefined;
   // Larger numbers, for a screen's own totals rather than a card's.
   large?: boolean;
 };
 
 // Calories and grams of each macro side by side: each number over its name.
 export function MacroSummary({ macros, large = false }: Props) {
-  const { calories, protein, carbs, fat } = macros;
   const columns = [
-    { value: formatCalories(calories), unit: '', name: 'kcal' },
-    { value: formatGrams(protein), unit: ' g', name: 'Protein' },
-    { value: formatGrams(carbs), unit: ' g', name: 'Carbs' },
-    { value: formatGrams(fat), unit: ' g', name: 'Fat' },
+    { value: macros && formatCalories(macros.calories), unit: '', name: 'kcal' },
+    { value: macros && formatGrams(macros.protein), unit: ' g', name: 'Protein' },
+    { value: macros && formatGrams(macros.carbs), unit: ' g', name: 'Carbs' },
+    { value: macros && formatGrams(macros.fat), unit: ' g', name: 'Fat' },
   ];
 
   return (
     <View
       accessible
       accessibilityLabel={
-        `${formatCalories(calories)} calories, ${formatGrams(protein)} grams of protein, ` +
-        `${formatGrams(carbs)} grams of carbs, ${formatGrams(fat)} grams of fat`
+        macros
+          ? `${formatCalories(macros.calories)} calories, ` +
+            `${formatGrams(macros.protein)} grams of protein, ` +
+            `${formatGrams(macros.carbs)} grams of carbs, ${formatGrams(macros.fat)} grams of fat`
+          : 'Nothing to total yet'
       }
       style={styles.row}
     >
@@ -38,10 +42,12 @@ export function MacroSummary({ macros, large = false }: Props) {
             adjustsFontSizeToFit
             minimumFontScale={0.7}
           >
-            {column.value}
-            <AppText variant="bodySmall" tone="muted">
-              {column.unit}
-            </AppText>
+            {column.value ?? '–'}
+            {column.value !== undefined && (
+              <AppText variant="bodySmall" tone="muted">
+                {column.unit}
+              </AppText>
+            )}
           </AppText>
           <AppText variant="bodySmall" tone="muted">
             {column.name}

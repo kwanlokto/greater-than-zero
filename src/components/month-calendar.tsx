@@ -5,7 +5,7 @@ import { IconButton } from '@/components/icon-button';
 import { addMonths, calendarWeeks, monthOf, partsOf, relativeToToday } from '@/core/tracker';
 import { formatLocalDateWithWeekday, formatMonth, weekdayInitials } from '@/dates';
 import { dayColors, type DayFacts } from '@/day-colors';
-import { alpha, space, useAppTheme } from '@/theme';
+import { alpha, minTouch, space, useAppTheme } from '@/theme';
 
 type Props = {
   // YYYY-MM.
@@ -60,21 +60,25 @@ export function MonthCalendar({ month, trainingDays, today, onChangeMonth, onPre
           </AppText>
         ))}
       </View>
-      {calendarWeeks(month).map((week, row) => (
-        <View key={row} style={styles.week}>
-          {week.map(localDate => (
-            <CalendarDay
-              key={localDate}
-              localDate={localDate}
-              inMonth={monthOf(localDate) === month}
-              trained={trained.has(localDate)}
-              isToday={relativeToToday(localDate, today) === 'today'}
-              isAhead={relativeToToday(localDate, today) === 'ahead'}
-              onPress={() => onPressDay(localDate)}
-            />
-          ))}
-        </View>
-      ))}
+      {/* Room for six weeks whatever the month, so the legend and what's
+          under it stay put as the months go by. */}
+      <View style={styles.weeks}>
+        {calendarWeeks(month).map((week, row) => (
+          <View key={row} style={styles.week}>
+            {week.map(localDate => (
+              <CalendarDay
+                key={localDate}
+                localDate={localDate}
+                inMonth={monthOf(localDate) === month}
+                trained={trained.has(localDate)}
+                isToday={relativeToToday(localDate, today) === 'today'}
+                isAhead={relativeToToday(localDate, today) === 'ahead'}
+                onPress={() => onPressDay(localDate)}
+              />
+            ))}
+          </View>
+        ))}
+      </View>
       <View style={styles.legend}>
         <View style={styles.key}>
           <DayMark fill={dayColors(colors, { ...ownDay, trained: true }).fill} small />
@@ -198,12 +202,15 @@ const styles = StyleSheet.create({
   title: {
     flex: 1,
   },
+  weeks: {
+    minHeight: 6 * minTouch,
+  },
   week: {
     flexDirection: 'row',
   },
   place: {
     flex: 1,
-    height: 48,
+    height: minTouch,
     alignItems: 'center',
     justifyContent: 'center',
   },

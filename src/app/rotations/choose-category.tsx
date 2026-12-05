@@ -6,6 +6,7 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Input } from '@/components/input';
 import { ListGroup, ListRow } from '@/components/list-row';
+import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { canAddToRotation } from '@/core/tracker';
 import { tracker } from '@/database';
@@ -99,10 +100,10 @@ export default function ChooseRotationCategoryScreen() {
           ))}
         </ListGroup>
       ) : (
-        <AppText variant="bodyMedium" tone="muted">
+        <Note>
           Every category you have is in this rotation. Type a name to add a new one: starting it
           from Today begins an empty workout in it.
-        </AppText>
+        </Note>
       )}
     </Screen>
   );

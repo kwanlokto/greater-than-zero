@@ -2,10 +2,10 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Input } from '@/components/input';
 import { ListGroup, ListRow } from '@/components/list-row';
+import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import type { CategoryChoice } from '@/core/tracker';
 import { tracker } from '@/database';
@@ -44,10 +44,10 @@ export default function ChooseWorkoutCategoryScreen() {
 
   return (
     <Screen>
-      <AppText variant="bodyMedium" tone="muted">
+      <Note>
         A category names a kind of workout, such as Push. Repeating this workout keeps it, and a
         rotation puts categories in order.
-      </AppText>
+      </Note>
       <View style={styles.newCategory}>
         <Input
           value={newName}

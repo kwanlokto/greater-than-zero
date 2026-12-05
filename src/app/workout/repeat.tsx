@@ -1,17 +1,17 @@
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 
-import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { EmptyState } from '@/components/empty-state';
 import { ListGroup, ListRow } from '@/components/list-row';
+import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import type { Workout } from '@/core/tracker';
 import { tracker } from '@/database';
 import { runOrAlert } from '@/run-or-alert';
 import { useToday } from '@/use-today';
-import { useTrackerQuery } from '@/use-tracker-query';
+import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 import { lastDone, workoutExercises, workoutName } from '@/workout-labels';
 
 // How many earlier Workouts each "Show more" adds.
@@ -34,6 +34,9 @@ export default function RepeatWorkoutScreen() {
     () => tracker.getEarlierWorkouts(earlierLimit ?? 1),
     [earlierLimit],
   );
+  // Drawn once both have loaded, so "Show earlier workouts" doesn't appear
+  // after the rest.
+  const ready = useAllLoaded([workouts, earlier]);
   // One tap starts one Workout, even if the lifter taps again while leaving.
   const starting = useRef(false);
 
@@ -48,6 +51,8 @@ export default function RepeatWorkoutScreen() {
     else starting.current = false;
   }
 
+  if (!ready) return null;
+
   return (
     <Screen>
       {workouts?.length === 0 && (
@@ -59,9 +64,9 @@ export default function RepeatWorkoutScreen() {
       )}
       {workouts && workouts.length > 0 && (
         <>
-          <AppText variant="bodyMedium" tone="muted">
+          <Note>
             Tap a workout to start it again today, with the sets you logged then filled in.
-          </AppText>
+          </Note>
           <WorkoutRows workouts={workouts} today={today} onRepeat={repeat} />
           {earlierLimit === undefined && earlier && earlier.workouts.length > 0 && (
             <Button

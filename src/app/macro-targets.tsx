@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 
-import { AppText } from '@/components/app-text';
 import { MacroTargetsForm } from '@/components/macro-targets-form';
+import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import type { MacroTargets } from '@/core/tracker';
 import { tracker } from '@/database';
@@ -23,9 +23,9 @@ export default function MacroTargetsScreen() {
 
   return (
     <Screen>
-      <AppText variant="bodyMedium" tone="muted">
+      <Note>
         Today and the Food tab measure each day's food against these.
-      </AppText>
+      </Note>
       <MacroTargetsForm initial={targets} submitLabel="Save targets" onSubmit={save} />
     </Screen>
   );

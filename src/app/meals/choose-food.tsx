@@ -1,13 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { StyleSheet } from 'react-native';
 
-import { AppText } from '@/components/app-text';
 import { ListGroup, ListRow } from '@/components/list-row';
+import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { tracker } from '@/database';
 import { describeMacros, describeServing } from '@/food-labels';
-import { space } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 
 // Picks what to add to a Meal: a one-off Food item typed in, or a Saved food
@@ -36,9 +34,7 @@ export default function ChooseFoodScreen() {
       {savedFoods && (
         <Section title="Saved foods, most recently used first">
           {savedFoods.length === 0 ? (
-            <AppText variant="bodyMedium" tone="muted" style={styles.note}>
-              No saved foods yet.
-            </AppText>
+            <Note>No saved foods yet.</Note>
           ) : (
             <ListGroup>
               {savedFoods.map(food => (
@@ -64,9 +60,3 @@ export default function ChooseFoodScreen() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  note: {
-    paddingHorizontal: space.xs,
-  },
-});

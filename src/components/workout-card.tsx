@@ -104,9 +104,9 @@ const styles = StyleSheet.create({
   set: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 6,
+    gap: space.sm,
     borderRadius: radius.sm,
-    paddingHorizontal: 10,
+    paddingHorizontal: space.md,
     paddingVertical: space.xs,
   },
 });

@@ -18,3 +18,15 @@ The app looks the way Google's own apps do: Material 3's colour roles, type scal
 - The fonts load at launch, behind the splash. Should they fail, the phone's own font stands in.
 - Adding an icon means copying its outline from Google's set into `icon-paths.ts`.
 - Dialogs wait their turn in `src/dialogs.ts` and are drawn by `DialogHost` in the root layout, so one raised before the root layout is up falls back to Android's alert.
+
+## Amendment: one layout, and nothing moves under the thumb (2026-12-05)
+
+Three passes over every screen, on 2026-12-05, found the screens had drifted apart and that some moved while being used. These rules came out of it:
+
+- A screen's parts are the Screen's one gap apart; no screen sets its own.
+- Text set straight on the screen, such as a section's title, a line of help (`Note`) or a form's label (`Field`), starts `textInset` in from the cards' edge. A box's help or error line starts `supportingInset` in, level with the text inside the box. Every card pads 16; a prominent card only rounds its corners more.
+- The number a card is about is `headlineSmall`. A value at the end of a row is muted: the accent is kept for what can be pressed.
+- A screen draws once everything on it has loaded (`useAllLoaded`), so no part pushes another down as it arrives. Should a read fail or stall, it draws the parts it has after a moment, rather than nothing. A screen named after what it opens has a blank title until then.
+- Nothing above what the lifter is pressing comes or goes as they use it. A line that can come and go keeps its place instead: the logged-Sets count reads "No sets logged yet" before the first, a refused number is laid over its row's heading, and "Back to …" shares a row that's as tall without it (`buttonHeight`). A line whose length changes from Set to Set, or under a finger, is kept to one line. The calendar keeps room for six weeks.
+- Why what's typed is refused is said by `ProblemLine`: in the help line of the box it's about (`Input`'s `error`, which also turns the box's outline to the warning colour) when the form has one box, and under the form's buttons when it has several.
+- What the lifter asks to open, such as a fold, an editor or "Add a set", may push what's under it down. So may the end of the plan, when the next planned Set gives way to "All planned sets done" and the row for a Set more.

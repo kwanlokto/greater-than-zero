@@ -10,8 +10,8 @@ import {
 import { Icon, type IconName } from '@/components/icon';
 import {
   alpha,
+  buttonHeight,
   maxFontScale,
-  minTouch,
   radius,
   space,
   type,
@@ -166,19 +166,19 @@ const sizes: Record<
   { button: ViewStyle; label: TextStyle; icon: number; iconInset: number }
 > = {
   large: {
-    button: { minHeight: 56, paddingHorizontal: space.xl },
+    button: { minHeight: buttonHeight.large, paddingHorizontal: space.xl },
     label: type.titleMedium,
     icon: 24,
     iconInset: space.lg,
   },
   medium: {
-    button: { minHeight: minTouch, paddingHorizontal: space.xl },
+    button: { minHeight: buttonHeight.medium, paddingHorizontal: space.xl },
     label: type.labelLarge,
     icon: 20,
     iconInset: space.lg,
   },
   small: {
-    button: { minHeight: 40, paddingHorizontal: space.lg },
+    button: { minHeight: buttonHeight.small, paddingHorizontal: space.lg },
     label: type.labelLarge,
     icon: 18,
     iconInset: space.md,

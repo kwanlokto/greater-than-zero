@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { alpha, maxFontScale, radius, space, type, useAppTheme } from '@/theme';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
-import { backfillTitle, workoutName } from '@/workout-labels';
+import { backfillTitle, loggedSetCount, workoutName } from '@/workout-labels';
 
 // Shown on every tab while a Workout is in progress; tapping it returns there.
 // It's the one bar in the accent itself, so it's never missed.
@@ -40,7 +40,7 @@ export function WorkoutBar() {
             maxFontSizeMultiplier={maxFontScale}
             style={[type.bodySmall, { color: colors.onPrimary }]}
           >
-            {setCount === 1 ? '1 set logged' : `${setCount} sets logged`}
+            {loggedSetCount(setCount)}
           </Text>
         </View>
         <Icon name="keyboard_arrow_up" color={colors.onPrimary} />
@@ -50,8 +50,9 @@ export function WorkoutBar() {
 }
 
 const styles = StyleSheet.create({
+  // In line with the content above it.
   frame: {
-    paddingHorizontal: space.md,
+    paddingHorizontal: space.lg,
     paddingBottom: space.sm,
   },
   bar: {

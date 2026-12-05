@@ -21,6 +21,7 @@ export default function SavedFoodScreen() {
   if (savedFood === null) {
     return (
       <Screen>
+        <Stack.Screen options={{ title: 'Saved food' }} />
         <EmptyState icon="delete" title="This food was deleted." />
       </Screen>
     );
