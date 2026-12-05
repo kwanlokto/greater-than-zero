@@ -16,7 +16,7 @@ import { formatCalories } from '@/food-labels';
 import { runOrAlert } from '@/run-or-alert';
 import { space } from '@/theme';
 import { useToday } from '@/use-today';
-import { useTrackerQuery } from '@/use-tracker-query';
+import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 
 // "8:10 AM · 3 foods", under a Meal's name.
 function mealDetails(meal: Meal): string {
@@ -32,6 +32,9 @@ export default function FoodScreen() {
   const today = useToday();
   const meals = useTrackerQuery(() => tracker.getMeals(today), [today]);
   const dailyTotals = useTrackerQuery(() => tracker.getDailyTotals(today), [today]);
+  // Drawn once both have loaded, so the totals don't push the rest down as
+  // they arrive.
+  const ready = useAllLoaded([meals, dailyTotals]);
 
   // A new Meal, eaten now and named for the time of day, opened to add food.
   async function addMeal() {
@@ -39,13 +42,11 @@ export default function FoodScreen() {
     if (added) router.push({ pathname: '/meals/[id]', params: { id: added.result.id } });
   }
 
-  // Drawn once both have loaded, so the totals don't push the rest down as
-  // they arrive.
-  if (meals === undefined || dailyTotals === undefined) return null;
+  if (!ready) return null;
 
   return (
     <Screen onTab fab={<Fab label="Add meal" onTab onPress={addMeal} />}>
-      <DailyTotalsCard totals={dailyTotals} />
+      {dailyTotals && <DailyTotalsCard totals={dailyTotals} />}
       <View style={styles.shortcuts}>
         <Button
           variant="outlined"
@@ -63,33 +64,35 @@ export default function FoodScreen() {
           style={styles.shortcut}
         />
       </View>
-      <Section title="Today's meals">
-        {meals.length === 0 ? (
-          <Card>
-            <EmptyState
-              icon="restaurant"
-              title="No meals yet today"
-              message="Add one with the button below, or copy one you've had before."
-            />
-          </Card>
-        ) : (
-          <ListGroup>
-            {meals.map(meal => (
-              <ListRow
-                key={meal.id}
-                title={meal.name}
-                subtitle={mealDetails(meal)}
-                value={`${formatCalories(meal.totals.calories)} kcal`}
-                accessibilityHint="Opens this meal for editing"
-                // navigate, not push, so a double tap can't open it twice.
-                onPress={() =>
-                  router.navigate({ pathname: '/meals/[id]', params: { id: meal.id } })
-                }
+      {meals && (
+        <Section title="Today's meals">
+          {meals.length === 0 ? (
+            <Card>
+              <EmptyState
+                icon="restaurant"
+                title="No meals yet today"
+                message="Add one with the button below, or copy one you've had before."
               />
-            ))}
-          </ListGroup>
-        )}
-      </Section>
+            </Card>
+          ) : (
+            <ListGroup>
+              {meals.map(meal => (
+                <ListRow
+                  key={meal.id}
+                  title={meal.name}
+                  subtitle={mealDetails(meal)}
+                  value={`${formatCalories(meal.totals.calories)} kcal`}
+                  accessibilityHint="Opens this meal for editing"
+                  // navigate, not push, so a double tap can't open it twice.
+                  onPress={() =>
+                    router.navigate({ pathname: '/meals/[id]', params: { id: meal.id } })
+                  }
+                />
+              ))}
+            </ListGroup>
+          )}
+        </Section>
+      )}
     </Screen>
   );
 }

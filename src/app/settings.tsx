@@ -12,7 +12,7 @@ import { describeRefreshes } from '@/refresh-timings';
 import { runOrAlert } from '@/run-or-alert';
 import { shareBackup } from '@/share-backup';
 import { unbroken } from '@/text';
-import { useRecentRefreshes, useTrackerQuery } from '@/use-tracker-query';
+import { useAllLoaded, useRecentRefreshes, useTrackerQuery } from '@/use-tracker-query';
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -20,29 +20,26 @@ export default function SettingsScreen() {
   const targets = useTrackerQuery(() => tracker.getMacroTargets(), []);
   const categories = useTrackerQuery(() => tracker.getCategories(), []);
   const rotations = useTrackerQuery(() => tracker.getRotations(), []);
-
   // Drawn once all of it has loaded, so no row grows a line, pushing the rows
-  // under it down, as it arrives.
-  if (
-    displayUnit === undefined ||
-    targets === undefined ||
-    categories === undefined ||
-    rotations === undefined
-  ) {
-    return null;
-  }
+  // under it down, as it arrives. Should a read fail, the rest still shows:
+  // Backup is the way out when the data has a problem.
+  const ready = useAllLoaded([displayUnit, targets, categories, rotations]);
+  const activeRotation = rotations?.find(rotation => rotation.isActive);
 
-  const activeRotation = rotations.find(rotation => rotation.isActive);
-  const targetSummary = [
-    targets.calories !== null && `${formatCalories(targets.calories)} kcal`,
-    targets.protein !== null && `P ${formatGrams(targets.protein)} g`,
-    targets.carbs !== null && `C ${formatGrams(targets.carbs)} g`,
-    targets.fat !== null && `F ${formatGrams(targets.fat)} g`,
-  ]
-    // Wrapped, if at all, between targets: never inside one.
-    .map(part => part && unbroken(part))
-    .filter(Boolean)
-    .join(' · ');
+  const targetSummary =
+    targets &&
+    [
+      targets.calories !== null && `${formatCalories(targets.calories)} kcal`,
+      targets.protein !== null && `P ${formatGrams(targets.protein)} g`,
+      targets.carbs !== null && `C ${formatGrams(targets.carbs)} g`,
+      targets.fat !== null && `F ${formatGrams(targets.fat)} g`,
+    ]
+      // Wrapped, if at all, between targets: never inside one.
+      .map(part => part && unbroken(part))
+      .filter(Boolean)
+      .join(' · ');
+
+  if (!ready) return null;
 
   return (
     <Screen>
@@ -66,13 +63,18 @@ export default function SettingsScreen() {
           <ListRow
             icon="sell"
             title="Categories"
-            subtitle={categories.length === 1 ? '1 category' : `${categories.length} categories`}
+            subtitle={
+              categories &&
+              (categories.length === 1 ? '1 category' : `${categories.length} categories`)
+            }
             onPress={() => router.navigate('/categories')}
           />
           <ListRow
             icon="repeat"
             title="Rotations"
-            subtitle={activeRotation ? `${activeRotation.name} is active` : 'None active'}
+            subtitle={
+              rotations && (activeRotation ? `${activeRotation.name} is active` : 'None active')
+            }
             onPress={() => router.navigate('/rotations')}
           />
           <ListRow
@@ -88,7 +90,7 @@ export default function SettingsScreen() {
           <ListRow
             icon="nutrition"
             title="Macro targets"
-            subtitle={targetSummary || 'Not set'}
+            subtitle={targets && (targetSummary || 'Not set')}
             onPress={() => router.navigate('/macro-targets')}
           />
           <ListRow

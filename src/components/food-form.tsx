@@ -8,7 +8,7 @@ import { ProblemLine } from '@/components/problem-line';
 import type { FoodValues } from '@/core/tracker';
 import { formatCalories } from '@/food-labels';
 import { caloriesWorkedOut, foodBoxesOf, readFood, type FoodBoxes } from '@/form-values';
-import { space } from '@/theme';
+import { space, supportingInset } from '@/theme';
 
 type Props = {
   // The food being changed; a new one starts blank, in grams.
@@ -145,6 +145,6 @@ const styles = StyleSheet.create({
   },
   hint: {
     paddingTop: space.xs,
-    paddingHorizontal: space.lg,
+    paddingHorizontal: supportingInset,
   },
 });

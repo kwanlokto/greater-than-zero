@@ -29,7 +29,7 @@ import { actionsFor, removeExercise, type ExerciseAction } from '@/exercise-acti
 import { newSetBadge, nextSetOf } from '@/next-set';
 import { runOrAlert } from '@/run-or-alert';
 import { unbroken } from '@/text';
-import { alpha, minTouch, radius, space, type, useAppTheme } from '@/theme';
+import { alpha, minTouch, radius, space, useAppTheme } from '@/theme';
 import { loggedSetCount, setCount, setLabels, unloggedLine } from '@/workout-labels';
 
 // What a card offers goes by where its Exercise stands, and by whether it's in
@@ -177,7 +177,7 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
           style={styles.more}
         />
       </View>
-      {!inOverview && <LastTimeLine entry={entry} sets={lastTimeShown} />}
+      {!inOverview && <LastTimeLine entry={entry} sets={lastTimeShown} oneLine={logging} />}
       {!inOverview && <ReadyToGoHeavierLine entry={entry} onPress={openSettings} />}
       {!logging && entry.sets.length === 0 && (
         <AppText variant="bodyMedium" tone="muted">
@@ -446,16 +446,26 @@ type SetHeadingProps = {
   problem?: string;
 };
 
-// What a row for a Set is, e.g. "Set 2 of 3", over its boxes.
+// What a row for a Set is, e.g. "Set 2 of 3", over its boxes. A problem is
+// laid over the heading, which keeps its place unseen, so the line is as tall
+// with either, at any font size.
 function SetHeading({ heading, muted = false, problem }: SetHeadingProps) {
   return (
-    <View style={styles.heading}>
-      {problem ? (
-        <ProblemLine problem={problem} />
-      ) : (
-        <AppText variant="titleSmall" tone={muted ? 'muted' : 'default'}>
-          {heading}
-        </AppText>
+    <View>
+      <AppText
+        variant="titleSmall"
+        tone={muted ? 'muted' : 'default'}
+        numberOfLines={1}
+        importantForAccessibility={problem ? 'no' : 'auto'}
+        accessibilityElementsHidden={problem !== undefined}
+        style={problem !== undefined && styles.unseen}
+      >
+        {heading}
+      </AppText>
+      {problem !== undefined && (
+        <View style={[StyleSheet.absoluteFill, styles.overHeading]}>
+          <ProblemLine problem={problem} oneLine />
+        </View>
       )}
     </View>
   );
@@ -490,7 +500,6 @@ function SetEditor({ set, trackingType, onDone }: SetEditorProps) {
       <View style={styles.inputs}>
         <SetFields {...edit.fields} />
       </View>
-      {edit.problem && <ProblemLine problem={edit.problem} />}
       <View style={styles.warmUp}>
         <AppText style={styles.setText}>Warm-up</AppText>
         <Toggle
@@ -504,6 +513,8 @@ function SetEditor({ set, trackingType, onDone }: SetEditorProps) {
         <Button variant="outlined" label="Cancel" onPress={onDone} style={styles.editorAction} />
         <IconButton icon="delete" label="Delete" tone="danger" tonal onPress={remove} />
       </View>
+      {/* Under the buttons, so they don't move while a number is typed. */}
+      {edit.problem && <ProblemLine problem={edit.problem} />}
     </View>
   );
 }
@@ -526,8 +537,12 @@ function PlanDoneLine() {
 // Working Sets from the Exercise's finished Workout before this one, to beat:
 // `sets`, chosen from them by the card. Nothing when it wasn't done before.
 // With none chosen, e.g. for a warm-up, just when that was: the line stays,
-// so the Set under it doesn't move as the lifter goes from Set to Set.
-function LastTimeLine({ entry, sets }: { entry: EntryToLog; sets: LastTime['sets'] }) {
+// so the Set under it doesn't move as the lifter goes from Set to Set. For the
+// same reason it's kept to one line while Sets are being logged, its text
+// shrinking a little to fit.
+type LastTimeLineProps = { entry: EntryToLog; sets: LastTime['sets']; oneLine: boolean };
+
+function LastTimeLine({ entry, sets, oneLine }: LastTimeLineProps) {
   const { colors } = useAppTheme();
   const { lastTime, exercise } = entry;
   if (!lastTime) return null;
@@ -540,7 +555,14 @@ function LastTimeLine({ entry, sets }: { entry: EntryToLog; sets: LastTime['sets
       <View style={styles.lastTimeIcon}>
         <Icon name="history" size={18} color={colors.onSurfaceVariant} />
       </View>
-      <AppText variant="bodyMedium" tone="muted" style={styles.setText}>
+      <AppText
+        variant="bodyMedium"
+        tone="muted"
+        numberOfLines={oneLine ? 1 : undefined}
+        adjustsFontSizeToFit={oneLine}
+        minimumFontScale={0.8}
+        style={styles.setText}
+      >
         {sets.length === 0 ? when : `${when}: ${sets.map(describe).join(', ')}`}
       </AppText>
     </View>
@@ -657,9 +679,10 @@ const styles = StyleSheet.create({
   next: {
     gap: space.sm,
   },
-  // As tall as the heading, so a problem said in its place moves nothing.
-  heading: {
-    minHeight: type.titleSmall.lineHeight,
+  unseen: {
+    opacity: 0,
+  },
+  overHeading: {
     justifyContent: 'center',
   },
   another: {

@@ -126,7 +126,7 @@ export default function RootLayout() {
               options={{ title: 'Workout overview', presentation: 'modal' }}
             />
             {/* A finished Workout, opened from History to edit. */}
-            <Stack.Screen name="workout/[id]" options={{ title: 'Workout' }} />
+            <Stack.Screen name="workout/[id]" options={{ title: '' }} />
             <Stack.Screen
               name="workout/category"
               options={{ title: 'Category', presentation: 'modal' }}

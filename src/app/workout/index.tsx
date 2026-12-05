@@ -18,7 +18,7 @@ import { discardWorkout, finishWorkout, type Landing } from '@/leave-workout';
 import { nextSetOf } from '@/next-set';
 import { runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
-import { alpha, radius, space, useAppTheme } from '@/theme';
+import { alpha, buttonHeight, radius, space, useAppTheme } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 import {
@@ -132,6 +132,7 @@ export default function WorkoutScreen() {
           <View style={styles.topRow}>
             <ProgressLine
               progress={workoutProgress(workout)}
+              besideBackTo={backTo !== undefined}
               onPress={() => router.push('/workout/overview')}
             />
             {backTo && <BackTo key={backTo.id} entry={backTo} />}
@@ -177,9 +178,16 @@ export default function WorkoutScreen() {
   );
 }
 
+type ProgressLineProps = {
+  progress: string;
+  // Whether "Back to …" is in the row with it.
+  besideBackTo: boolean;
+  onPress: () => void;
+};
+
 // How far along the Workout is, e.g. "1 done · 3 to do", as a chip. Opens the
 // overview of every Exercise in it.
-function ProgressLine({ progress, onPress }: { progress: string; onPress: () => void }) {
+function ProgressLine({ progress, besideBackTo, onPress }: ProgressLineProps) {
   const { colors } = useAppTheme();
 
   return (
@@ -190,10 +198,16 @@ function ProgressLine({ progress, onPress }: { progress: string; onPress: () => 
       hitSlop={8}
       onPress={onPress}
       android_ripple={{ color: alpha(colors.onSurface, 0.12) }}
-      style={[styles.progress, { borderColor: colors.outlineVariant }]}
+      style={[
+        styles.progress,
+        besideBackTo && styles.progressBeside,
+        { borderColor: colors.outlineVariant },
+      ]}
     >
       <Icon name="checklist" size={18} color={colors.primary} />
-      <AppText variant="labelLarge">{progress}</AppText>
+      <AppText variant="labelLarge" numberOfLines={1} style={styles.progressText}>
+        {progress}
+      </AppText>
       <Icon name="chevron_right" size={18} color={colors.onSurfaceVariant} />
     </Pressable>
   );
@@ -305,13 +319,20 @@ const styles = StyleSheet.create({
   progress: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
     gap: space.sm,
     minHeight: 32,
     borderWidth: 1,
     borderRadius: radius.sm,
     paddingHorizontal: space.sm,
     overflow: 'hidden',
+  },
+  // Leaves "Back to …" the rest of the row: a count longer than this, with
+  // Exercises skipped as well, is cut short while the two share it.
+  progressBeside: {
+    maxWidth: '60%',
+  },
+  progressText: {
+    flexShrink: 1,
   },
   moveOn: {
     gap: space.xs,
@@ -322,10 +343,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.sm,
-    minHeight: 40,
+    minHeight: buttonHeight.small,
   },
-  // Its label ends at the cards' edge; a long name is cut short rather than
-  // pushing the row taller.
+  // At the row's far end, its label ending at the cards' edge. It has what
+  // the chip leaves of the row, and a name too long for that is cut short.
+  // Nothing wraps, so the row is never taller.
   backTo: {
     flexShrink: 1,
     marginRight: -space.lg,

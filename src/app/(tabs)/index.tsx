@@ -17,7 +17,7 @@ import { hasMacroTargets } from '@/food-labels';
 import { runOrAlert } from '@/run-or-alert';
 import { space, useAppTheme } from '@/theme';
 import { useToday } from '@/use-today';
-import { useTrackerQuery } from '@/use-tracker-query';
+import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 import { doneWorkoutSummary, lastDone, workoutExercises, workoutName } from '@/workout-labels';
 
@@ -44,20 +44,17 @@ export default function TodayScreen() {
   // Null once loaded with no Weigh-in today.
   const weighIn = useTrackerQuery(() => tracker.getWeighIn(today), [today]);
   const displayUnit = useTrackerQuery(() => tracker.getDisplayUnit(), []);
-
   // Drawn once all of it has loaded, so no section pushes another down as it
   // arrives.
-  if (
-    workoutInProgress === undefined ||
-    toRepeat === undefined ||
-    nextUp === undefined ||
-    day === undefined ||
-    dailyTotals === undefined ||
-    weighIn === undefined ||
-    displayUnit === undefined
-  ) {
-    return null;
-  }
+  const ready = useAllLoaded([
+    workoutInProgress,
+    toRepeat,
+    nextUp,
+    day,
+    dailyTotals,
+    weighIn,
+    displayUnit,
+  ]);
 
   async function start(workout?: NewWorkout) {
     const started = await runOrAlert("Couldn't start the workout", () =>
@@ -80,12 +77,14 @@ export default function TodayScreen() {
   // navigate, not push, so a double tap opens the list once.
   const openRepeat = () => router.navigate('/workout/repeat');
 
+  if (!ready) return null;
+
   return (
     <Screen onTab>
       {/* Only one Workout can be in progress; while one is, the Workout bar
           returns to it. Once one's finished today, it takes the Start
           section's place, which "Start another" brings back. */}
-      {workoutInProgress === null &&
+      {workoutInProgress === null && toRepeat && nextUp !== undefined && day &&
         (doneToday && !startingAnother ? (
           <Section
             title="Today's workout"
@@ -174,36 +173,40 @@ export default function TodayScreen() {
             )}
           </Section>
         ))}
-      <Section
-        title="Today's food"
-        action={
-          hasMacroTargets(dailyTotals)
-            ? { label: 'Meals', onPress: () => router.navigate('/food') }
-            : { label: 'Set daily targets', onPress: () => router.navigate('/macro-targets') }
-        }
-      >
-        <DailyTotalsCard
-          totals={dailyTotals}
-          hint="Opens today's meals"
-          onPress={() => router.navigate('/food')}
-        />
-      </Section>
-      <Section
-        title="Today's weigh-in"
-        action={{ label: 'All weigh-ins', onPress: () => router.navigate('/weigh-ins') }}
-      >
-        <WeighInCard
-          weighIn={weighIn}
-          displayUnit={displayUnit}
-          onSave={async weight =>
-            Boolean(
-              await runOrAlert("Couldn't save the weigh-in", () =>
-                tracker.setWeighIn(weight, displayUnit),
-              ),
-            )
+      {dailyTotals && (
+        <Section
+          title="Today's food"
+          action={
+            hasMacroTargets(dailyTotals)
+              ? { label: 'Meals', onPress: () => router.navigate('/food') }
+              : { label: 'Set daily targets', onPress: () => router.navigate('/macro-targets') }
           }
-        />
-      </Section>
+        >
+          <DailyTotalsCard
+            totals={dailyTotals}
+            hint="Opens today's meals"
+            onPress={() => router.navigate('/food')}
+          />
+        </Section>
+      )}
+      {weighIn !== undefined && displayUnit && (
+        <Section
+          title="Today's weigh-in"
+          action={{ label: 'All weigh-ins', onPress: () => router.navigate('/weigh-ins') }}
+        >
+          <WeighInCard
+            weighIn={weighIn}
+            displayUnit={displayUnit}
+            onSave={async weight =>
+              Boolean(
+                await runOrAlert("Couldn't save the weigh-in", () =>
+                  tracker.setWeighIn(weight, displayUnit),
+                ),
+              )
+            }
+          />
+        </Section>
+      )}
     </Screen>
   );
 }

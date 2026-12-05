@@ -28,6 +28,10 @@ export const radius = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, full: 999
 // The smallest a control's touch area may be, in each direction.
 export const minTouch = 48;
 
+// How tall a button is drawn, by size (see Button). A row that keeps a
+// button's place whether or not it's there is as tall as the button.
+export const buttonHeight = { small: 40, medium: minTouch, large: 56 } as const;
+
 // Text may grow with the phone's font size setting, up to a point where rows
 // of numbers still fit.
 export const maxFontScale = 1.4;

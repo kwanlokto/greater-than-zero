@@ -12,7 +12,7 @@ import { Section } from '@/components/section';
 import { formatWeight, type Exercise } from '@/core/tracker';
 import { tracker } from '@/database';
 import { space, useAppTheme } from '@/theme';
-import { useTrackerQuery } from '@/use-tracker-query';
+import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 
 // How many Exercises the tab shows: the most recently done, two to a row, by
 // name. The rest are a tap away, so the tab fits on one screen.
@@ -31,94 +31,100 @@ export default function ProgressScreen() {
   const { colors } = useAppTheme();
   const trend = useTrackerQuery(() => tracker.getBodyWeightTrend(), []);
   const exercises = useTrackerQuery(() => tracker.getProgressExercises(), []);
-
   // Drawn once both have loaded, so neither section pushes the other down as
   // it arrives.
-  if (trend === undefined || exercises === undefined) return null;
-
-  const trendPoints = trend.points.map(point => ({
-    ...point,
-    label: formatWeight({ value: point.displayValue, unit: trend.unit }),
-  }));
+  const ready = useAllLoaded([trend, exercises]);
+  const trendPoints = trend
+    ? trend.points.map(point => ({
+        ...point,
+        label: formatWeight({ value: point.displayValue, unit: trend.unit }),
+      }))
+    : [];
 
   const openChart = (exercise: Exercise) =>
     // navigate, not push, so a double tap can't open it twice.
     router.navigate({ pathname: '/progress/[exerciseId]', params: { exerciseId: exercise.id } });
 
+  if (!ready) return null;
+
   return (
     <Screen onTab>
-      <Section
-        title="Body weight"
-        action={
-          trendPoints.length > 0
-            ? { label: 'All weigh-ins', onPress: () => router.navigate('/weigh-ins') }
-            : undefined
-        }
-      >
-        <Card>
-          {trendPoints.length === 0 ? (
-            <EmptyState
-              icon="monitor_weight"
-              title="No weigh-ins yet"
-              message="Record one on Today to see your body-weight trend."
-              action={{ label: 'Go to Today', onPress: () => router.navigate('/') }}
-            />
-          ) : (
-            <LineChart
-              points={trendPoints}
-              height={150}
-              description={describeChart(
-                'Body weight',
-                { one: 'weigh-in', many: 'weigh-ins' },
-                trendPoints,
-              )}
-            />
-          )}
-        </Card>
-      </Section>
-      <Section
-        title="Exercises"
-        action={
-          exercises.length > exercisesShown
-            ? {
-                label: `All ${exercises.length}`,
-                onPress: () => router.navigate('/progress/all'),
-              }
-            : undefined
-        }
-      >
-        {exercises.length === 0 ? (
+      {trend && (
+        <Section
+          title="Body weight"
+          action={
+            trendPoints.length > 0
+              ? { label: 'All weigh-ins', onPress: () => router.navigate('/weigh-ins') }
+              : undefined
+          }
+        >
           <Card>
-            <EmptyState
-              icon="fitness_center"
-              title="Nothing to chart yet"
-              message="Finish a workout to see how each exercise progresses."
-            />
+            {trendPoints.length === 0 ? (
+              <EmptyState
+                icon="monitor_weight"
+                title="No weigh-ins yet"
+                message="Record one on Today to see your body-weight trend."
+                action={{ label: 'Go to Today', onPress: () => router.navigate('/') }}
+              />
+            ) : (
+              <LineChart
+                points={trendPoints}
+                height={150}
+                description={describeChart(
+                  'Body weight',
+                  { one: 'weigh-in', many: 'weigh-ins' },
+                  trendPoints,
+                )}
+              />
+            )}
           </Card>
-        ) : (
-          <View style={styles.grid}>
-            {pairs(exercises.slice(0, exercisesShown)).map(pair => (
-              <View key={pair[0].id} style={styles.gridRow}>
-                {pair.map(exercise => (
-                  <Card
-                    key={exercise.id}
-                    onPress={() => openChart(exercise)}
-                    accessibilityHint="Opens its progress chart"
-                    style={styles.tile}
-                  >
-                    <Icon name="show_chart" size={20} color={colors.primary} />
-                    <AppText variant="titleMedium" numberOfLines={2}>
-                      {exercise.name}
-                    </AppText>
-                  </Card>
-                ))}
-                {/* A last one on its own keeps a tile's width, not the row's. */}
-                {pair.length === 1 && <View style={styles.tile} />}
-              </View>
-            ))}
-          </View>
-        )}
-      </Section>
+        </Section>
+      )}
+      {exercises && (
+        <Section
+          title="Exercises"
+          action={
+            exercises.length > exercisesShown
+              ? {
+                  label: `All ${exercises.length}`,
+                  onPress: () => router.navigate('/progress/all'),
+                }
+              : undefined
+          }
+        >
+          {exercises.length === 0 ? (
+            <Card>
+              <EmptyState
+                icon="fitness_center"
+                title="Nothing to chart yet"
+                message="Finish a workout to see how each exercise progresses."
+              />
+            </Card>
+          ) : (
+            <View style={styles.grid}>
+              {pairs(exercises.slice(0, exercisesShown)).map(pair => (
+                <View key={pair[0].id} style={styles.gridRow}>
+                  {pair.map(exercise => (
+                    <Card
+                      key={exercise.id}
+                      onPress={() => openChart(exercise)}
+                      accessibilityHint="Opens its progress chart"
+                      style={styles.tile}
+                    >
+                      <Icon name="show_chart" size={20} color={colors.primary} />
+                      <AppText variant="titleMedium" numberOfLines={2}>
+                        {exercise.name}
+                      </AppText>
+                    </Card>
+                  ))}
+                  {/* A last one on its own keeps a tile's width, not the row's. */}
+                  {pair.length === 1 && <View style={styles.tile} />}
+                </View>
+              ))}
+            </View>
+          )}
+        </Section>
+      )}
     </Screen>
   );
 }

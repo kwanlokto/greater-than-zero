@@ -5,10 +5,7 @@ import { IconButton } from '@/components/icon-button';
 import { addMonths, calendarWeeks, monthOf, partsOf, relativeToToday } from '@/core/tracker';
 import { formatLocalDateWithWeekday, formatMonth, weekdayInitials } from '@/dates';
 import { dayColors, type DayFacts } from '@/day-colors';
-import { alpha, space, useAppTheme } from '@/theme';
-
-// How tall a week's row is: a day's mark, and room to touch it.
-const dayHeight = 48;
+import { alpha, minTouch, space, useAppTheme } from '@/theme';
 
 type Props = {
   // YYYY-MM.
@@ -206,14 +203,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   weeks: {
-    minHeight: 6 * dayHeight,
+    minHeight: 6 * minTouch,
   },
   week: {
     flexDirection: 'row',
   },
   place: {
     flex: 1,
-    height: dayHeight,
+    height: minTouch,
     alignItems: 'center',
     justifyContent: 'center',
   },

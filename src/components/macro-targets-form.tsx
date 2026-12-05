@@ -8,7 +8,7 @@ import { ProblemLine } from '@/components/problem-line';
 import type { Macro, MacroTargets } from '@/core/tracker';
 import { macroNames, macroUnits } from '@/food-labels';
 import { macroTargetBoxesOf, readMacroTargets } from '@/form-values';
-import { space } from '@/theme';
+import { space, supportingInset } from '@/theme';
 
 type Props = {
   initial: MacroTargets;
@@ -73,6 +73,6 @@ const styles = StyleSheet.create({
   // Under the boxes, where a box's own hint would go.
   note: {
     marginTop: -space.sm,
-    paddingHorizontal: space.lg,
+    paddingHorizontal: supportingInset,
   },
 });

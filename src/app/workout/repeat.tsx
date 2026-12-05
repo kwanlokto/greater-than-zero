@@ -11,7 +11,7 @@ import type { Workout } from '@/core/tracker';
 import { tracker } from '@/database';
 import { runOrAlert } from '@/run-or-alert';
 import { useToday } from '@/use-today';
-import { useTrackerQuery } from '@/use-tracker-query';
+import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 import { lastDone, workoutExercises, workoutName } from '@/workout-labels';
 
 // How many earlier Workouts each "Show more" adds.
@@ -34,6 +34,9 @@ export default function RepeatWorkoutScreen() {
     () => tracker.getEarlierWorkouts(earlierLimit ?? 1),
     [earlierLimit],
   );
+  // Drawn once both have loaded, so "Show earlier workouts" doesn't appear
+  // after the rest.
+  const ready = useAllLoaded([workouts, earlier]);
   // One tap starts one Workout, even if the lifter taps again while leaving.
   const starting = useRef(false);
 
@@ -48,26 +51,24 @@ export default function RepeatWorkoutScreen() {
     else starting.current = false;
   }
 
-  // Drawn once both have loaded, so "Show earlier workouts" doesn't appear
-  // after the rest.
-  if (workouts === undefined || earlier === undefined) return null;
+  if (!ready) return null;
 
   return (
     <Screen>
-      {workouts.length === 0 && (
+      {workouts?.length === 0 && (
         <EmptyState
           icon="fitness_center"
           title="No finished workouts yet"
           message="Once you finish a workout, you can start it again from here."
         />
       )}
-      {workouts.length > 0 && (
+      {workouts && workouts.length > 0 && (
         <>
           <Note>
             Tap a workout to start it again today, with the sets you logged then filled in.
           </Note>
           <WorkoutRows workouts={workouts} today={today} onRepeat={repeat} />
-          {earlierLimit === undefined && earlier.workouts.length > 0 && (
+          {earlierLimit === undefined && earlier && earlier.workouts.length > 0 && (
             <Button
               variant="text"
               icon="history"
@@ -75,7 +76,7 @@ export default function RepeatWorkoutScreen() {
               onPress={() => setEarlierLimit(earlierPage)}
             />
           )}
-          {earlierLimit !== undefined && (
+          {earlierLimit !== undefined && earlier && (
             <Section title="Earlier workouts">
               <WorkoutRows workouts={earlier.workouts} today={today} onRepeat={repeat} />
               {earlier.more && (

@@ -72,8 +72,10 @@ export function LineChart({ points, wholeNumbers = false, description, height = 
   return (
     <View style={styles.chart}>
       <View style={styles.readout}>
-        <AppText variant="headlineSmall">{points[selected].label}</AppText>
-        <AppText variant="bodyMedium" tone="muted">
+        <AppText variant="headlineSmall" numberOfLines={1}>
+          {points[selected].label}
+        </AppText>
+        <AppText variant="bodyMedium" tone="muted" numberOfLines={1} style={styles.when}>
           {touched ? '' : 'Latest · '}
           {formatLocalDate(points[selected].localDate)}
         </AppText>
@@ -212,10 +214,14 @@ const styles = StyleSheet.create({
   chart: {
     gap: space.sm,
   },
+  // One line, whatever it reads: the chart under it mustn't move while it's
+  // being touched.
   readout: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    flexWrap: 'wrap',
     columnGap: space.sm,
+  },
+  when: {
+    flexShrink: 1,
   },
 });

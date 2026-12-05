@@ -12,7 +12,7 @@ import { tracker } from '@/database';
 import { confirmThenRun, runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
 import { space, textInset } from '@/theme';
-import { useTrackerQuery } from '@/use-tracker-query';
+import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 import { finishedWorkoutWhen, workoutName } from '@/workout-labels';
 
@@ -27,16 +27,16 @@ export default function PastWorkoutScreen() {
   const workout = useTrackerQuery(async () => (await tracker.getWorkout(id)) ?? null, [id]);
   const displayUnit = useTrackerQuery(() => tracker.getDisplayUnit(), []);
   const workoutInProgress = useWorkoutInProgress();
-
   // Drawn once all of it has loaded: what's under the title depends on
   // whether a Workout is in progress, and arriving late it would push the
   // Exercises down.
-  if (workout === undefined || displayUnit === undefined || workoutInProgress === undefined) {
-    return null;
-  }
+  const ready = useAllLoaded([workout, displayUnit, workoutInProgress]);
+
+  if (!ready || workout === undefined || displayUnit === undefined) return null;
   if (workout === null) {
     return (
       <Screen>
+        <Stack.Screen options={{ title: 'Workout' }} />
         <EmptyState icon="delete" title="This workout was deleted." />
       </Screen>
     );

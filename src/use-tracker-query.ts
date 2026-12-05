@@ -40,6 +40,27 @@ export function useTrackerQuery<T>(query: () => Promise<T>, deps: DependencyList
   return result;
 }
 
+// How long a screen waits for the last of its queries before drawing what
+// it has: longer than reads take, so it's only met when one has failed or
+// stalled.
+const loadingPatience = 400;
+
+// Whether a screen can draw: once every one of `results` has loaded, so it
+// draws at once rather than part by part, each part pushing the next down as
+// it arrives. Should one still be missing after loadingPatience, e.g. because
+// it failed, the screen draws the parts it has, each shown only once its own
+// result is there, rather than nothing at all.
+export function useAllLoaded(results: unknown[]): boolean {
+  const loaded = results.every(result => result !== undefined);
+  const [waitedLongEnough, setWaitedLongEnough] = useState(false);
+  useEffect(() => {
+    if (loaded) return;
+    const timer = setTimeout(() => setWaitedLongEnough(true), loadingPatience);
+    return () => clearTimeout(timer);
+  }, [loaded]);
+  return loaded || waitedLongEnough;
+}
+
 // A tracker query every screen showing it shares, as a hook: it runs once per
 // database change however many screens are mounted, rather than once for each.
 // It never waits to be shown, as what it feeds isn't all on screen: the

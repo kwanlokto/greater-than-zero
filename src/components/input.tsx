@@ -12,7 +12,16 @@ import {
 
 import { AppText } from '@/components/app-text';
 import { Icon, type IconName } from '@/components/icon';
-import { fonts, maxFontScale, radius, space, type, useAppTheme } from '@/theme';
+import { ProblemLine } from '@/components/problem-line';
+import {
+  fonts,
+  maxFontScale,
+  radius,
+  space,
+  supportingInset,
+  type,
+  useAppTheme,
+} from '@/theme';
 
 type Props = Omit<TextInputProps, 'style'> & {
   // What the box is for, set in its outline. A labelled box belongs on the
@@ -20,6 +29,10 @@ type Props = Omit<TextInputProps, 'style'> & {
   label?: string;
   // A line of help under it.
   hint?: string;
+  // Why what's typed is refused, once it is: said in the hint's place, with
+  // the box's outline and label in the warning colour. A box given a hint
+  // keeps the same height when its error shows.
+  error?: string;
   // What the number is in, shown inside the box after it, e.g. "kg".
   suffix?: string;
   // An icon inside the box before the text, e.g. for a search.
@@ -44,6 +57,7 @@ type Props = Omit<TextInputProps, 'style'> & {
 export function Input({
   label,
   hint,
+  error,
   suffix,
   icon,
   onClear,
@@ -59,6 +73,9 @@ export function Input({
   const input = useRef<TextInput>(null);
   const [focused, setFocused] = useState(false);
   const ring = focused && !search;
+  // The outline's and the label's colour: the warning's while what's typed is
+  // refused, the accent's while it's typed in.
+  const accent = error ? colors.error : ring ? colors.primary : undefined;
 
   return (
     <View style={[label !== undefined && styles.labelled, style]}>
@@ -70,7 +87,7 @@ export function Input({
           styles.box,
           search
             ? [styles.search, { backgroundColor: colors.surfaceContainerHigh }]
-            : { borderColor: ring ? colors.primary : colors.outline },
+            : { borderColor: accent ?? colors.outline },
           compact && styles.compact,
           // The thicker outline takes its room from the padding, so nothing moves.
           ring && (compact ? styles.compactRing : styles.ring),
@@ -134,7 +151,7 @@ export function Input({
               styles.label,
               ring && styles.labelRing,
               {
-                color: ring ? colors.primary : colors.onSurfaceVariant,
+                color: accent ?? colors.onSurfaceVariant,
                 backgroundColor: colors.surface,
               },
             ]}
@@ -143,10 +160,16 @@ export function Input({
           </Text>
         )}
       </Pressable>
-      {hint !== undefined && (
-        <AppText variant="bodySmall" tone="muted" style={styles.hint}>
-          {hint}
-        </AppText>
+      {error ? (
+        <View style={styles.supporting}>
+          <ProblemLine problem={error} inset />
+        </View>
+      ) : (
+        hint !== undefined && (
+          <AppText variant="bodySmall" tone="muted" style={[styles.supporting, styles.hint]}>
+            {hint}
+          </AppText>
+        )
       )}
     </View>
   );
@@ -217,8 +240,11 @@ const styles = StyleSheet.create({
     top: -10,
     left: space.md - 1,
   },
-  hint: {
+  // The line under the box: its help, or why what's typed is refused.
+  supporting: {
     paddingTop: space.xs,
-    paddingHorizontal: space.lg,
+  },
+  hint: {
+    paddingHorizontal: supportingInset,
   },
 });

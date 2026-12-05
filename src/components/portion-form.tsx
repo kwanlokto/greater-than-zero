@@ -7,7 +7,6 @@ import { Card } from '@/components/card';
 import { Chip } from '@/components/chip';
 import { Input } from '@/components/input';
 import { MacroSummary } from '@/components/macro-summary';
-import { ProblemLine } from '@/components/problem-line';
 import { portionOf, type SavedFood } from '@/core/tracker';
 import { describeServing } from '@/food-labels';
 import { portionBoxOf, readPortion } from '@/form-values';
@@ -52,6 +51,10 @@ export function PortionForm({ savedFood, onSubmit }: Props) {
           suffix={servingUnit}
           align="right"
           numeral
+          // The help line is always there, so a refused amount, said in its
+          // place right under the box, moves nothing.
+          hint="Type an amount, or pick one below."
+          error={problem}
         />
         <View style={styles.chips}>
           {servingMultiples.map(multiple => {
@@ -67,13 +70,16 @@ export function PortionForm({ savedFood, onSubmit }: Props) {
           })}
         </View>
       </View>
-      {/* Always there, so the button under it stays put: none of the food
-          until an amount is typed. */}
+      {/* Always there, so the button under it stays put: dashes until an
+          amount that can be added is typed. */}
       <Card>
         <AppText variant="titleSmall" tone="muted">
           This portion
         </AppText>
-        <MacroSummary macros={portionOf(savedFood, typed ?? 0)} large />
+        <MacroSummary
+          macros={typed === undefined ? undefined : portionOf(savedFood, typed)}
+          large
+        />
       </Card>
       <Button
         size="large"
@@ -81,7 +87,6 @@ export function PortionForm({ savedFood, onSubmit }: Props) {
         disabled={typed === undefined}
         onPress={submit}
       />
-      {problem && <ProblemLine problem={problem} inset />}
     </View>
   );
 }

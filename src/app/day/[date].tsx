@@ -23,7 +23,7 @@ import { formatLocalDateWithWeekday, formatTimeOfDay } from '@/dates';
 import { runOrAlert } from '@/run-or-alert';
 import { space } from '@/theme';
 import { useToday } from '@/use-today';
-import { useTrackerQuery } from '@/use-tracker-query';
+import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 
 // What was recorded on one local date, opened from the History calendar: a
@@ -34,6 +34,9 @@ export default function DayScreen() {
   const today = useToday();
   const day = useTrackerQuery(() => tracker.getDay(date), [date]);
   const workoutInProgress = useWorkoutInProgress();
+  // Drawn once both have loaded: whether a Workout is in progress decides
+  // what's under Workouts, and arriving late it would push Meals down.
+  const ready = useAllLoaded([day, workoutInProgress]);
 
   // The calendar only opens real dates, but a link can name any.
   if (!isLocalDate(date)) {
@@ -79,11 +82,9 @@ export default function DayScreen() {
           ),
         }}
       />
-      {day && (
+      {ready && day && (
         <Section title="Workouts">
-          {day.workouts.length === 0 && (
-            <Note>No workouts.</Note>
-          )}
+          {day.workouts.length === 0 && <Note>No workouts.</Note>}
           {day.workouts.map(workout => (
             <WorkoutCard
               key={workout.id}
@@ -114,11 +115,9 @@ export default function DayScreen() {
           )}
         </Section>
       )}
-      {day && (
+      {ready && day && (
         <Section title="Meals">
-          {day.meals.length === 0 && (
-            <Note>No meals.</Note>
-          )}
+          {day.meals.length === 0 && <Note>No meals.</Note>}
           {day.meals.map(meal => (
             <MealCard
               key={meal.id}
@@ -128,7 +127,7 @@ export default function DayScreen() {
           ))}
         </Section>
       )}
-      {day && (
+      {ready && day && (
         <Section title="Weigh-in">
           {day.weighIn ? (
             <Card style={styles.weighIn}>
