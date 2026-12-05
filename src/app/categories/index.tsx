@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components/app-text';
-import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
 import { IconButton } from '@/components/icon-button';
 import { Input } from '@/components/input';
+import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import type { Category } from '@/core/tracker';
 import { tracker } from '@/database';
@@ -19,7 +18,7 @@ export default function CategoriesScreen() {
   const categories = useTrackerQuery(() => tracker.getCategories(), []);
 
   return (
-    <Screen contentStyle={styles.content}>
+    <Screen>
       {categories?.length === 0 && (
         <EmptyState
           icon="sell"
@@ -28,19 +27,20 @@ export default function CategoriesScreen() {
         />
       )}
       {categories && categories.length > 0 && (
-        <AppText variant="bodyMedium" tone="muted">
+        <Note>
           {"Renaming a category renames it on every workout in it. A new name is saved when you're done typing."}
-        </AppText>
+        </Note>
       )}
       {categories?.map(category => (
-        <CategoryCard key={category.id} category={category} />
+        <CategoryRow key={category.id} category={category} />
       ))}
     </Screen>
   );
 }
 
-// One Category: its name, to change, and a button to delete it.
-function CategoryCard({ category }: { category: Category }) {
+// One Category: its name in a box on the screen, like any other form's, to
+// change, and a button beside it to delete it.
+function CategoryRow({ category }: { category: Category }) {
   const [name, setName] = useState(category.name);
 
   // A name that's refused, blank or another Category's, is put back.
@@ -66,7 +66,7 @@ function CategoryCard({ category }: { category: Category }) {
     );
 
   return (
-    <Card style={styles.category}>
+    <View style={styles.category}>
       <Input
         value={name}
         onChangeText={setName}
@@ -84,21 +84,17 @@ function CategoryCard({ category }: { category: Category }) {
         tone="muted"
         onPress={confirmDelete}
       />
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    gap: space.md,
-  },
-  // The button's touch area runs to the card's edge.
+  // The button's icon lines up with the screen's content edge.
   category: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,
-    paddingVertical: space.md,
-    paddingRight: space.xs,
+    marginRight: -space.md,
   },
   name: {
     flex: 1,

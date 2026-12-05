@@ -1,10 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 
-import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { EmptyState } from '@/components/empty-state';
 import { ListGroup, ListRow } from '@/components/list-row';
+import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import type { Workout } from '@/core/tracker';
@@ -59,9 +59,9 @@ export default function RepeatWorkoutScreen() {
       )}
       {workouts && workouts.length > 0 && (
         <>
-          <AppText variant="bodyMedium" tone="muted">
+          <Note>
             Tap a workout to start it again today, with the sets you logged then filled in.
-          </AppText>
+          </Note>
           <WorkoutRows workouts={workouts} today={today} onRepeat={repeat} />
           {earlierLimit === undefined && earlier && earlier.workouts.length > 0 && (
             <Button

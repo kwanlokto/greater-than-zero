@@ -7,6 +7,7 @@ import { Card } from '@/components/card';
 import { Chip } from '@/components/chip';
 import { Input } from '@/components/input';
 import { MacroSummary } from '@/components/macro-summary';
+import { ProblemLine } from '@/components/problem-line';
 import { portionOf, type SavedFood } from '@/core/tracker';
 import { describeServing } from '@/food-labels';
 import { portionBoxOf, readPortion } from '@/form-values';
@@ -66,25 +67,21 @@ export function PortionForm({ savedFood, onSubmit }: Props) {
           })}
         </View>
       </View>
-      {typed !== undefined && (
-        <Card>
-          <AppText variant="titleSmall" tone="muted">
-            This portion
-          </AppText>
-          <MacroSummary macros={portionOf(savedFood, typed)} large />
-        </Card>
-      )}
-      {problem && (
-        <AppText variant="bodyMedium" tone="danger">
-          {problem}
+      {/* Always there, so the button under it stays put: none of the food
+          until an amount is typed. */}
+      <Card>
+        <AppText variant="titleSmall" tone="muted">
+          This portion
         </AppText>
-      )}
+        <MacroSummary macros={portionOf(savedFood, typed ?? 0)} large />
+      </Card>
       <Button
         size="large"
         label="Add to meal"
         disabled={typed === undefined}
         onPress={submit}
       />
+      {problem && <ProblemLine problem={problem} inset />}
     </View>
   );
 }

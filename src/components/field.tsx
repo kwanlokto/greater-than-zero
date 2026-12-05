@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { space } from '@/theme';
+import { space, textInset } from '@/theme';
 
 type Props = {
   label: string;
@@ -17,12 +17,12 @@ type Props = {
 export function Field({ label, hint, children, style }: Props) {
   return (
     <View style={[styles.field, style]}>
-      <AppText variant="titleSmall" tone="muted">
+      <AppText variant="titleSmall" tone="muted" style={styles.text}>
         {label}
       </AppText>
       {children}
       {hint !== undefined && (
-        <AppText variant="bodySmall" tone="muted">
+        <AppText variant="bodySmall" tone="muted" style={styles.text}>
           {hint}
         </AppText>
       )}
@@ -33,5 +33,9 @@ export function Field({ label, hint, children, style }: Props) {
 const styles = StyleSheet.create({
   field: {
     gap: space.sm,
+  },
+  // Set on the screen, so in line with a section's title.
+  text: {
+    paddingHorizontal: textInset,
   },
 });

@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Card } from '@/components/card';
 import { Input } from '@/components/input';
+import { ProblemLine } from '@/components/problem-line';
 import { Section } from '@/components/section';
 import type { Exercise } from '@/core/tracker';
 import { tracker } from '@/database';
@@ -56,14 +57,14 @@ export function RepRangePicker({ exercise }: { exercise: Exercise }) {
           />
           <AppText tone="muted">reps</AppText>
         </View>
-        {problem && (
-          <AppText variant="bodySmall" tone="danger">
-            {problem}
+        {/* In the help line's place, as a box's error takes its help's. */}
+        {problem ? (
+          <ProblemLine problem={problem} />
+        ) : (
+          <AppText variant="bodySmall" tone="muted">
+            {"Saved when you're done typing. \"Ready to go heavier\" shows once every working set of your last session reached the top."}
           </AppText>
         )}
-        <AppText variant="bodySmall" tone="muted">
-          {"Saved when you're done typing. \"Ready to go heavier\" shows once every working set of your last session reached the top."}
-        </AppText>
       </Card>
     </Section>
   );

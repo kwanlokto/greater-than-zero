@@ -72,7 +72,7 @@ export function LineChart({ points, wholeNumbers = false, description, height = 
   return (
     <View style={styles.chart}>
       <View style={styles.readout}>
-        <AppText variant="titleLarge">{points[selected].label}</AppText>
+        <AppText variant="headlineSmall">{points[selected].label}</AppText>
         <AppText variant="bodyMedium" tone="muted">
           {touched ? '' : 'Latest · '}
           {formatLocalDate(points[selected].localDate)}

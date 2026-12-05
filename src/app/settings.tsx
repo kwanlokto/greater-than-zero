@@ -1,8 +1,7 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet } from 'react-native';
 
-import { AppText } from '@/components/app-text';
 import { ListGroup, ListRow } from '@/components/list-row';
+import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { UnitPicker } from '@/components/unit-picker';
@@ -13,7 +12,6 @@ import { describeRefreshes } from '@/refresh-timings';
 import { runOrAlert } from '@/run-or-alert';
 import { shareBackup } from '@/share-backup';
 import { unbroken } from '@/text';
-import { space } from '@/theme';
 import { useRecentRefreshes, useTrackerQuery } from '@/use-tracker-query';
 
 export default function SettingsScreen() {
@@ -135,16 +133,10 @@ function RefreshTimings() {
   const refreshes = useRecentRefreshes();
 
   return (
-    <AppText variant="bodySmall" tone="muted" style={styles.note}>
+    <Note small>
       {refreshes.length === 0
         ? 'Development build · no refreshes timed yet'
         : `Development build · last refreshes: ${describeRefreshes(refreshes)}`}
-    </AppText>
+    </Note>
   );
 }
-
-const styles = StyleSheet.create({
-  note: {
-    paddingHorizontal: space.xs,
-  },
-});

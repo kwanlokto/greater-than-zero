@@ -7,6 +7,7 @@ import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
 import { IconButton } from '@/components/icon-button';
 import { MealCard } from '@/components/meal-card';
+import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { WorkoutCard } from '@/components/workout-card';
@@ -81,9 +82,7 @@ export default function DayScreen() {
       {day && (
         <Section title="Workouts">
           {day.workouts.length === 0 && (
-            <AppText variant="bodyMedium" tone="muted" style={styles.note}>
-              No workouts.
-            </AppText>
+            <Note>No workouts.</Note>
           )}
           {day.workouts.map(workout => (
             <WorkoutCard
@@ -118,9 +117,7 @@ export default function DayScreen() {
       {day && (
         <Section title="Meals">
           {day.meals.length === 0 && (
-            <AppText variant="bodyMedium" tone="muted" style={styles.note}>
-              No meals.
-            </AppText>
+            <Note>No meals.</Note>
           )}
           {day.meals.map(meal => (
             <MealCard
@@ -135,15 +132,13 @@ export default function DayScreen() {
         <Section title="Weigh-in">
           {day.weighIn ? (
             <Card style={styles.weighIn}>
-              <AppText variant="titleLarge">{formatWeight(day.weighIn.displayWeight)}</AppText>
+              <AppText variant="headlineSmall">{formatWeight(day.weighIn.displayWeight)}</AppText>
               <AppText variant="bodyMedium" tone="muted">
                 at {formatTimeOfDay(day.weighIn.weighedAt)}
               </AppText>
             </Card>
           ) : (
-            <AppText variant="bodyMedium" tone="muted" style={styles.note}>
-              No weigh-in.
-            </AppText>
+            <Note>No weigh-in.</Note>
           )}
         </Section>
       )}
@@ -154,9 +149,6 @@ export default function DayScreen() {
 const styles = StyleSheet.create({
   stepper: {
     flexDirection: 'row',
-  },
-  note: {
-    paddingHorizontal: space.xs,
   },
   weighIn: {
     flexDirection: 'row',

@@ -50,8 +50,9 @@ export function WorkoutBar() {
 }
 
 const styles = StyleSheet.create({
+  // In line with the content above it.
   frame: {
-    paddingHorizontal: space.md,
+    paddingHorizontal: space.lg,
     paddingBottom: space.sm,
   },
   bar: {

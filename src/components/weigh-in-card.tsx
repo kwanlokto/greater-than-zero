@@ -5,6 +5,7 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Input } from '@/components/input';
+import { ProblemLine } from '@/components/problem-line';
 import { formatWeight, type WeighIn, type WeightUnit } from '@/core/tracker';
 import { formatTimeOfDay } from '@/dates';
 import { readWeighIn } from '@/form-values';
@@ -36,12 +37,19 @@ export function WeighInCard({ weighIn, displayUnit, onSave }: Props) {
     return (
       <Card style={styles.recorded}>
         <View style={styles.reading}>
-          <AppText variant="titleLarge">{formatWeight(weighIn.displayWeight)}</AppText>
+          <AppText variant="headlineSmall">{formatWeight(weighIn.displayWeight)}</AppText>
           <AppText variant="bodyMedium" tone="muted">
             at {formatTimeOfDay(weighIn.weighedAt)}
           </AppText>
         </View>
-        <Button variant="tonal" size="small" label="Change" onPress={() => setChanging(true)} />
+        {/* A text button, as a change made in a row is everywhere. */}
+        <Button
+          variant="text"
+          size="small"
+          label="Change"
+          onPress={() => setChanging(true)}
+          style={styles.change}
+        />
       </Card>
     );
   }
@@ -68,11 +76,7 @@ export function WeighInCard({ weighIn, displayUnit, onSave }: Props) {
           onPress={save}
         />
       </View>
-      {problem && (
-        <AppText variant="bodySmall" tone="danger">
-          {problem}
-        </AppText>
-      )}
+      {problem && <ProblemLine problem={problem} />}
       {changing && <Button variant="text" label="Cancel" onPress={() => setChanging(false)} />}
     </Card>
   );
@@ -99,5 +103,9 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+  },
+  // Its label lines up with the card's content edge, like a row's value.
+  change: {
+    marginRight: -space.lg,
   },
 });

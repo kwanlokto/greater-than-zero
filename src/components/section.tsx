@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import type { IconName } from '@/components/icon';
-import { space } from '@/theme';
+import { space, textInset } from '@/theme';
 
 type Props = {
   title: string;
@@ -47,7 +47,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 32,
-    paddingHorizontal: space.xs,
+    paddingHorizontal: textInset,
   },
   title: {
     flex: 1,

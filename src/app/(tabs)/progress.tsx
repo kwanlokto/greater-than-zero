@@ -36,7 +36,7 @@ export default function ProgressScreen() {
     router.navigate({ pathname: '/progress/[exerciseId]', params: { exerciseId: exercise.id } });
 
   return (
-    <Screen onTab contentStyle={styles.content}>
+    <Screen onTab>
       {trend && (
         <Section
           title="Body weight"
@@ -112,9 +112,6 @@ export default function ProgressScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: {
-    gap: space.xl,
-  },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

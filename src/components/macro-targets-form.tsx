@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Input } from '@/components/input';
+import { ProblemLine } from '@/components/problem-line';
 import type { Macro, MacroTargets } from '@/core/tracker';
 import { macroNames, macroUnits } from '@/food-labels';
 import { macroTargetBoxesOf, readMacroTargets } from '@/form-values';
@@ -50,12 +51,9 @@ export function MacroTargetsForm({ initial, submitLabel, onSubmit }: Props) {
       <AppText variant="bodySmall" tone="muted" style={styles.note}>
         Leave any blank for no target.
       </AppText>
-      {problem && (
-        <AppText variant="bodyMedium" tone="danger">
-          {problem}
-        </AppText>
-      )}
       <Button size="large" label={submitLabel} disabled={!values} onPress={submit} />
+      {/* Under the button, so it doesn't move while a number is typed. */}
+      {problem && <ProblemLine problem={problem} inset />}
     </View>
   );
 }

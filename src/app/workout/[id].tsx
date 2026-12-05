@@ -11,7 +11,7 @@ import { WorkoutTitle } from '@/components/workout-title';
 import { tracker } from '@/database';
 import { confirmThenRun, runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
-import { space } from '@/theme';
+import { space, textInset } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 import { finishedWorkoutWhen, workoutName } from '@/workout-labels';
@@ -114,7 +114,7 @@ export default function PastWorkoutScreen() {
 const styles = StyleSheet.create({
   // Under the title in the bar, which it belongs with.
   times: {
-    paddingHorizontal: space.xs,
+    paddingHorizontal: textInset,
     marginTop: -space.sm,
   },
 });

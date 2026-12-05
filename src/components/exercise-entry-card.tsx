@@ -550,7 +550,6 @@ function ReadyToGoHeavierLine({ entry, onPress }: { entry: EntryToLog; onPress: 
 const styles = StyleSheet.create({
   card: {
     gap: space.md,
-    padding: space.lg,
   },
   header: {
     flexDirection: 'row',

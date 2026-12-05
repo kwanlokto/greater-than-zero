@@ -5,6 +5,7 @@ import { AppText } from '@/components/app-text';
 import { EmptyState } from '@/components/empty-state';
 import { Fab } from '@/components/fab';
 import { ListGroup, ListRow } from '@/components/list-row';
+import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { tracker } from '@/database';
 import { describeCategoryOrder } from '@/rotation-labels';
@@ -26,9 +27,7 @@ export default function RotationsScreen() {
       )}
       {rotations && rotations.length > 0 && (
         <>
-          <AppText variant="bodyMedium" tone="muted">
-            The active rotation decides what's next up on Today.
-          </AppText>
+          <Note>The active rotation decides what's next up on Today.</Note>
           <ListGroup>
             {rotations.map(rotation => (
               <ListRow

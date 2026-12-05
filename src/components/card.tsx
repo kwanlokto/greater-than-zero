@@ -10,7 +10,8 @@ export type CardTone = 'surface' | 'primary' | 'done';
 type Props = {
   children: ReactNode;
   tone?: CardTone;
-  // Rounder and roomier, for the card a screen leads with.
+  // Rounder, for the card a screen leads with. Its padding is every card's,
+  // so the text in it lines up with the cards around it.
   prominent?: boolean;
   // Makes the whole card a button.
   onPress?: () => void;
@@ -75,6 +76,5 @@ const styles = StyleSheet.create({
   },
   prominent: {
     borderRadius: radius.xxl,
-    padding: 20,
   },
 });

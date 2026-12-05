@@ -7,6 +7,7 @@ import { Button } from '@/components/button';
 import { Card, cardColors } from '@/components/card';
 import { DailyTotalsCard } from '@/components/daily-totals-card';
 import { Icon } from '@/components/icon';
+import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { WeighInCard } from '@/components/weigh-in-card';
@@ -66,7 +67,7 @@ export default function TodayScreen() {
   const openRepeat = () => router.navigate('/workout/repeat');
 
   return (
-    <Screen onTab contentStyle={styles.content}>
+    <Screen onTab>
       {/* Only one Workout can be in progress; while one is, the Workout bar
           returns to it. Once one's finished today, it takes the Start
           section's place, which "Start another" brings back. */}
@@ -84,9 +85,7 @@ export default function TodayScreen() {
               }
             />
             {nextUp && (
-              <AppText variant="bodyMedium" tone="muted" style={styles.nextUpLine}>
-                Next up: {nextUp.name}
-              </AppText>
+              <Note>Next up: {nextUp.name}</Note>
             )}
           </Section>
         ) : (
@@ -273,9 +272,6 @@ function DoneToday({ workout, onPress }: { workout: Workout; onPress: () => void
 }
 
 const styles = StyleSheet.create({
-  content: {
-    gap: space.xl,
-  },
   lead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -288,10 +284,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,
-  },
-  // Under the Done card, in line with its text.
-  nextUpLine: {
-    paddingHorizontal: space.xs,
   },
   otherWays: {
     flexDirection: 'row',

@@ -78,7 +78,6 @@ export default function ExerciseProgressScreen() {
                   key={point.workoutId}
                   title={formatLocalDateWithWeekday(point.localDate)}
                   value={point.label}
-                  valueTone="primary"
                 />
               ))}
             </ListGroup>
