@@ -194,8 +194,16 @@ export const sets = sqliteTable(
     // Warm-ups are left out of charts, the go-heavier hint and "last time".
     isWarmUp: integer('is_warm_up', { mode: 'boolean' }).notNull().default(false),
     loggedAt: integer('logged_at', { mode: 'timestamp_ms' }).notNull(),
+    // The planned Set it was logged from, when the lifter confirmed one. Empty
+    // for a Set logged any other way.
+    plannedSetId: text('planned_set_id').references(() => plannedSets.id),
   },
-  table => [index('sets_exercise_entry_id').on(table.exerciseEntryId)],
+  table => [
+    index('sets_exercise_entry_id').on(table.exerciseEntryId),
+    // So SQLite checks the reference without reading every Set, as when a
+    // Backup file's Sets go in before its planned Sets.
+    index('sets_planned_set_id').on(table.plannedSetId),
+  ],
 );
 
 // A Set a Workout plans to do, pre-filled from what was logged in the finished

@@ -15,6 +15,7 @@ import { WorkoutTitle } from '@/components/workout-title';
 import { canFinishWorkout, endsAs, type EntryToLog } from '@/core/tracker';
 import { tracker } from '@/database';
 import { discardWorkout, finishWorkout, type Landing } from '@/leave-workout';
+import { nextSetOf } from '@/next-set';
 import { runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
 import { alpha, radius, space, useAppTheme } from '@/theme';
@@ -204,9 +205,8 @@ function MoveOn({ current, next, onChooseAnother }: MoveOnProps) {
   const moving = useRef(false);
   // Ending it is Done once it has a Set, and Skip before.
   const done = endsAs(current) === 'done';
-  // Once it has Sets and nothing is left planned, ending it is the thing to
-  // do: a Set more is the lifter's choice.
-  const nothingPlannedLeft = done && current.plannedSets.length === 0;
+  // Once another Set would be a Set more, ending it is the thing to do.
+  const setMore = nextSetOf(current)?.isSetMore ?? false;
 
   async function moveOn() {
     if (moving.current) return;
@@ -219,7 +219,7 @@ function MoveOn({ current, next, onChooseAnother }: MoveOnProps) {
     <View style={styles.moveOn}>
       <Button
         size="large"
-        variant={nothingPlannedLeft ? 'filled' : 'outlined'}
+        variant={setMore ? 'filled' : 'outlined'}
         icon={done ? 'check' : 'skip_next'}
         label={moveOnLabel(current, next)}
         onPress={moveOn}

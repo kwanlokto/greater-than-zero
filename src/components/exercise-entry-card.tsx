@@ -15,6 +15,7 @@ import { Toggle } from '@/components/toggle';
 import {
   describeSet,
   type EntryToLog,
+  type LastTime,
   type PlannedSet,
   type TrackingType,
   type WeightUnit,
@@ -22,26 +23,20 @@ import {
 } from '@/core/tracker';
 import { tracker } from '@/database';
 import { formatLocalDate } from '@/dates';
-import { setBoxesOf } from '@/form-values';
+import { weightBoxOf } from '@/form-values';
 import { actionsFor, removeExercise, type ExerciseAction } from '@/exercise-actions';
+import { newSetBadge, nextSetOf } from '@/next-set';
 import { runOrAlert } from '@/run-or-alert';
 import { unbroken } from '@/text';
 import { alpha, minTouch, radius, space, useAppTheme } from '@/theme';
-import {
-  lastTimeForNextSet,
-  loggedSetCount,
-  nextSetHeading,
-  setCount,
-  setLabels,
-  unloggedLine,
-} from '@/workout-labels';
+import { loggedSetCount, setCount, setLabels, unloggedLine } from '@/workout-labels';
 
 // What a card offers goes by where its Exercise stands, and by whether it's in
 // the Workout overview:
 // - The current Exercise, outside the overview, is being logged, one Set at a
-//   time: it shows only its next Set, the first planned one or with none
-//   planned a new one, and of last time only the Set that one matches. Its
-//   logged Sets wait behind their count.
+//   time: it shows only its Next set (see next-set.ts), the first planned one
+//   or with none planned a new one, and of last time only the Set that one
+//   matches. Its logged Sets wait behind their count.
 // - Any other Exercise outside the overview is a finished Workout's, opened
 //   from History. It's mostly read there, so the row for another Set waits
 //   behind a button.
@@ -83,40 +78,46 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
   const folded = inOverview || logging;
   const [showingSets, setShowingSets] = useState(false);
   const setsShown = entry.sets.length > 0 && (!folded || showingSets);
-  // Being logged, only the first planned Set shows.
-  const [nextPlanned] = logging ? entry.plannedSets : [];
   // In a finished Workout the row for another Set waits behind a button, so a
   // stray tap can't add a Set to History.
   const [addingAnother, setAddingAnother] = useState(false);
-  // After logging, the weight and the warm-up mark stay; reps clear, so a stray
-  // tap can't log a duplicate Set. "Same as last set" is for repeating one.
-  // Once the plan is done, the row for a Set more starts at the weight the
-  // last Set was logged at, in its unit; otherwise blank, in the display unit.
-  const lastSet = entry.sets[entry.sets.length - 1];
-  const next = useSetFields(
-    trackingType,
-    entry.planDone && lastSet ? lastSet.weightUnit : displayUnit,
-  );
+  // The unit of the new Set's weight: the display unit, until the plan is
+  // done and its box starts at the last working Set's weight, which keeps that
+  // Set's unit from then on.
+  const [startedIn, setStartedIn] = useState<WeightUnit>();
+  // The row for a new Set. After logging, the weight and the warm-up mark
+  // stay; reps clear, so a stray tap can't log a duplicate Set. "Same as last
+  // set" is for repeating one.
+  const next = useSetFields(trackingType, startedIn ?? displayUnit);
+  // Being logged, the one Set to log, its heading, badge and Last time.
+  const nextSet = logging ? nextSetOf(entry, next) : undefined;
+  // With nothing planned, the row for a new Set is the Next set: once every
+  // planned Set is done, it's there for a Set more, under a line saying so.
+  // While Sets are planned there's none: they're logged one at a time. The
+  // overview logs nothing.
+  const newNext = nextSet && !nextSet.planned ? nextSet : undefined;
+  const showsNewRow = newNext !== undefined || (!logging && !inOverview);
+  const addRowFolded = !logging && !addingAnother;
+  // Once the plan is done, the row for a Set more starts at the last working
+  // Set's weight, in its unit (see NextSet.startsFrom).
+  const startsFrom = nextSet?.startsFrom;
   const { onChangeWeight } = next.fields;
   useEffect(() => {
-    if (entry.planDone && lastSet) onChangeWeight(setBoxesOf(lastSet).weight);
+    if (!startsFrom) return;
+    onChangeWeight(weightBoxOf(startsFrom.weight));
+    setStartedIn(startsFrom.weightUnit);
     // Only as the plan comes to be done: from then on the box keeps what's
-    // typed in it.
-  }, [entry.planDone]);
-  const labels = setLabels(entry.sets, entry.plannedSets);
+    // typed in it, in that unit.
+  }, [nextSet?.planDone]);
+  const labels = setLabels(entry.sets);
   const { hint } = setPresentationFor[trackingType];
-  const hasPlanned = entry.plannedSets.length > 0;
-  // Being logged with nothing planned, the row for a new Set is the next Set:
-  // once every planned Set is logged or skipped, it's there for a Set more,
-  // under a line saying so. While Sets are planned there's none: they're
-  // logged one at a time. The overview logs nothing.
-  const newIsNext = logging && !hasPlanned;
-  const showsNewRow = newIsNext || (!logging && !inOverview);
-  const addRowFolded = !logging && !addingAnother;
-  // Last time's Sets, to beat: being logged, only the one the next Set
+  // Last time's Sets, to beat: being logged, only the one the Next set
   // matches, and none when nothing matches it.
-  const matched = lastTimeForNextSet(entry.lastTime?.sets ?? [], entry.sets, entry.plannedSets, next);
-  const lastTimeShown = logging ? (matched ? [matched] : []) : (entry.lastTime?.sets ?? []);
+  const lastTimeShown = logging
+    ? nextSet?.lastTime
+      ? [nextSet.lastTime]
+      : []
+    : (entry.lastTime?.sets ?? []);
 
   async function logSet() {
     const { values } = next;
@@ -223,18 +224,18 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
           )}
         </View>
       )}
-      {nextPlanned && (
+      {nextSet?.planned && (
         <NextPlannedSet
           // Made afresh for each planned Set, so its boxes hold its own numbers
           // and a second tap can't log or skip the one after it.
-          key={nextPlanned.id}
-          planned={nextPlanned}
-          heading={nextSetHeading(entry.sets, entry.plannedSets)}
-          label={labels[entry.sets.length]}
+          key={nextSet.planned.id}
+          planned={nextSet.planned}
+          heading={nextSet.heading}
+          badge={nextSet.badge}
           trackingType={trackingType}
         />
       )}
-      {logging && entry.planDone && <PlanDoneLine />}
+      {nextSet?.planDone && <PlanDoneLine />}
       {!showsNewRow ? null : addRowFolded ? (
         <Button
           variant="text"
@@ -250,14 +251,14 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
             styles.another,
             // Set apart from the Sets of a finished Workout; as the next Set,
             // it's the card's main row.
-            !newIsNext && [styles.anotherApart, { borderTopColor: colors.outlineVariant }],
+            !newNext && [styles.anotherApart, { borderTopColor: colors.outlineVariant }],
           ]}
         >
-          <AppText variant="titleSmall" tone={newIsNext ? 'default' : 'muted'}>
-            {newIsNext ? nextSetHeading(entry.sets, [], { isWarmUp: next.isWarmUp }) : 'Add a set'}
+          <AppText variant="titleSmall" tone={newNext ? 'default' : 'muted'}>
+            {newNext?.heading ?? 'Add a set'}
           </AppText>
           <View style={styles.inputs}>
-            <SetBadge kind="new" label={next.isWarmUp ? 'W' : '+'} />
+            <SetBadge kind="new" label={newSetBadge(next.isWarmUp)} />
             <SetFields {...next.fields} />
             <Button
               label="Log"
@@ -368,10 +369,9 @@ function SetRow({ set, label, trackingType, onPress }: SetRowProps) {
 
 type NextPlannedSetProps = {
   planned: PlannedSet;
-  // Where it stands, e.g. "Set 2 of 4" (see nextSetHeading).
+  // Where it stands, e.g. "Set 2 of 4", and its row's mark (see NextSet).
   heading: string;
-  // Its badge's mark (see setLabels).
-  label: string;
+  badge: string;
   trackingType: TrackingType;
 };
 
@@ -380,7 +380,7 @@ type NextPlannedSetProps = {
 // confirms it, with any numbers changed on the day; skipping it drops it.
 // Either way the next planned Set takes its place, or with none left, the row
 // for a Set more.
-function NextPlannedSet({ planned, heading, label, trackingType }: NextPlannedSetProps) {
+function NextPlannedSet({ planned, heading, badge, trackingType }: NextPlannedSetProps) {
   const fields = useSetFields(trackingType, planned.weightUnit, planned);
   // One tap does it: once logged or skipped, the row gives way to the next.
   const acting = useRef(false);
@@ -405,11 +405,11 @@ function NextPlannedSet({ planned, heading, label, trackingType }: NextPlannedSe
     <View style={styles.next}>
       <AppText variant="titleSmall">{heading}</AppText>
       <View style={styles.inputs}>
-        <SetBadge kind="planned" label={label} />
+        <SetBadge kind="planned" label={badge} />
         <SetFields {...fields.fields} />
         <Button
           label="Log"
-          accessibilityLabel={planned.isWarmUp ? 'Log warm-up' : `Log set ${label}`}
+          accessibilityLabel={planned.isWarmUp ? 'Log warm-up' : `Log set ${badge}`}
           disabled={!fields.values}
           onPress={confirm}
           style={styles.log}
@@ -420,7 +420,7 @@ function NextPlannedSet({ planned, heading, label, trackingType }: NextPlannedSe
         variant="text"
         size="small"
         label="Skip set"
-        accessibilityLabel={planned.isWarmUp ? 'Skip warm-up' : `Skip set ${label}`}
+        accessibilityLabel={planned.isWarmUp ? 'Skip warm-up' : `Skip set ${badge}`}
         onPress={skip}
         style={styles.reveal}
       />
@@ -484,8 +484,8 @@ function SetEditor({ set, trackingType, onDone }: SetEditorProps) {
   );
 }
 
-// Above the row for a Set more, once every planned Set of the current Exercise
-// is logged or skipped: what's left is a Set more, or Done.
+// Above the row for a Set more, once the current Exercise's plan is done (see
+// NextSet.planDone): what's left is a Set more, or Done.
 function PlanDoneLine() {
   const { colors } = useAppTheme();
 
@@ -502,13 +502,13 @@ function PlanDoneLine() {
 // Working Sets from the Exercise's finished Workout before this one, to beat:
 // `sets`, chosen from them by the card. Nothing when it wasn't done before,
 // or none are chosen.
-function LastTimeLine({ entry, sets }: { entry: EntryToLog; sets: WorkoutSet[] }) {
+function LastTimeLine({ entry, sets }: { entry: EntryToLog; sets: LastTime['sets'] }) {
   const { colors } = useAppTheme();
   const { lastTime, exercise } = entry;
   if (!lastTime || sets.length === 0) return null;
 
   // Each Set stays in one piece where the line wraps.
-  const describe = (set: WorkoutSet) => unbroken(describeSet(exercise.trackingType, set));
+  const describe = (set: LastTime['sets'][number]) => unbroken(describeSet(exercise.trackingType, set));
   return (
     <View style={styles.lastTime}>
       <View style={styles.lastTimeIcon}>

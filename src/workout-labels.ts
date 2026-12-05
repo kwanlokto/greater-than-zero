@@ -3,71 +3,16 @@ import {
   endsAs,
   type ExerciseEntry,
   type ExerciseState,
-  type PlannedSet,
   type Workout,
   type WorkoutSet,
 } from '@/core/tracker';
 import { formatLocalDate, formatLocalDateWithWeekday, formatTimeOfDay } from '@/dates';
 
-// The mark at the start of each Set's row: W for a warm-up, and the working
-// Sets numbered among themselves. Any planned Sets follow, numbered on from the
-// logged ones, a planned warm-up marked W too.
-export function setLabels(
-  sets: Pick<WorkoutSet, 'isWarmUp'>[],
-  planned: Pick<PlannedSet, 'isWarmUp'>[] = [],
-): string[] {
+// The mark at the start of each logged Set's row: W for a warm-up, and the
+// working Sets numbered among themselves.
+export function setLabels(sets: Pick<WorkoutSet, 'isWarmUp'>[]): string[] {
   let working = 0;
-  const label = (set: { isWarmUp: boolean }) => (set.isWarmUp ? 'W' : String(++working));
-  return [...sets.map(label), ...planned.map(label)];
-}
-
-// The heading over the current Exercise's next Set. While Sets are planned,
-// it's the first planned one, and the heading says where it stands among
-// those of its kind, warm-ups and working Sets counted apart as setLabels
-// numbers them: "Warm-up 1 of 2", "Set 2 of 4". The total takes in the Sets
-// logged beyond the plan. With none planned, the next Set is a new one, and
-// the heading is the number the next working Set gets, "Set 3", or "Warm-up"
-// when the new one is marked as one.
-export function nextSetHeading(
-  sets: Pick<WorkoutSet, 'isWarmUp'>[],
-  planned: Pick<PlannedSet, 'isWarmUp'>[],
-  newSet: { isWarmUp: boolean } = { isWarmUp: false },
-): string {
-  const { isWarmUp, number } = nextSetPlace(sets, planned, newSet);
-  if (planned.length === 0) return isWarmUp ? 'Warm-up' : `Set ${number}`;
-  const total = number - 1 + ofKind(isWarmUp, planned);
-  return `${isWarmUp ? 'Warm-up' : 'Set'} ${number} of ${total}`;
-}
-
-// The Set from last time that the next Set matches, to beat: last time's
-// working Set in the same place, its second against "Set 2". None for a
-// warm-up, as last time keeps working Sets only, nor past the Sets it had.
-export function lastTimeForNextSet<T>(
-  lastTime: T[],
-  sets: Pick<WorkoutSet, 'isWarmUp'>[],
-  planned: Pick<PlannedSet, 'isWarmUp'>[],
-  newSet: { isWarmUp: boolean } = { isWarmUp: false },
-): T | undefined {
-  const { isWarmUp, number } = nextSetPlace(sets, planned, newSet);
-  return isWarmUp ? undefined : lastTime[number - 1];
-}
-
-// Where the current Exercise's next Set stands: whether it's a warm-up, and
-// its number among those of its kind, as setLabels numbers them. While Sets
-// are planned it's the first planned one; with none, it's a new one, a
-// working Set unless marked as a warm-up.
-function nextSetPlace(
-  sets: Pick<WorkoutSet, 'isWarmUp'>[],
-  planned: Pick<PlannedSet, 'isWarmUp'>[],
-  newSet: { isWarmUp: boolean },
-): { isWarmUp: boolean; number: number } {
-  const isWarmUp = planned[0]?.isWarmUp ?? newSet.isWarmUp;
-  return { isWarmUp, number: ofKind(isWarmUp, sets) + 1 };
-}
-
-// How many of these Sets are warm-ups, or working Sets.
-function ofKind(isWarmUp: boolean, list: { isWarmUp: boolean }[]): number {
-  return list.filter(set => set.isWarmUp === isWarmUp).length;
+  return sets.map(set => (set.isWarmUp ? 'W' : String(++working)));
 }
 
 // When a Workout took place, e.g. "6:00 PM – 7:05 PM". A backfilled one's
