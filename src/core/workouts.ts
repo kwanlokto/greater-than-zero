@@ -135,11 +135,6 @@ export type EntryToLog = ExerciseEntry & {
   // stored. False otherwise: after a session with no working Set of it, or
   // when it's never been done.
   readyToGoHeavier: boolean;
-  // The current Exercise of a Workout in progress has no planned Set left,
-  // and a Set logged from its plan: what's left is a Set more, or Done. False
-  // for every other Exercise, with planned Sets left, and when no Set logged
-  // from the plan is still there, as when every planned Set was skipped.
-  planDone: boolean;
 };
 
 // A Workout with each entry as it's logged: what the Workout screens show.
@@ -502,12 +497,6 @@ export function createWorkouts({
           isInProgress &&
           latestSession.length > 0 &&
           latestSession.every(set => set.reps >= entry.exercise.maxReps),
-        // See EntryToLog.planDone.
-        planDone:
-          isInProgress &&
-          entry.id === workout.currentEntryId &&
-          entry.plannedSets.length === 0 &&
-          entry.sets.some(set => set.fromPlan),
       };
     });
     return { ...workout, entries };

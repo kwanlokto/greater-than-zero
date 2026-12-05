@@ -9,10 +9,8 @@ import {
   exercisesNotDone,
   finishedWorkoutWhen,
   lastDone,
-  lastTimeForNextSet,
   loggedSetCount,
   moveOnLabel,
-  nextSetHeading,
   otherExerciseLabel,
   setCount,
   setLabels,
@@ -111,52 +109,12 @@ describe('Workout labels', () => {
     expect(lastDone('2026-10-29', '2026-11-04')).toBe('6 days ago');
   });
 
-  it('marks warm-ups W and numbers working Sets among themselves, planned ones following', () => {
+  it('marks warm-ups W and numbers working Sets among themselves', () => {
     const warmUp = { isWarmUp: true };
     const working = { isWarmUp: false };
 
     expect(setLabels([warmUp, working, warmUp, working])).toEqual(['W', '1', 'W', '2']);
-    expect(setLabels([warmUp, working], [working, working])).toEqual(['W', '1', '2', '3']);
-    // A repeat brings its warm-ups along as planned Sets.
-    expect(setLabels([], [warmUp, working, working])).toEqual(['W', '1', '2']);
-    expect(setLabels([working], [warmUp, working])).toEqual(['1', 'W', '2']);
     expect(setLabels([])).toEqual([]);
-  });
-
-  it('heads the next Set with where it stands, warm-ups and working Sets counted apart', () => {
-    const warmUp = { isWarmUp: true };
-    const working = { isWarmUp: false };
-
-    // A repeat, its two warm-ups first.
-    expect(nextSetHeading([], [warmUp, warmUp, working, working, working])).toBe('Warm-up 1 of 2');
-    expect(nextSetHeading([warmUp], [warmUp, working, working, working])).toBe('Warm-up 2 of 2');
-    expect(nextSetHeading([warmUp, warmUp], [working, working, working])).toBe('Set 1 of 3');
-    expect(nextSetHeading([warmUp, warmUp, working], [working, working])).toBe('Set 2 of 3');
-    // An extra Set logged beyond the plan counts in the total.
-    expect(nextSetHeading([working, working], [working, working])).toBe('Set 3 of 4');
-    // With nothing planned, the number the next working Set gets, or a warm-up.
-    expect(nextSetHeading([], [])).toBe('Set 1');
-    expect(nextSetHeading([warmUp, working, working], [])).toBe('Set 3');
-    expect(nextSetHeading([working], [], { isWarmUp: true })).toBe('Warm-up');
-    // A new Set marked as a warm-up says nothing while one is planned: the
-    // planned Set is the next one.
-    expect(nextSetHeading([], [working], { isWarmUp: true })).toBe('Set 1 of 1');
-  });
-
-  it('picks the Set from last time that the next one matches', () => {
-    const warmUp = { isWarmUp: true };
-    const working = { isWarmUp: false };
-    // Last time keeps working Sets only.
-    const last = ['60 × 8', '62.5 × 6', '65 × 5'];
-
-    expect(lastTimeForNextSet(last, [], [warmUp, working, working])).toBeUndefined();
-    expect(lastTimeForNextSet(last, [warmUp], [working, working])).toBe('60 × 8');
-    expect(lastTimeForNextSet(last, [warmUp, working], [working])).toBe('62.5 × 6');
-    // With nothing planned, the new Set: the next working one, or a warm-up.
-    expect(lastTimeForNextSet(last, [working], [])).toBe('62.5 × 6');
-    expect(lastTimeForNextSet(last, [working], [], { isWarmUp: true })).toBeUndefined();
-    // Past what last time had.
-    expect(lastTimeForNextSet(last, [working, working, working], [])).toBeUndefined();
   });
 
   it('counts the Sets logged so far', () => {
