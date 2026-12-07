@@ -1,0 +1,1 @@
+ALTER TABLE `categories` ADD `built_in_category_id` text REFERENCES built_in_categories(id);

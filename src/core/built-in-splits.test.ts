@@ -211,3 +211,75 @@ const publishedCategoryIds = {
   '31f46577-0128-486a-b46e-aedca2886a61': 'Back & Biceps',
   '6438ade9-e455-4fdd-8bc1-85def285aa64': 'Legs & Shoulders',
 };
+
+describe('Using a built-in Split', () => {
+  it("makes a Split of the lifter's own, with its name and Categories in order, and switches it on", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const [pushPullLegs] = await tracker.getBuiltInSplits();
+
+    const made = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
+
+    const split = await tracker.getSplit(made.id);
+    expect(split).toMatchObject({ name: 'Push / Pull / Legs', isActive: true });
+    expect(names(split?.entries.map(({ category }) => category) ?? [])).toEqual([
+      'Push',
+      'Pull',
+      'Legs',
+    ]);
+    expect(names(await tracker.getCategories())).toEqual(['Legs', 'Pull', 'Push']);
+  });
+
+  it('switches off the Split that was active, which is kept', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const own = await tracker.createSplit('Mine');
+    const [, pushPullLegsUpperLower] = await tracker.getBuiltInSplits();
+
+    await tracker.createSplitFromBuiltIn(pushPullLegsUpperLower.id);
+
+    expect((await tracker.getSplits()).map(({ name, isActive }) => [name, isActive])).toEqual([
+      ['Mine', false],
+      ['Push / Pull / Legs + Upper / Lower', true],
+    ]);
+    expect(await tracker.getSplit(own.id)).toBeDefined();
+  });
+
+  it('takes the Category the lifter has by each name, whatever its capitals, with its Workouts', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const push = await tracker.createCategory('push');
+    await doCategoryWorkout(tracker, push.id);
+    const [pushPullLegs] = await tracker.getBuiltInSplits();
+
+    const made = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
+
+    const split = await tracker.getSplit(made.id);
+    expect(split?.entries[0].category).toEqual({ id: push.id, name: 'push' });
+    expect(names(await tracker.getCategories())).toEqual(['Legs', 'Pull', 'push']);
+    // Push is done, so next up is the one after it.
+    expect((await tracker.getNextUp())?.name).toBe('Pull');
+  });
+
+  it('can be used twice, making two Splits over the same Categories', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const [, , arnold] = await tracker.getBuiltInSplits();
+
+    const first = await tracker.createSplitFromBuiltIn(arnold.id);
+    const second = await tracker.createSplitFromBuiltIn(arnold.id);
+
+    const categoryIdsOf = async (id: string) =>
+      (await tracker.getSplit(id))?.entries.map(({ category }) => category.id);
+    expect(await categoryIdsOf(second.id)).toEqual(await categoryIdsOf(first.id));
+    expect((await tracker.getSplit(first.id))?.isActive).toBe(false);
+    expect((await tracker.getSplit(second.id))?.isActive).toBe(true);
+  });
+
+  it("is refused for a built-in Split that doesn't exist, making nothing", async () => {
+    const tracker = createTracker(createTestDatabase());
+
+    await expect(tracker.createSplitFromBuiltIn('no-such-split')).rejects.toThrow(
+      'No such built-in Split',
+    );
+
+    expect(await tracker.getSplits()).toEqual([]);
+    expect(await tracker.getCategories()).toEqual([]);
+  });
+});

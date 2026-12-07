@@ -5,6 +5,7 @@
 
 import { and, asc, between, desc, eq, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
 
+import type { BuiltInSplits } from './built-in-splits';
 import type { Categories } from './categories';
 import * as currentExercise from './current-exercise';
 import type { EntryFacts, ExerciseState, Moved, Standing } from './current-exercise';
@@ -106,10 +107,11 @@ export type Workout = {
 // Where a new Workout goes: today, unless it's backfilling an earlier date.
 // Repeating a finished Workout, it's a copy of that Workout's Exercises, in
 // its Category, with the Sets logged then planned as they were done.
-// Otherwise it starts empty, in a Category if one is given.
+// Otherwise it starts in a Category if one is given, and empty, unless it
+// starts today in one with starting Exercises and nothing finished in it.
 export type NewWorkout = {
   localDate?: string;
-  // The Category to start an empty Workout in.
+  // The Category to start it in.
   categoryId?: string;
   // The finished Workout to repeat. On its own, and only onto today.
   repeatOf?: string;
@@ -227,6 +229,7 @@ type WorkoutDependencies = {
   getDisplayUnit: () => Promise<WeightUnit>;
   getFallbackRestSeconds: () => Promise<number>;
   categories: Pick<Categories, 'requireCategory'>;
+  builtInSplits: Pick<BuiltInSplits, 'startingExercisesOf'>;
   reads: WorkoutReads;
 };
 
@@ -237,6 +240,7 @@ export function createWorkouts({
   getDisplayUnit,
   getFallbackRestSeconds,
   categories,
+  builtInSplits: { startingExercisesOf },
   reads,
 }: WorkoutDependencies) {
   const { findWorkout } = reads;
@@ -540,6 +544,19 @@ export function createWorkouts({
     return { categoryId: source.categoryId, plan };
   }
 
+  // What a Workout starting today in a Category begins with while none in it
+  // has been finished: the Category's starting Exercises, in order, each
+  // planned with the Sets of the last Workout it was done in, as a repeat
+  // plans an Exercise skipped in the Workout it repeats. One never done comes
+  // with nothing planned. Nothing for a Category without starting Exercises,
+  // or once a Workout in it is finished: repeating takes over from there.
+  async function startingPlanOf(categoryId: string): Promise<WorkoutPlan> {
+    if ((await history.latestFinishedIn(categoryId)) !== undefined) return [];
+    const starting = (await startingExercisesOf([categoryId])).get(categoryId) ?? [];
+    const lastDone = await history.latestSetsOf(starting.map(({ id }) => id));
+    return starting.map(({ id }) => ({ exerciseId: id, sets: lastDone.get(id)?.[0] ?? [] }));
+  }
+
   // Every finished Workout by ID, the most recently done first, told apart by
   // whether it's the latest of its kind. Workouts in the same Category are one
   // kind. Those in none are one kind when they hold the same Exercises,
@@ -576,7 +593,12 @@ export function createWorkouts({
         throw new Error('A Workout is repeated onto today, on its own');
       }
       const repeated = repeatOf === undefined ? undefined : await repeatPlanOf(repeatOf);
-      const plan = repeated?.plan ?? [];
+      // A Workout backfilled onto an earlier date starts empty.
+      const plan = repeated
+        ? repeated.plan
+        : localDate === undefined && start.categoryId !== undefined
+          ? await startingPlanOf(start.categoryId)
+          : [];
       // Checked and inserted without awaiting in between, so two presses at the
       // same moment can't both start one.
       return db.transaction(tx => {

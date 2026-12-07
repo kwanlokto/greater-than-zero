@@ -141,6 +141,10 @@ export const startingExercises = sqliteTable('starting_exercises', {
 export const categories = sqliteTable('categories', {
   ...rowColumns,
   name: text('name').notNull(),
+  // The built-in Category it was found or made for when the lifter picked a
+  // built-in Split, whose starting Exercises its first Workout starts with.
+  // Empty for one the lifter made.
+  builtInCategoryId: text('built_in_category_id').references(() => builtInCategories.id),
 });
 
 // Categories done in turn, e.g. Push → Pull → Legs, deciding which is next up

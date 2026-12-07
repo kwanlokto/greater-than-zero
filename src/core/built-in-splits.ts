@@ -2,12 +2,19 @@
 // from to make a Split of their own. Each of their Categories comes with
 // starting Exercises. Migrations write them; the core only reads them.
 
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 
 import type { Categories } from './categories';
-import { exerciseQueryColumns, type Exercise } from './exercises';
-import { notDeleted } from './records';
-import { builtInSplitEntries, builtInSplits, startingExercises } from './schema';
+import { exerciseColumns, exerciseQueryColumns, type Exercise } from './exercises';
+import { notDeleted, stillThere } from './records';
+import {
+  builtInCategories,
+  builtInSplitEntries,
+  builtInSplits,
+  categories,
+  exercises,
+  startingExercises,
+} from './schema';
 import type { SessionHistory } from './session-history';
 import type { TrackerDatabase } from './tracker';
 
@@ -43,10 +50,35 @@ type BuiltInSplitDependencies = {
   categories: Pick<Categories, 'findCalled'>;
 };
 
-export function createBuiltInSplits({ db, history, categories }: BuiltInSplitDependencies) {
+export type BuiltInSplits = ReturnType<typeof createBuiltInSplits>;
+
+export function createBuiltInSplits({
+  db,
+  history,
+  categories: { findCalled },
+}: BuiltInSplitDependencies) {
+  // The built-in Split with its Categories in order. Synchronous, so it can
+  // run inside a transaction.
+  function requireBuiltInSplit(tx: TrackerDatabase, id: string): BuiltInSplit {
+    const split = tx
+      .select({ id: builtInSplits.id, name: builtInSplits.name })
+      .from(builtInSplits)
+      .where(stillThere(builtInSplits, id))
+      .get();
+    if (!split) throw new Error('No such built-in Split');
+    const inOrder = tx
+      .select({ id: builtInCategories.id, name: builtInCategories.name })
+      .from(builtInSplitEntries)
+      .innerJoin(builtInCategories, eq(builtInSplitEntries.builtInCategoryId, builtInCategories.id))
+      .where(and(eq(builtInSplitEntries.builtInSplitId, id), notDeleted(builtInSplitEntries)))
+      .orderBy(asc(builtInSplitEntries.position))
+      .all();
+    return { ...split, categories: inOrder };
+  }
+
   // Whether the lifter has finished a Workout in their Category of this name.
   async function doneAlready(name: string): Promise<boolean> {
-    const category = categories.findCalled(db, name);
+    const category = findCalled(db, name);
     return category !== undefined && (await history.latestFinishedIn(category.id)) !== undefined;
   }
 
@@ -117,5 +149,27 @@ export function createBuiltInSplits({ db, history, categories }: BuiltInSplitDep
     },
   };
 
-  return { commands };
+  // The starting Exercises of each of these Categories, in order, by the
+  // Category's ID: those of the built-in Category it was found or made for.
+  // One the lifter made has none, and isn't in the map.
+  async function startingExercisesOf(categoryIds: string[]): Promise<Map<string, Exercise[]>> {
+    const found = new Map<string, Exercise[]>();
+    if (categoryIds.length === 0) return found;
+    const rows = await db
+      .select({ categoryId: categories.id, ...exerciseColumns })
+      .from(categories)
+      .innerJoin(
+        startingExercises,
+        eq(startingExercises.builtInCategoryId, categories.builtInCategoryId),
+      )
+      .innerJoin(exercises, eq(startingExercises.exerciseId, exercises.id))
+      .where(and(inArray(categories.id, [...new Set(categoryIds)]), notDeleted(startingExercises)))
+      .orderBy(asc(startingExercises.position));
+    for (const { categoryId, ...exercise } of rows) {
+      found.set(categoryId, [...(found.get(categoryId) ?? []), exercise]);
+    }
+    return found;
+  }
+
+  return { commands, requireBuiltInSplit, startingExercisesOf };
 }

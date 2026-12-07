@@ -3,7 +3,9 @@
 import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
 
 import { moveInList, notDeleted, positionAfterLast, softDelete, stillThere } from './records';
+import type { BuiltInSplits } from './built-in-splits';
 import type { Categories, Category } from './categories';
+import type { Exercise } from './exercises';
 import { splitEntries, splits } from './schema';
 import type { SessionHistory } from './session-history';
 import type { TrackerDatabase } from './tracker';
@@ -32,6 +34,10 @@ export type NextUp = Category & {
   // Its latest finished Workout, which starting it repeats. Null when none in
   // it has been finished.
   latest: Workout | null;
+  // What starting it brings while none in it has been finished: its starting
+  // Exercises, in order. None for a Category without them, and once one in
+  // it has been finished, when starting it repeats its latest.
+  startingExercises: Exercise[];
   // What to start it with (see startWorkout): a repeat of that Workout, or an
   // empty Workout in the Category.
   start: NewWorkout;
@@ -59,7 +65,8 @@ type SplitDependencies = {
   db: TrackerDatabase;
   now: () => Date;
   history: SessionHistory;
-  categories: Pick<Categories, 'requireCategory' | 'findOrCreate'>;
+  categories: Pick<Categories, 'requireCategory' | 'findOrCreate' | 'findOrCreateFor'>;
+  builtInSplits: Pick<BuiltInSplits, 'requireBuiltInSplit' | 'startingExercisesOf'>;
   reads: Pick<WorkoutReads, 'findWorkout'>;
 };
 
@@ -70,6 +77,7 @@ export function createSplits({
   now,
   history,
   categories,
+  builtInSplits: { requireBuiltInSplit, startingExercisesOf },
   reads: { findWorkout },
 }: SplitDependencies) {
   // The Splits matching `where`, by name, each with its Categories in order.
@@ -95,8 +103,8 @@ export function createSplits({
   // from History: every finished Workout in one of its Categories counts,
   // whenever it was done and whichever Split was active then. The first one
   // when none of them has been done. Null with no active Split, or an empty
-  // one. Starting it repeats its latest finished Workout, or starts an empty
-  // one in it when there's none.
+  // one. Starting it repeats its latest finished Workout, or when there's
+  // none starts one in it, with its starting Exercises or empty.
   async function findNextUp(): Promise<NextUp | null> {
     const [active] = await findSplits(activeSplit());
     if (!active || active.entries.length === 0) return null;
@@ -106,9 +114,13 @@ export function createSplits({
     const { category } = active.entries[(lastIndex + 1) % active.entries.length];
     const latestId = await history.latestFinishedIn(category.id);
     const latest = latestId === undefined ? null : ((await findWorkout(latestId)) ?? null);
+    const startingExercises = latest
+      ? []
+      : ((await startingExercisesOf([category.id])).get(category.id) ?? []);
     return {
       ...category,
       latest,
+      startingExercises,
       start: latest ? { repeatOf: latest.id } : { categoryId: category.id },
     };
   }
@@ -125,6 +137,31 @@ export function createSplits({
           .values({ name: requireSplitName(name), isActive: !active })
           .returning({ id: splits.id })
           .get();
+      });
+    },
+
+    // A Split of the lifter's own from a built-in one: its name, and its
+    // Categories in order, each the lifter's Category of that name, whatever
+    // its capitals, or a new one, now with that built-in Category's starting
+    // Exercises. Picking it is choosing to follow it, so it's the active one,
+    // in place of any other.
+    async createSplitFromBuiltIn(builtInSplitId: string): Promise<{ id: string }> {
+      // Together, so a failure leaves no Split or Categories behind.
+      return db.transaction(tx => {
+        const builtIn = requireBuiltInSplit(tx, builtInSplitId);
+        tx.update(splits).set({ isActive: false }).where(eq(splits.isActive, true)).run();
+        const split = tx
+          .insert(splits)
+          .values({ name: builtIn.name, isActive: true })
+          .returning({ id: splits.id })
+          .get();
+        builtIn.categories.forEach((builtInCategory, position) => {
+          const category = categories.findOrCreateFor(tx, builtInCategory);
+          tx.insert(splitEntries)
+            .values({ splitId: split.id, categoryId: category.id, position })
+            .run();
+        });
+        return split;
       });
     },
 

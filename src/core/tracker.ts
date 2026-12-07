@@ -151,7 +151,15 @@ export function createTracker(
   const history = createSessionHistory(db, { getDisplayUnit });
   const reads = createWorkoutReads(db, { getDisplayUnit });
   const categoryArea = createCategories({ db, now });
-  const splitArea = createSplits({ db, now, history, categories: categoryArea, reads });
+  const builtInSplitArea = createBuiltInSplits({ db, history, categories: categoryArea });
+  const splitArea = createSplits({
+    db,
+    now,
+    history,
+    categories: categoryArea,
+    builtInSplits: builtInSplitArea,
+    reads,
+  });
   const workoutArea = createWorkouts({
     db,
     now,
@@ -159,6 +167,7 @@ export function createTracker(
     getDisplayUnit,
     getFallbackRestSeconds: settings.getFallbackRestSeconds,
     categories: categoryArea,
+    builtInSplits: builtInSplitArea,
     reads,
   });
   const foodArea = createFood({ db, now, getMacroTargets: settings.getMacroTargets });
@@ -173,7 +182,7 @@ export function createTracker(
     ...workoutArea.commands,
     ...categoryArea.commands,
     ...splitArea.commands,
-    ...createBuiltInSplits({ db, history, categories: categoryArea }).commands,
+    ...builtInSplitArea.commands,
 
     // A day as History shows it, from three areas at once.
     async getDay(localDate: string): Promise<Day> {
