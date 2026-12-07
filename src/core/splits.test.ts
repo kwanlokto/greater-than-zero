@@ -262,4 +262,32 @@ describe('Splits', () => {
       'No such Split',
     );
   });
+
+  it("say what each Category starts with: its latest Workout's Exercises, else its starting ones, else none", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const [pushPullLegs] = await tracker.getBuiltInSplits();
+    const { id } = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
+    await tracker.addCategoryToSplit(id, { name: 'Abs' });
+    // Push done once, with only Bench Press kept.
+    const push = await tracker.startWorkout((await tracker.getNextUp())?.start);
+    const [bench, ...others] = (await tracker.getWorkout(push.id))?.entries ?? [];
+    for (const entry of others) await tracker.removeExerciseFromWorkout(entry.id);
+    await tracker.logSet(bench.id, { weight: 80, reps: 6 }, 'kg');
+    await tracker.finishWorkout(push.id);
+
+    const split = await tracker.getSplit(id);
+
+    expect(
+      split?.entries.map(({ category, startsWith }) => [
+        category.name,
+        startsWith?.from ?? null,
+        names(startsWith?.exercises ?? []).slice(0, 2),
+      ]),
+    ).toEqual([
+      ['Push', 'latest workout', ['Bench Press']],
+      ['Pull', 'starting exercises', ['Deadlift', 'Pull-up']],
+      ['Legs', 'starting exercises', ['Squat', 'Romanian Deadlift']],
+      ['Abs', null, []],
+    ]);
+  });
 });

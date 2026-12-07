@@ -87,7 +87,14 @@ export {
   type ProgressPoint,
   type ProgressSeries,
 } from './progress';
-export { canAddToSplit, type NextUp, type Split, type SplitEntry } from './splits';
+export {
+  canAddToSplit,
+  type NextUp,
+  type Split,
+  type SplitEntry,
+  type SplitToShow,
+  type StartsWith,
+} from './splits';
 export {
   muscleGroups,
   trackingTypes,

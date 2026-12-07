@@ -28,6 +28,20 @@ export type SplitEntry = {
   category: Category;
 };
 
+// What starting a Category of a Split brings, as the Split's own screen
+// lists it: the Exercises of its latest finished Workout, which starting it
+// repeats, in that Workout's order; or, while none in it has been finished,
+// its starting Exercises. Null when it starts empty.
+export type StartsWith = {
+  from: 'latest workout' | 'starting exercises';
+  exercises: Exercise[];
+} | null;
+
+// A Split as its own screen shows it, each Category with what it starts with.
+export type SplitToShow = Omit<Split, 'entries'> & {
+  entries: (SplitEntry & { startsWith: StartsWith })[];
+};
+
 // The Category to do next from the active Split, with what starting it
 // takes, so a screen starts it without working that out.
 export type NextUp = Category & {
@@ -96,6 +110,21 @@ export function createSplits({
         },
       },
     });
+  }
+
+  // What starting the Category brings, given the starting Exercises of the
+  // Split's Categories (see StartsWith).
+  async function startsWith(
+    categoryId: string,
+    starting: Map<string, Exercise[]>,
+  ): Promise<StartsWith> {
+    const latestId = await history.latestFinishedIn(categoryId);
+    const latest = latestId === undefined ? undefined : await findWorkout(latestId);
+    if (latest) {
+      return { from: 'latest workout', exercises: latest.entries.map(({ exercise }) => exercise) };
+    }
+    const exercises = starting.get(categoryId);
+    return exercises ? { from: 'starting exercises', exercises } : null;
   }
 
   // The Category to do next from the active Split: the one after the
@@ -278,9 +307,17 @@ export function createSplits({
       return findSplits(undefined);
     },
 
-    async getSplit(id: string): Promise<Split | undefined> {
+    // The Split, each Category with what starting it brings (see StartsWith).
+    // Undefined once it's deleted.
+    async getSplit(id: string): Promise<SplitToShow | undefined> {
       const [split] = await findSplits(eq(splits.id, id));
-      return split;
+      if (!split) return undefined;
+      const starting = await startingExercisesOf(split.entries.map(({ category }) => category.id));
+      const entries = [];
+      for (const entry of split.entries) {
+        entries.push({ ...entry, startsWith: await startsWith(entry.category.id, starting) });
+      }
+      return { ...split, entries };
     },
 
     // The Category to do next from the active Split, with what starting it
