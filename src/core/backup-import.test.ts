@@ -23,7 +23,8 @@ const fromNewerApp =
 const newerFormat = backupFormatVersion + 1;
 
 // A phone with a little of everything on it: a display unit, a hidden custom
-// Exercise, a Split of Categories, finished Workouts and one in progress.
+// Exercise, a built-in Split used, the active Split of Categories, finished
+// Workouts and one in progress.
 async function phoneWithData() {
   const clock = clockAt('2026-09-28T18:00:00-04:00');
   const tracker = createTracker(createTestDatabase(), { ...clock, openScratchDatabase });
@@ -36,6 +37,8 @@ async function phoneWithData() {
     muscleGroup: 'shoulders',
   });
   await tracker.hideExercise(landmine.id);
+  const arnold = (await tracker.getBuiltInSplits()).find(each => each.name === 'Arnold')!;
+  await tracker.createSplitFromBuiltIn(arnold.id);
   const { split, categories } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull']);
   await tracker.setActiveSplit(split.id);
   await doCategoryWorkout(tracker, categories[0].id);
@@ -89,6 +92,27 @@ describe('Backup import', () => {
     expect(await dataOn(newPhone)).toEqual(await dataOn(oldPhone));
     expect((await newPhone.getWorkoutInProgress())?.entries[0].exercise.name).toBe('Deadlift');
     expect((await newPhone.getNextUp())?.name).toBe('Pull');
+  });
+
+  it("keeps a built-in Split's Categories starting from their Exercises", async () => {
+    const oldPhone = await phoneWithData();
+    const newPhone = createTracker(createTestDatabase(), { openScratchDatabase });
+
+    await newPhone.importBackup(await oldPhone.exportBackup('1.2.3'));
+
+    const [arnold] = (await newPhone.getSplits()).filter(each => each.name === 'Arnold');
+    const split = await newPhone.getSplit(arnold.id);
+    expect(split?.entries[0].startsWith).toEqual({
+      from: 'starting exercises',
+      exercises: [
+        expect.objectContaining({ name: 'Bench Press' }),
+        expect.objectContaining({ name: 'Pull-up' }),
+        expect.objectContaining({ name: 'Incline Dumbbell Press' }),
+        expect.objectContaining({ name: 'Barbell Row' }),
+        expect.objectContaining({ name: 'Cable Fly' }),
+        expect.objectContaining({ name: 'Lat Pulldown' }),
+      ],
+    });
   });
 
   it('leaves the data untouched when the file fails partway through', async () => {

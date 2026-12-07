@@ -9,12 +9,20 @@ A kind of Workout the lifter names, such as Push. A Workout has one or none, and
 _Avoid_: Routine, template, type
 
 **Next up**:
-The Category the active Split suggests doing next: the one after the Category of the latest finished Workout in it. Starting it repeats that Category's latest Workout, or starts an empty Workout in it.
+The Category the active Split suggests doing next: the one after the Category of the latest finished Workout in it. Starting it repeats that Category's latest Workout. With nothing finished in it, it starts a Workout from the Category's Starting Exercises, or empty with none.
 _Avoid_: Next workout (it's a Category)
 
 **Split**:
 An ordered cycle of Categories, such as Push → Pull → Legs, done in turn whatever the weekday. The lifter keeps several, and the active one decides Next up.
 _Avoid_: Rotation, routine, program, schedule
+
+**Built-in Split**:
+A Split Notch comes with, to pick from: its Categories by name, in order, each with Starting Exercises. Using one makes the lifter's own Split, which is theirs to change.
+_Avoid_: Template, preset, program
+
+**Starting Exercises**:
+The Exercises a Category that came from a Built-in Split begins its first Workout with. Once a Workout in it is finished, repeats take over and they aren't used again.
+_Avoid_: Template, plan, default exercises
 
 **Repeat**:
 To start a Workout from a finished one. The new Workout is an editable copy that keeps the Category and brings that day's Sets along as planned Sets, and for an Exercise skipped that day, the Sets of the last Workout it was done in.
