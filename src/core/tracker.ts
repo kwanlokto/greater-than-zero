@@ -11,7 +11,7 @@ import { createCategories } from './categories';
 import { createExercises } from './exercises';
 import { createFood, type Meal } from './food';
 import { createProgress } from './progress';
-import { createRotations } from './rotations';
+import { createSplits } from './splits';
 import * as schema from './schema';
 import { workouts } from './schema';
 import { createSessionHistory, finished } from './session-history';
@@ -81,7 +81,7 @@ export {
   type ProgressPoint,
   type ProgressSeries,
 } from './progress';
-export { canAddToRotation, type NextUp, type Rotation, type RotationEntry } from './rotations';
+export { canAddToSplit, type NextUp, type Split, type SplitEntry } from './splits';
 export {
   muscleGroups,
   trackingTypes,
@@ -145,7 +145,7 @@ export function createTracker(
   const history = createSessionHistory(db, { getDisplayUnit });
   const reads = createWorkoutReads(db, { getDisplayUnit });
   const categoryArea = createCategories({ db, now });
-  const rotationArea = createRotations({ db, now, history, categories: categoryArea, reads });
+  const splitArea = createSplits({ db, now, history, categories: categoryArea, reads });
   const workoutArea = createWorkouts({
     db,
     now,
@@ -166,7 +166,7 @@ export function createTracker(
     ...createExercises({ db, now }).commands,
     ...workoutArea.commands,
     ...categoryArea.commands,
-    ...rotationArea.commands,
+    ...splitArea.commands,
 
     // A day as History shows it, from three areas at once.
     async getDay(localDate: string): Promise<Day> {

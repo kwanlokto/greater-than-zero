@@ -28,7 +28,7 @@ export default function TodayScreen() {
   const workoutInProgress = useWorkoutInProgress();
   // One of each kind of Workout done before, the latest first.
   const toRepeat = useTrackerQuery(() => tracker.getWorkoutsToRepeat(), []);
-  // Null once loaded with no active Rotation, or an empty one.
+  // Null once loaded with no active Split, or an empty one.
   const nextUp = useTrackerQuery(() => tracker.getNextUp(), []);
   const today = useToday();
   // What was recorded today. Its Workouts are the finished ones, in the order
@@ -65,13 +65,13 @@ export default function TodayScreen() {
 
   // Straight to naming one when there are none yet; the list otherwise, to
   // switch one on or make another.
-  async function setUpRotation() {
-    const rotations = await runOrAlert("Couldn't open your rotations", () =>
-      tracker.getRotations(),
+  async function setUpSplit() {
+    const splits = await runOrAlert("Couldn't open your splits", () =>
+      tracker.getSplits(),
     );
-    if (!rotations) return;
+    if (!splits) return;
     // navigate, not push, so a double tap opens it once.
-    router.navigate(rotations.result.length === 0 ? '/rotations/new' : '/rotations');
+    router.navigate(splits.result.length === 0 ? '/splits/new' : '/splits');
   }
 
   // navigate, not push, so a double tap opens the list once.
@@ -105,10 +105,10 @@ export default function TodayScreen() {
           <Section
             title="Start a workout"
             action={
-              // Next up comes from the active Rotation; point the way to one,
+              // Next up comes from the active Split; point the way to one,
               // once there's a Workout it could suggest.
               !nextUp && toRepeat.length > 0
-                ? { label: 'Set up a rotation', onPress: setUpRotation }
+                ? { label: 'Set up a split', onPress: setUpSplit }
                 : undefined
             }
           >
@@ -218,7 +218,7 @@ type NextUpProps = {
   onStart: () => Promise<void>;
 };
 
-// The active Rotation's next up, to start with one tap: the card the screen
+// The active Split's next up, to start with one tap: the card the screen
 // leads with, in the accent's container.
 function NextUp({ name, detail, onStart }: NextUpProps) {
   const { colors } = useAppTheme();

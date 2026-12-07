@@ -1,7 +1,7 @@
 import { createTestDatabase } from './test-database';
 import {
   clockAt,
-  createRotationWith,
+  createSplitWith,
   doCategoryWorkout,
   doWorkout,
   startWorkoutWith,
@@ -13,11 +13,11 @@ async function nextUpName(tracker: Tracker) {
 }
 
 describe('Next up', () => {
-  it("is the active Rotation's first Category before any Workout in one of them", async () => {
+  it("is the active Split's first Category before any Workout in one of them", async () => {
     const tracker = createTracker(createTestDatabase());
-    const { rotation } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
+    const { split } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
 
-    await tracker.setActiveRotation(rotation.id);
+    await tracker.setActiveSplit(split.id);
 
     expect(await nextUpName(tracker)).toBe('Push');
   });
@@ -25,10 +25,10 @@ describe('Next up', () => {
   it('moves along to the Category after each one done, wrapping around at the end', async () => {
     const tracker = createTracker(createTestDatabase());
     const {
-      rotation,
+      split,
       categories: [push, pull, legs],
-    } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
-    await tracker.setActiveRotation(rotation.id);
+    } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
+    await tracker.setActiveSplit(split.id);
 
     await doCategoryWorkout(tracker, push.id);
     expect(await nextUpName(tracker)).toBe('Pull');
@@ -41,10 +41,10 @@ describe('Next up', () => {
   it('follows a Workout done out of order', async () => {
     const tracker = createTracker(createTestDatabase());
     const {
-      rotation,
+      split,
       categories: [push, , legs],
-    } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
-    await tracker.setActiveRotation(rotation.id);
+    } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
+    await tracker.setActiveSplit(split.id);
 
     await doCategoryWorkout(tracker, legs.id);
     expect(await nextUpName(tracker)).toBe('Push');
@@ -53,14 +53,14 @@ describe('Next up', () => {
     expect(await nextUpName(tracker)).toBe('Push');
   });
 
-  it('stays put for Workouts in no Category, or in one outside the Rotation', async () => {
+  it('stays put for Workouts in no Category, or in one outside the Split', async () => {
     const tracker = createTracker(createTestDatabase());
     const {
-      rotation,
+      split,
       categories: [push],
-    } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
+    } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
     const arms = await tracker.createCategory('Arms');
-    await tracker.setActiveRotation(rotation.id);
+    await tracker.setActiveSplit(split.id);
     await doCategoryWorkout(tracker, push.id);
 
     await doWorkout(tracker, 'Squat', [{ weight: 100, reps: 5 }]);
@@ -69,33 +69,33 @@ describe('Next up', () => {
     expect(await nextUpName(tracker)).toBe('Pull');
   });
 
-  it('is read from History, so Workouts done before the Rotation was switched on count', async () => {
+  it('is read from History, so Workouts done before the Split was switched on count', async () => {
     const tracker = createTracker(createTestDatabase());
     const {
-      rotation,
+      split,
       categories: [push],
-    } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
+    } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
     await doCategoryWorkout(tracker, push.id);
 
-    await tracker.setActiveRotation(rotation.id);
+    await tracker.setActiveSplit(split.id);
 
     expect(await nextUpName(tracker)).toBe('Pull');
   });
 
-  it('counts Workouts done before their Category joined the Rotation', async () => {
+  it('counts Workouts done before their Category joined the Split', async () => {
     const tracker = createTracker(createTestDatabase());
-    const { rotation } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull']);
+    const { split } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull']);
     const legs = await tracker.createCategory('Legs');
-    await tracker.setActiveRotation(rotation.id);
+    await tracker.setActiveSplit(split.id);
     await doCategoryWorkout(tracker, legs.id);
     expect(await nextUpName(tracker)).toBe('Push');
 
-    await tracker.addCategoryToRotation(rotation.id, { id: legs.id });
+    await tracker.addCategoryToSplit(split.id, { id: legs.id });
 
-    // Legs was the last one done, and it's the last in the Rotation.
+    // Legs was the last one done, and it's the last in the Split.
     expect(await nextUpName(tracker)).toBe('Push');
-    await tracker.moveCategoryInRotation(
-      (await tracker.getRotation(rotation.id))!.entries[2].id,
+    await tracker.moveCategoryInSplit(
+      (await tracker.getSplit(split.id))!.entries[2].id,
       0,
     );
     expect(await nextUpName(tracker)).toBe('Push');
@@ -104,10 +104,10 @@ describe('Next up', () => {
   it('counts a Workout given its Category afterwards', async () => {
     const tracker = createTracker(createTestDatabase());
     const {
-      rotation,
+      split,
       categories: [push],
-    } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
-    await tracker.setActiveRotation(rotation.id);
+    } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
+    await tracker.setActiveSplit(split.id);
     const workout = await doWorkout(tracker, 'Bench Press', [{ weight: 60, reps: 10 }]);
     expect(await nextUpName(tracker)).toBe('Push');
 
@@ -116,18 +116,18 @@ describe('Next up', () => {
     expect(await nextUpName(tracker)).toBe('Pull');
   });
 
-  it('goes by the one done before, when the last one done has left the Rotation', async () => {
+  it('goes by the one done before, when the last one done has left the Split', async () => {
     const tracker = createTracker(createTestDatabase());
     const {
-      rotation,
+      split,
       categories: [push, pull],
       entries: [, pullEntry],
-    } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
-    await tracker.setActiveRotation(rotation.id);
+    } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
+    await tracker.setActiveSplit(split.id);
     await doCategoryWorkout(tracker, push.id);
     await doCategoryWorkout(tracker, pull.id);
 
-    await tracker.removeCategoryFromRotation(pullEntry.id);
+    await tracker.removeCategoryFromSplit(pullEntry.id);
 
     // Push is the last one done that's still in it.
     expect(await nextUpName(tracker)).toBe('Legs');
@@ -136,10 +136,10 @@ describe('Next up', () => {
   it('goes back to the first Category when the only one done has been deleted', async () => {
     const tracker = createTracker(createTestDatabase());
     const {
-      rotation,
+      split,
       categories: [, pull],
-    } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
-    await tracker.setActiveRotation(rotation.id);
+    } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
+    await tracker.setActiveSplit(split.id);
     await doCategoryWorkout(tracker, pull.id);
 
     await tracker.deleteCategory(pull.id);
@@ -150,62 +150,62 @@ describe('Next up', () => {
   it('follows the Categories in their current order', async () => {
     const tracker = createTracker(createTestDatabase());
     const {
-      rotation,
+      split,
       categories: [push],
       entries: [, , legsEntry],
-    } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
-    await tracker.setActiveRotation(rotation.id);
+    } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
+    await tracker.setActiveSplit(split.id);
     await doCategoryWorkout(tracker, push.id);
 
-    await tracker.moveCategoryInRotation(legsEntry.id, 1);
+    await tracker.moveCategoryInSplit(legsEntry.id, 1);
 
     expect(await nextUpName(tracker)).toBe('Legs');
   });
 
-  it('reads the same History whichever Rotation is switched on', async () => {
+  it('reads the same History whichever Split is switched on', async () => {
     const tracker = createTracker(createTestDatabase());
     const {
-      rotation: ppl,
+      split: ppl,
       categories: [push],
-    } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
+    } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
     const {
-      rotation: upperLower,
+      split: upperLower,
       categories: [upper],
-    } = await createRotationWith(tracker, 'Upper Lower', ['Upper', 'Lower']);
-    await tracker.setActiveRotation(ppl.id);
+    } = await createSplitWith(tracker, 'Upper Lower', ['Upper', 'Lower']);
+    await tracker.setActiveSplit(ppl.id);
     await doCategoryWorkout(tracker, push.id);
     await doCategoryWorkout(tracker, upper.id);
 
     expect(await nextUpName(tracker)).toBe('Pull');
-    await tracker.setActiveRotation(upperLower.id);
+    await tracker.setActiveSplit(upperLower.id);
     expect(await nextUpName(tracker)).toBe('Lower');
-    await tracker.setActiveRotation(ppl.id);
+    await tracker.setActiveSplit(ppl.id);
     expect(await nextUpName(tracker)).toBe('Pull');
   });
 
-  it('counts a Category two Rotations share toward both', async () => {
+  it('counts a Category two Splits share toward both', async () => {
     const tracker = createTracker(createTestDatabase());
     const {
-      rotation: ppl,
+      split: ppl,
       categories: [, , legs],
-    } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
-    const { rotation: legsFirst } = await createRotationWith(tracker, 'Legs first', ['Upper']);
-    await tracker.addCategoryToRotation(legsFirst.id, { id: legs.id });
-    await tracker.setActiveRotation(ppl.id);
+    } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
+    const { split: legsFirst } = await createSplitWith(tracker, 'Legs first', ['Upper']);
+    await tracker.addCategoryToSplit(legsFirst.id, { id: legs.id });
+    await tracker.setActiveSplit(ppl.id);
     await doCategoryWorkout(tracker, legs.id);
 
     expect(await nextUpName(tracker)).toBe('Push');
-    await tracker.setActiveRotation(legsFirst.id);
+    await tracker.setActiveSplit(legsFirst.id);
     expect(await nextUpName(tracker)).toBe('Upper');
   });
 
   it('counts only finished Workouts still recorded', async () => {
     const tracker = createTracker(createTestDatabase());
     const {
-      rotation,
+      split,
       categories: [push, pull, legs],
-    } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
-    await tracker.setActiveRotation(rotation.id);
+    } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
+    await tracker.setActiveSplit(split.id);
     await doCategoryWorkout(tracker, push.id);
     const { workout: deleted } = await doCategoryWorkout(tracker, pull.id);
     const discarded = await tracker.startWorkout({ categoryId: pull.id });
@@ -221,10 +221,10 @@ describe('Next up', () => {
     const clock = clockAt('2026-09-28T18:00:00');
     const tracker = createTracker(createTestDatabase(), clock);
     const {
-      rotation,
+      split,
       categories: [push, , legs],
-    } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
-    await tracker.setActiveRotation(rotation.id);
+    } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
+    await tracker.setActiveSplit(split.id);
     await doCategoryWorkout(tracker, push.id);
     clock.setTime('2026-09-29T20:00:00');
 
@@ -240,10 +240,10 @@ describe('Next up', () => {
   it("doesn't count a Workout still in progress", async () => {
     const tracker = createTracker(createTestDatabase());
     const {
-      rotation,
+      split,
       categories: [push],
-    } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
-    await tracker.setActiveRotation(rotation.id);
+    } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
+    await tracker.setActiveSplit(split.id);
 
     const { entry } = await startWorkoutWith(tracker, 'Bench Press', { categoryId: push.id });
     await tracker.logSet(entry.id, { weight: 60, reps: 10 }, 'kg');
@@ -251,32 +251,32 @@ describe('Next up', () => {
     expect(await nextUpName(tracker)).toBe('Push');
   });
 
-  it('is nothing with no active Rotation', async () => {
+  it('is nothing with no active Split', async () => {
     const tracker = createTracker(createTestDatabase());
-    const { categories } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
-    // The first Rotation made is active, so switch it off.
-    await tracker.setActiveRotation(null);
+    const { categories } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
+    // The first Split made is active, so switch it off.
+    await tracker.setActiveSplit(null);
     await doCategoryWorkout(tracker, categories[0].id);
 
     expect(await nextUpName(tracker)).toBeNull();
   });
 
-  it('is nothing once the active Rotation is deleted', async () => {
+  it('is nothing once the active Split is deleted', async () => {
     const tracker = createTracker(createTestDatabase());
-    const { rotation } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
-    await tracker.setActiveRotation(rotation.id);
+    const { split } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
+    await tracker.setActiveSplit(split.id);
 
-    await tracker.deleteRotation(rotation.id);
+    await tracker.deleteSplit(split.id);
 
     expect(await nextUpName(tracker)).toBeNull();
   });
 
-  it('is nothing when the active Rotation has no Categories', async () => {
+  it('is nothing when the active Split has no Categories', async () => {
     const tracker = createTracker(createTestDatabase());
-    const { rotation, entries } = await createRotationWith(tracker, 'PPL', ['Push']);
-    await tracker.setActiveRotation(rotation.id);
+    const { split, entries } = await createSplitWith(tracker, 'PPL', ['Push']);
+    await tracker.setActiveSplit(split.id);
 
-    await tracker.removeCategoryFromRotation(entries[0].id);
+    await tracker.removeCategoryFromSplit(entries[0].id);
 
     expect(await nextUpName(tracker)).toBeNull();
   });
@@ -285,10 +285,10 @@ describe('Next up', () => {
     const clock = clockAt('2026-09-27T18:00:00-04:00');
     const tracker = createTracker(createTestDatabase(), clock);
     const {
-      rotation,
+      split,
       categories: [push, pull],
-    } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull']);
-    await tracker.setActiveRotation(rotation.id);
+    } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull']);
+    await tracker.setActiveSplit(split.id);
     await doCategoryWorkout(tracker, pull.id);
     clock.setTime('2026-09-28T18:00:00-04:00');
     const { workout: latestPull } = await doCategoryWorkout(tracker, pull.id);
@@ -312,10 +312,10 @@ describe('Next up', () => {
   it('starts empty, in its Category, when none in it has been finished', async () => {
     const tracker = createTracker(createTestDatabase());
     const {
-      rotation,
+      split,
       categories: [push],
-    } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull']);
-    await tracker.setActiveRotation(rotation.id);
+    } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull']);
+    await tracker.setActiveSplit(split.id);
     // A discarded Workout in it was never finished.
     const discarded = await tracker.startWorkout({ categoryId: push.id });
     await tracker.discardWorkout(discarded.id);

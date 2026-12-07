@@ -1,6 +1,11 @@
 import { sql } from 'drizzle-orm';
 
-import { createTestDatabaseBefore, migrateToLatest } from './test-database';
+import {
+  createTestDatabaseBefore,
+  migrateTo,
+  migrateToLatest,
+  schemaVersionBefore,
+} from './test-database';
 import { createTracker } from './tracker';
 
 type OldDatabase = ReturnType<typeof createTestDatabaseBefore>;
@@ -81,14 +86,24 @@ describe('Templates becoming Categories', () => {
     expect(repeatedPush).toMatchObject({ categoryId: 'push', categoryName: 'Push' });
   });
 
+  // Read as they stood until Splits replaced them (0026), which drops them.
   it('keeps Rotations in order, a Category that came up twice keeping its first place', async () => {
     const db = phoneWithTemplates();
 
-    migrateToLatest(db);
+    migrateTo(db, schemaVersionBefore('0026_splits_replace_rotations'));
 
-    const [rotation] = await createTracker(db).getRotations();
-    expect(rotation).toMatchObject({ name: 'PPL', isActive: true });
-    expect(rotation.entries.map(({ category }) => category.name)).toEqual(['Push', 'Pull', 'Legs']);
+    expect(
+      db.all(sql`SELECT rotations.name, rotations.is_active, categories.name AS category
+                 FROM rotation_entries
+                 JOIN rotations ON rotations.id = rotation_entries.rotation_id
+                 JOIN categories ON categories.id = rotation_entries.category_id
+                 WHERE rotation_entries.deleted_at IS NULL
+                 ORDER BY rotation_entries.position`),
+    ).toEqual([
+      { name: 'PPL', is_active: 1, category: 'Push' },
+      { name: 'PPL', is_active: 1, category: 'Pull' },
+      { name: 'PPL', is_active: 1, category: 'Legs' },
+    ]);
   });
 
   it('leaves a Workout from a deleted Template in no Category', async () => {

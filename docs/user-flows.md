@@ -35,10 +35,10 @@ IDs are permanent. A new screen or dialog takes the next free number, and a remo
 | S23 | Weigh-ins | `/weigh-ins` | `src/app/weigh-ins.tsx` |
 | S24 | Settings | `/settings` | `src/app/settings.tsx` |
 | S25 | Macro targets | `/macro-targets` | `src/app/macro-targets.tsx` |
-| S31 | Rotations | `/rotations` | `src/app/rotations/index.tsx` |
-| S32 | New Rotation | `/rotations/new` | `src/app/rotations/new.tsx` |
-| S33 | Rotation | `/rotations/[id]` | `src/app/rotations/[id].tsx` |
-| S34 | Choose Category for a Rotation | `/rotations/choose-category` | `src/app/rotations/choose-category.tsx` |
+| S31 | Splits | `/splits` | `src/app/splits/index.tsx` |
+| S32 | New Split | `/splits/new` | `src/app/splits/new.tsx` |
+| S33 | Split | `/splits/[id]` | `src/app/splits/[id].tsx` |
+| S34 | Choose Category for a Split | `/splits/choose-category` | `src/app/splits/choose-category.tsx` |
 | S35 | Exercise library | `/exercises` | `src/app/exercises/index.tsx` |
 | S36 | New exercise: in the library, or straight into a Workout | `/exercises/new` | `src/app/exercises/new.tsx` |
 | S37 | Edit exercise | `/exercises/[id]` | `src/app/exercises/[id].tsx` |
@@ -49,7 +49,7 @@ IDs are permanent. A new screen or dialog takes the next free number, and a remo
 
 Retired with Templates: S26 Templates, S27 New Template or Save as template, S28 Template, S29 Choose exercise for a Template, S30 Target.
 
-A screen opened for a record that's gone (a deleted Meal, Rotation or Workout) shows that instead of its content, and S12 shows "No such date." for a date that isn't real. These are states of the screen, not screens of their own.
+A screen opened for a record that's gone (a deleted Meal, Split or Workout) shows that instead of its content, and S12 shows "No such date." for a date that isn't real. These are states of the screen, not screens of their own.
 
 ## Dialogs
 
@@ -63,8 +63,8 @@ A screen opened for a record that's gone (a deleted Meal, Rotation or Workout) s
 | D09 | Delete *Meal*? | S13, Delete meal | Delete: back. |
 | D10 | Remove *food*? | S15, Remove food | Remove: back to S13. |
 | D11 | Delete *Saved food*? | S20, Delete | Delete: back. |
-| D14 | Delete *Rotation*? | S33, Delete rotation | Delete: back. |
-| D15 | Remove *Category* from *Rotation*? | S33, a Category's 🗑 | Remove; stays. |
+| D14 | Delete *Split*? | S33, Delete split | Delete: back. |
+| D15 | Remove *Category* from *Split*? | S33, a Category's 🗑 | Remove; stays. |
 | D16 | Hide *Exercise*? | S37, Hide exercise | Hide: back. |
 | D17 | Replace all your data? | S24, Import, after a file is picked | Replace: the Backup replaces everything. |
 | D18 | Notification permission (Android) | a Workout starts while notifications aren't allowed, once a launch | Allow or Don't allow; the in-app rest timer works either way. Android stops showing it after two declines. |
@@ -115,8 +115,8 @@ flowchart LR
   S05 -->|Repeat a workout| S38["S38 Repeat a workout"]
   S38 -->|tap a Workout, or an earlier one| S09
   S05 -->|the Done card, once a Workout is finished today| S11["S11 Past Workout"]
-  S05 -->|Set up a rotation, with no Rotations yet| S32["S32 New Rotation"]
-  S05 -->|Set up a rotation, with some but none active| S31["S31 Rotations"]
+  S05 -->|Set up a split, with no Splits yet| S32["S32 New Split"]
+  S05 -->|Set up a split, with some but none active| S31["S31 Splits"]
   S05 -->|Meals, or the food card| S07["S07 Food"]
   S05 -->|Set daily targets, when none are set| S25["S25 Macro targets"]
   S05 -->|All weigh-ins| S23["S23 Weigh-ins"]
@@ -243,7 +243,7 @@ flowchart LR
   S25 -->|Save targets| S24
   S24 -->|Saved foods| S18["S18 Saved foods"]
   S24 -->|Categories| S39["S39 Categories"]
-  S24 -->|Rotations| S31["S31 Rotations"]
+  S24 -->|Splits| S31["S31 Splits"]
   S24 -->|Export| D19{{"D19 Share sheet"}}
   S24 -->|Import| D20{{"D20 File picker"}}
   D20 -->|pick a Backup| D17{{"D17 Replace all your data?"}}
@@ -258,19 +258,19 @@ flowchart LR
 
 S25 returns to whichever screen opened it: S05 or S24. S36 opened from S10, while choosing an Exercise for a Workout, puts the new one in that Workout and returns there instead of to S35. If the new Exercise is made but can't be put in the Workout, S36 closes onto S10 after the alert, where it's now listed to pick. S37 opened from a Workout, by D06 or the "Ready to go heavier" chip, returns to that Workout on Save and after D16's Hide, instead of to S35. Changing the weight unit, and an Exercise's rest length and rep range, happen on the screen itself.
 
-### Categories and Rotations
+### Categories and Splits
 
 ```mermaid
 flowchart TD
   S39["S39 Categories"] -->|a Category's 🗑| D22{{"D22 Delete Category?"}}
-  S31["S31 Rotations"] -->|New rotation| S32["S32 New Rotation"]
-  S31 -->|tap a Rotation| S33["S33 Rotation"]
-  S32 -->|Create rotation: active when no other is| S33
+  S31["S31 Splits"] -->|New split| S32["S32 New Split"]
+  S31 -->|tap a Split| S33["S33 Split"]
+  S32 -->|Create split: active when no other is| S33
   S33 -->|Add category| S34["S34 Choose Category"]
   S34 -->|pick Categories, or add them by new names, then Done| S33
-  S33 -->|a Category's 🗑| D15{{"D15 Remove from Rotation?"}}
-  S33 -->|Delete rotation| D14{{"D14 Delete Rotation?"}}
+  S33 -->|a Category's 🗑| D15{{"D15 Remove from Split?"}}
+  S33 -->|Delete split| D14{{"D14 Delete Split?"}}
   D14 -->|Delete| S31
 ```
 
-A Category is made where it's used, by naming a Workout on S40 or adding a new name to a Rotation on S34, so S39 only renames and deletes. Renaming a Category or Rotation, reordering and switching a Rotation on happen on the screen itself. A Rotation made while none is active is active at once. S34 stays open while Categories are added, each leaving its list, until Done. S32 opened from S05 leads to S33 as it does from S31, and "back" from there returns to S05.
+A Category is made where it's used, by naming a Workout on S40 or adding a new name to a Split on S34, so S39 only renames and deletes. Renaming a Category or Split, reordering and switching a Split on happen on the screen itself. A Split made while none is active is active at once. S34 stays open while Categories are added, each leaving its list, until Done. S32 opened from S05 leads to S33 as it does from S31, and "back" from there returns to S05.

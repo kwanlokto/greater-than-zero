@@ -90,11 +90,11 @@ export default function RootLayout() {
                 title until that's loaded, so no stand-in word shows first. */}
             <Stack.Screen name="exercises/[id]" options={{ title: '' }} />
             <Stack.Screen name="categories/index" options={{ title: 'Categories' }} />
-            <Stack.Screen name="rotations/index" options={{ title: 'Rotations' }} />
-            <Stack.Screen name="rotations/new" options={{ title: 'New rotation' }} />
-            <Stack.Screen name="rotations/[id]" options={{ title: '' }} />
+            <Stack.Screen name="splits/index" options={{ title: 'Splits' }} />
+            <Stack.Screen name="splits/new" options={{ title: 'New split' }} />
+            <Stack.Screen name="splits/[id]" options={{ title: '' }} />
             <Stack.Screen
-              name="rotations/choose-category"
+              name="splits/choose-category"
               options={{ title: 'Add category', presentation: 'modal' }}
             />
             <Stack.Screen name="day/[date]" options={{ title: 'Day' }} />

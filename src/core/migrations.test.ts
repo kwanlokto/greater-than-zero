@@ -107,7 +107,7 @@ describe('Migrations', () => {
       return db;
     }
 
-    it('keeps every Workout, and next up where History puts it', async () => {
+    it('keeps every Workout in its Category', async () => {
       const db = phoneWithARotation();
 
       migrateToLatest(db);
@@ -119,7 +119,6 @@ describe('Migrations', () => {
       expect(workouts.map(workout => [workout.categoryName, workout.entries[0].sets.length])).toEqual(
         [['Push', 2]],
       );
-      expect((await tracker.getNextUp())?.name).toBe('Pull');
     });
   });
 
@@ -205,5 +204,64 @@ describe('Migrations', () => {
     ]);
     const inProgress = await createTracker(db).getWorkoutInProgress();
     expect(inProgress?.entries[0].sets.map(set => set.fromPlan)).toEqual([true, true, false]);
+  });
+
+  describe('replacing Rotations with Splits', () => {
+    // A phone from before then: Push → Pull, the active Rotation, and Upper →
+    // Lower beside it; a finished Workout of Bench Press in Push, and one in
+    // Pull in progress with a Set planned.
+    function phoneWithRotations() {
+      const db = createTestDatabaseBefore('0026_splits_replace_rotations');
+      db.run(sql`INSERT INTO categories (id, name)
+                 VALUES ('push', 'Push'), ('pull', 'Pull'), ('upper', 'Upper'), ('lower', 'Lower')`);
+      db.run(sql`INSERT INTO rotations (id, name, is_active)
+                 VALUES ('ppl', 'PPL', 1), ('ul', 'Upper Lower', 0)`);
+      db.run(sql`INSERT INTO rotation_entries (id, rotation_id, category_id, position)
+                 VALUES ('place-1', 'ppl', 'push', 0), ('place-2', 'ppl', 'pull', 1),
+                        ('place-3', 'ul', 'upper', 0), ('place-4', 'ul', 'lower', 1)`);
+      addBenchWorkout(db);
+      db.run(sql`UPDATE workouts SET category_id = 'push'`);
+      db.run(sql`INSERT INTO workouts (id, local_date, started_at, category_id)
+                 VALUES ('workout-2', '2026-09-30', 1790809200000, 'pull')`);
+      db.run(sql`INSERT INTO exercise_entries (id, workout_id, exercise_id, position)
+                 SELECT 'entry-2', 'workout-2', id, 0 FROM exercises WHERE name = 'Pull-up'`);
+      db.run(sql`UPDATE workouts SET current_entry_id = 'entry-2' WHERE id = 'workout-2'`);
+      db.run(sql`INSERT INTO planned_sets (id, exercise_entry_id, position, weight, weight_unit, reps)
+                 VALUES ('planned-1', 'entry-2', 0, NULL, 'kg', 8)`);
+      return db;
+    }
+
+    it('drops every Rotation, so there are no Splits and nothing is next up', async () => {
+      const db = phoneWithRotations();
+
+      migrateToLatest(db);
+
+      expect(db.all(sql`PRAGMA foreign_key_check`)).toEqual([]);
+      const tracker = createTracker(db);
+      expect(await tracker.getSplits()).toEqual([]);
+      expect(await tracker.getNextUp()).toBeNull();
+    });
+
+    it('keeps every Category, finished Workout and Workout in progress, with its plan', async () => {
+      const db = phoneWithRotations();
+
+      migrateToLatest(db);
+
+      const tracker = createTracker(db);
+      expect((await tracker.getCategories()).map(({ name }) => name)).toEqual([
+        'Lower',
+        'Pull',
+        'Push',
+        'Upper',
+      ]);
+      const { workouts } = await tracker.getDay('2026-09-28');
+      expect(workouts.map(workout => [workout.categoryName, workout.entries[0].sets.length])).toEqual(
+        [['Push', 2]],
+      );
+      expect(await tracker.getWorkoutInProgress()).toMatchObject({
+        categoryName: 'Pull',
+        entries: [{ exercise: { name: 'Pull-up' }, state: 'current', plannedSets: [{ reps: 8 }] }],
+      });
+    });
   });
 });

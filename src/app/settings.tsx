@@ -19,12 +19,12 @@ export default function SettingsScreen() {
   const displayUnit = useTrackerQuery(() => tracker.getDisplayUnit(), []);
   const targets = useTrackerQuery(() => tracker.getMacroTargets(), []);
   const categories = useTrackerQuery(() => tracker.getCategories(), []);
-  const rotations = useTrackerQuery(() => tracker.getRotations(), []);
+  const splits = useTrackerQuery(() => tracker.getSplits(), []);
   // Drawn once all of it has loaded, so no row grows a line, pushing the rows
   // under it down, as it arrives. Should a read fail, the rest still shows:
   // Backup is the way out when the data has a problem.
-  const ready = useAllLoaded([displayUnit, targets, categories, rotations]);
-  const activeRotation = rotations?.find(rotation => rotation.isActive);
+  const ready = useAllLoaded([displayUnit, targets, categories, splits]);
+  const activeSplit = splits?.find(split => split.isActive);
 
   const targetSummary =
     targets &&
@@ -71,11 +71,11 @@ export default function SettingsScreen() {
           />
           <ListRow
             icon="repeat"
-            title="Rotations"
+            title="Splits"
             subtitle={
-              rotations && (activeRotation ? `${activeRotation.name} is active` : 'None active')
+              splits && (activeSplit ? `${activeSplit.name} is active` : 'None active')
             }
-            onPress={() => router.navigate('/rotations')}
+            onPress={() => router.navigate('/splits')}
           />
           <ListRow
             icon="fitness_center"

@@ -106,17 +106,17 @@ export function weightsAndReps(loggedSets: { weight: number | null; reps: number
   return loggedSets.map(set => [set.weight, set.reps]);
 }
 
-// A Rotation of new Categories with these names, in order.
-export async function createRotationWith(tracker: Tracker, name: string, categoryNames: string[]) {
-  const rotation = await tracker.createRotation(name);
+// A Split of new Categories with these names, in order.
+export async function createSplitWith(tracker: Tracker, name: string, categoryNames: string[]) {
+  const split = await tracker.createSplit(name);
   const categories = [];
   const entries = [];
   for (const categoryName of categoryNames) {
     const category = await tracker.createCategory(categoryName);
     categories.push(category);
-    entries.push(await tracker.addCategoryToRotation(rotation.id, { id: category.id }));
+    entries.push(await tracker.addCategoryToSplit(split.id, { id: category.id }));
   }
-  return { rotation, categories, entries };
+  return { split, categories, entries };
 }
 
 // Starts a Workout in the Category, logs a Set of Bench Press and finishes it.

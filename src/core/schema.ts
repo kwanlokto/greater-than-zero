@@ -92,7 +92,7 @@ export const exercises = sqliteTable('exercises', {
 });
 
 // A kind of Workout the lifter names, such as Push. Workouts belong to one or
-// none, and Rotations put them in order. Names are unique among those not
+// none, and Splits put them in order. Names are unique among those not
 // deleted, which the core enforces.
 export const categories = sqliteTable('categories', {
   ...rowColumns,
@@ -101,19 +101,19 @@ export const categories = sqliteTable('categories', {
 
 // Categories done in turn, e.g. Push → Pull → Legs, deciding which is next up
 // whatever the weekday.
-export const rotations = sqliteTable('rotations', {
+export const splits = sqliteTable('splits', {
   ...rowColumns,
   name: text('name').notNull(),
-  // The one next up comes from. At most one Rotation is active.
+  // The one next up comes from. At most one Split is active.
   isActive: integer('is_active', { mode: 'boolean' }).notNull().default(false),
 });
 
-// A Category in a Rotation, at its place in the order.
-export const rotationEntries = sqliteTable('rotation_entries', {
+// A Category in a Split, at its place in the order.
+export const splitEntries = sqliteTable('split_entries', {
   ...rowColumns,
-  rotationId: text('rotation_id')
+  splitId: text('split_id')
     .notNull()
-    .references(() => rotations.id),
+    .references(() => splits.id),
   categoryId: text('category_id')
     .notNull()
     .references(() => categories.id),
@@ -305,13 +305,13 @@ export const weighIns = sqliteTable(
   table => [uniqueIndex('weigh_ins_local_date').on(table.localDate)],
 );
 
-export const rotationsRelations = relations(rotations, ({ many }) => ({
-  entries: many(rotationEntries),
+export const splitsRelations = relations(splits, ({ many }) => ({
+  entries: many(splitEntries),
 }));
 
-export const rotationEntriesRelations = relations(rotationEntries, ({ one }) => ({
-  rotation: one(rotations, { fields: [rotationEntries.rotationId], references: [rotations.id] }),
-  category: one(categories, { fields: [rotationEntries.categoryId], references: [categories.id] }),
+export const splitEntriesRelations = relations(splitEntries, ({ one }) => ({
+  split: one(splits, { fields: [splitEntries.splitId], references: [splits.id] }),
+  category: one(categories, { fields: [splitEntries.categoryId], references: [categories.id] }),
 }));
 
 export const workoutsRelations = relations(workouts, ({ one, many }) => ({

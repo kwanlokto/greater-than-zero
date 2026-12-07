@@ -23,7 +23,7 @@ export default function CategoriesScreen() {
         <EmptyState
           icon="sell"
           title="No categories yet"
-          message="Give a workout a category, such as Push, by tapping its title. Repeating it keeps the category, and a rotation puts categories in order."
+          message="Give a workout a category, such as Push, by tapping its title. Repeating it keeps the category, and a split puts categories in order."
         />
       )}
       {categories && categories.length > 0 && (
@@ -56,7 +56,7 @@ function CategoryRow({ category }: { category: Category }) {
     confirmThenRun(
       {
         title: `Delete ${category.name}?`,
-        message: 'Its workouts stay in History, without a category. It leaves any rotation.',
+        message: 'Its workouts stay in History, without a category. It leaves any split.',
         decline: 'Cancel',
         accept: 'Delete',
         destructive: true,

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createTestDatabase } from './test-database';
 import {
   clockAt,
-  createRotationWith,
+  createSplitWith,
   doCategoryWorkout,
   granola,
   doWorkoutWithEach,
@@ -43,14 +43,14 @@ const reads: Record<string, { run(tracker: Tracker): Promise<unknown>; scans?: s
 };
 
 // A tracker with something for every read to find, so each runs all of its
-// statements: a Rotation, a finished Workout in it, a Workout in progress
+// statements: a Split, a finished Workout in it, a Workout in progress
 // repeating that one, a Meal and a Weigh-in today.
 async function trackerInUse() {
   const db = createTestDatabase();
   const clock = clockAt('2026-11-02T18:00:00-05:00');
   const tracker = createTracker(db, clock);
-  const { rotation, categories } = await createRotationWith(tracker, 'Push Pull', ['Push', 'Pull']);
-  await tracker.setActiveRotation(rotation.id);
+  const { split, categories } = await createSplitWith(tracker, 'Push Pull', ['Push', 'Pull']);
+  await tracker.setActiveSplit(split.id);
   const { workout } = await doCategoryWorkout(tracker, categories[0].id);
   clock.setTime(`${today}T18:00:00-05:00`);
   await tracker.startWorkout({ repeatOf: workout.id });

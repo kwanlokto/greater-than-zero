@@ -11,60 +11,60 @@ import { NameField } from '@/components/name-field';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { Toggle } from '@/components/toggle';
-import type { Rotation, RotationEntry } from '@/core/tracker';
+import type { Split, SplitEntry } from '@/core/tracker';
 import { tracker } from '@/database';
 import { confirmThenRun, runOrAlert } from '@/run-or-alert';
 import { space, useAppTheme } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 
-// One Rotation: its name, whether it's the active one, and its Categories in
+// One Split: its name, whether it's the active one, and its Categories in
 // the order they come up. Every change is saved as it's made.
-export default function RotationScreen() {
+export default function SplitScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  // Null once there's no such Rotation, e.g. after it's deleted.
-  const rotation = useTrackerQuery(async () => (await tracker.getRotation(id)) ?? null, [id]);
+  // Null once there's no such Split, e.g. after it's deleted.
+  const split = useTrackerQuery(async () => (await tracker.getSplit(id)) ?? null, [id]);
 
-  if (rotation === undefined) return null;
-  if (rotation === null) {
+  if (split === undefined) return null;
+  if (split === null) {
     return (
       <Screen>
-        <Stack.Screen options={{ title: 'Rotation' }} />
-        <EmptyState icon="delete" title="This rotation was deleted." />
+        <Stack.Screen options={{ title: 'Split' }} />
+        <EmptyState icon="delete" title="This split was deleted." />
       </Screen>
     );
   }
 
-  // Only one Rotation is active, so turning this one on turns any other off.
+  // Only one Split is active, so turning this one on turns any other off.
   const setActive = async (active: boolean) => {
-    await runOrAlert("Couldn't change the active rotation", () =>
-      tracker.setActiveRotation(active ? id : null),
+    await runOrAlert("Couldn't change the active split", () =>
+      tracker.setActiveSplit(active ? id : null),
     );
   };
 
   const confirmDelete = async () => {
     const done = await confirmThenRun(
       {
-        title: `Delete ${rotation.name}?`,
+        title: `Delete ${split.name}?`,
         message: 'Its categories stay, and past workouts are kept.',
         decline: 'Cancel',
         accept: 'Delete',
         destructive: true,
       },
-      "Couldn't delete the rotation",
-      () => tracker.deleteRotation(id),
+      "Couldn't delete the split",
+      () => tracker.deleteSplit(id),
     );
     if (done) router.back();
   };
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: rotation.name }} />
+      <Stack.Screen options={{ title: split.name }} />
       <NameField
-        name={rotation.name}
-        accessibilityLabel="Rotation name"
-        failureTitle="Couldn't rename the rotation"
-        rename={name => tracker.renameRotation(id, name)}
+        name={split.name}
+        accessibilityLabel="Split name"
+        failureTitle="Couldn't rename the split"
+        rename={name => tracker.renameSplit(id, name)}
       />
       <ListGroup>
         <ListRow
@@ -72,15 +72,15 @@ export default function RotationScreen() {
           subtitle="Today shows what's next up in it"
           trailing={
             <Toggle
-              accessibilityLabel="Active rotation"
-              value={rotation.isActive}
+              accessibilityLabel="Active split"
+              value={split.isActive}
               onValueChange={setActive}
             />
           }
         />
       </ListGroup>
       <Section title="Categories, in order">
-        {rotation.entries.length === 0 ? (
+        {split.entries.length === 0 ? (
           <Card>
             <EmptyState
               icon="list"
@@ -90,56 +90,56 @@ export default function RotationScreen() {
           </Card>
         ) : (
           <ListGroup>
-            {rotation.entries.map((entry, index) => (
-              <RotationEntryRow key={entry.id} rotation={rotation} entry={entry} index={index} />
+            {split.entries.map((entry, index) => (
+              <SplitEntryRow key={entry.id} split={split} entry={entry} index={index} />
             ))}
           </ListGroup>
         )}
         <Button
-          variant={rotation.entries.length === 0 ? 'filled' : 'outlined'}
+          variant={split.entries.length === 0 ? 'filled' : 'outlined'}
           size="large"
           icon="add"
           label="Add category"
           onPress={() =>
-            router.push({ pathname: '/rotations/choose-category', params: { rotationId: id } })
+            router.push({ pathname: '/splits/choose-category', params: { splitId: id } })
           }
           style={styles.add}
         />
       </Section>
-      <Button variant="text" destructive label="Delete rotation" onPress={confirmDelete} />
+      <Button variant="text" destructive label="Delete split" onPress={confirmDelete} />
     </Screen>
   );
 }
 
 type RowProps = {
-  rotation: Rotation;
-  entry: RotationEntry;
+  split: Split;
+  entry: SplitEntry;
   index: number;
 };
 
-// A Category at its place in the Rotation, with buttons to move it and to
+// A Category at its place in the Split, with buttons to move it and to
 // take it out.
-function RotationEntryRow({ rotation, entry, index }: RowProps) {
+function SplitEntryRow({ split, entry, index }: RowProps) {
   const { colors } = useAppTheme();
   const { name } = entry.category;
-  const isLast = index === rotation.entries.length - 1;
+  const isLast = index === split.entries.length - 1;
 
   const moveTo = (toIndex: number) =>
     runOrAlert("Couldn't move the category", () =>
-      tracker.moveCategoryInRotation(entry.id, toIndex),
+      tracker.moveCategoryInSplit(entry.id, toIndex),
     );
 
   const confirmRemove = async () => {
     await confirmThenRun(
       {
-        title: `Remove ${name} from ${rotation.name}?`,
+        title: `Remove ${name} from ${split.name}?`,
         message: 'The category itself stays, with its workouts.',
         decline: 'Cancel',
         accept: 'Remove',
         destructive: true,
       },
       "Couldn't remove the category",
-      () => tracker.removeCategoryFromRotation(entry.id),
+      () => tracker.removeCategoryFromSplit(entry.id),
     );
   };
 

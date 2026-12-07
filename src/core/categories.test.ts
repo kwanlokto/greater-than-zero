@@ -1,6 +1,6 @@
 import { createTestDatabase } from './test-database';
 import {
-  createRotationWith,
+  createSplitWith,
   doCategoryWorkout,
   doWorkout,
   names,
@@ -115,15 +115,15 @@ describe('Categories', () => {
     );
   });
 
-  it('are renamed everywhere at once: on their Workouts and in Rotations', async () => {
+  it('are renamed everywhere at once: on their Workouts and in Splits', async () => {
     const tracker = createTracker(createTestDatabase());
-    const { rotation, categories } = await createRotationWith(tracker, 'PPL', ['Psuh', 'Pull']);
+    const { split, categories } = await createSplitWith(tracker, 'PPL', ['Psuh', 'Pull']);
     const { workout } = await doCategoryWorkout(tracker, categories[0].id);
 
     await tracker.renameCategory(categories[0].id, 'Push');
 
     expect(await categoryNameOf(tracker, workout.id)).toBe('Push');
-    const renamed = await tracker.getRotation(rotation.id);
+    const renamed = await tracker.getSplit(split.id);
     expect(renamed?.entries.map(({ category }) => category.name)).toEqual(['Push', 'Pull']);
   });
 
@@ -158,13 +158,13 @@ describe('Categories', () => {
     await expect(tracker.deleteCategory(push.id)).rejects.toThrow('No such Category');
   });
 
-  it('leave every Rotation when deleted, and free their name', async () => {
+  it('leave every Split when deleted, and free their name', async () => {
     const tracker = createTracker(createTestDatabase());
-    const { rotation, categories } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull']);
+    const { split, categories } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull']);
 
     await tracker.deleteCategory(categories[0].id);
 
-    const left = await tracker.getRotation(rotation.id);
+    const left = await tracker.getSplit(split.id);
     expect(left?.entries.map(({ category }) => category.name)).toEqual(['Pull']);
     expect(await tracker.createCategory('Push')).toMatchObject({ name: 'Push' });
   });

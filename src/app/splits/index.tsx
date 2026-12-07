@@ -8,35 +8,35 @@ import { ListGroup, ListRow } from '@/components/list-row';
 import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { tracker } from '@/database';
-import { describeCategoryOrder } from '@/rotation-labels';
+import { describeCategoryOrder } from '@/split-labels';
 import { radius, space, useAppTheme } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 
-export default function RotationsScreen() {
+export default function SplitsScreen() {
   const router = useRouter();
-  const rotations = useTrackerQuery(() => tracker.getRotations(), []);
+  const splits = useTrackerQuery(() => tracker.getSplits(), []);
 
   return (
-    <Screen fab={<Fab label="New rotation" onPress={() => router.push('/rotations/new')} />}>
-      {rotations && rotations.length === 0 && (
+    <Screen fab={<Fab label="New split" onPress={() => router.push('/splits/new')} />}>
+      {splits && splits.length === 0 && (
         <EmptyState
           icon="repeat"
-          title="No rotations yet"
-          message="A rotation runs your categories in turn, e.g. Push → Pull → Legs, so Today knows what's next."
+          title="No splits yet"
+          message="A split runs your categories in turn, e.g. Push → Pull → Legs, so Today knows what's next."
         />
       )}
-      {rotations && rotations.length > 0 && (
+      {splits && splits.length > 0 && (
         <>
-          <Note>The active rotation decides what's next up on Today.</Note>
+          <Note>The active split decides what's next up on Today.</Note>
           <ListGroup>
-            {rotations.map(rotation => (
+            {splits.map(split => (
               <ListRow
-                key={rotation.id}
-                title={rotation.name}
-                subtitle={describeCategoryOrder(rotation)}
-                trailing={rotation.isActive ? <ActiveBadge /> : undefined}
+                key={split.id}
+                title={split.name}
+                subtitle={describeCategoryOrder(split)}
+                trailing={split.isActive ? <ActiveBadge /> : undefined}
                 onPress={() =>
-                  router.push({ pathname: '/rotations/[id]', params: { id: rotation.id } })
+                  router.push({ pathname: '/splits/[id]', params: { id: split.id } })
                 }
               />
             ))}

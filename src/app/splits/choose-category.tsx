@@ -8,37 +8,37 @@ import { Input } from '@/components/input';
 import { ListGroup, ListRow } from '@/components/list-row';
 import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
-import { canAddToRotation } from '@/core/tracker';
+import { canAddToSplit } from '@/core/tracker';
 import { tracker } from '@/database';
-import { describeCategoryOrder } from '@/rotation-labels';
+import { describeCategoryOrder } from '@/split-labels';
 import { runOrAlert } from '@/run-or-alert';
 import { space } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 
-// Picks Categories to add to the end of a Rotation, in the order they're
+// Picks Categories to add to the end of a Split, in the order they're
 // tapped: ones it can still take, or new ones by name, so a split can be laid
 // out before any of it is trained. It stays open until Done, so a whole split
 // is one visit.
-export default function ChooseRotationCategoryScreen() {
-  const { rotationId } = useLocalSearchParams<{ rotationId: string }>();
+export default function ChooseSplitCategoryScreen() {
+  const { splitId } = useLocalSearchParams<{ splitId: string }>();
   const router = useRouter();
-  // The Rotation as it stands, and the Categories it can still take. Each one
+  // The Split as it stands, and the Categories it can still take. Each one
   // added leaves the list.
   const categories = useTrackerQuery(async () => {
-    const [all, rotation] = await Promise.all([
+    const [all, split] = await Promise.all([
       tracker.getCategories(),
-      tracker.getRotation(rotationId),
+      tracker.getSplit(splitId),
     ]);
     return {
-      added: rotation && rotation.entries.length > 0 ? describeCategoryOrder(rotation) : undefined,
-      addable: rotation ? all.filter(({ id }) => canAddToRotation(rotation, id)) : [],
+      added: split && split.entries.length > 0 ? describeCategoryOrder(split) : undefined,
+      addable: split ? all.filter(({ id }) => canAddToSplit(split, id)) : [],
     };
-  }, [rotationId]);
+  }, [splitId]);
   const [newName, setNewName] = useState('');
 
   async function add(choice: { id: string } | { name: string }) {
     const added = await runOrAlert("Couldn't add the category", () =>
-      tracker.addCategoryToRotation(rotationId, choice),
+      tracker.addCategoryToSplit(splitId, choice),
     );
     // Ready for the next name.
     if (added && 'name' in choice) setNewName('');
@@ -101,7 +101,7 @@ export default function ChooseRotationCategoryScreen() {
         </ListGroup>
       ) : (
         <Note>
-          Every category you have is in this rotation. Type a name to add a new one: starting it
+          Every category you have is in this split. Type a name to add a new one: starting it
           from Today begins an empty workout in it.
         </Note>
       )}

@@ -1,7 +1,7 @@
 import { createTestDatabase } from './test-database';
 import {
   clockAt,
-  createRotationWith,
+  createSplitWith,
   doCategoryWorkout,
   doWorkout,
   entriesOf,
@@ -288,10 +288,10 @@ describe('Repeating a Workout', () => {
     ).rejects.toThrow('A Workout is repeated onto today, on its own');
   });
 
-  it('stays in the Category of the Workout it repeats, counting toward the Rotation as that does', async () => {
+  it('stays in the Category of the Workout it repeats, counting toward the Split as that does', async () => {
     const tracker = createTracker(createTestDatabase());
-    const { rotation, categories } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull']);
-    await tracker.setActiveRotation(rotation.id);
+    const { split, categories } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull']);
+    await tracker.setActiveSplit(split.id);
     const { workout: push } = await doCategoryWorkout(tracker, categories[0].id);
     await doCategoryWorkout(tracker, categories[1].id);
     expect((await tracker.getNextUp())?.name).toBe('Push');

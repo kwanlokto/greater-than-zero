@@ -46,7 +46,7 @@ export default function ChooseWorkoutCategoryScreen() {
     <Screen>
       <Note>
         A category names a kind of workout, such as Push. Repeating this workout keeps it, and a
-        rotation puts categories in order.
+        split puts categories in order.
       </Note>
       <View style={styles.newCategory}>
         <Input

@@ -11,8 +11,8 @@ import {
   foodItems,
   meals,
   plannedSets,
-  rotationEntries,
-  rotations,
+  splitEntries,
+  splits,
   sets,
   workouts,
 } from './schema';
@@ -35,7 +35,7 @@ export function stillThere(table: Record, id: string): SQL {
 
 // What's deleted along with a row: its children, by the column that names it.
 // A deleted Workout takes its Exercise entries, and an Exercise entry its Sets
-// and planned Sets; a Category its places in Rotations; a Rotation its places;
+// and planned Sets; a Category its places in Splits; a Split its places;
 // a Meal its Food items.
 const deletedWith = new Map<SQLiteTable, { table: Record; parent: SQLiteColumn }[]>([
   [workouts, [{ table: exerciseEntries, parent: exerciseEntries.workoutId }]],
@@ -46,8 +46,8 @@ const deletedWith = new Map<SQLiteTable, { table: Record; parent: SQLiteColumn }
       { table: plannedSets, parent: plannedSets.exerciseEntryId },
     ],
   ],
-  [categories, [{ table: rotationEntries, parent: rotationEntries.categoryId }]],
-  [rotations, [{ table: rotationEntries, parent: rotationEntries.rotationId }]],
+  [categories, [{ table: splitEntries, parent: splitEntries.categoryId }]],
+  [splits, [{ table: splitEntries, parent: splitEntries.splitId }]],
   [meals, [{ table: foodItems, parent: foodItems.mealId }]],
 ]);
 

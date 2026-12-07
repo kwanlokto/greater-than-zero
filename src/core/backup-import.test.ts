@@ -8,7 +8,7 @@ import {
 } from './test-database';
 import {
   clockAt,
-  createRotationWith,
+  createSplitWith,
   doCategoryWorkout,
   doWorkout,
   startWorkoutWith,
@@ -23,7 +23,7 @@ const fromNewerApp =
 const newerFormat = backupFormatVersion + 1;
 
 // A phone with a little of everything on it: a display unit, a hidden custom
-// Exercise, a Rotation of Categories, finished Workouts and one in progress.
+// Exercise, a Split of Categories, finished Workouts and one in progress.
 async function phoneWithData() {
   const clock = clockAt('2026-09-28T18:00:00-04:00');
   const tracker = createTracker(createTestDatabase(), { ...clock, openScratchDatabase });
@@ -36,8 +36,8 @@ async function phoneWithData() {
     muscleGroup: 'shoulders',
   });
   await tracker.hideExercise(landmine.id);
-  const { rotation, categories } = await createRotationWith(tracker, 'PPL', ['Push', 'Pull']);
-  await tracker.setActiveRotation(rotation.id);
+  const { split, categories } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull']);
+  await tracker.setActiveSplit(split.id);
   await doCategoryWorkout(tracker, categories[0].id);
   clock.setTime('2026-09-29T18:00:00-04:00');
   await doWorkout(tracker, 'Squat', [{ weight: 225, reps: 5 }], 'lb');

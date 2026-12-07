@@ -1,6 +1,6 @@
 // Categories: the kinds of Workout the lifter names, such as Push. A Workout
 // is in one or none, a repeat stays in the one its source was in, and
-// Rotations put them in order.
+// Splits put them in order.
 
 import { and, eq, ne, sql } from 'drizzle-orm';
 
@@ -74,7 +74,7 @@ export function createCategories({ db, now }: { db: TrackerDatabase; now: () => 
       return db.transaction(tx => create(tx, name));
     },
 
-    // Renames it everywhere it shows: its Workouts and Rotations go by it.
+    // Renames it everywhere it shows: its Workouts and Splits go by it.
     async renameCategory(id: string, name: string): Promise<void> {
       const wanted = requireCategoryName(name);
       db.transaction(tx => {
@@ -95,7 +95,7 @@ export function createCategories({ db, now }: { db: TrackerDatabase; now: () => 
     },
 
     // Its Workouts stay in History, in no Category, and it leaves every
-    // Rotation.
+    // Split.
     async deleteCategory(id: string): Promise<void> {
       db.transaction(tx => {
         const deleted = softDelete(tx, categories, eq(categories.id, id), now());
