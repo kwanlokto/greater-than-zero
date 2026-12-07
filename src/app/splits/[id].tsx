@@ -11,14 +11,16 @@ import { NameField } from '@/components/name-field';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { Toggle } from '@/components/toggle';
-import type { Split, SplitEntry } from '@/core/tracker';
+import type { SplitEntry, SplitToShow, StartsWith } from '@/core/tracker';
 import { tracker } from '@/database';
 import { confirmThenRun, runOrAlert } from '@/run-or-alert';
+import { startsWithLine } from '@/split-labels';
 import { space, useAppTheme } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 
 // One Split: its name, whether it's the active one, and its Categories in
-// the order they come up. Every change is saved as it's made.
+// the order they come up, each with what starting it brings. Every change is
+// saved as it's made.
 export default function SplitScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -112,13 +114,13 @@ export default function SplitScreen() {
 }
 
 type RowProps = {
-  split: Split;
-  entry: SplitEntry;
+  split: SplitToShow;
+  entry: SplitEntry & { startsWith: StartsWith };
   index: number;
 };
 
-// A Category at its place in the Split, with buttons to move it and to
-// take it out.
+// A Category at its place in the Split, with what starting it brings under
+// its name, and buttons to move it and to take it out.
 function SplitEntryRow({ split, entry, index }: RowProps) {
   const { colors } = useAppTheme();
   const { name } = entry.category;
@@ -146,6 +148,7 @@ function SplitEntryRow({ split, entry, index }: RowProps) {
   return (
     <ListRow
       title={name}
+      subtitle={startsWithLine(entry.startsWith)}
       leading={
         <View style={[styles.place, { backgroundColor: colors.secondaryContainer }]}>
           <AppText variant="labelLarge" style={{ color: colors.onSecondaryContainer }}>

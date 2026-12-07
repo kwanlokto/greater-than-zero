@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/button';
 import { Input } from '@/components/input';
@@ -10,10 +10,13 @@ type Props = {
   placeholder: string;
   submitLabel: string;
   onSubmit: (name: string) => Promise<void>;
+  // More of the screen, under the form: another way to get the new thing.
+  children?: ReactNode;
 };
 
-// Asks for the name of something new, such as a Split.
-export function NameForm({ placeholder, submitLabel, onSubmit }: Props) {
+// Asks for the name of something new, such as a Split. The box isn't focused
+// at first, so the keyboard doesn't cover what's under the form.
+export function NameForm({ placeholder, submitLabel, onSubmit, children }: Props) {
   const [name, setName] = useState('');
   const canSubmit = name.trim() !== '';
   // Shared by the button and the keyboard's Done key, so a tap on each, or a
@@ -30,12 +33,12 @@ export function NameForm({ placeholder, submitLabel, onSubmit }: Props) {
         onChangeText={setName}
         placeholder={placeholder}
         autoCapitalize="words"
-        autoFocus
         returnKeyType="done"
         onSubmitEditing={submit}
         strong
       />
       <Button size="large" label={submitLabel} disabled={!canSubmit} onPress={submit} />
+      {children}
     </Screen>
   );
 }

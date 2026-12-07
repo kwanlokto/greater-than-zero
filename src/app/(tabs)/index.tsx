@@ -15,6 +15,7 @@ import type { NewWorkout, Workout } from '@/core/tracker';
 import { tracker } from '@/database';
 import { hasMacroTargets } from '@/food-labels';
 import { runOrAlert } from '@/run-or-alert';
+import { notDoneYetLine } from '@/split-labels';
 import { space, useAppTheme } from '@/theme';
 import { useToday } from '@/use-today';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
@@ -105,11 +106,9 @@ export default function TodayScreen() {
           <Section
             title="Start a workout"
             action={
-              // Next up comes from the active Split; point the way to one,
-              // once there's a Workout it could suggest.
-              !nextUp && toRepeat.length > 0
-                ? { label: 'Set up a split', onPress: setUpSplit }
-                : undefined
+              // Next up comes from the active Split; point the way to one
+              // whenever there's nothing next up.
+              nextUp ? undefined : { label: 'Pick a split', onPress: setUpSplit }
             }
           >
             {nextUp ? (
@@ -120,10 +119,11 @@ export default function TodayScreen() {
                     nextUp.latest
                       ? // When comes first, so a long list of Exercises is what gets cut short.
                         `${lastDone(nextUp.latest.localDate, today)} · ${workoutExercises(nextUp.latest)}`
-                      : 'Not done yet: starts empty'
+                      : notDoneYetLine(nextUp.startingExercises)
                   }
-                  // Repeats its latest Workout, or starts one empty in it. Guarded
-                  // by the button: a double tap starts one Workout.
+                  // Repeats its latest Workout, or starts one with its starting
+                  // Exercises, or empty. Guarded by the button: a double tap
+                  // starts one Workout.
                   onStart={() => start(nextUp.start)}
                 />
                 {/* The other ways to start, small beside the one above. On a

@@ -1,6 +1,6 @@
 # User flows
 
-Every screen in Notch has an ID, `S01` to `S41`, and every dialog one from `D01` to `D22`. Use them to name a screen in an issue, a PR or a conversation: "S12's › button" says exactly where.
+Every screen in Notch has an ID, `S01` to `S42`, and every dialog one from `D01` to `D22`. Use them to name a screen in an issue, a PR or a conversation: "S12's › button" says exactly where.
 
 IDs are permanent. A new screen or dialog takes the next free number, and a removed one's ID is retired, never reused: the retired ones are listed under each table. When a change adds, removes or reconnects a screen or dialog, update this file in the same change.
 
@@ -46,6 +46,7 @@ IDs are permanent. A new screen or dialog takes the next free number, and a remo
 | S39 | Categories | `/categories` | `src/app/categories/index.tsx` |
 | S40 | Choose Category for a Workout | `/workout/category` | `src/app/workout/category.tsx` |
 | S41 | Workout overview | `/workout/overview` | `src/app/workout/overview.tsx` |
+| S42 | Built-in split: its Categories and starting Exercises, to use it | `/splits/built-in` | `src/app/splits/built-in.tsx` |
 
 Retired with Templates: S26 Templates, S27 New Template or Save as template, S28 Template, S29 Choose exercise for a Template, S30 Target.
 
@@ -115,8 +116,8 @@ flowchart LR
   S05 -->|Repeat a workout| S38["S38 Repeat a workout"]
   S38 -->|tap a Workout, or an earlier one| S09
   S05 -->|the Done card, once a Workout is finished today| S11["S11 Past Workout"]
-  S05 -->|Set up a split, with no Splits yet| S32["S32 New Split"]
-  S05 -->|Set up a split, with some but none active| S31["S31 Splits"]
+  S05 -->|Pick a split, with no Splits yet| S32["S32 New Split"]
+  S05 -->|Pick a split, with some but none active| S31["S31 Splits"]
   S05 -->|Meals, or the food card| S07["S07 Food"]
   S05 -->|Set daily targets, when none are set| S25["S25 Macro targets"]
   S05 -->|All weigh-ins| S23["S23 Weigh-ins"]
@@ -266,6 +267,8 @@ flowchart TD
   S31["S31 Splits"] -->|New split| S32["S32 New Split"]
   S31 -->|tap a Split| S33["S33 Split"]
   S32 -->|Create split: active when no other is| S33
+  S32 -->|tap a built-in split| S42["S42 Built-in split"]
+  S42 -->|Use this split: active, in place of any other| S33
   S33 -->|Add category| S34["S34 Choose Category"]
   S34 -->|pick Categories, or add them by new names, then Done| S33
   S33 -->|a Category's 🗑| D15{{"D15 Remove from Split?"}}
@@ -273,4 +276,4 @@ flowchart TD
   D14 -->|Delete| S31
 ```
 
-A Category is made where it's used, by naming a Workout on S40 or adding a new name to a Split on S34, so S39 only renames and deletes. Renaming a Category or Split, reordering and switching a Split on happen on the screen itself. A Split made while none is active is active at once. S34 stays open while Categories are added, each leaving its list, until Done. S32 opened from S05 leads to S33 as it does from S31, and "back" from there returns to S05.
+A Category is made where it's used, by naming a Workout on S40 or adding a new name to a Split on S34, so S39 only renames and deletes. Renaming a Category or Split, reordering and switching a Split on happen on the screen itself. A Split made while none is active is active at once. S34 stays open while Categories are added, each leaving its list, until Done. S33 takes the place of S32, and of S42 too when a built-in Split is used, so "back" from S33 returns to where S32 was opened: S31, or S05.

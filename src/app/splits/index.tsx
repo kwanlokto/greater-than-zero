@@ -22,7 +22,7 @@ export default function SplitsScreen() {
         <EmptyState
           icon="repeat"
           title="No splits yet"
-          message="A split runs your categories in turn, e.g. Push → Pull → Legs, so Today knows what's next."
+          message="A split runs your categories in turn, e.g. Push → Pull → Legs, so Today knows what's next. Start from one of Notch's, or make your own."
         />
       )}
       {splits && splits.length > 0 && (
