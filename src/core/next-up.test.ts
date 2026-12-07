@@ -309,7 +309,7 @@ describe('Next up', () => {
     expect(workout?.entries[0].plannedSets).toHaveLength(1);
   });
 
-  it('starts empty, in its Category, when none in it has been finished', async () => {
+  it('starts empty, in its Category, when none in it has been finished and it has no starting Exercises', async () => {
     const tracker = createTracker(createTestDatabase());
     const {
       split,

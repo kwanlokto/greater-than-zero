@@ -92,8 +92,8 @@ export default function RootLayout() {
             <Stack.Screen name="categories/index" options={{ title: 'Categories' }} />
             <Stack.Screen name="splits/index" options={{ title: 'Splits' }} />
             <Stack.Screen name="splits/new" options={{ title: 'New split' }} />
+            <Stack.Screen name="splits/built-in" options={{ title: 'Built-in split' }} />
             <Stack.Screen name="splits/[id]" options={{ title: '' }} />
-            <Stack.Screen name="splits/built-in" options={{ title: '' }} />
             <Stack.Screen
               name="splits/choose-category"
               options={{ title: 'Add category', presentation: 'modal' }}

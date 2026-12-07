@@ -143,7 +143,7 @@ export const categories = sqliteTable('categories', {
   name: text('name').notNull(),
   // The built-in Category it was found or made for when the lifter picked a
   // built-in Split, whose starting Exercises its first Workout starts with.
-  // Empty for one the lifter made.
+  // Empty for one no built-in Split was used with.
   builtInCategoryId: text('built_in_category_id').references(() => builtInCategories.id),
 });
 

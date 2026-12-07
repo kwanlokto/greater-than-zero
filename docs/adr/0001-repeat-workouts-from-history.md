@@ -9,6 +9,6 @@ A lifter starts a Workout by repeating a finished one, or from empty, and Workou
 
 ## Consequences
 
-- A plan can't be written ahead for a Workout never done. A new kind of Workout is done once from empty, then repeated. ADR 0005 reopens this for Categories that came from a Built-in Split: their first Workout starts from Starting Exercises.
+- A plan can't be written ahead for a Workout never done. A new kind of Workout is done once from empty, then repeated. ADR 0005 reopens this for Categories that came from a built-in Split: their first Workout starts from starting Exercises.
 - Planned Sets come from the Workout repeated, so a worse session lowers the next one's starting numbers. The old rule that a Target never drops is gone. The "ready to go heavier" hint survives on a rep range kept on each Exercise.
-- Converting is one-way. Template Exercise lists and Targets are deleted on update and when an older Backup file is imported. Template names live on as Categories, with their Workouts and their places in Rotations.
+- Converting is one-way. Template Exercise lists and Targets are deleted on update and when an older Backup file is imported. Template names live on as Categories, with their Workouts and their places in Rotations, which ADR 0005 later drops.

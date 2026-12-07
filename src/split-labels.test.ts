@@ -31,14 +31,14 @@ describe('What starting a Category brings, under its name on a Split', () => {
     ).toBe('Bench Press, Dip');
   });
 
-  it("says it isn't done yet, then lists its starting Exercises", () => {
+  it('lists its starting Exercises, while none in it is done', () => {
     expect(
       startsWithLine({ from: 'starting exercises', exercises: exercises('Squat', 'Leg Press') }),
-    ).toBe('Not done yet · Squat, Leg Press');
+    ).toBe('Squat, Leg Press');
   });
 
   it('says it starts empty with neither', () => {
-    expect(startsWithLine(null)).toBe('Not done yet: starts empty');
+    expect(startsWithLine(null)).toBe('Starts empty');
   });
 });
 

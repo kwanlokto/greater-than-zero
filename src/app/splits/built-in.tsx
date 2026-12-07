@@ -1,10 +1,10 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef } from 'react';
 
 import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
-import { Fab } from '@/components/fab';
 import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { tracker } from '@/database';
@@ -43,15 +43,18 @@ export default function BuiltInSplitScreen() {
   if (split === null) {
     return (
       <Screen>
-        <Stack.Screen options={{ title: 'Split' }} />
         <EmptyState icon="delete" title="There's no such split." />
       </Screen>
     );
   }
 
   return (
-    <Screen fab={<Fab label="Use this split" onPress={use} />}>
-      <Stack.Screen options={{ title: split.name }} />
+    <Screen>
+      {/* In full here: the bar would cut the longer names. */}
+      <AppText accessibilityRole="header" variant="headlineSmall">
+        {split.name}
+      </AppText>
+      <Button size="large" label="Use this split" onPress={use} />
       <Note>
         Its categories come up in this order. The first workout in each starts with these
         exercises, and every one after repeats your latest.

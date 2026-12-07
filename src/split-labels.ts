@@ -1,6 +1,6 @@
 import type {
+  BuiltInCategoryToPreview,
   BuiltInSplit,
-  BuiltInSplitToPreview,
   Exercise,
   Split,
   StartsWith,
@@ -22,11 +22,10 @@ function inOrder(names: string[]): string {
 }
 
 // What starting a Category brings, under its name on its Split: its latest
-// Workout's Exercises, which starting it repeats; else, as it isn't done yet,
-// its starting Exercises, or that it starts empty.
+// Workout's Exercises, which starting it repeats, or its starting Exercises,
+// or that it starts empty.
 export function startsWithLine(startsWith: StartsWith): string {
-  if (startsWith?.from === 'latest workout') return exerciseList(startsWith.exercises);
-  return notDoneYetLine(startsWith?.exercises ?? []);
+  return startsWith ? exerciseList(startsWith.exercises) : 'Starts empty';
 }
 
 // Next up's line for a Category not done yet: what starting it brings.
@@ -41,7 +40,7 @@ export function notDoneYetLine(startingExercises: Exercise[]): string {
 export function builtInCategoryLine({
   startingExercises,
   alreadyDone,
-}: Pick<BuiltInSplitToPreview['categories'][number], 'startingExercises' | 'alreadyDone'>): string {
+}: Pick<BuiltInCategoryToPreview, 'startingExercises' | 'alreadyDone'>): string {
   if (alreadyDone) return 'Done before: repeats your latest workout';
   return exerciseList(startingExercises);
 }

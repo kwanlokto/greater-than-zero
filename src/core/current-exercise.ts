@@ -103,9 +103,9 @@ function makeCurrent(
 // progress, one removed or in a Workout finished or deleted since: `standing`
 // is undefined then, and each refuses it in its own words.
 
-// A Workout repeating another opens on its first Exercise. One started empty
-// has none current until an Exercise is added. `entryIds` are in the
-// Workout's order.
+// A Workout started with Exercises, repeating another or from a Category's
+// starting Exercises, opens on its first. One started empty has none current
+// until an Exercise is added. `entryIds` are in the Workout's order.
 export function start(entryIds: string[]): Standing {
   return { currentEntryId: entryIds[0] ?? null, leftEntryId: null };
 }

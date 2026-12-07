@@ -52,8 +52,8 @@ export type NextUp = Category & {
   // Exercises, in order. None for a Category without them, and once one in
   // it has been finished, when starting it repeats its latest.
   startingExercises: Exercise[];
-  // What to start it with (see startWorkout): a repeat of that Workout, or an
-  // empty Workout in the Category.
+  // What to start it with (see startWorkout): a repeat of that Workout, or a
+  // Workout in the Category, with its starting Exercises or empty.
   start: NewWorkout;
 };
 
@@ -69,6 +69,12 @@ function activeSplit() {
   return and(eq(splits.isActive, true), notDeleted(splits));
 }
 
+// Leaves no Split active, before another is switched on: there's never more
+// than one.
+function switchOffActive(tx: TrackerDatabase): void {
+  tx.update(splits).set({ isActive: false }).where(eq(splits.isActive, true)).run();
+}
+
 function requireSplitName(typed: string): string {
   const name = typed.trim();
   if (!name) throw new Error('A Split needs a name');
@@ -80,7 +86,10 @@ type SplitDependencies = {
   now: () => Date;
   history: SessionHistory;
   categories: Pick<Categories, 'requireCategory' | 'findOrCreate' | 'findOrCreateFor'>;
-  builtInSplits: Pick<BuiltInSplits, 'requireBuiltInSplit' | 'startingExercisesOf'>;
+  builtInSplits: Pick<
+    BuiltInSplits,
+    'requireBuiltInSplit' | 'startingExercisesOf' | 'startingExercisesNow'
+  >;
   reads: Pick<WorkoutReads, 'findWorkout'>;
 };
 
@@ -91,7 +100,7 @@ export function createSplits({
   now,
   history,
   categories,
-  builtInSplits: { requireBuiltInSplit, startingExercisesOf },
+  builtInSplits: { requireBuiltInSplit, startingExercisesOf, startingExercisesNow },
   reads: { findWorkout },
 }: SplitDependencies) {
   // The Splits matching `where`, by name, each with its Categories in order.
@@ -143,13 +152,10 @@ export function createSplits({
     const { category } = active.entries[(lastIndex + 1) % active.entries.length];
     const latestId = await history.latestFinishedIn(category.id);
     const latest = latestId === undefined ? null : ((await findWorkout(latestId)) ?? null);
-    const startingExercises = latest
-      ? []
-      : ((await startingExercisesOf([category.id])).get(category.id) ?? []);
     return {
       ...category,
       latest,
-      startingExercises,
+      startingExercises: await startingExercisesNow(category.id),
       start: latest ? { repeatOf: latest.id } : { categoryId: category.id },
     };
   }
@@ -178,7 +184,7 @@ export function createSplits({
       // Together, so a failure leaves no Split or Categories behind.
       return db.transaction(tx => {
         const builtIn = requireBuiltInSplit(tx, builtInSplitId);
-        tx.update(splits).set({ isActive: false }).where(eq(splits.isActive, true)).run();
+        switchOffActive(tx);
         const split = tx
           .insert(splits)
           .values({ name: builtIn.name, isActive: true })
@@ -196,7 +202,7 @@ export function createSplits({
 
     // Appends the Category after the ones already in the Split: one there
     // already, or one by its name, made if there's none called that yet, so a
-    // split can be laid out before any of it is trained. Enforces
+    // Split can be laid out before any of it is trained. Enforces
     // canAddToSplit's rule against the saved Split.
     async addCategoryToSplit(
       splitId: string,
@@ -290,7 +296,7 @@ export function createSplits({
     async setActiveSplit(id: string | null): Promise<void> {
       // Together, so there's never more than one, or none after a failure.
       db.transaction(tx => {
-        tx.update(splits).set({ isActive: false }).where(eq(splits.isActive, true)).run();
+        switchOffActive(tx);
         if (id === null) return;
         const activated = tx
           .update(splits)

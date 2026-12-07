@@ -16,8 +16,8 @@ import { space } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 
 // Picks Categories to add to the end of a Split, in the order they're
-// tapped: ones it can still take, or new ones by name, so a split can be laid
-// out before any of it is trained. It stays open until Done, so a whole split
+// tapped: ones it can still take, or new ones by name, so a Split can be laid
+// out before any of it is trained. It stays open until Done, so a whole Split
 // is one visit.
 export default function ChooseSplitCategoryScreen() {
   const { splitId } = useLocalSearchParams<{ splitId: string }>();
@@ -25,10 +25,10 @@ export default function ChooseSplitCategoryScreen() {
   // The Split as it stands, and the Categories it can still take. Each one
   // added leaves the list.
   const categories = useTrackerQuery(async () => {
-    const [all, split] = await Promise.all([
-      tracker.getCategories(),
-      tracker.getSplit(splitId),
-    ]);
+    // From the list, which holds each Split's Categories without reading
+    // what each starts with, as the Split's own screen does.
+    const [all, splits] = await Promise.all([tracker.getCategories(), tracker.getSplits()]);
+    const split = splits.find(({ id }) => id === splitId);
     return {
       added: split && split.entries.length > 0 ? describeCategoryOrder(split) : undefined,
       addable: split ? all.filter(({ id }) => canAddToSplit(split, id)) : [],

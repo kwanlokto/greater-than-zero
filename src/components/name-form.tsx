@@ -14,8 +14,7 @@ type Props = {
   children?: ReactNode;
 };
 
-// Asks for the name of something new, such as a Split. The box isn't focused
-// at first, so the keyboard doesn't cover what's under the form.
+// Asks for the name of something new, such as a Split.
 export function NameForm({ placeholder, submitLabel, onSubmit, children }: Props) {
   const [name, setName] = useState('');
   const canSubmit = name.trim() !== '';
@@ -33,6 +32,7 @@ export function NameForm({ placeholder, submitLabel, onSubmit, children }: Props
         onChangeText={setName}
         placeholder={placeholder}
         autoCapitalize="words"
+        autoFocus
         returnKeyType="done"
         onSubmitEditing={submit}
         strong

@@ -36,6 +36,7 @@ export {
 export {
   type BuiltInCategory,
   type BuiltInSplit,
+  type BuiltInCategoryToPreview,
   type BuiltInSplitToPreview,
 } from './built-in-splits';
 export { type Category, type CategoryChoice } from './categories';

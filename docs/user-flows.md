@@ -36,7 +36,7 @@ IDs are permanent. A new screen or dialog takes the next free number, and a remo
 | S24 | Settings | `/settings` | `src/app/settings.tsx` |
 | S25 | Macro targets | `/macro-targets` | `src/app/macro-targets.tsx` |
 | S31 | Splits | `/splits` | `src/app/splits/index.tsx` |
-| S32 | New Split | `/splits/new` | `src/app/splits/new.tsx` |
+| S32 | New Split: name your own, or pick a built-in one | `/splits/new` | `src/app/splits/new.tsx` |
 | S33 | Split | `/splits/[id]` | `src/app/splits/[id].tsx` |
 | S34 | Choose Category for a Split | `/splits/choose-category` | `src/app/splits/choose-category.tsx` |
 | S35 | Exercise library | `/exercises` | `src/app/exercises/index.tsx` |
@@ -117,7 +117,7 @@ flowchart LR
   S38 -->|tap a Workout, or an earlier one| S09
   S05 -->|the Done card, once a Workout is finished today| S11["S11 Past Workout"]
   S05 -->|Pick a split, with no Splits yet| S32["S32 New Split"]
-  S05 -->|Pick a split, with some but none active| S31["S31 Splits"]
+  S05 -->|Pick a split, with some but none active, or the active one empty| S31["S31 Splits"]
   S05 -->|Meals, or the food card| S07["S07 Food"]
   S05 -->|Set daily targets, when none are set| S25["S25 Macro targets"]
   S05 -->|All weigh-ins| S23["S23 Weigh-ins"]
@@ -267,7 +267,7 @@ flowchart TD
   S31["S31 Splits"] -->|New split| S32["S32 New Split"]
   S31 -->|tap a Split| S33["S33 Split"]
   S32 -->|Create split: active when no other is| S33
-  S32 -->|tap a built-in split| S42["S42 Built-in split"]
+  S32 -->|tap a built-in Split| S42["S42 Built-in split"]
   S42 -->|Use this split: active, in place of any other| S33
   S33 -->|Add category| S34["S34 Choose Category"]
   S34 -->|pick Categories, or add them by new names, then Done| S33
@@ -276,4 +276,4 @@ flowchart TD
   D14 -->|Delete| S31
 ```
 
-A Category is made where it's used, by naming a Workout on S40 or adding a new name to a Split on S34, so S39 only renames and deletes. Renaming a Category or Split, reordering and switching a Split on happen on the screen itself. A Split made while none is active is active at once. S34 stays open while Categories are added, each leaving its list, until Done. S33 takes the place of S32, and of S42 too when a built-in Split is used, so "back" from S33 returns to where S32 was opened: S31, or S05.
+A Category is made where it's used, by naming a Workout on S40, adding a new name to a Split on S34 or using a built-in Split on S42, so S39 only renames and deletes. S42 takes the lifter's Category of each name, whatever its capitals, and makes the rest. Renaming a Category or Split, reordering and switching a Split on happen on the screen itself. A Split named on S32 is active at once when none is; one made on S42 is active in place of any other, which stays, switched off. S34 stays open while Categories are added, each leaving its list, until Done. S33 takes the place of S32, and of S42 too when a built-in Split is used, so "back" from S33 returns to where S32 was opened: S31, or S05.

@@ -1,7 +1,7 @@
-// Workouts and their Sets: starting one, empty or by repeating a finished one,
-// going through its Exercises one at a time, logging, correcting and deleting
-// Sets, the rest between them, finishing, and backfilling or correcting past
-// ones.
+// Workouts and their Sets: starting one, empty, from a Category's starting
+// Exercises or by repeating a finished one, going through its Exercises one at
+// a time, logging, correcting and deleting Sets, the rest between them,
+// finishing, and backfilling or correcting past ones.
 
 import { and, asc, between, desc, eq, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
 
@@ -229,7 +229,7 @@ type WorkoutDependencies = {
   getDisplayUnit: () => Promise<WeightUnit>;
   getFallbackRestSeconds: () => Promise<number>;
   categories: Pick<Categories, 'requireCategory'>;
-  builtInSplits: Pick<BuiltInSplits, 'startingExercisesOf'>;
+  builtInSplits: Pick<BuiltInSplits, 'startingExercisesNow'>;
   reads: WorkoutReads;
 };
 
@@ -240,7 +240,7 @@ export function createWorkouts({
   getDisplayUnit,
   getFallbackRestSeconds,
   categories,
-  builtInSplits: { startingExercisesOf },
+  builtInSplits: { startingExercisesNow },
   reads,
 }: WorkoutDependencies) {
   const { findWorkout } = reads;
@@ -551,8 +551,7 @@ export function createWorkouts({
   // with nothing planned. Nothing for a Category without starting Exercises,
   // or once a Workout in it is finished: repeating takes over from there.
   async function startingPlanOf(categoryId: string): Promise<WorkoutPlan> {
-    if ((await history.latestFinishedIn(categoryId)) !== undefined) return [];
-    const starting = (await startingExercisesOf([categoryId])).get(categoryId) ?? [];
+    const starting = await startingExercisesNow(categoryId);
     const lastDone = await history.latestSetsOf(starting.map(({ id }) => id));
     return starting.map(({ id }) => ({ exerciseId: id, sets: lastDone.get(id)?.[0] ?? [] }));
   }
@@ -625,7 +624,7 @@ export function createWorkouts({
             .values({ workoutId: started.id, exerciseId, position })
             .returning({ id: exerciseEntries.id })
             .get();
-          // An Exercise repeated with nothing logged for it has none.
+          // An Exercise repeated or starting with nothing logged for it has none.
           if (planned.length > 0) {
             tx.insert(plannedSets)
               .values(
@@ -639,8 +638,9 @@ export function createWorkouts({
           }
           return entry.id;
         });
-        // A repeat opens on its first Exercise; an empty Workout has none
-        // current until one is added.
+        // One started with Exercises, a repeat or a Category's starting
+        // Exercises, opens on its first; an empty Workout has none current
+        // until one is added.
         saveStanding(tx, started, currentExercise.start(entryIds));
         return { id: started.id };
       });

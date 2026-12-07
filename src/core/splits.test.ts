@@ -205,7 +205,7 @@ describe('Splits', () => {
     expect(saved && canAddToSplit(saved, pull.id)).toBe(true);
   });
 
-  it('take a Category by a new name, making it, so a split can be laid out before training', async () => {
+  it('take a Category by a new name, making it, so a Split can be laid out before training', async () => {
     const tracker = createTracker(createTestDatabase());
     const split = await tracker.createSplit('PPL');
 

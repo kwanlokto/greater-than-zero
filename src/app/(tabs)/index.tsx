@@ -64,9 +64,9 @@ export default function TodayScreen() {
     if (started) router.push('/workout');
   }
 
-  // Straight to naming one when there are none yet; the list otherwise, to
-  // switch one on or make another.
-  async function setUpSplit() {
+  // To New split when there are none yet, to pick a built-in one or name one;
+  // the list otherwise, to switch one on or make another.
+  async function pickSplit() {
     const splits = await runOrAlert("Couldn't open your splits", () =>
       tracker.getSplits(),
     );
@@ -108,7 +108,7 @@ export default function TodayScreen() {
             action={
               // Next up comes from the active Split; point the way to one
               // whenever there's nothing next up.
-              nextUp ? undefined : { label: 'Pick a split', onPress: setUpSplit }
+              nextUp ? undefined : { label: 'Pick a split', onPress: pickSplit }
             }
           >
             {nextUp ? (
