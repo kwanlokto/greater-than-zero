@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -10,6 +11,7 @@ import { Screen } from '@/components/screen';
 import { tracker } from '@/database';
 import { runOrAlert } from '@/run-or-alert';
 import { builtInCategoryLine } from '@/split-labels';
+import { textInset } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 
 // A built-in Split before it's used: its Categories in order, each with what
@@ -51,7 +53,7 @@ export default function BuiltInSplitScreen() {
   return (
     <Screen>
       {/* In full here: the bar would cut the longer names. */}
-      <AppText accessibilityRole="header" variant="headlineSmall">
+      <AppText accessibilityRole="header" variant="titleLarge" style={styles.name}>
         {split.name}
       </AppText>
       <Button size="large" label="Use this split" onPress={use} />
@@ -70,3 +72,10 @@ export default function BuiltInSplitScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  // Set straight on the screen, so in line with the Note's text.
+  name: {
+    paddingHorizontal: textInset,
+  },
+});
