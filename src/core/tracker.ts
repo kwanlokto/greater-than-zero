@@ -7,6 +7,7 @@ import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core';
 
 import { createBackup, type OpenScratchDatabase } from './backup';
 import { createBodyWeight, type WeighIn } from './body-weight';
+import { createBuiltInSplits } from './built-in-splits';
 import { createCategories } from './categories';
 import { createExercises } from './exercises';
 import { createFood, type Meal } from './food';
@@ -32,6 +33,11 @@ export {
   type BodyWeightTrend,
   type WeighIn,
 } from './body-weight';
+export {
+  type BuiltInCategory,
+  type BuiltInSplit,
+  type BuiltInSplitToPreview,
+} from './built-in-splits';
 export { type Category, type CategoryChoice } from './categories';
 export { endsAs, type ExerciseState } from './current-exercise';
 export {
@@ -167,6 +173,7 @@ export function createTracker(
     ...workoutArea.commands,
     ...categoryArea.commands,
     ...splitArea.commands,
+    ...createBuiltInSplits({ db, history, categories: categoryArea }).commands,
 
     // A day as History shows it, from three areas at once.
     async getDay(localDate: string): Promise<Day> {

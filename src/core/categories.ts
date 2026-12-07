@@ -52,11 +52,18 @@ export function createCategories({ db, now }: { db: TrackerDatabase; now: () => 
     return tx.insert(categories).values({ name }).returning(categoryColumns).get();
   }
 
+  // The Category called `name`, whatever its capitals, if there is one.
+  function findCalled(tx: TrackerDatabase, name: string): Category | undefined {
+    return tx.select(categoryColumns).from(categories).where(called(name.trim())).get();
+  }
+
   // The Category called `typed`, made if there's none yet.
   function findOrCreate(tx: TrackerDatabase, typed: string): Category {
     const name = requireCategoryName(typed);
-    const existing = tx.select(categoryColumns).from(categories).where(called(name)).get();
-    return existing ?? tx.insert(categories).values({ name }).returning(categoryColumns).get();
+    return (
+      findCalled(tx, name) ??
+      tx.insert(categories).values({ name }).returning(categoryColumns).get()
+    );
   }
 
   const commands = {
@@ -126,5 +133,5 @@ export function createCategories({ db, now }: { db: TrackerDatabase; now: () => 
     },
   };
 
-  return { commands, requireCategory, findOrCreate };
+  return { commands, requireCategory, findCalled, findOrCreate };
 }

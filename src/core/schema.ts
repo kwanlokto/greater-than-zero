@@ -91,6 +91,50 @@ export const exercises = sqliteTable('exercises', {
   maxReps: integer('max_reps').notNull().default(12),
 });
 
+// The Splits Notch comes with, to pick from. Only migrations write the four
+// built-in tables, with fixed IDs and timestamps, so they're the same on every
+// install and in every Backup file. A later change updates their rows in
+// place, never deletes and re-inserts them, since the lifter's Categories
+// refer to built-in Categories. They never grow, so they need no indexes.
+export const builtInSplits = sqliteTable('built_in_splits', {
+  ...rowColumns,
+  name: text('name').notNull(),
+  // Its place in the list "New split" shows.
+  position: integer('position').notNull(),
+});
+
+// One Category of the built-in Splits, by name, with its starting Exercises.
+// A name is one built-in Category, in whichever Splits it's in.
+export const builtInCategories = sqliteTable('built_in_categories', {
+  ...rowColumns,
+  name: text('name').notNull(),
+});
+
+// A built-in Category in a built-in Split, at its place in the cycle.
+export const builtInSplitEntries = sqliteTable('built_in_split_entries', {
+  ...rowColumns,
+  builtInSplitId: text('built_in_split_id')
+    .notNull()
+    .references(() => builtInSplits.id),
+  builtInCategoryId: text('built_in_category_id')
+    .notNull()
+    .references(() => builtInCategories.id),
+  position: integer('position').notNull(),
+});
+
+// An Exercise from the library that a built-in Category's first Workout
+// starts with, at its place in that Workout's order.
+export const startingExercises = sqliteTable('starting_exercises', {
+  ...rowColumns,
+  builtInCategoryId: text('built_in_category_id')
+    .notNull()
+    .references(() => builtInCategories.id),
+  exerciseId: text('exercise_id')
+    .notNull()
+    .references(() => exercises.id),
+  position: integer('position').notNull(),
+});
+
 // A kind of Workout the lifter names, such as Push. Workouts belong to one or
 // none, and Splits put them in order. Names are unique among those not
 // deleted, which the core enforces.
@@ -304,6 +348,33 @@ export const weighIns = sqliteTable(
   },
   table => [uniqueIndex('weigh_ins_local_date').on(table.localDate)],
 );
+
+export const builtInSplitsRelations = relations(builtInSplits, ({ many }) => ({
+  entries: many(builtInSplitEntries),
+}));
+
+export const builtInSplitEntriesRelations = relations(builtInSplitEntries, ({ one }) => ({
+  builtInSplit: one(builtInSplits, {
+    fields: [builtInSplitEntries.builtInSplitId],
+    references: [builtInSplits.id],
+  }),
+  builtInCategory: one(builtInCategories, {
+    fields: [builtInSplitEntries.builtInCategoryId],
+    references: [builtInCategories.id],
+  }),
+}));
+
+export const builtInCategoriesRelations = relations(builtInCategories, ({ many }) => ({
+  startingExercises: many(startingExercises),
+}));
+
+export const startingExercisesRelations = relations(startingExercises, ({ one }) => ({
+  builtInCategory: one(builtInCategories, {
+    fields: [startingExercises.builtInCategoryId],
+    references: [builtInCategories.id],
+  }),
+  exercise: one(exercises, { fields: [startingExercises.exerciseId], references: [exercises.id] }),
+}));
 
 export const splitsRelations = relations(splits, ({ many }) => ({
   entries: many(splitEntries),
