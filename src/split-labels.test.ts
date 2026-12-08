@@ -3,8 +3,9 @@ import type { Exercise } from '@/core/tracker';
 import {
   builtInCategoryLine,
   describeBuiltInOrder,
-  notDoneYetLine,
-  startsWithLine,
+  nextUpLine,
+  startsWithCount,
+  startsWithSource,
 } from './split-labels';
 
 // Exercises for the labels that go only by their names.
@@ -22,36 +23,79 @@ function exercises(...names: string[]): Exercise[] {
 }
 
 describe('What starting a Category brings, under its name on a Split', () => {
-  it("lists its latest Workout's Exercises, each once", () => {
+  it('counts its Exercises', () => {
     expect(
-      startsWithLine({
-        from: 'latest workout',
-        workout: { id: 'w', localDate: '2026-12-01' },
-        exercises: exercises('Bench Press', 'Dip', 'Bench Press'),
-      }),
-    ).toBe('Bench Press, Dip');
+      startsWithCount({ from: 'built-in split', exercises: exercises('Squat', 'Leg Press') }),
+    ).toBe('2 exercises');
+    expect(startsWithCount({ from: 'edit', exercises: exercises('Squat') })).toBe('1 exercise');
   });
 
-  it('lists its starting Exercises, while none in it is done', () => {
-    expect(
-      startsWithLine({ from: 'built-in split', exercises: exercises('Squat', 'Leg Press') }),
-    ).toBe('Squat, Leg Press');
-  });
-
-  it('says it starts empty with neither', () => {
-    expect(startsWithLine({ from: 'nothing', exercises: [] })).toBe('Starts empty');
+  it('says it starts empty with none', () => {
+    expect(startsWithCount({ from: 'nothing', exercises: [] })).toBe('Starts empty');
+    expect(startsWithCount({ from: 'edit', exercises: [] })).toBe('Starts empty');
   });
 });
 
-describe("Next up's line for a Category not done yet", () => {
-  it('lists its starting Exercises', () => {
-    expect(notDoneYetLine(exercises('Deadlift', 'Pull-up'))).toBe(
-      'Not done yet · Deadlift, Pull-up',
-    );
+describe("Next up's line on Today", () => {
+  const today = '2026-12-07';
+
+  it("says when its latest Workout was done, then that Workout's Exercises", () => {
+    expect(
+      nextUpLine(
+        {
+          from: 'latest workout',
+          workout: { id: 'w', localDate: '2026-12-06' },
+          exercises: exercises('Bench Press', 'Dip'),
+        },
+        today,
+      ),
+    ).toBe('yesterday · Bench Press, Dip');
   });
 
-  it('says it starts empty without them', () => {
-    expect(notDoneYetLine([])).toBe('Not done yet: starts empty');
+  it('says the lifter edited what it starts with', () => {
+    expect(nextUpLine({ from: 'edit', exercises: exercises('Bench Press', 'Dip') }, today)).toBe(
+      'Edited · Bench Press, Dip',
+    );
+    expect(nextUpLine({ from: 'edit', exercises: [] }, today)).toBe('Edited: starts empty');
+  });
+
+  it("says it's not done yet, with its starting Exercises", () => {
+    expect(
+      nextUpLine({ from: 'built-in split', exercises: exercises('Deadlift', 'Pull-up') }, today),
+    ).toBe('Not done yet · Deadlift, Pull-up');
+    expect(nextUpLine({ from: 'nothing', exercises: [] }, today)).toBe(
+      'Not done yet: starts empty',
+    );
+  });
+});
+
+describe("Where a Category's Exercises come from, under them as the lifter edits them", () => {
+  const today = '2026-12-07';
+
+  it('names its latest Workout by when it was done', () => {
+    expect(
+      startsWithSource(
+        {
+          from: 'latest workout',
+          workout: { id: 'w', localDate: '2026-12-04' },
+          exercises: exercises('Squat'),
+        },
+        today,
+      ),
+    ).toBe('From your latest workout, 3 days ago');
+  });
+
+  it('says the lifter set them, or that they came with a built-in split', () => {
+    expect(startsWithSource({ from: 'edit', exercises: exercises('Squat') }, today)).toBe(
+      'As you set them',
+    );
+    expect(
+      startsWithSource({ from: 'built-in split', exercises: exercises('Squat') }, today),
+    ).toBe('From the built-in split');
+  });
+
+  it('says it starts empty with none of those', () => {
+    expect(startsWithSource({ from: 'nothing', exercises: [] }, today)).toBe('Starts empty');
   });
 });
 

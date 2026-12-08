@@ -14,7 +14,7 @@ import { Toggle } from '@/components/toggle';
 import type { SplitEntry, SplitToShow, StartsWith } from '@/core/tracker';
 import { tracker } from '@/database';
 import { confirmThenRun, runOrAlert } from '@/run-or-alert';
-import { startsWithLine } from '@/split-labels';
+import { startsWithCount } from '@/split-labels';
 import { space, useAppTheme } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 
@@ -148,9 +148,7 @@ function SplitEntryRow({ split, entry, index }: RowProps) {
   return (
     <ListRow
       title={name}
-      // At the list's own size, up to two lines: shrunk to fit one, a long
-      // list was too small to read.
-      subtitle={startsWithLine(entry.startsWith)}
+      subtitle={startsWithCount(entry.startsWith)}
       leading={
         <View style={[styles.place, { backgroundColor: colors.secondaryContainer }]}>
           <AppText variant="labelLarge" style={{ color: colors.onSecondaryContainer }}>

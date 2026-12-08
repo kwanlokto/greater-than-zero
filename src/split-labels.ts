@@ -5,6 +5,7 @@ import type {
   Split,
   StartsWith,
 } from '@/core/tracker';
+import { lastDone } from '@/workout-labels';
 
 // "Push → Pull → Legs", under a Split's name.
 export function describeCategoryOrder({ entries }: Pick<Split, 'entries'>): string {
@@ -21,17 +22,40 @@ function inOrder(names: string[]): string {
   return names.join(' → ');
 }
 
-// What starting a Category brings, under its name on its Split: its latest
-// Workout's Exercises, which starting it repeats, or its starting Exercises,
-// or that it starts empty.
-export function startsWithLine({ exercises }: StartsWith): string {
-  return exercises.length > 0 ? exerciseList(exercises) : 'Starts empty';
+// What starting a Category brings, under its name on its Split: how many
+// Exercises, or that it starts empty.
+export function startsWithCount({ exercises }: StartsWith): string {
+  if (exercises.length === 0) return 'Starts empty';
+  return exercises.length === 1 ? '1 exercise' : `${exercises.length} exercises`;
 }
 
-// Next up's line for a Category not done yet: what starting it brings.
-export function notDoneYetLine(startingExercises: Exercise[]): string {
-  if (startingExercises.length === 0) return 'Not done yet: starts empty';
-  return `Not done yet · ${exerciseList(startingExercises)}`;
+// Next up's line on Today: when its latest Workout was done, that the lifter
+// edited it, or that it's not done yet; then what starting it brings. The
+// first part comes first, so a long list of Exercises is what gets cut short.
+export function nextUpLine(startsWith: StartsWith, today: string): string {
+  const lead =
+    startsWith.from === 'latest workout'
+      ? lastDone(startsWith.workout.localDate, today)
+      : startsWith.from === 'edit'
+        ? 'Edited'
+        : 'Not done yet';
+  const { exercises } = startsWith;
+  return exercises.length > 0 ? `${lead} · ${exerciseList(exercises)}` : `${lead}: starts empty`;
+}
+
+// Where the Exercises a Category's next Workout starts with come from, under
+// them on the screen that edits them.
+export function startsWithSource(startsWith: StartsWith, today: string): string {
+  switch (startsWith.from) {
+    case 'latest workout':
+      return `From your latest workout, ${lastDone(startsWith.workout.localDate, today)}`;
+    case 'edit':
+      return 'As you set them';
+    case 'built-in split':
+      return 'From the built-in split';
+    case 'nothing':
+      return 'Starts empty';
+  }
 }
 
 // A built-in Split's Category in its preview: what its first Workout starts
