@@ -162,8 +162,12 @@ function navigationsIn(source: string) {
 
 // Ways the app goes that the map draws as part of another line. Repeating a
 // Workout from S11 closes History's screens onto Today before the new Workout
-// opens over it, which the map draws as S11 → S09, "opens over S05".
-const drawnAsPartOfAnother = [['S11', 'S05']];
+// opens over it, which the map draws as S11 → S09, "opens over S05". Starting
+// a Category from S43 does the same, drawn as S43 → S09.
+const drawnAsPartOfAnother = [
+  ['S11', 'S05'],
+  ['S43', 'S05'],
+];
 
 // Every way the map and the app disagree, in words. None when they agree.
 function problemsWith(map: string, sources: Sources): string[] {

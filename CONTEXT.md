@@ -9,7 +9,7 @@ A kind of Workout the lifter names, such as Push. A Workout has one or none, and
 _Avoid_: Routine, template, type
 
 **Next up**:
-The Category the active Split suggests doing next: the one after the Category of the latest finished Workout in it. Starting it repeats that Category's latest Workout, unless the lifter has changed its Starting Exercises since. Then, or with nothing finished in it, it starts a Workout from the Category's Starting Exercises, or empty with none.
+The Category the active Split suggests doing next: the one after the Category of the latest finished Workout in it. Starting it repeats that Category's latest Workout, unless the lifter has changed its Starting Exercises since. Then, or with nothing finished in it, it starts a Workout from the Category's Starting Exercises, or empty with none. Choosing instead offers each of the Category's finished Workouts to repeat, those with the same Exercises in the same order once, or a new set of Starting Exercises to start from.
 _Avoid_: Next workout (it's a Category)
 
 **Split**:

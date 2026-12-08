@@ -1,4 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { StyleSheet } from 'react-native';
+
+import { Button } from '@/components/button';
 import { EmptyState } from '@/components/empty-state';
 import { Fab } from '@/components/fab';
 import { ListGroup, ListRow } from '@/components/list-row';
@@ -8,16 +11,20 @@ import { Screen } from '@/components/screen';
 import type { Exercise } from '@/core/tracker';
 import { tracker } from '@/database';
 import { runOrAlert } from '@/run-or-alert';
+import { showToday } from '@/show-today';
 import { startsWithSource } from '@/split-labels';
+import { space } from '@/theme';
 import { useToday } from '@/use-today';
 import { useTrackerQuery } from '@/use-tracker-query';
 
 // The Exercises a Category's next Workout starts with, to change: in order,
 // each to move, swap or take out, and more to add. It opens on what starting
 // the Category would bring now, and the first change makes that list the
-// lifter's own. Every change is saved as it's made.
+// lifter's own. Every change is saved as it's made. Opened from the
+// Category's list of Workouts to choose from (S38, toStart), it also starts
+// the Category, with what it starts with then.
 export default function CategoryExercisesScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, toStart } = useLocalSearchParams<{ id: string; toStart?: string }>();
   const router = useRouter();
   // Null once there's no such Category, e.g. after it's deleted.
   const category = useTrackerQuery(
@@ -41,9 +48,39 @@ export default function CategoryExercisesScreen() {
   const add = () =>
     router.navigate({ pathname: '/workout/choose-exercise', params: { categoryId: id } });
 
+  // As Next up's Start would (see startFor). Guarded by the button: a double
+  // tap starts one Workout.
+  const start = async () => {
+    const started = await runOrAlert("Couldn't start the workout", () =>
+      tracker.startWorkout(category.start),
+    );
+    if (!started) return;
+    // The new Workout sits on Today: this screen and the list under it close
+    // first, so hiding it lands there.
+    showToday(router);
+    router.push('/workout');
+  };
+
   return (
     <Screen fab={<Fab label="Add exercise" onPress={add} />}>
-      <Stack.Screen options={{ title: name }} />
+      <Stack.Screen
+        options={{
+          title: name,
+          // Opened from the Split's screen, it only changes them.
+          headerRight:
+            toStart === 'true'
+              ? () => (
+                  <Button
+                    size="small"
+                    label="Start"
+                    accessibilityLabel={`Start ${name} workout`}
+                    onPress={start}
+                    style={styles.start}
+                  />
+                )
+              : undefined,
+        }}
+      />
       {startsWith.exercises.length === 0 ? (
         <>
           <EmptyState
@@ -132,3 +169,10 @@ function ExerciseRow({ categoryId, exercise, index, isLast }: RowProps) {
     />
   );
 }
+
+const styles = StyleSheet.create({
+  // Where the Workout screen's Finish sits.
+  start: {
+    marginRight: space.sm,
+  },
+});

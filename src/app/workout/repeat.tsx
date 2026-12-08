@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 
 import { Button } from '@/components/button';
@@ -17,12 +17,22 @@ import { lastDone, workoutExercises, workoutName } from '@/workout-labels';
 // How many earlier Workouts each "Show more" adds.
 const earlierPage = 20;
 
-// Picks a Workout to do again: one of each kind done before, the latest of
-// it, the most recently done first. Tapping one starts today's Workout from
-// it, with what was logged then planned, and opens it. Every other finished
-// Workout is under "Show earlier workouts", so any of them can be started
-// without knowing its date.
+// Picks a Workout to do again: from every kind done before, or, opened by
+// Choose on Next up, from one Category's own.
 export default function RepeatWorkoutScreen() {
+  const { categoryId } = useLocalSearchParams<{ categoryId?: string }>();
+  return categoryId === undefined ? (
+    <EveryKind />
+  ) : (
+    <InCategory categoryId={categoryId} />
+  );
+}
+
+// One of each kind done before, the latest of it, the most recently done
+// first. Tapping one starts today's Workout from it, with what was logged
+// then planned, and opens it. Every other finished Workout is under "Show
+// earlier workouts", so any of them can be started without knowing its date.
+function EveryKind() {
   const router = useRouter();
   const today = useToday();
   const workouts = useTrackerQuery(() => tracker.getWorkoutsToRepeat(), []);
@@ -87,6 +97,106 @@ export default function RepeatWorkoutScreen() {
                 />
               )}
             </Section>
+          )}
+        </>
+      )}
+    </Screen>
+  );
+}
+
+// One Category's finished Workouts, newest first, those that read the same
+// once (see getCategoryWorkouts), under a way to start it with a new set of
+// Exercises instead: S43, opened to start. Every row is in the Category, so
+// each leads with its Exercises rather than its name.
+function InCategory({ categoryId }: { categoryId: string }) {
+  const router = useRouter();
+  const today = useToday();
+  // Null once there's no such Category, e.g. after it's deleted.
+  const category = useTrackerQuery(
+    async () => (await tracker.getCategoryExercises(categoryId)) ?? null,
+    [categoryId],
+  );
+  const [limit, setLimit] = useState(earlierPage);
+  const found = useTrackerQuery(
+    () => tracker.getCategoryWorkouts(categoryId, limit),
+    [categoryId, limit],
+  );
+  const ready = useAllLoaded([category, found]);
+  // One tap starts one Workout, even if the lifter taps again while leaving.
+  const starting = useRef(false);
+
+  async function repeat(workout: Workout) {
+    if (starting.current) return;
+    starting.current = true;
+    const started = await runOrAlert("Couldn't start the workout", () =>
+      tracker.startWorkout({ repeatOf: workout.id }),
+    );
+    // The Workout takes this list's place, so leaving it goes back to Today.
+    if (started) router.replace('/workout');
+    else starting.current = false;
+  }
+
+  // Named after the Category it opens, so blank until that's known.
+  if (!ready) return <Stack.Screen options={{ title: category?.name ?? '' }} />;
+  if (category === null) {
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: 'Category' }} />
+        <EmptyState icon="delete" title="This category was deleted." />
+      </Screen>
+    );
+  }
+
+  const name = category?.name ?? '';
+  const workouts = found?.workouts ?? [];
+  return (
+    <Screen>
+      <Stack.Screen options={{ title: name }} />
+      <ListGroup>
+        <ListRow
+          title="New set of exercises"
+          icon="add"
+          accessibilityHint="Opens its exercises, to change them and start"
+          // navigate, not push, so a double tap opens it once.
+          onPress={() =>
+            router.navigate({
+              pathname: '/categories/[id]',
+              params: { id: categoryId, toStart: 'true' },
+            })
+          }
+        />
+      </ListGroup>
+      {workouts.length === 0 ? (
+        <EmptyState
+          icon="fitness_center"
+          title={`No finished ${name} workouts yet`}
+          message="Once you finish one, you can start it again from here."
+        />
+      ) : (
+        <>
+          <Note>
+            Tap a workout to start it again today, with the sets you logged then filled in.
+          </Note>
+          <ListGroup>
+            {workouts.map(workout => (
+              <ListRow
+                key={workout.id}
+                // Never cut short: two rows can differ late in the list.
+                title={workoutExercises(workout)}
+                value={lastDone(workout.localDate, today)}
+                trailingIcon="play_arrow"
+                trailingIconTone="primary"
+                accessibilityHint="Starts this workout again today"
+                onPress={() => repeat(workout)}
+              />
+            ))}
+          </ListGroup>
+          {found?.more && (
+            <Button
+              variant="text"
+              label="Show more"
+              onPress={() => setLimit(limit + earlierPage)}
+            />
           )}
         </>
       )}

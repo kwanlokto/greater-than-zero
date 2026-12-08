@@ -42,12 +42,12 @@ IDs are permanent. A new screen or dialog takes the next free number, and a remo
 | S35 | Exercise library | `/exercises` | `src/app/exercises/index.tsx` |
 | S36 | New exercise: in the library, or straight into a Workout or a Category | `/exercises/new` | `src/app/exercises/new.tsx` |
 | S37 | Edit exercise | `/exercises/[id]` | `src/app/exercises/[id].tsx` |
-| S38 | Repeat a workout | `/workout/repeat` | `src/app/workout/repeat.tsx` |
+| S38 | Repeat a workout: every kind, or one Category's own | `/workout/repeat` | `src/app/workout/repeat.tsx` |
 | S39 | Categories | `/categories` | `src/app/categories/index.tsx` |
 | S40 | Choose Category for a Workout | `/workout/category` | `src/app/workout/category.tsx` |
 | S41 | Workout overview | `/workout/overview` | `src/app/workout/overview.tsx` |
 | S42 | Built-in split: its Categories and starting Exercises, to use it | `/splits/built-in` | `src/app/splits/built-in.tsx` |
-| S43 | Category's exercises: what its next Workout starts with, to change | `/categories/[id]` | `src/app/categories/[id].tsx` |
+| S43 | Category's exercises: what its next Workout starts with, to change, or to start it from | `/categories/[id]` | `src/app/categories/[id].tsx` |
 
 Retired with Templates: S26 Templates, S27 New Template or Save as template, S28 Template, S29 Choose exercise for a Template, S30 Target.
 
@@ -114,8 +114,10 @@ Tapping the "Rest over" notification brings the app back where it was. If the ap
 ```mermaid
 flowchart LR
   S05["S05 Today"] -->|Start next up, or Empty workout| S09["S09 Workout in progress"]
-  S05 -->|Repeat a workout| S38["S38 Repeat a workout"]
+  S05 -->|Repeat a workout, or Choose on Next up| S38["S38 Repeat a workout"]
   S38 -->|tap a Workout, or an earlier one| S09
+  S38 -->|New set of exercises, opened by Choose| S43["S43 Category's exercises"]
+  S43 -->|Start, opened from S38: opens over S05| S09
   S05 -->|the Done card, once a Workout is finished today| S11["S11 Past Workout"]
   S05 -->|Pick a split, with no Splits yet| S32["S32 New Split"]
   S05 -->|Pick a split, with some but none active, or the active one empty| S31["S31 Splits"]
@@ -124,7 +126,7 @@ flowchart LR
   S05 -->|All weigh-ins| S23["S23 Weigh-ins"]
 ```
 
-S38 lists the latest Workout of each kind, and "Show earlier workouts" lists every other finished one on S38 itself. Once a Workout is finished today, the Done card for the latest takes the Start section's place, and "Start another" brings the Start section back on S05 itself, until a Workout starts. Today's Weigh-in is entered on S05 itself.
+S38 lists the latest Workout of each kind, and "Show earlier workouts" lists every other finished one on S38 itself. Opened by Choose on the Next up card, it lists only Next up's Category instead, titled with its name: every finished Workout in it, newest first, those with the same Exercises in the same order once, and "Show more" on S38 itself. "New set of exercises" above them opens S43 with a Start button, which starts the Category as Next up's Start would; S43 and S38 close onto S05 first, so hiding the Workout lands on S05. A Workout tapped on S38 takes S38's place, as from "Repeat a workout". Once a Workout is finished today, the Done card for the latest takes the Start section's place, and "Start another" brings the Start section back on S05 itself, until a Workout starts. Today's Weigh-in is entered on S05 itself.
 
 ### Working out
 
@@ -156,7 +158,7 @@ flowchart LR
   S09 -.->|a Workout starts while notifications aren't allowed| D18{{"D18 Notification permission"}}
 ```
 
-S09 opens from S01, S05, S11, S12, S38 and the Workout bar on any tab. Hiding it goes "back" to where it was opened, or to S05 after S38 or S11: the Workout takes S38's place, and a repeat from S11 closes History's screens before it opens. Finishing or discarding it closes everything above the tabs and shows S05. A backfilled Workout goes to the S12 it was added to instead, opening it if it isn't underneath. The header's button is Discard until a Set is logged and Finish after.
+S09 opens from S01, S05, S11, S12, S38, S43 and the Workout bar on any tab. Hiding it goes "back" to where it was opened, or to S05 after S38, S43 or S11: the Workout takes S38's place, and a start from S43 or a repeat from S11 closes the screens under it before it opens. Finishing or discarding it closes everything above the tabs and shows S05. A backfilled Workout goes to the S12 it was added to instead, opening it if it isn't underneath. The header's button is Discard until a Set is logged and Finish after.
 
 S09 shows one Exercise, the current one, and only it takes Sets. Of that Exercise it shows the next Set: the first planned one, which Skip set drops, or a new one when none is planned. Once none is planned it offers a new one, for a Set more, and says the plan is done if a planned Set was logged. The Sets logged fold behind their count, which opens them to correct. Skip (before a Set) or Done (after one) brings up the next Exercise still to do in the Workout's order; nothing moves on by itself. With none left, S09 offers Finish workout and Add another exercise. "Back to …" reopens the Exercise just left, until a Set is logged for the current one. S10 opened from S09 lists the Workout's own Exercises still to do and skipped above the library: picking one of those does it now, and picking from the library adds it at the place reached. S41 shows every Exercise under Done, Current, To do and Skipped, each with its Set count, which opens to its Sets to correct or delete them. An Exercise can be removed there through D06, but nothing is logged or swapped, so nothing there changes what comes next. The dotted line to D18 is a question that comes up on its own. Nothing is asked after a Workout finishes.
 

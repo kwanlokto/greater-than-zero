@@ -120,6 +120,13 @@ export default function TodayScreen() {
                   // Exercises set for it or its starting Exercises, or empty.
                   // Guarded by the button: a double tap starts one Workout.
                   onStart={() => start(nextUp.start)}
+                  // navigate, not push, so a double tap opens the list once.
+                  onChoose={() =>
+                    router.navigate({
+                      pathname: '/workout/repeat',
+                      params: { categoryId: nextUp.id },
+                    })
+                  }
                 />
                 {/* The other ways to start, small beside the one above. On a
                     narrow phone the second wraps under the first. */}
@@ -211,11 +218,13 @@ type NextUpProps = {
   // What's in it and when it was last done.
   detail: string;
   onStart: () => Promise<void>;
+  // Opens the Category's own Workouts, to start another of them instead.
+  onChoose: () => void;
 };
 
 // The active Split's next up, to start with one tap: the card the screen
 // leads with, in the accent's container.
-function NextUp({ name, detail, onStart }: NextUpProps) {
+function NextUp({ name, detail, onStart, onChoose }: NextUpProps) {
   const { colors } = useAppTheme();
   const { content } = cardColors(colors, 'primary');
 
@@ -238,10 +247,26 @@ function NextUp({ name, detail, onStart }: NextUpProps) {
           onPress={onStart}
         />
       </View>
-      {/* On a line of its own, so the list of Exercises has the card's width. */}
-      <AppText variant="bodyMedium" numberOfLines={1} style={{ color: content }}>
-        {detail}
-      </AppText>
+      {/* On a line of its own, so the list of Exercises has the card's width,
+          and Choose at its end, not beside Start: there it would cut a long
+          Category's name short on a narrow phone. */}
+      <View style={styles.detailLine}>
+        <AppText
+          variant="bodyMedium"
+          numberOfLines={1}
+          style={[styles.detail, { color: content }]}
+        >
+          {detail}
+        </AppText>
+        <Button
+          variant="text"
+          size="small"
+          label="Choose"
+          accessibilityLabel={`Choose a ${name} workout`}
+          onPress={onChoose}
+          style={styles.choose}
+        />
+      </View>
     </Card>
   );
 }
@@ -287,6 +312,20 @@ const styles = StyleSheet.create({
   },
   leadText: {
     flex: 1,
+  },
+  detailLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+  },
+  detail: {
+    flex: 1,
+  },
+  // Its label ends level with Start's above, and it adds no height to the
+  // card: its touch area reaches over the card's padding instead.
+  choose: {
+    marginRight: -space.lg,
+    marginVertical: -space.sm,
   },
   doneLabel: {
     flexDirection: 'row',
