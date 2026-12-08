@@ -68,7 +68,8 @@ export function createCategories({ db, now }: { db: TrackerDatabase; now: () => 
 
   // The Category for a built-in Category: the lifter's of that name, whatever
   // its capitals, or a new one, pointed at the built-in one so its first
-  // Workout starts with that one's starting Exercises.
+  // Workout starts with that one's starting Exercises, unless the lifter has
+  // set its Exercises.
   function findOrCreateFor(tx: TrackerDatabase, builtIn: { id: string; name: string }): Category {
     const category = findOrCreate(tx, builtIn.name);
     tx.update(categories)

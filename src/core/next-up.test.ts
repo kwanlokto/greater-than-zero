@@ -300,7 +300,7 @@ describe('Next up', () => {
     expect(nextUp).toMatchObject({
       id: pull.id,
       name: 'Pull',
-      latest: { id: latestPull.id, localDate: '2026-09-28' },
+      startsWith: { from: 'latest workout', workout: { id: latestPull.id, localDate: '2026-09-28' } },
       start: { repeatOf: latestPull.id },
     });
     const started = await tracker.startWorkout(nextUp?.start);
@@ -322,7 +322,11 @@ describe('Next up', () => {
 
     const nextUp = await tracker.getNextUp();
 
-    expect(nextUp).toMatchObject({ id: push.id, latest: null, start: { categoryId: push.id } });
+    expect(nextUp).toMatchObject({
+      id: push.id,
+      startsWith: { from: 'nothing', exercises: [] },
+      start: { categoryId: push.id },
+    });
     const started = await tracker.startWorkout(nextUp?.start);
     expect(await tracker.getWorkout(started.id)).toMatchObject({
       categoryName: 'Push',

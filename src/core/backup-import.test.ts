@@ -11,6 +11,7 @@ import {
   createSplitWith,
   doCategoryWorkout,
   doWorkout,
+  findExerciseByName,
   startWorkoutWith,
 } from './test-helpers';
 import { createTracker, type BackupFile, type Tracker } from './tracker';
@@ -46,6 +47,8 @@ async function phoneWithData() {
   await doWorkout(tracker, 'Squat', [{ weight: 225, reps: 5 }], 'lb');
   const { entry } = await startWorkoutWith(tracker, 'Deadlift');
   await tracker.logSet(entry.id, { weight: 315, reps: 3 }, 'lb');
+  const pullUp = await findExerciseByName(tracker, 'Pull-up');
+  await tracker.addExerciseToCategory(categories[1].id, pullUp.id);
   return tracker;
 }
 
@@ -103,7 +106,7 @@ describe('Backup import', () => {
     const [arnold] = (await newPhone.getSplits()).filter(each => each.name === 'Arnold');
     const split = await newPhone.getSplit(arnold.id);
     expect(split?.entries[0].startsWith).toEqual({
-      from: 'starting exercises',
+      from: 'built-in split',
       exercises: [
         expect.objectContaining({ name: 'Bench Press' }),
         expect.objectContaining({ name: 'Pull-up' }),
@@ -111,6 +114,18 @@ describe('Backup import', () => {
         expect.objectContaining({ name: 'Barbell Row' }),
         expect.objectContaining({ name: 'Cable Fly' }),
       ],
+    });
+  });
+
+  it('keeps the Exercises the lifter set for a Category starting its next Workout', async () => {
+    const oldPhone = await phoneWithData();
+    const newPhone = createTracker(createTestDatabase(), { openScratchDatabase });
+
+    await newPhone.importBackup(await oldPhone.exportBackup('1.2.3'));
+
+    expect((await newPhone.getNextUp())?.startsWith).toEqual({
+      from: 'edit',
+      exercises: [expect.objectContaining({ name: 'Pull-up' })],
     });
   });
 

@@ -142,10 +142,32 @@ export const categories = sqliteTable('categories', {
   ...rowColumns,
   name: text('name').notNull(),
   // The built-in Category it was found or made for when the lifter picked a
-  // built-in Split, whose starting Exercises its first Workout starts with.
-  // Empty for one no built-in Split was used with.
+  // built-in Split, whose starting Exercises its first Workout starts with,
+  // unless the lifter has set its Exercises. Empty for one no built-in Split
+  // was used with.
   builtInCategoryId: text('built_in_category_id').references(() => builtInCategories.id),
+  // When the lifter last set the Exercises its next Workout starts with (see
+  // categoryExercises). Empty until they do.
+  exercisesEditedAt: integer('exercises_edited_at', { mode: 'timestamp_ms' }),
 });
+
+// The Exercises the lifter set for a Category's next Workout to start with,
+// in order, each once. They're its starting Exercises until a Workout in it
+// that comes after categories.exercisesEditedAt is finished.
+export const categoryExercises = sqliteTable(
+  'category_exercises',
+  {
+    ...rowColumns,
+    categoryId: text('category_id')
+      .notNull()
+      .references(() => categories.id),
+    exerciseId: text('exercise_id')
+      .notNull()
+      .references(() => exercises.id),
+    position: integer('position').notNull(),
+  },
+  table => [index('category_exercises_category_id').on(table.categoryId)],
+);
 
 // Categories done in turn, e.g. Push → Pull → Legs, deciding which is next up
 // whatever the weekday.

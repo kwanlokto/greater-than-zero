@@ -280,14 +280,14 @@ describe('Splits', () => {
     expect(
       split?.entries.map(({ category, startsWith }) => [
         category.name,
-        startsWith?.from ?? null,
-        names(startsWith?.exercises ?? []).slice(0, 2),
+        startsWith.from,
+        names(startsWith.exercises).slice(0, 2),
       ]),
     ).toEqual([
       ['Push', 'latest workout', ['Bench Press']],
-      ['Pull', 'starting exercises', ['Deadlift', 'Pull-up']],
-      ['Legs', 'starting exercises', ['Squat', 'Romanian Deadlift']],
-      ['Abs', null, []],
+      ['Pull', 'built-in split', ['Deadlift', 'Pull-up']],
+      ['Legs', 'built-in split', ['Squat', 'Romanian Deadlift']],
+      ['Abs', 'nothing', []],
     ]);
   });
 });

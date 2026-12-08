@@ -5,7 +5,6 @@
 
 import { and, asc, between, desc, eq, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
 
-import type { BuiltInSplits } from './built-in-splits';
 import type { Categories } from './categories';
 import * as currentExercise from './current-exercise';
 import type { EntryFacts, ExerciseState, Moved, Standing } from './current-exercise';
@@ -22,6 +21,7 @@ import {
   type WeightUnit,
 } from './schema';
 import { finished, inProgress, setStillLogged, type SessionHistory } from './session-history';
+import { exercisesToStartWith } from './starting-exercises';
 import type { TrackerDatabase } from './tracker';
 import { problemWithWeight, type Weight } from './weights';
 import type { WorkoutReads } from './workout-reads';
@@ -229,7 +229,6 @@ type WorkoutDependencies = {
   getDisplayUnit: () => Promise<WeightUnit>;
   getFallbackRestSeconds: () => Promise<number>;
   categories: Pick<Categories, 'requireCategory'>;
-  builtInSplits: Pick<BuiltInSplits, 'startingExercisesNow'>;
   reads: WorkoutReads;
 };
 
@@ -240,7 +239,6 @@ export function createWorkouts({
   getDisplayUnit,
   getFallbackRestSeconds,
   categories,
-  builtInSplits: { startingExercisesNow },
   reads,
 }: WorkoutDependencies) {
   const { findWorkout } = reads;
@@ -544,14 +542,14 @@ export function createWorkouts({
     return { categoryId: source.categoryId, plan };
   }
 
-  // What a Workout starting today in a Category begins with while none in it
-  // has been finished: the Category's starting Exercises, in order, each
+  // What a Workout starting today in a Category begins with when it isn't a
+  // repeat: the Exercises it starts with (see StartsWith), in order, each
   // planned with the Sets of the last Workout it was done in, as a repeat
   // plans an Exercise skipped in the Workout it repeats. One never done comes
-  // with nothing planned. Nothing for a Category without starting Exercises,
-  // or once a Workout in it is finished: repeating takes over from there.
+  // with nothing planned. Nothing when its latest finished Workout is what it
+  // starts from: repeating takes over there.
   async function startingPlanOf(categoryId: string): Promise<WorkoutPlan> {
-    const starting = await startingExercisesNow(categoryId);
+    const starting = exercisesToStartWith(db, categoryId);
     const lastDone = await history.latestSetsOf(starting.map(({ id }) => id));
     return starting.map(({ id }) => ({ exerciseId: id, sets: lastDone.get(id)?.[0] ?? [] }));
   }

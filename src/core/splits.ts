@@ -5,12 +5,11 @@ import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
 import { moveInList, notDeleted, positionAfterLast, softDelete, stillThere } from './records';
 import type { BuiltInSplits } from './built-in-splits';
 import type { Categories, Category } from './categories';
-import type { Exercise } from './exercises';
 import { splitEntries, splits } from './schema';
 import type { SessionHistory } from './session-history';
+import { startsWith, type StartsWith } from './starting-exercises';
 import type { TrackerDatabase } from './tracker';
-import type { WorkoutReads } from './workout-reads';
-import type { NewWorkout, Workout } from './workouts';
+import type { NewWorkout } from './workouts';
 
 // Categories done in turn, e.g. Push → Pull → Legs. The active one decides
 // which Category is next up.
@@ -28,15 +27,6 @@ export type SplitEntry = {
   category: Category;
 };
 
-// What starting a Category of a Split brings, as the Split's own screen
-// lists it: the Exercises of its latest finished Workout, which starting it
-// repeats, in that Workout's order; or, while none in it has been finished,
-// its starting Exercises. Null when it starts empty.
-export type StartsWith = {
-  from: 'latest workout' | 'starting exercises';
-  exercises: Exercise[];
-} | null;
-
 // A Split as its own screen shows it, each Category with what it starts with.
 export type SplitToShow = Omit<Split, 'entries'> & {
   entries: (SplitEntry & { startsWith: StartsWith })[];
@@ -45,15 +35,11 @@ export type SplitToShow = Omit<Split, 'entries'> & {
 // The Category to do next from the active Split, with what starting it
 // takes, so a screen starts it without working that out.
 export type NextUp = Category & {
-  // Its latest finished Workout, which starting it repeats. Null when none in
-  // it has been finished.
-  latest: Workout | null;
-  // What starting it brings while none in it has been finished: its starting
-  // Exercises, in order. None for a Category without them, and once one in
-  // it has been finished, when starting it repeats its latest.
-  startingExercises: Exercise[];
-  // What to start it with (see startWorkout): a repeat of that Workout, or a
-  // Workout in the Category, with its starting Exercises or empty.
+  // What starting it brings, and where from.
+  startsWith: StartsWith;
+  // What to start it with (see startWorkout): a repeat of its latest
+  // Workout, or a Workout in the Category with the Exercises it starts with,
+  // if any.
   start: NewWorkout;
 };
 
@@ -84,13 +70,9 @@ function requireSplitName(typed: string): string {
 type SplitDependencies = {
   db: TrackerDatabase;
   now: () => Date;
-  history: SessionHistory;
+  history: Pick<SessionHistory, 'lastDoneAmong'>;
   categories: Pick<Categories, 'requireCategory' | 'findOrCreate' | 'findOrCreateFor'>;
-  builtInSplits: Pick<
-    BuiltInSplits,
-    'requireBuiltInSplit' | 'startingExercisesOf' | 'startingExercisesNow'
-  >;
-  reads: Pick<WorkoutReads, 'findWorkout'>;
+  builtInSplits: Pick<BuiltInSplits, 'requireBuiltInSplit'>;
 };
 
 export type Splits = ReturnType<typeof createSplits>;
@@ -100,8 +82,7 @@ export function createSplits({
   now,
   history,
   categories,
-  builtInSplits: { requireBuiltInSplit, startingExercisesOf, startingExercisesNow },
-  reads: { findWorkout },
+  builtInSplits: { requireBuiltInSplit },
 }: SplitDependencies) {
   // The Splits matching `where`, by name, each with its Categories in order.
   // Deleted Splits and removed Categories are left out.
@@ -121,28 +102,14 @@ export function createSplits({
     });
   }
 
-  // What starting the Category brings, given the starting Exercises of the
-  // Split's Categories (see StartsWith).
-  async function startsWith(
-    categoryId: string,
-    starting: Map<string, Exercise[]>,
-  ): Promise<StartsWith> {
-    const latestId = await history.latestFinishedIn(categoryId);
-    const latest = latestId === undefined ? undefined : await findWorkout(latestId);
-    if (latest) {
-      return { from: 'latest workout', exercises: latest.entries.map(({ exercise }) => exercise) };
-    }
-    const exercises = starting.get(categoryId);
-    return exercises ? { from: 'starting exercises', exercises } : null;
-  }
-
   // The Category to do next from the active Split: the one after the
   // Category, among those in it, that was done last, wrapping around. It's read
   // from History: every finished Workout in one of its Categories counts,
   // whenever it was done and whichever Split was active then. The first one
   // when none of them has been done. Null with no active Split, or an empty
-  // one. Starting it repeats its latest finished Workout, or when there's
-  // none starts one in it, with its starting Exercises or empty.
+  // one. Starting it repeats its latest finished Workout, or starts one in it
+  // with the Exercises set for it, if they're newer, or with its starting
+  // Exercises, or empty (see StartsWith).
   async function findNextUp(): Promise<NextUp | null> {
     const [active] = await findSplits(activeSplit());
     if (!active || active.entries.length === 0) return null;
@@ -150,13 +117,14 @@ export function createSplits({
     // -1 when none has been done, so the first one.
     const lastIndex = active.entries.findIndex(({ category }) => category.id === lastDone);
     const { category } = active.entries[(lastIndex + 1) % active.entries.length];
-    const latestId = await history.latestFinishedIn(category.id);
-    const latest = latestId === undefined ? null : ((await findWorkout(latestId)) ?? null);
+    const starting = startsWith(db, category.id);
     return {
       ...category,
-      latest,
-      startingExercises: await startingExercisesNow(category.id),
-      start: latest ? { repeatOf: latest.id } : { categoryId: category.id },
+      startsWith: starting,
+      start:
+        starting.from === 'latest workout'
+          ? { repeatOf: starting.workout.id }
+          : { categoryId: category.id },
     };
   }
 
@@ -178,8 +146,9 @@ export function createSplits({
     // A Split of the lifter's own from a built-in one: its name, and its
     // Categories in order, each the lifter's Category of that name, whatever
     // its capitals, or a new one, now with that built-in Category's starting
-    // Exercises. Picking it is choosing to follow it, so it's the active one,
-    // in place of any other.
+    // Exercises. One the lifter has done or set Exercises for keeps starting
+    // with its own (see StartsWith). Picking it is choosing to follow it, so
+    // it's the active one, in place of any other.
     async createSplitFromBuiltIn(builtInSplitId: string): Promise<{ id: string }> {
       // Together, so a failure leaves no Split or Categories behind.
       return db.transaction(tx => {
@@ -318,12 +287,13 @@ export function createSplits({
     async getSplit(id: string): Promise<SplitToShow | undefined> {
       const [split] = await findSplits(eq(splits.id, id));
       if (!split) return undefined;
-      const starting = await startingExercisesOf(split.entries.map(({ category }) => category.id));
-      const entries = [];
-      for (const entry of split.entries) {
-        entries.push({ ...entry, startsWith: await startsWith(entry.category.id, starting) });
-      }
-      return { ...split, entries };
+      return {
+        ...split,
+        entries: split.entries.map(entry => ({
+          ...entry,
+          startsWith: startsWith(db, entry.category.id),
+        })),
+      };
     },
 
     // The Category to do next from the active Split, with what starting it

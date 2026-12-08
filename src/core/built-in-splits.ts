@@ -2,20 +2,13 @@
 // from to make a Split of their own. Each of their Categories comes with
 // starting Exercises. Migrations write them; the core only reads them.
 
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 
 import type { Categories } from './categories';
-import { exerciseColumns, exerciseQueryColumns, type Exercise } from './exercises';
+import { exerciseQueryColumns, type Exercise } from './exercises';
 import { notDeleted, stillThere } from './records';
-import {
-  builtInCategories,
-  builtInSplitEntries,
-  builtInSplits,
-  categories,
-  exercises,
-  startingExercises,
-} from './schema';
-import type { SessionHistory } from './session-history';
+import { builtInCategories, builtInSplitEntries, builtInSplits, startingExercises } from './schema';
+import { startsWith } from './starting-exercises';
 import type { TrackerDatabase } from './tracker';
 
 // A Split Notch comes with, e.g. Push / Pull / Legs.
@@ -42,14 +35,15 @@ export type BuiltInSplitToPreview = Omit<BuiltInSplit, 'categories'> & {
 export type BuiltInCategoryToPreview = BuiltInCategory & {
   // What its first Workout starts with, in that Workout's order.
   startingExercises: Exercise[];
-  // The lifter has finished a Workout in a Category of theirs with this
-  // name, so using the Split would repeat their latest instead.
-  alreadyDone: boolean;
+  // What the lifter's Category with this name starts with instead, which
+  // using the Split keeps: a repeat of their latest Workout in it, or the
+  // Exercises they set for it. Null when they have no Category of that name,
+  // or it would start with these.
+  keepsYours: 'latest workout' | 'edit' | null;
 };
 
 type BuiltInSplitDependencies = {
   db: TrackerDatabase;
-  history: Pick<SessionHistory, 'latestFinishedIn'>;
   categories: Pick<Categories, 'findCalled'>;
 };
 
@@ -57,7 +51,6 @@ export type BuiltInSplits = ReturnType<typeof createBuiltInSplits>;
 
 export function createBuiltInSplits({
   db,
-  history,
   categories: { findCalled },
 }: BuiltInSplitDependencies) {
   // The built-in Split with its Categories in order. Synchronous, so it can
@@ -79,10 +72,13 @@ export function createBuiltInSplits({
     return { ...split, categories: inOrder };
   }
 
-  // Whether the lifter has finished a Workout in their Category of this name.
-  async function alreadyDone(name: string): Promise<boolean> {
+  // What the lifter's Category of this name starts with instead (see
+  // BuiltInCategoryToPreview).
+  function keepsYours(name: string): BuiltInCategoryToPreview['keepsYours'] {
     const category = findCalled(db, name);
-    return category !== undefined && (await history.latestFinishedIn(category.id)) !== undefined;
+    if (!category) return null;
+    const { from } = startsWith(db, category.id);
+    return from === 'latest workout' || from === 'edit' ? from : null;
   }
 
   const commands = {
@@ -138,51 +134,17 @@ export function createBuiltInSplits({
       const { entries, ...split } = found;
       return {
         ...split,
-        categories: await Promise.all(
-          entries.map(async ({ builtInCategory }) => {
-            const { startingExercises: starting, ...category } = builtInCategory;
-            return {
-              ...category,
-              startingExercises: starting.map(({ exercise }) => exercise),
-              alreadyDone: await alreadyDone(category.name),
-            };
-          }),
-        ),
+        categories: entries.map(({ builtInCategory }) => {
+          const { startingExercises: starting, ...category } = builtInCategory;
+          return {
+            ...category,
+            startingExercises: starting.map(({ exercise }) => exercise),
+            keepsYours: keepsYours(category.name),
+          };
+        }),
       };
     },
   };
 
-  // The starting Exercises of each of these Categories, in order, by the
-  // Category's ID: those of the built-in Category it was found or made for
-  // when a built-in Split was last used. One no built-in Split was used with
-  // has none, and isn't in the map.
-  async function startingExercisesOf(categoryIds: string[]): Promise<Map<string, Exercise[]>> {
-    const found = new Map<string, Exercise[]>();
-    if (categoryIds.length === 0) return found;
-    const rows = await db
-      .select({ categoryId: categories.id, ...exerciseColumns })
-      .from(categories)
-      .innerJoin(
-        startingExercises,
-        eq(startingExercises.builtInCategoryId, categories.builtInCategoryId),
-      )
-      .innerJoin(exercises, eq(startingExercises.exerciseId, exercises.id))
-      .where(and(inArray(categories.id, [...new Set(categoryIds)]), notDeleted(startingExercises)))
-      .orderBy(asc(startingExercises.position));
-    for (const { categoryId, ...exercise } of rows) {
-      found.set(categoryId, [...(found.get(categoryId) ?? []), exercise]);
-    }
-    return found;
-  }
-
-  // What a Workout started in the Category now begins with: its starting
-  // Exercises, in order, while none in it has been finished. None after that,
-  // when starting it repeats its latest instead, or for a Category without
-  // them. Next up shows this and startWorkout starts with it, so they agree.
-  async function startingExercisesNow(categoryId: string): Promise<Exercise[]> {
-    if ((await history.latestFinishedIn(categoryId)) !== undefined) return [];
-    return (await startingExercisesOf([categoryId])).get(categoryId) ?? [];
-  }
-
-  return { commands, requireBuiltInSplit, startingExercisesOf, startingExercisesNow };
+  return { commands, requireBuiltInSplit };
 }

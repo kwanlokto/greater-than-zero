@@ -15,12 +15,12 @@ import type { NewWorkout, Workout } from '@/core/tracker';
 import { tracker } from '@/database';
 import { hasMacroTargets } from '@/food-labels';
 import { runOrAlert } from '@/run-or-alert';
-import { notDoneYetLine } from '@/split-labels';
+import { notDoneYetLine, startsWithLine } from '@/split-labels';
 import { space, useAppTheme } from '@/theme';
 import { useToday } from '@/use-today';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
-import { doneWorkoutSummary, lastDone, workoutExercises, workoutName } from '@/workout-labels';
+import { doneWorkoutSummary, lastDone, workoutName } from '@/workout-labels';
 
 // Today at a glance, on one screen: what to train, what's been eaten against
 // the day's targets, and today's weight.
@@ -116,10 +116,10 @@ export default function TodayScreen() {
                 <NextUp
                   name={nextUp.name}
                   detail={
-                    nextUp.latest
+                    nextUp.startsWith.from === 'latest workout'
                       ? // When comes first, so a long list of Exercises is what gets cut short.
-                        `${lastDone(nextUp.latest.localDate, today)} · ${workoutExercises(nextUp.latest)}`
-                      : notDoneYetLine(nextUp.startingExercises)
+                        `${lastDone(nextUp.startsWith.workout.localDate, today)} · ${startsWithLine(nextUp.startsWith)}`
+                      : notDoneYetLine(nextUp.startsWith.exercises)
                   }
                   // Repeats its latest Workout, or starts one with its starting
                   // Exercises, or empty. Guarded by the button: a double tap

@@ -14,6 +14,7 @@ import {
   lt,
   lte,
   ne,
+  not,
   or,
   sql,
   type SQL,
@@ -70,6 +71,29 @@ function cameBefore(workout: WorkoutPlace) {
       workout.id === undefined ? undefined : ne(workouts.id, workout.id),
     ),
   );
+}
+
+// The latest finished Workout in a Category, or the latest that comes after
+// `after` in the order Workouts go in: its ID and date. Undefined when there's
+// none. Synchronous, so it can run inside a transaction.
+export function latestFinishedWorkoutIn(
+  q: TrackerDatabase,
+  categoryId: string,
+  after?: WorkoutPlace,
+): Pick<Workout, 'id' | 'localDate'> | undefined {
+  return q
+    .select({ id: workouts.id, localDate: workouts.localDate })
+    .from(workouts)
+    .where(
+      and(
+        eq(workouts.categoryId, categoryId),
+        finished(),
+        after && not(cameBefore(after) as SQL),
+      ),
+    )
+    .orderBy(...latestWorkoutFirst)
+    .limit(1)
+    .get();
 }
 
 // A Set that hasn't been deleted, on its own or with its Exercise. For queries
@@ -302,18 +326,6 @@ export function createSessionHistory(
         .orderBy(...latestWorkoutFirst)
         .limit(1);
       return last?.categoryId ?? undefined;
-    },
-
-    // The latest finished Workout in a Category, by ID. Undefined when none in
-    // it has been finished.
-    async latestFinishedIn(categoryId: string): Promise<string | undefined> {
-      const [latest] = await db
-        .select({ id: workouts.id })
-        .from(workouts)
-        .where(and(eq(workouts.categoryId, categoryId), finished()))
-        .orderBy(...latestWorkoutFirst)
-        .limit(1);
-      return latest?.id;
     },
 
     // Every finished Workout, the latest first, with its Category and the

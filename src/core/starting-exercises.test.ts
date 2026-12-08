@@ -60,8 +60,8 @@ describe('Starting Exercises', () => {
 
     const nextUp = await tracker.getNextUp();
 
-    expect(nextUp).toMatchObject({ name: 'Push', latest: null });
-    expect(names(nextUp?.startingExercises ?? [])).toEqual(pushStartingExercises);
+    expect(nextUp).toMatchObject({ name: 'Push', startsWith: { from: 'built-in split' } });
+    expect(names(nextUp?.startsWith.exercises ?? [])).toEqual(pushStartingExercises);
   });
 
   it('come with the Sets last done planned for an Exercise done before, and none for one never done', async () => {
@@ -100,8 +100,7 @@ describe('Starting Exercises', () => {
 
     expect(nextUp).toMatchObject({
       name: 'Push',
-      latest: { id: first.id },
-      startingExercises: [],
+      startsWith: { from: 'latest workout', workout: { id: first.id } },
       start: { repeatOf: first.id },
     });
     const repeat = await tracker.startWorkout(nextUp?.start);
@@ -119,7 +118,7 @@ describe('Starting Exercises', () => {
     const { tracker } = await withPushPullLegs();
     const discarded = await tracker.startWorkout((await tracker.getNextUp())?.start);
     await tracker.discardWorkout(discarded.id);
-    expect(names((await tracker.getNextUp())?.startingExercises ?? [])).toEqual(
+    expect(names((await tracker.getNextUp())?.startsWith.exercises ?? [])).toEqual(
       pushStartingExercises,
     );
     const finished = await doNextUp(tracker);
@@ -127,7 +126,7 @@ describe('Starting Exercises', () => {
 
     const nextUp = await tracker.getNextUp();
 
-    expect(nextUp).toMatchObject({ name: 'Push', latest: null });
+    expect(nextUp).toMatchObject({ name: 'Push', startsWith: { from: 'built-in split' } });
     expect(await startedIn(tracker, nextUp?.start)).toEqual(pushStartingExercises);
   });
 
@@ -143,8 +142,7 @@ describe('Starting Exercises', () => {
 
     expect(nextUp).toMatchObject({
       name: 'Pull',
-      latest: { id: latestPull.id },
-      startingExercises: [],
+      startsWith: { from: 'latest workout', workout: { id: latestPull.id } },
       start: { repeatOf: latestPull.id },
     });
     expect(await startedIn(tracker, nextUp?.start)).toEqual(['Bench Press']);

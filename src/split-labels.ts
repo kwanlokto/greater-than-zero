@@ -24,8 +24,8 @@ function inOrder(names: string[]): string {
 // What starting a Category brings, under its name on its Split: its latest
 // Workout's Exercises, which starting it repeats, or its starting Exercises,
 // or that it starts empty.
-export function startsWithLine(startsWith: StartsWith): string {
-  return startsWith ? exerciseList(startsWith.exercises) : 'Starts empty';
+export function startsWithLine({ exercises }: StartsWith): string {
+  return exercises.length > 0 ? exerciseList(exercises) : 'Starts empty';
 }
 
 // Next up's line for a Category not done yet: what starting it brings.
@@ -35,13 +35,14 @@ export function notDoneYetLine(startingExercises: Exercise[]): string {
 }
 
 // A built-in Split's Category in its preview: what its first Workout starts
-// with, unless the lifter has done a Category of that name, which repeats
-// their latest instead.
+// with, unless the lifter's Category of that name starts with their own:
+// their latest Workout repeated, or the Exercises they set for it.
 export function builtInCategoryLine({
   startingExercises,
-  alreadyDone,
-}: Pick<BuiltInCategoryToPreview, 'startingExercises' | 'alreadyDone'>): string {
-  if (alreadyDone) return 'Done before: repeats your latest workout';
+  keepsYours,
+}: Pick<BuiltInCategoryToPreview, 'startingExercises' | 'keepsYours'>): string {
+  if (keepsYours === 'latest workout') return 'Done before: repeats your latest workout';
+  if (keepsYours === 'edit') return 'Edited: starts with your exercises';
   return exerciseList(startingExercises);
 }
 

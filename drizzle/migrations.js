@@ -31,6 +31,7 @@ import m0026 from './0026_splits_replace_rotations.sql';
 import m0027 from './0027_create_built_in_splits.sql';
 import m0028 from './0028_add_categories_built_in_category_id.sql';
 import m0029 from './0029_trim_starting_exercises.sql';
+import m0030 from './0030_category_exercises.sql';
 
   export default {
     journal,
@@ -64,7 +65,8 @@ m0025,
 m0026,
 m0027,
 m0028,
-m0029
+m0029,
+m0030
     }
   }
   

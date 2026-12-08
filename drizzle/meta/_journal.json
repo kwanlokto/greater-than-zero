@@ -211,6 +211,13 @@
       "when": 1796692639577,
       "tag": "0029_trim_starting_exercises",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1796693152168,
+      "tag": "0030_category_exercises",
+      "breakpoints": true
     }
   ]
 }

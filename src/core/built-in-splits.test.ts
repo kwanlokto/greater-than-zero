@@ -1,5 +1,5 @@
 import { createTestDatabase } from './test-database';
-import { doCategoryWorkout, names } from './test-helpers';
+import { doCategoryWorkout, findExerciseByName, names } from './test-helpers';
 import { createTracker } from './tracker';
 
 describe('Built-in Splits', () => {
@@ -48,7 +48,7 @@ describe('Built-in Splits', () => {
     });
   });
 
-  it('say which of their Categories the lifter has done already, by name whatever its capitals', async () => {
+  it("say which of their Categories the lifter has, by name whatever its capitals, and keeps what they did or set", async () => {
     const tracker = createTracker(createTestDatabase());
     const push = await tracker.createCategory('push');
     await doCategoryWorkout(tracker, push.id);
@@ -56,14 +56,16 @@ describe('Built-in Splits', () => {
     const pull = await tracker.createCategory('Pull');
     const discarded = await tracker.startWorkout({ categoryId: pull.id });
     await tracker.discardWorkout(discarded.id);
+    const legs = await tracker.createCategory('LEGS');
+    await tracker.addExerciseToCategory(legs.id, (await findExerciseByName(tracker, 'Squat')).id);
     const [pushPullLegs] = await tracker.getBuiltInSplits();
 
     const preview = await tracker.getBuiltInSplit(pushPullLegs.id);
 
-    expect(preview?.categories.map(({ name, alreadyDone }) => [name, alreadyDone])).toEqual([
-      ['Push', true],
-      ['Pull', false],
-      ['Legs', false],
+    expect(preview?.categories.map(({ name, keepsYours }) => [name, keepsYours])).toEqual([
+      ['Push', 'latest workout'],
+      ['Pull', null],
+      ['Legs', 'edit'],
     ]);
   });
 
@@ -179,6 +181,21 @@ describe('Using a built-in Split', () => {
     expect(names(await tracker.getCategories())).toEqual(['Legs', 'Pull', 'push']);
     // Push is done, so next up is the one after it.
     expect((await tracker.getNextUp())?.name).toBe('Pull');
+  });
+
+  it('keeps the Exercises the lifter set for a Category they have by its name', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const legs = await tracker.createCategory('Legs');
+    await tracker.addExerciseToCategory(legs.id, (await findExerciseByName(tracker, 'Squat')).id);
+    const [pushPullLegs] = await tracker.getBuiltInSplits();
+
+    const made = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
+
+    const split = await tracker.getSplit(made.id);
+    expect(split?.entries[2]).toMatchObject({
+      category: { id: legs.id },
+      startsWith: { from: 'edit', exercises: [{ name: 'Squat' }] },
+    });
   });
 
   it('can be used twice, making two Splits over the same Categories', async () => {

@@ -17,6 +17,7 @@ import * as schema from './schema';
 import { workouts } from './schema';
 import { createSessionHistory, finished } from './session-history';
 import { createSettings } from './settings';
+import { createStartingExercises } from './starting-exercises';
 import { createWorkoutReads } from './workout-reads';
 import { createWorkouts, type Workout } from './workouts';
 
@@ -94,8 +95,8 @@ export {
   type Split,
   type SplitEntry,
   type SplitToShow,
-  type StartsWith,
 } from './splits';
+export { type CategoryExercises, type StartsWith } from './starting-exercises';
 export {
   muscleGroups,
   trackingTypes,
@@ -159,14 +160,14 @@ export function createTracker(
   const history = createSessionHistory(db, { getDisplayUnit });
   const reads = createWorkoutReads(db, { getDisplayUnit });
   const categoryArea = createCategories({ db, now });
-  const builtInSplitArea = createBuiltInSplits({ db, history, categories: categoryArea });
+  const startingExerciseArea = createStartingExercises({ db, now, categories: categoryArea });
+  const builtInSplitArea = createBuiltInSplits({ db, categories: categoryArea });
   const splitArea = createSplits({
     db,
     now,
     history,
     categories: categoryArea,
     builtInSplits: builtInSplitArea,
-    reads,
   });
   const workoutArea = createWorkouts({
     db,
@@ -175,7 +176,6 @@ export function createTracker(
     getDisplayUnit,
     getFallbackRestSeconds: settings.getFallbackRestSeconds,
     categories: categoryArea,
-    builtInSplits: builtInSplitArea,
     reads,
   });
   const foodArea = createFood({ db, now, getMacroTargets: settings.getMacroTargets });
@@ -189,6 +189,7 @@ export function createTracker(
     ...createExercises({ db, now }).commands,
     ...workoutArea.commands,
     ...categoryArea.commands,
+    ...startingExerciseArea.commands,
     ...splitArea.commands,
     ...builtInSplitArea.commands,
 

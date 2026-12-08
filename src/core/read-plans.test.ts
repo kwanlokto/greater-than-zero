@@ -43,14 +43,20 @@ const reads: Record<string, { run(tracker: Tracker): Promise<unknown>; scans?: s
 };
 
 // A tracker with something for every read to find, so each runs all of its
-// statements: a Split, a finished Workout in it, a Workout in progress
-// repeating that one, a Meal and a Weigh-in today.
+// statements: a Split, a finished Workout in each of its Categories, the one
+// next up done after Exercises were set for it, a Workout in progress
+// repeating the other, a Meal and a Weigh-in today.
 async function trackerInUse() {
   const db = createTestDatabase();
-  const clock = clockAt('2026-11-02T18:00:00-05:00');
+  const clock = clockAt('2026-11-02T16:00:00-05:00');
   const tracker = createTracker(db, clock);
   const { split, categories } = await createSplitWith(tracker, 'Push Pull', ['Push', 'Pull']);
   await tracker.setActiveSplit(split.id);
+  const [pullUp] = await tracker.searchExercises({ query: 'Pull-up' });
+  await tracker.addExerciseToCategory(categories[1].id, pullUp.id);
+  clock.setTime('2026-11-02T17:00:00-05:00');
+  await doCategoryWorkout(tracker, categories[1].id);
+  clock.setTime('2026-11-02T18:00:00-05:00');
   const { workout } = await doCategoryWorkout(tracker, categories[0].id);
   clock.setTime(`${today}T18:00:00-05:00`);
   await tracker.startWorkout({ repeatOf: workout.id });
