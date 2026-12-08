@@ -1,6 +1,6 @@
 # User flows
 
-Every screen in Notch has an ID, `S01` to `S42`, and every dialog one from `D01` to `D22`. Use them to name a screen in an issue, a PR or a conversation: "S12's › button" says exactly where.
+Every screen in Notch has an ID, `S01` to `S43`, and every dialog one from `D01` to `D22`. Use them to name a screen in an issue, a PR or a conversation: "S12's › button" says exactly where.
 
 IDs are permanent. A new screen or dialog takes the next free number, and a removed one's ID is retired, never reused: the retired ones are listed under each table. When a change adds, removes or reconnects a screen or dialog, update this file in the same change.
 
@@ -19,7 +19,7 @@ IDs are permanent. A new screen or dialog takes the next free number, and a remo
 | S07 | Food tab | `/food` | `src/app/(tabs)/food.tsx` |
 | S08 | Progress tab | `/progress` | `src/app/(tabs)/progress.tsx` |
 | S09 | Workout in progress: its current Exercise's next Set | `/workout` | `src/app/workout/index.tsx` |
-| S10 | Choose exercise: what's next, or add to or swap in a Workout | `/workout/choose-exercise` | `src/app/workout/choose-exercise.tsx` |
+| S10 | Choose exercise: what's next, or add to or swap in a Workout or a Category | `/workout/choose-exercise` | `src/app/workout/choose-exercise.tsx` |
 | S11 | Past Workout: repeat it, or correct it | `/workout/[id]` | `src/app/workout/[id].tsx` |
 | S12 | Day | `/day/[date]` | `src/app/day/[date].tsx` |
 | S13 | Meal | `/meals/[id]` | `src/app/meals/[id].tsx` |
@@ -40,13 +40,14 @@ IDs are permanent. A new screen or dialog takes the next free number, and a remo
 | S33 | Split | `/splits/[id]` | `src/app/splits/[id].tsx` |
 | S34 | Choose Category for a Split | `/splits/choose-category` | `src/app/splits/choose-category.tsx` |
 | S35 | Exercise library | `/exercises` | `src/app/exercises/index.tsx` |
-| S36 | New exercise: in the library, or straight into a Workout | `/exercises/new` | `src/app/exercises/new.tsx` |
+| S36 | New exercise: in the library, or straight into a Workout or a Category | `/exercises/new` | `src/app/exercises/new.tsx` |
 | S37 | Edit exercise | `/exercises/[id]` | `src/app/exercises/[id].tsx` |
 | S38 | Repeat a workout | `/workout/repeat` | `src/app/workout/repeat.tsx` |
 | S39 | Categories | `/categories` | `src/app/categories/index.tsx` |
 | S40 | Choose Category for a Workout | `/workout/category` | `src/app/workout/category.tsx` |
 | S41 | Workout overview | `/workout/overview` | `src/app/workout/overview.tsx` |
 | S42 | Built-in split: its Categories and starting Exercises, to use it | `/splits/built-in` | `src/app/splits/built-in.tsx` |
+| S43 | Category's exercises: what its next Workout starts with, to change | `/categories/[id]` | `src/app/categories/[id].tsx` |
 
 Retired with Templates: S26 Templates, S27 New Template or Save as template, S28 Template, S29 Choose exercise for a Template, S30 Target.
 
@@ -274,6 +275,13 @@ flowchart TD
   S33 -->|a Category's 🗑| D15{{"D15 Remove from Split?"}}
   S33 -->|Delete split| D14{{"D14 Delete Split?"}}
   D14 -->|Delete| S31
+  S33 -->|tap a Category| S43["S43 Category's exercises"]
+  S43 -->|Add exercise, or tap an Exercise to swap it| S10["S10 Choose exercise"]
+  S10 -->|pick an Exercise| S43
+  S10 -->|New exercise, or after a search that found nothing| S36["S36 New exercise"]
+  S36 -->|Add exercise: added, or swapped in| S43
 ```
 
 A Category is made where it's used, by naming a Workout on S40, adding a new name to a Split on S34 or using a built-in Split on S42, so S39 only renames and deletes. S42 takes the lifter's Category of each name, whatever its capitals, and makes the rest. Renaming a Category or Split, reordering and switching a Split on happen on the screen itself. A Split named on S32 is active at once when none is; one made on S42 is active in place of any other, which stays, switched off. S34 stays open while Categories are added, each leaving its list, until Done. S33 takes the place of S32, and of S42 too when a built-in Split is used, so "back" from S33 returns to where S32 was opened: S31, or S05.
+
+S43 opens on what starting the Category brings now: its latest Workout's Exercises, the ones the lifter set for it, or its starting Exercises. The first change there makes the list the lifter's own, and the Category's next Workout starts with it until a Workout in it started since is finished. Moving and removing happen on the screen itself, removing without asking. S10 opened from S43 leaves out the Exercises already there, and S36 opened from it puts the new one in the Category and returns to S43.

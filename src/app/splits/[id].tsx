@@ -1,13 +1,13 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
 import { IconButton } from '@/components/icon-button';
 import { ListGroup, ListRow } from '@/components/list-row';
 import { NameField } from '@/components/name-field';
+import { PlaceBadge } from '@/components/place-badge';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { Toggle } from '@/components/toggle';
@@ -15,7 +15,7 @@ import type { SplitEntry, SplitToShow, StartsWith } from '@/core/tracker';
 import { tracker } from '@/database';
 import { confirmThenRun, runOrAlert } from '@/run-or-alert';
 import { startsWithCount } from '@/split-labels';
-import { space, useAppTheme } from '@/theme';
+import { space } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 
 // One Split: its name, whether it's the active one, and its Categories in
@@ -119,10 +119,11 @@ type RowProps = {
   index: number;
 };
 
-// A Category at its place in the Split, with what starting it brings under
-// its name, and buttons to move it and to take it out.
+// A Category at its place in the Split, with how many Exercises starting it
+// brings under its name, opening them to change when tapped, and buttons to
+// move it and to take it out.
 function SplitEntryRow({ split, entry, index }: RowProps) {
-  const { colors } = useAppTheme();
+  const router = useRouter();
   const { name } = entry.category;
   const isLast = index === split.entries.length - 1;
 
@@ -149,13 +150,12 @@ function SplitEntryRow({ split, entry, index }: RowProps) {
     <ListRow
       title={name}
       subtitle={startsWithCount(entry.startsWith)}
-      leading={
-        <View style={[styles.place, { backgroundColor: colors.secondaryContainer }]}>
-          <AppText variant="labelLarge" style={{ color: colors.onSecondaryContainer }}>
-            {index + 1}
-          </AppText>
-        </View>
+      accessibilityHint="Opens the exercises it starts with"
+      // navigate, not push, so a double tap opens them once.
+      onPress={() =>
+        router.navigate({ pathname: '/categories/[id]', params: { id: entry.category.id } })
       }
+      leading={<PlaceBadge place={index + 1} />}
       trailing={
         <View style={styles.buttons}>
           <IconButton
@@ -188,13 +188,6 @@ function SplitEntryRow({ split, entry, index }: RowProps) {
 const styles = StyleSheet.create({
   add: {
     marginTop: space.sm,
-  },
-  place: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   // The last button's touch area runs to the row's edge.
   buttons: {
