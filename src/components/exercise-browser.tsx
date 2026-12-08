@@ -10,7 +10,7 @@ import { ListRow } from '@/components/list-row';
 import { useBottomInset } from '@/components/screen';
 import type { Category, Exercise, MuscleGroup } from '@/core/tracker';
 import { tracker } from '@/database';
-import { exerciseDetails } from '@/exercise-labels';
+import { exerciseDetails, otherMatchesLine } from '@/exercise-labels';
 import { narrowingFor, offersAllExercises, startingGroupFor } from '@/exercise-narrowing';
 import { space, useAppTheme } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
@@ -28,7 +28,12 @@ type Props = {
   narrowTo?: Pick<Category, 'name' | 'muscleGroups'> | null;
   // Lays out what the search found: rows of its own above the library's, and
   // the Exercises the library still lists. Without it, the library lists all.
-  arrange?: (found: Exercise[]) => { above: ReactElement | null; library: Exercise[] };
+  // `searched` is what the search finds in every muscle group, for rows of
+  // its own that the chip picked mustn't hide.
+  arrange?: (
+    found: Exercise[],
+    searched: Exercise[],
+  ) => { above: ReactElement | null; library: Exercise[] };
 };
 
 // The Exercise library with a search bar and muscle-group chips, its rows
@@ -51,22 +56,27 @@ export function ExerciseBrowser({
     () => tracker.searchExercises({ query, muscleGroups: groups }),
     [query, groups?.join()],
   );
-  // How many the search finds among every Exercise, for a list a Category
-  // narrowed: when it finds none there, those are offered instead.
-  const inLibrary = useTrackerQuery(
-    async () =>
-      narrowing.byCategory && groups ? (await tracker.searchExercises({ query })).length : 0,
-    [query, narrowing.byCategory, groups?.join()],
+  // What the search finds in every muscle group, when a Category's chip
+  // narrows it: the rows above the library's go by it, and when the chip's
+  // list is empty its Exercises are offered. With no Category, the chips
+  // narrow everything, as they always have.
+  const narrowedByCategory = narrowing.byCategory && groups !== undefined;
+  const searchedEverywhere = useTrackerQuery(
+    async () => (narrowedByCategory ? tracker.searchExercises({ query }) : null),
+    [query, narrowedByCategory],
   );
+  const searched = searchedEverywhere ?? exercises ?? [];
   const typedName = query.trim();
   const newExercise =
     onNewExercise && (() => onNewExercise(typedName, startingGroupFor(chip)));
   const { above, library } =
-    arrange && exercises ? arrange(exercises) : { above: null, library: exercises ?? [] };
-  const everything = narrowing.chips.find(({ muscleGroups }) => muscleGroups === undefined);
-  const offerEverything =
-    everything &&
-    offersAllExercises({ narrowing, chip, listed: library.length, inLibrary: inLibrary ?? 0 });
+    arrange && exercises
+      ? arrange(exercises, searched)
+      : { above: null, library: exercises ?? [] };
+  const allChip = narrowing.chips.find(({ muscleGroups }) => muscleGroups === undefined);
+  const offersAll =
+    allChip &&
+    offersAllExercises({ narrowing, chip, listed: library.length, inLibrary: searched.length });
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surface }]}>
@@ -110,17 +120,18 @@ export function ExerciseBrowser({
         }}
         // Said only once the search is in, and nothing is listed at all.
         ListEmptyComponent={
-          exercises && !above && offerEverything ? (
-            // Every Exercise has some the narrowed list hasn't: offered
-            // first, so the lifter doesn't make one they already have.
+          exercises && !above && offersAll ? (
+            // The other muscle groups have some the chip's list hasn't:
+            // offered first, so the lifter doesn't make one they already
+            // have.
             <EmptyState
               icon="search"
               title="No exercises match here."
-              message={`${inLibrary} in ${everything.label} ${inLibrary === 1 ? 'does' : 'do'}.`}
+              message={otherMatchesLine(searched.length)}
               action={{
-                label: `Look in ${everything.label}`,
+                label: 'Show all exercises',
                 icon: 'search',
-                onPress: () => setChipKey(everything.key),
+                onPress: () => setChipKey(allChip.key),
               }}
             />
           ) : exercises && !above ? (

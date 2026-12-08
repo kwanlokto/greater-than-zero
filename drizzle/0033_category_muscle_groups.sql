@@ -5,8 +5,9 @@
 -- in the first way that gives it any: a built-in Category's of its name,
 -- whatever its capitals; the groups of the Exercises in its finished Workouts
 -- and those set for it to start with; or all ten. Those rows take their IDs
--- and times from the Category, so an older Backup file brought up to date gets
--- exactly the rows the phone did.
+-- from the Category and its groups, and their creation time from the
+-- Category, so an older Backup file brought up to date gets exactly the rows
+-- the phone did.
 CREATE TABLE `built_in_category_muscle_groups` (
 	`id` text PRIMARY KEY DEFAULT (lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', 1 + (random() & 3), 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))) NOT NULL,
 	`created_at` integer DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER)) NOT NULL,

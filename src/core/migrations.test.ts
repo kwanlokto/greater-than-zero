@@ -491,6 +491,8 @@ describe('Migrations', () => {
       db.run(sql`INSERT INTO exercise_entries (id, workout_id, exercise_id, position)
                  SELECT 'entry-2', 'workout-1', id, 1 FROM exercises WHERE name = 'Barbell Curl'`);
       db.run(sql`UPDATE workouts SET category_id = 'done'`);
+      // Hidden from the library since, which still counts.
+      db.run(sql`UPDATE exercises SET deleted_at = 1790700000000 WHERE name = 'Barbell Curl'`);
       // A built-in name done with Bench Press too, which the name outranks.
       db.run(sql`INSERT INTO workouts (id, local_date, started_at, finished_at, category_id)
                  VALUES ('workout-2', '2026-09-29', 1790722800000, 1790726400000, 'pull')`);

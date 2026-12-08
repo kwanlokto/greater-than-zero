@@ -179,6 +179,20 @@ describe('Choosing what to do next in a Workout in progress', () => {
     });
   });
 
+  it("lists the Workout's own whatever its Category narrows the library to", () => {
+    const fly = { id: 'fly-entry', exercise: { id: 'fly' }, state: 'to do' as const };
+    const facePull = { id: 'pull-entry', exercise: { id: 'face-pull' }, state: 'skipped' as const };
+    // Pull narrows the library to Back and Biceps; the search alone finds all three.
+    const narrowed = [{ id: 'row' }];
+    const searched = [{ id: 'face-pull' }, { id: 'fly' }, { id: 'row' }];
+
+    expect(chooserGroups([fly, facePull], narrowed, searched)).toEqual({
+      toDo: [fly],
+      skipped: [facePull],
+      library: [{ id: 'row' }],
+    });
+  });
+
   it('does an Exercise of the Workout still to do now', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Lunge']);

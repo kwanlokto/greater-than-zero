@@ -64,3 +64,11 @@ The five Exercises were Notch's choice, not the lifter's, and they were what a S
 - The lifter still writes a Category's Exercises ahead, but only for the one that's next up. Any other gets its Exercises from its first Workout. Letting Settings → Categories open S43 was considered and turned down.
 - The catalogue keeps its Splits and their Categories, by name, for New split and S42, and their IDs stay permanent. No Category points at them now: using a built-in Split finds or makes the lifter's Categories by name alone.
 - The starting Exercises table goes whole, against the rule above that a change to the catalogue updates rows in place. That rule kept Categories' links working, and there are none left to keep.
+
+## Amendment: built-in Categories carry Muscle groups (2026-12-08)
+
+A Category trains one or more Muscle groups, and choosing an Exercise for it, or for a Workout in it, starts narrowed to them (#74). The catalogue gives each built-in Category its groups, in a table of its own with fixed IDs like the rest, and using a built-in Split makes each Category it doesn't find by name with them. A Category the lifter has by that name keeps its own groups, and S42's preview shows those.
+
+- S33's row opens again, on the Category's Muscle groups (S45), not its Exercises. This reverses "the row opens nothing" above. S43 is still reached only through Choose.
+- Migration 0033 gives the Categories already made their groups: a built-in name, whatever its capitals, gets the catalogue's; any other gets those of the Exercises in its finished Workouts and the ones the lifter set; one with neither gets all ten. Older Backup files get them the same way.
+- A name the lifter types on S34 or S40 still takes their Category of that name. A new one opens New category (S44) to pick its groups first, and making a Category refuses a name in use. Only using a built-in Split finds a Category by the name it's given.

@@ -24,6 +24,9 @@ type RowProps = {
   trailingIconTone?: 'muted' | 'primary';
   // Anything else at the far end, in place of the icon.
   trailing?: ReactNode;
+  // A button of the row's own, just before the far end, which stays: an edit
+  // button beside a choice's radio, say.
+  action?: ReactNode;
   // One of a list to choose one from: a radio button at the far end, filled
   // for the one that's chosen.
   selected?: boolean;
@@ -49,6 +52,7 @@ export function ListRow({
   trailingIcon,
   trailingIconTone = 'muted',
   trailing,
+  action,
   selected,
   onPress,
   opens = true,
@@ -92,6 +96,7 @@ export function ListRow({
           {value}
         </AppText>
       )}
+      {action}
       {trailing ??
         (endIcon && (
           <Icon

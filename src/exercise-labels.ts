@@ -22,3 +22,9 @@ export const trackingTypeLabels: Record<TrackingType, string> = {
 export function exerciseDetails(exercise: Pick<Exercise, 'muscleGroup' | 'trackingType'>): string {
   return `${muscleGroupLabels[exercise.muscleGroup]} · ${trackingTypeLabels[exercise.trackingType]}`;
 }
+
+// Under a search that found nothing in the muscle groups a Category narrowed
+// Choose exercise to: how many it finds among the rest.
+export function otherMatchesLine(count: number): string {
+  return count === 1 ? '1 other exercise matches.' : `${count} other exercises match.`;
+}

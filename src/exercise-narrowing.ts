@@ -26,7 +26,7 @@ function groupChip(group: MuscleGroup): NarrowingChip {
 // so it's All and a chip for each group, as the library has.
 export function narrowingFor(category: Pick<Category, 'name' | 'muscleGroups'> | null): Narrowing {
   const groups = category?.muscleGroups ?? [];
-  if (groups.length === 0 || groups.length === muscleGroups.length) {
+  if (category === null || groups.length === 0 || groups.length === muscleGroups.length) {
     return {
       chips: [{ key: all, label: 'All' }, ...muscleGroups.map(groupChip)],
       firstKey: all,
@@ -39,7 +39,7 @@ export function narrowingFor(category: Pick<Category, 'name' | 'muscleGroups'> |
   }
   return {
     chips: [
-      { key: 'category', label: category!.name, muscleGroups: [...groups] },
+      { key: 'category', label: category.name, muscleGroups: [...groups] },
       ...groups.map(groupChip),
       everything,
     ],
@@ -52,6 +52,11 @@ export function narrowingFor(category: Pick<Category, 'name' | 'muscleGroups'> |
 // group it lists, if it's narrowed to one.
 export function startingGroupFor(chip: NarrowingChip): MuscleGroup | undefined {
   return chip.muscleGroups?.length === 1 ? chip.muscleGroups[0] : undefined;
+}
+
+// The muscle group handed to New exercise as a route parameter, if it is one.
+export function muscleGroupFrom(value: string | undefined): MuscleGroup | undefined {
+  return muscleGroups.find(group => group === value);
 }
 
 // Whether a list a Category narrowed, finding nothing, offers every Exercise

@@ -11,6 +11,7 @@ import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { canAddToSplit } from '@/core/tracker';
 import { tracker } from '@/database';
+import { categoryNamed } from '@/new-category';
 import { describeCategoryOrder } from '@/split-labels';
 import { runOrAlert } from '@/run-or-alert';
 import { space, textInset } from '@/theme';
@@ -47,16 +48,16 @@ export default function ChooseSplitCategoryScreen() {
   }
 
   async function addByName() {
-    const name = newName.trim();
-    if (!name) return;
-    const named = await tracker.getCategoryCalled(name);
-    // Ready for the next name.
-    if (!named) {
-      setNewName('');
-      router.navigate({ pathname: '/categories/new', params: { name, splitId } });
-    } else if (await add(named.id)) {
-      setNewName('');
+    const named = await categoryNamed(tracker, newName);
+    if (!named) return;
+    if ('make' in named) {
+      router.navigate({ pathname: '/categories/new', params: { name: named.make, splitId } });
+    } else if (!(await add(named.take))) {
+      // Refused, the name stays to fix.
+      return;
     }
+    // Ready for the next name.
+    setNewName('');
   }
 
   if (!categories) return null;

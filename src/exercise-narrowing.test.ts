@@ -1,6 +1,11 @@
 import { muscleGroups } from '@/core/tracker';
 
-import { narrowingFor, offersAllExercises, startingGroupFor } from './exercise-narrowing';
+import {
+  muscleGroupFrom,
+  narrowingFor,
+  offersAllExercises,
+  startingGroupFor,
+} from './exercise-narrowing';
 
 // What each chip reads, and the muscle groups it lists: 'all' for every one.
 function chipsOf(narrowing: ReturnType<typeof narrowingFor>) {
@@ -63,6 +68,12 @@ describe('A new exercise made from Choose exercise', () => {
     expect(startingGroupFor({ key: 'biceps', label: 'Biceps', muscleGroups: ['biceps'] })).toBe(
       'biceps',
     );
+  });
+
+  it('is handed the group as a route parameter, taken only when it is one', () => {
+    expect(muscleGroupFrom('biceps')).toBe('biceps');
+    expect(muscleGroupFrom('arms')).toBeUndefined();
+    expect(muscleGroupFrom(undefined)).toBeUndefined();
   });
 
   it('starts with none when the list has several groups, or all of them', () => {

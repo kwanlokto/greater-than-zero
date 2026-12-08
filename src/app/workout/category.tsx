@@ -11,6 +11,7 @@ import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import type { CategoryChoice } from '@/core/tracker';
 import { tracker } from '@/database';
+import { categoryNamed } from '@/new-category';
 import { runOrAlert } from '@/run-or-alert';
 import { space } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
@@ -39,11 +40,10 @@ export default function ChooseWorkoutCategoryScreen() {
   }
 
   async function chooseByName() {
-    const name = newName.trim();
-    if (!name) return;
-    const named = await tracker.getCategoryCalled(name);
-    if (named) await choose({ id: named.id });
-    else router.navigate({ pathname: '/categories/new', params: { name, workoutId } });
+    const named = await categoryNamed(tracker, newName);
+    if (!named) return;
+    if ('take' in named) await choose({ id: named.take });
+    else router.navigate({ pathname: '/categories/new', params: { name: named.make, workoutId } });
   }
 
   if (!categories || workout === undefined) return null;
@@ -84,7 +84,7 @@ export default function ChooseWorkoutCategoryScreen() {
             selected={workout?.categoryId === category.id}
             accessibilityHint="Puts this workout in this category"
             onPress={() => choose({ id: category.id })}
-            trailing={
+            action={
               <IconButton
                 icon="edit"
                 label={`Change ${category.name}'s muscle groups`}

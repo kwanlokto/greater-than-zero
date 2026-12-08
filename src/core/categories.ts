@@ -29,7 +29,10 @@ export type NewCategory = { name: string; muscleGroups: MuscleGroup[] };
 // What Choose exercise is choosing for: a Workout, in progress or finished;
 // an Exercise entry, to swap another Exercise in; or a Category, to set the
 // Exercises its next Workout starts with.
-export type ChoosingFor = { workoutId: string } | { exerciseEntryId: string } | { categoryId: string };
+export type ChoosingFor =
+  | { workoutId: string }
+  | { exerciseEntryId: string }
+  | { categoryId: string };
 
 // The Category to put a Workout in: one there already, a new one, or null
 // for none. A new one's name can't be one in use, whatever its capitals:
@@ -57,13 +60,16 @@ function requireMuscleGroups(groups: readonly MuscleGroup[]): MuscleGroup[] {
 
 // The Categories with their muscle groups. Synchronous, so it can run inside
 // a transaction.
-export function withMuscleGroups(
+function withMuscleGroups(
   q: TrackerDatabase,
   found: Omit<Category, 'muscleGroups'>[],
 ): Category[] {
   if (found.length === 0) return [];
   const rows = q
-    .select({ categoryId: categoryMuscleGroups.categoryId, muscleGroup: categoryMuscleGroups.muscleGroup })
+    .select({
+      categoryId: categoryMuscleGroups.categoryId,
+      muscleGroup: categoryMuscleGroups.muscleGroup,
+    })
     .from(categoryMuscleGroups)
     .where(
       and(
@@ -117,7 +123,10 @@ export function createCategories({ db, now }: { db: TrackerDatabase; now: () => 
 
   // A new Category, with at least one muscle group. Names are unique, so one
   // in use is refused.
-  function create(tx: TrackerDatabase, { name: typed, muscleGroups: groups }: NewCategory): Category {
+  function create(
+    tx: TrackerDatabase,
+    { name: typed, muscleGroups: groups }: NewCategory,
+  ): Category {
     const name = requireCategoryName(typed);
     const wanted = requireMuscleGroups(groups);
     const taken = findCalled(tx, name);

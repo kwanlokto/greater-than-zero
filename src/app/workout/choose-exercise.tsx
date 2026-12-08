@@ -66,8 +66,8 @@ export default function ChooseExerciseScreen() {
   // first (see chooserGroups).
   const inWorkout =
     params.nextIn !== undefined && workout?.id === params.nextIn ? workout.entries : [];
-  const arrangeNext = (found: Exercise[]) => {
-    const { toDo, skipped, library } = chooserGroups(inWorkout, found);
+  const arrangeNext = (found: Exercise[], searched: Exercise[]) => {
+    const { toDo, skipped, library } = chooserGroups(inWorkout, found, searched);
     const above =
       toDo.length + skipped.length === 0 ? null : (
         <View>

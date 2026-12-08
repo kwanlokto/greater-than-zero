@@ -4,19 +4,15 @@ import { useRef } from 'react';
 import { alertPrompter } from '@/alert-prompter';
 import { ExerciseForm } from '@/components/exercise-form';
 import { Screen } from '@/components/screen';
-import { muscleGroups, type MuscleGroup } from '@/core/tracker';
 import { tracker } from '@/database';
 import { addNewExercise, choiceFor, type ChoiceParams } from '@/exercise-choice';
+import { muscleGroupFrom } from '@/exercise-narrowing';
 
 // Opened from the library, it adds an Exercise there. Opened from the
 // chooser, it's also told what the chooser was for, and does that with the
 // Exercise it makes: adds it to the Workout or the Category, or swaps it in.
 // The chooser hands over the muscle group its list is narrowed to, if one.
 type Params = ChoiceParams & { name?: string; muscleGroup?: string };
-
-function isMuscleGroup(value: string | undefined): value is MuscleGroup {
-  return muscleGroups.some(group => group === value);
-}
 
 export default function NewExerciseScreen() {
   const router = useRouter();
@@ -30,7 +26,7 @@ export default function NewExerciseScreen() {
     <Screen>
       <ExerciseForm
         // What was typed in the chooser's search box, to save typing it twice.
-        initial={{ name, muscleGroup: isMuscleGroup(muscleGroup) ? muscleGroup : undefined }}
+        initial={{ name, muscleGroup: muscleGroupFrom(muscleGroup) }}
         submitLabel="Add exercise"
         onSubmit={async values => {
           if (leaving.current) return;

@@ -111,12 +111,14 @@ export async function chooseExercise(
 // then those skipped, each in the Workout's order and as the search finds
 // them; then the rest of the library, so picking there adds another. The
 // current Exercise is in none of them, as it's being done; a done one stays in
-// the library, to do again.
+// the library, to do again. `searched` is what the search finds in every
+// muscle group: a Category narrows only the library, so the Workout's own
+// stay listed whatever they train.
 export function chooserGroups<
   Entry extends { exercise: { id: string }; state: ExerciseState },
   Found extends { id: string },
->(entries: Entry[], found: Found[]) {
-  const isFound = (entry: Entry) => found.some(({ id }) => id === entry.exercise.id);
+>(entries: Entry[], found: Found[], searched: { id: string }[] = found) {
+  const isFound = (entry: Entry) => searched.some(({ id }) => id === entry.exercise.id);
   const toDo = entries.filter(entry => entry.state === 'to do' && isFound(entry));
   const skipped = entries.filter(entry => entry.state === 'skipped' && isFound(entry));
   const listed = entries

@@ -34,7 +34,7 @@ describe('Categories', () => {
     ]);
   });
 
-  it("aren't made again by a name in use, whatever its capitals: that one is picked instead", async () => {
+  it("aren't made again by a name in use, whatever its capitals", async () => {
     const tracker = createTracker(createTestDatabase());
     const first = await doWorkout(tracker, 'Bench Press', [{ weight: 60, reps: 10 }]);
     const second = await doWorkout(tracker, 'Bench Press', [{ weight: 60, reps: 10 }]);
