@@ -30,6 +30,7 @@ import m0025 from './0025_set_logged_from_plan.sql';
 import m0026 from './0026_splits_replace_rotations.sql';
 import m0027 from './0027_create_built_in_splits.sql';
 import m0028 from './0028_add_categories_built_in_category_id.sql';
+import m0029 from './0029_trim_starting_exercises.sql';
 
   export default {
     journal,
@@ -62,7 +63,8 @@ m0024,
 m0025,
 m0026,
 m0027,
-m0028
+m0028,
+m0029
     }
   }
   

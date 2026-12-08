@@ -110,7 +110,6 @@ describe('Backup import', () => {
         expect.objectContaining({ name: 'Incline Dumbbell Press' }),
         expect.objectContaining({ name: 'Barbell Row' }),
         expect.objectContaining({ name: 'Cable Fly' }),
-        expect.objectContaining({ name: 'Lat Pulldown' }),
       ],
     });
   });

@@ -204,6 +204,13 @@
       "when": 1796650652838,
       "tag": "0028_add_categories_built_in_category_id",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1796692639577,
+      "tag": "0029_trim_starting_exercises",
+      "breakpoints": true
     }
   ]
 }

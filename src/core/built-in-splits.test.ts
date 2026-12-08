@@ -31,96 +31,20 @@ describe('Built-in Splits', () => {
     }
 
     expect(startingExercises).toEqual({
-      Push: [
-        'Bench Press',
-        'Overhead Press',
-        'Incline Dumbbell Press',
-        'Lateral Raise',
-        'Triceps Pushdown',
-        'Overhead Triceps Extension',
-      ],
-      Pull: ['Deadlift', 'Pull-up', 'Seated Cable Row', 'Face Pull', 'Barbell Curl', 'Hammer Curl'],
-      Legs: [
-        'Squat',
-        'Romanian Deadlift',
-        'Leg Press',
-        'Leg Curl',
-        'Leg Extension',
-        'Standing Calf Raise',
-      ],
-      Upper: [
-        'Bench Press',
-        'Barbell Row',
-        'Overhead Press',
-        'Lat Pulldown',
-        'Dumbbell Curl',
-        'Triceps Pushdown',
-      ],
-      Lower: [
-        'Squat',
-        'Romanian Deadlift',
-        'Bulgarian Split Squat',
-        'Leg Curl',
-        'Standing Calf Raise',
-        'Hanging Leg Raise',
-      ],
-      'Chest & Back': [
-        'Bench Press',
-        'Pull-up',
-        'Incline Dumbbell Press',
-        'Barbell Row',
-        'Cable Fly',
-        'Lat Pulldown',
-      ],
-      'Shoulders & Arms': [
-        'Overhead Press',
-        'Lateral Raise',
-        'Barbell Curl',
-        'Skull Crusher',
-        'Hammer Curl',
-        'Triceps Pushdown',
-      ],
+      Push: ['Bench Press', 'Overhead Press', 'Incline Dumbbell Press', 'Lateral Raise', 'Triceps Pushdown'],
+      Pull: ['Deadlift', 'Pull-up', 'Seated Cable Row', 'Face Pull', 'Barbell Curl'],
+      Legs: ['Squat', 'Romanian Deadlift', 'Leg Press', 'Leg Curl', 'Standing Calf Raise'],
+      Upper: ['Bench Press', 'Barbell Row', 'Overhead Press', 'Lat Pulldown', 'Dumbbell Curl'],
+      Lower: ['Squat', 'Romanian Deadlift', 'Bulgarian Split Squat', 'Leg Curl', 'Standing Calf Raise'],
+      'Chest & Back': ['Bench Press', 'Pull-up', 'Incline Dumbbell Press', 'Barbell Row', 'Cable Fly'],
+      'Shoulders & Arms': ['Overhead Press', 'Lateral Raise', 'Barbell Curl', 'Skull Crusher', 'Hammer Curl'],
       Chest: ['Bench Press', 'Incline Dumbbell Press', 'Dip', 'Cable Fly', 'Push-up'],
       Back: ['Deadlift', 'Pull-up', 'Barbell Row', 'Lat Pulldown', 'Seated Cable Row'],
-      Shoulders: [
-        'Overhead Press',
-        'Dumbbell Shoulder Press',
-        'Lateral Raise',
-        'Reverse Fly',
-        'Face Pull',
-      ],
-      Arms: [
-        'Barbell Curl',
-        'Close-Grip Bench Press',
-        'Hammer Curl',
-        'Skull Crusher',
-        'Preacher Curl',
-        'Triceps Pushdown',
-      ],
-      'Chest & Triceps': [
-        'Bench Press',
-        'Incline Dumbbell Press',
-        'Cable Fly',
-        'Dip',
-        'Triceps Pushdown',
-        'Skull Crusher',
-      ],
-      'Back & Biceps': [
-        'Deadlift',
-        'Pull-up',
-        'Barbell Row',
-        'Lat Pulldown',
-        'Barbell Curl',
-        'Hammer Curl',
-      ],
-      'Legs & Shoulders': [
-        'Squat',
-        'Romanian Deadlift',
-        'Leg Press',
-        'Overhead Press',
-        'Lateral Raise',
-        'Standing Calf Raise',
-      ],
+      Shoulders: ['Overhead Press', 'Dumbbell Shoulder Press', 'Lateral Raise', 'Reverse Fly', 'Face Pull'],
+      Arms: ['Barbell Curl', 'Close-Grip Bench Press', 'Hammer Curl', 'Skull Crusher', 'Triceps Pushdown'],
+      'Chest & Triceps': ['Bench Press', 'Incline Dumbbell Press', 'Cable Fly', 'Dip', 'Triceps Pushdown'],
+      'Back & Biceps': ['Deadlift', 'Pull-up', 'Barbell Row', 'Barbell Curl', 'Hammer Curl'],
+      'Legs & Shoulders': ['Squat', 'Romanian Deadlift', 'Overhead Press', 'Lateral Raise', 'Standing Calf Raise'],
     });
   });
 
@@ -143,7 +67,7 @@ describe('Built-in Splits', () => {
     ]);
   });
 
-  it('keep to the rules: three or more Categories each, five or six starting Exercises each, nothing twice', async () => {
+  it('keep to the rules: three or more Categories each, five starting Exercises each, nothing twice', async () => {
     const tracker = createTracker(createTestDatabase());
 
     for (const { id } of await tracker.getBuiltInSplits()) {
@@ -152,8 +76,7 @@ describe('Built-in Splits', () => {
       expect(categoryNames.length).toBeGreaterThanOrEqual(3);
       expect(new Set(categoryNames).size).toBe(categoryNames.length);
       for (const { startingExercises } of split?.categories ?? []) {
-        expect(startingExercises.length).toBeGreaterThanOrEqual(5);
-        expect(startingExercises.length).toBeLessThanOrEqual(6);
+        expect(startingExercises).toHaveLength(5);
         expect(new Set(names(startingExercises)).size).toBe(startingExercises.length);
         expect(startingExercises.every(exercise => !exercise.isCustom)).toBe(true);
       }

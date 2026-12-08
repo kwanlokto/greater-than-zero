@@ -15,7 +15,6 @@ const pushStartingExercises = [
   'Incline Dumbbell Press',
   'Lateral Raise',
   'Triceps Pushdown',
-  'Overhead Triceps Extension',
 ];
 
 // A tracker with Push / Pull / Legs picked from the built-in Splits.
@@ -91,7 +90,7 @@ describe('Starting Exercises', () => {
     const entries = (await tracker.getWorkout(first.id))?.entries ?? [];
     const shoulderPress = await findExerciseByName(tracker, 'Dumbbell Shoulder Press');
     await tracker.swapExercise(entries[1].id, shoulderPress.id);
-    await tracker.removeExerciseFromWorkout(entries[5].id);
+    await tracker.removeExerciseFromWorkout(entries[4].id);
     await tracker.logSet(entries[0].id, { weight: 80, reps: 6 }, 'kg');
     await tracker.finishWorkout(first.id);
     await doNextUp(tracker);
@@ -112,7 +111,6 @@ describe('Starting Exercises', () => {
       'Dumbbell Shoulder Press',
       'Incline Dumbbell Press',
       'Lateral Raise',
-      'Triceps Pushdown',
     ]);
     expect(weightsAndReps(bench.plannedSets)).toEqual([[80, 6]]);
   });
