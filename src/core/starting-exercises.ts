@@ -39,8 +39,8 @@ export type StartsWith =
   | { from: 'built-in split'; exercises: Exercise[] }
   | { from: 'nothing'; exercises: Exercise[] };
 
-// A Category with what its next Workout starts with, as the lifter edits it,
-// and what to start it with (see startFor).
+// A Category with what its next Workout starts with, as the lifter edits it
+// and Next up shows it, and what to start it with (see readyToStart).
 export type CategoryExercises = Category & { startsWith: StartsWith; start: NewWorkout };
 
 // Each Exercise once, where it first comes.
@@ -121,14 +121,20 @@ export function startsWith(q: TrackerDatabase, categoryId: string): StartsWith {
   return { from: 'nothing', exercises: [] };
 }
 
-// What to start the Category with, from what it starts with (see
-// startWorkout): a repeat of its latest finished Workout, or a Workout in it
-// with the Exercises it starts with, if any. Next up and S43's Start both
-// start it this way, so they can't disagree.
-export function startFor(categoryId: string, starting: StartsWith): NewWorkout {
-  return starting.from === 'latest workout'
-    ? { repeatOf: starting.workout.id }
-    : { categoryId };
+// The Category with what its next Workout starts with, and what to start it
+// with (see startWorkout): a repeat of its latest finished Workout, or a
+// Workout in it with the Exercises it starts with, if any. Next up and S43's
+// Start both start it this way, so they can't disagree.
+export function readyToStart(q: TrackerDatabase, category: Category): CategoryExercises {
+  const starting = startsWith(q, category.id);
+  return {
+    ...category,
+    startsWith: starting,
+    start:
+      starting.from === 'latest workout'
+        ? { repeatOf: starting.workout.id }
+        : { categoryId: category.id },
+  };
 }
 
 // What a Workout started today in the Category begins with when it isn't a
@@ -217,9 +223,7 @@ export function createStartingExercises({
     // what to start it with. Undefined once it's deleted.
     async getCategoryExercises(categoryId: string): Promise<CategoryExercises | undefined> {
       const category = findCategory(db, categoryId);
-      if (!category) return undefined;
-      const starting = startsWith(db, category.id);
-      return { ...category, startsWith: starting, start: startFor(category.id, starting) };
+      return category && readyToStart(db, category);
     },
 
     // Adds the Exercise after the others the Category's next Workout starts

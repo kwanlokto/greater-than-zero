@@ -391,7 +391,15 @@ describe("Starting a Category from its Exercises, as S43's Start does", () => {
       ...pushStartingExercises,
       'Dip',
     ]);
-    expect(weightsAndReps(workout!.entries[0].plannedSets)).toEqual([[70, 6]]);
+    // Only the first was logged before, and Dip never was.
+    expect(workout!.entries.map(({ plannedSets }) => weightsAndReps(plannedSets))).toEqual([
+      [[70, 6]],
+      [],
+      [],
+      [],
+      [],
+      [],
+    ]);
   });
 
   it('starts an empty Workout in it once every Exercise is taken out', async () => {

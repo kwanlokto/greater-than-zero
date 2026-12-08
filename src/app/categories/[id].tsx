@@ -48,7 +48,7 @@ export default function CategoryExercisesScreen() {
   const add = () =>
     router.navigate({ pathname: '/workout/choose-exercise', params: { categoryId: id } });
 
-  // As Next up's Start would (see startFor). Guarded by the button: a double
+  // As Next up's Start would (see readyToStart). Guarded by the button: a double
   // tap starts one Workout.
   const start = async () => {
     const started = await runOrAlert("Couldn't start the workout", () =>
@@ -66,7 +66,8 @@ export default function CategoryExercisesScreen() {
       <Stack.Screen
         options={{
           title: name,
-          // Opened from the Split's screen, it only changes them.
+          // Only when opened to start, by "New set of exercises": opened from
+          // the Split's screen, it changes the Exercises and nothing more.
           headerRight:
             toStart === 'true'
               ? () => (

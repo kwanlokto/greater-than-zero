@@ -5,7 +5,7 @@ A lifter starts a Workout by repeating a finished one, or from empty, and Workou
 ## Considered Options
 
 - **Keep Templates and add "repeat a finished Workout" beside them.** Rejected: two ways to do the same thing, and the similar Templates would still need grouping.
-- **Group Workouts by their Exercises instead of a named Category.** Rejected as the main grouping: one swapped Exercise would split a group, and a Rotation needs names. It's kept only for Workouts with no Category.
+- **Group Workouts by their Exercises instead of a named Category.** Rejected as the main grouping: one swapped Exercise would split a group, and a Rotation needs names. It's kept only for Workouts with no Category, and within one Category, to list its Workouts with the same Exercises once (ADR 0005's second amendment).
 
 ## Consequences
 

@@ -33,7 +33,7 @@ export default function RepeatWorkoutScreen() {
 // then planned, and opens it. Every other finished Workout is under "Show
 // earlier workouts", so any of them can be started without knowing its date.
 function EveryKind() {
-  const router = useRouter();
+  const repeat = useRepeat();
   const today = useToday();
   const workouts = useTrackerQuery(() => tracker.getWorkoutsToRepeat(), []);
   // How many earlier Workouts to show. Undefined until they're asked for, so
@@ -47,20 +47,6 @@ function EveryKind() {
   // Drawn once both have loaded, so "Show earlier workouts" doesn't appear
   // after the rest.
   const ready = useAllLoaded([workouts, earlier]);
-  // One tap starts one Workout, even if the lifter taps again while leaving.
-  const starting = useRef(false);
-
-  async function repeat(workout: Workout) {
-    if (starting.current) return;
-    starting.current = true;
-    const started = await runOrAlert("Couldn't start the workout", () =>
-      tracker.startWorkout({ repeatOf: workout.id }),
-    );
-    // The Workout takes this list's place, so leaving it goes back to Today.
-    if (started) router.replace('/workout');
-    else starting.current = false;
-  }
-
   if (!ready) return null;
 
   return (
@@ -110,6 +96,7 @@ function EveryKind() {
 // each leads with its Exercises rather than its name.
 function InCategory({ categoryId }: { categoryId: string }) {
   const router = useRouter();
+  const repeat = useRepeat();
   const today = useToday();
   // Null once there's no such Category, e.g. after it's deleted.
   const category = useTrackerQuery(
@@ -117,25 +104,11 @@ function InCategory({ categoryId }: { categoryId: string }) {
     [categoryId],
   );
   const [limit, setLimit] = useState(earlierPage);
-  const found = useTrackerQuery(
+  const page = useTrackerQuery(
     () => tracker.getCategoryWorkouts(categoryId, limit),
     [categoryId, limit],
   );
-  const ready = useAllLoaded([category, found]);
-  // One tap starts one Workout, even if the lifter taps again while leaving.
-  const starting = useRef(false);
-
-  async function repeat(workout: Workout) {
-    if (starting.current) return;
-    starting.current = true;
-    const started = await runOrAlert("Couldn't start the workout", () =>
-      tracker.startWorkout({ repeatOf: workout.id }),
-    );
-    // The Workout takes this list's place, so leaving it goes back to Today.
-    if (started) router.replace('/workout');
-    else starting.current = false;
-  }
-
+  const ready = useAllLoaded([category, page]);
   // Named after the Category it opens, so blank until that's known.
   if (!ready) return <Stack.Screen options={{ title: category?.name ?? '' }} />;
   if (category === null) {
@@ -148,7 +121,7 @@ function InCategory({ categoryId }: { categoryId: string }) {
   }
 
   const name = category?.name ?? '';
-  const workouts = found?.workouts ?? [];
+  const workouts = page?.workouts ?? [];
   return (
     <Screen>
       <Stack.Screen options={{ title: name }} />
@@ -181,9 +154,10 @@ function InCategory({ categoryId }: { categoryId: string }) {
             {workouts.map(workout => (
               <ListRow
                 key={workout.id}
-                // Never cut short: two rows can differ late in the list.
+                // Never cut short, as two rows can differ late in the list:
+                // the day goes under it, so it has the row's width.
                 title={workoutExercises(workout)}
-                value={lastDone(workout.localDate, today)}
+                subtitle={lastDone(workout.localDate, today)}
                 trailingIcon="play_arrow"
                 trailingIconTone="primary"
                 accessibilityHint="Starts this workout again today"
@@ -191,7 +165,7 @@ function InCategory({ categoryId }: { categoryId: string }) {
               />
             ))}
           </ListGroup>
-          {found?.more && (
+          {page?.more && (
             <Button
               variant="text"
               label="Show more"
@@ -202,6 +176,24 @@ function InCategory({ categoryId }: { categoryId: string }) {
       )}
     </Screen>
   );
+}
+
+// Starts today's Workout from a finished one, with what was logged then
+// planned, and opens it in the list's place, so leaving it goes back to
+// Today. One tap starts one Workout, even if the lifter taps again while
+// leaving.
+function useRepeat() {
+  const router = useRouter();
+  const starting = useRef(false);
+  return async (workout: Workout) => {
+    if (starting.current) return;
+    starting.current = true;
+    const started = await runOrAlert("Couldn't start the workout", () =>
+      tracker.startWorkout({ repeatOf: workout.id }),
+    );
+    if (started) router.replace('/workout');
+    else starting.current = false;
+  };
 }
 
 type RowsProps = {

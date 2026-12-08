@@ -968,12 +968,13 @@ export function createWorkouts({
       categoryId: string,
       limit: number,
     ): Promise<{ workouts: Workout[]; more: boolean }> {
-      const seen = new Set<string>();
+      // What each listed Workout reads as: its Exercises' names, each once.
+      const listed = new Set<string>();
       const ids: string[] = [];
       for (const { id, exerciseNames } of await history.finishedInCategoryLatestFirst(categoryId)) {
-        const reads = JSON.stringify([...new Set(exerciseNames)]);
-        if (seen.has(reads)) continue;
-        seen.add(reads);
+        const readsAs = JSON.stringify([...new Set(exerciseNames)]);
+        if (listed.has(readsAs)) continue;
+        listed.add(readsAs);
         ids.push(id);
       }
       return { workouts: await latestFirst(ids.slice(0, limit)), more: ids.length > limit };

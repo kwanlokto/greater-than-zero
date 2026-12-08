@@ -16,7 +16,7 @@ import { tracker } from '@/database';
 import { hasMacroTargets } from '@/food-labels';
 import { runOrAlert } from '@/run-or-alert';
 import { nextUpLine } from '@/split-labels';
-import { space, useAppTheme } from '@/theme';
+import { buttonHeight, space, type, useAppTheme } from '@/theme';
 import { useToday } from '@/use-today';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
@@ -321,11 +321,12 @@ const styles = StyleSheet.create({
   detail: {
     flex: 1,
   },
-  // Its label ends level with Start's above, and it adds no height to the
-  // card: its touch area reaches over the card's padding instead.
+  // A text button's label is its edge, so it ends level with Start's edge
+  // above. It adds no height to the line: its touch area reaches over the
+  // card's padding and the line's space instead.
   choose: {
     marginRight: -space.lg,
-    marginVertical: -space.sm,
+    marginVertical: -(buttonHeight.small - type.bodyMedium.lineHeight) / 2,
   },
   doneLabel: {
     flexDirection: 'row',

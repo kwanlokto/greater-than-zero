@@ -7,9 +7,13 @@ import type { BuiltInSplits } from './built-in-splits';
 import type { Categories, Category } from './categories';
 import { splitEntries, splits } from './schema';
 import type { SessionHistory } from './session-history';
-import { startFor, startsWith, type StartsWith } from './starting-exercises';
+import {
+  readyToStart,
+  startsWith,
+  type CategoryExercises,
+  type StartsWith,
+} from './starting-exercises';
 import type { TrackerDatabase } from './tracker';
-import type { NewWorkout } from './workouts';
 
 // Categories done in turn, e.g. Push → Pull → Legs. The active one decides
 // which Category is next up.
@@ -33,15 +37,9 @@ export type SplitToShow = Omit<Split, 'entries'> & {
 };
 
 // The Category to do next from the active Split, with what starting it
-// takes, so a screen starts it without working that out.
-export type NextUp = Category & {
-  // What starting it brings, and where from.
-  startsWith: StartsWith;
-  // What to start it with (see startWorkout): a repeat of its latest
-  // Workout, or a Workout in the Category with the Exercises it starts with,
-  // if any.
-  start: NewWorkout;
-};
+// brings and takes (see readyToStart), so a screen starts it without working
+// that out.
+export type NextUp = CategoryExercises;
 
 // A Category comes up once in a Split, so next up knows where it's at.
 // addCategoryToSplit enforces it; screens use it to decide which Categories
@@ -116,9 +114,7 @@ export function createSplits({
     const lastDone = await history.lastDoneAmong(active.entries.map(({ category }) => category.id));
     // -1 when none has been done, so the first one.
     const lastIndex = active.entries.findIndex(({ category }) => category.id === lastDone);
-    const { category } = active.entries[(lastIndex + 1) % active.entries.length];
-    const starting = startsWith(db, category.id);
-    return { ...category, startsWith: starting, start: startFor(category.id, starting) };
+    return readyToStart(db, active.entries[(lastIndex + 1) % active.entries.length].category);
   }
 
   const commands = {

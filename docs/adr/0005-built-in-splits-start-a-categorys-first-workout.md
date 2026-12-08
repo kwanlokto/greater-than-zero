@@ -30,3 +30,10 @@ This reverses the rejection above of a starting list the lifter edits: the list 
 - Using a built-in Split keeps the Exercises of a Category the lifter has by that name and has changed, as it keeps one already done, and the preview says which.
 - There's no reset. Taking every Exercise out is a change too, and the next Workout starts empty.
 - The list is stored in rows of its own, with the moment of the last change on the Category. Both go into Backup files.
+
+## Amendment: choosing what Next up starts (2026-12-08)
+
+Choose on the Next up card lists the Category's finished Workouts, newest first in the order Workouts go in, to repeat one of them instead (#70). Those with the same Exercises in the same order, each counted once and going by name, are listed once: the newest of them. Above them, "New set of exercises" opens S43 with a Start button, which starts the Category as Next up's Start would, from its starting Exercises or the ones the lifter set, if they're newer than its latest Workout. A lifter who alternates between two Workouts in one Category had to find the other in "Repeat a workout", among every other kind, and one starting from a new set had to go through the Split's screen first.
+
+- The list groups Workouts by their Exercises, which ADR 0001 kept for Workouts with no Category only. Within one Category the name can't tell them apart, and one swapped Exercise only adds a row. Order counts, so a Workout done in another order can be picked again.
+- Starting Exercises, and those the lifter set, are used by S43's Start as well as Next up. Both start the Category the same way, so they can't disagree. "Repeat a workout" from Today still lists finished Workouts only.
