@@ -44,13 +44,14 @@ export function nextUpLine(startsWith: StartsWith, today: string): string {
 }
 
 // Where the Exercises a Category's next Workout starts with come from, under
-// them on the screen that edits them.
+// them on the screen that edits them, or under its empty state when there are
+// none.
 export function startsWithSource(startsWith: StartsWith, today: string): string {
   switch (startsWith.from) {
     case 'latest workout':
       return `From your latest workout, ${lastDone(startsWith.workout.localDate, today)}`;
     case 'edit':
-      return 'As you set them';
+      return startsWith.exercises.length > 0 ? 'As you set them' : 'You took them all out';
     case 'built-in split':
       return 'From the built-in split';
     case 'nothing':
@@ -60,13 +61,17 @@ export function startsWithSource(startsWith: StartsWith, today: string): string 
 
 // A built-in Split's Category in its preview: what its first Workout starts
 // with, unless the lifter's Category of that name starts with their own:
-// their latest Workout repeated, or the Exercises they set for it.
+// their latest Workout repeated, or the Exercises they set for it, if any.
 export function builtInCategoryLine({
   startingExercises,
   keepsYours,
 }: Pick<BuiltInCategoryToPreview, 'startingExercises' | 'keepsYours'>): string {
-  if (keepsYours === 'latest workout') return 'Done before: repeats your latest workout';
-  if (keepsYours === 'edit') return 'Edited: starts with your exercises';
+  if (keepsYours?.from === 'latest workout') return 'Done before: repeats your latest workout';
+  if (keepsYours?.from === 'edit') {
+    return keepsYours.exercises.length > 0
+      ? 'Edited: starts with your exercises'
+      : 'Edited: starts empty';
+  }
   return exerciseList(startingExercises);
 }
 

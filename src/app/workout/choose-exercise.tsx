@@ -4,19 +4,20 @@ import { StyleSheet, View } from 'react-native';
 
 import { alertPrompter } from '@/alert-prompter';
 import { AppText } from '@/components/app-text';
+import { EmptyState } from '@/components/empty-state';
 import { ExerciseBrowser, ExerciseRow } from '@/components/exercise-browser';
 import type { EntryToLog, Exercise } from '@/core/tracker';
 import { tracker } from '@/database';
 import {
+  categoryChoices,
   choiceFor,
   chooseExercise,
   chooseFromWorkout,
   chooserGroups,
-  leftToAdd,
   type ChoiceParams,
 } from '@/exercise-choice';
 import { space } from '@/theme';
-import { useTrackerQuery } from '@/use-tracker-query';
+import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 import { stateTitles } from '@/workout-labels';
 
@@ -25,22 +26,21 @@ export default function ChooseExerciseScreen() {
   const choice = choiceFor(params);
   const router = useRouter();
   const workout = useWorkoutInProgress();
-  // Choosing for a Category, the Exercises its next Workout starts with
-  // already, which are left out (see leftToAdd).
+  // Choosing for a Category, it with the Exercises its next Workout starts
+  // with already, which are left out (see categoryChoices). Null when
+  // choosing for a Workout, or once the Category is deleted.
   const { categoryId } = params;
-  const inCategory = useTrackerQuery(
+  const category = useTrackerQuery(
     async () =>
-      categoryId === undefined
-        ? []
-        : ((await tracker.getCategoryExercises(categoryId))?.startsWith.exercises ?? []),
+      categoryId === undefined ? null : ((await tracker.getCategoryExercises(categoryId)) ?? null),
     [categoryId],
   );
+  // Listed once they're known, so none is listed and then taken away.
+  const ready = useAllLoaded(categoryId === undefined ? [] : [category]);
   // One tap picks one Exercise, even if the lifter taps again while leaving.
   const choosing = useRef(false);
 
   if (!choice) return null;
-  // Drawn once they're known, so none is listed and then taken away.
-  if (inCategory === undefined) return null;
 
   async function pick(run: () => Promise<'placed' | 'refused'>) {
     if (choosing.current) return;
@@ -71,26 +71,44 @@ export default function ChooseExerciseScreen() {
     return { above, library };
   };
 
+  // Choosing for a Category, the Exercises it starts with already are left
+  // out, and named when they're all the search found (see categoryChoices).
+  const arrangeForCategory = (found: Exercise[]) => {
+    const inCategory = category?.startsWith.exercises ?? [];
+    const { library, alreadyThere } = categoryChoices(found, inCategory);
+    const above =
+      category && alreadyThere.length > 0 ? (
+        <EmptyState
+          icon="search"
+          title={`Already in ${category.name}`}
+          message={alreadyThere.map(({ name }) => name).join(', ')}
+        />
+      ) : null;
+    return { above, library };
+  };
+
   return (
     <>
       <Stack.Screen options={{ title: choice.title }} />
-      <ExerciseBrowser
-        renderExercise={exercise => (
-          <ExerciseRow exercise={exercise} icon={choice.icon} onPress={() => choose(exercise)} />
-        )}
-        // One the library lacks is made without leaving the Workout: New
-        // exercise is told what this chooser was opened for, and does it.
-        onNewExercise={name =>
-          router.navigate({ pathname: '/exercises/new', params: { name, ...choice.params } })
-        }
-        arrange={
-          params.nextIn !== undefined
-            ? arrangeNext
-            : categoryId !== undefined
-              ? found => ({ above: null, library: leftToAdd(found, inCategory) })
-              : undefined
-        }
-      />
+      {ready && (
+        <ExerciseBrowser
+          renderExercise={exercise => (
+            <ExerciseRow exercise={exercise} icon={choice.icon} onPress={() => choose(exercise)} />
+          )}
+          // One the library lacks is made without leaving the Workout: New
+          // exercise is told what this chooser was opened for, and does it.
+          onNewExercise={name =>
+            router.navigate({ pathname: '/exercises/new', params: { name, ...choice.params } })
+          }
+          arrange={
+            categoryId !== undefined
+              ? arrangeForCategory
+              : params.nextIn !== undefined
+                ? arrangeNext
+                : undefined
+          }
+        />
+      )}
     </>
   );
 }

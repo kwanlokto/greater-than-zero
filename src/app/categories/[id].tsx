@@ -1,17 +1,14 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
-
 import { EmptyState } from '@/components/empty-state';
 import { Fab } from '@/components/fab';
-import { IconButton } from '@/components/icon-button';
 import { ListGroup, ListRow } from '@/components/list-row';
+import { MoveAndRemoveButtons } from '@/components/move-and-remove-buttons';
 import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import type { Exercise } from '@/core/tracker';
 import { tracker } from '@/database';
 import { runOrAlert } from '@/run-or-alert';
 import { startsWithSource } from '@/split-labels';
-import { space } from '@/theme';
 import { useToday } from '@/use-today';
 import { useTrackerQuery } from '@/use-tracker-query';
 
@@ -48,11 +45,20 @@ export default function CategoryExercisesScreen() {
     <Screen fab={<Fab label="Add exercise" onPress={add} />}>
       <Stack.Screen options={{ title: name }} />
       {startsWith.exercises.length === 0 ? (
-        <EmptyState
-          icon="list"
-          title="Starts empty"
-          message={`Add exercises and your next ${name} workout starts with them.`}
-        />
+        <>
+          <EmptyState
+            icon="list"
+            title="Starts empty"
+            message={`Add exercises and your next ${name} workout starts with them.`}
+          />
+          {/* Why, unless it never had any: the lifter took them all out, or
+              its latest Workout had none. */}
+          {startsWith.from !== 'nothing' && (
+            <Note small centred>
+              {startsWithSource(startsWith, today)}
+            </Note>
+          )}
+        </>
       ) : (
         <>
           <Note>
@@ -115,32 +121,14 @@ function ExerciseRow({ categoryId, exercise, index, isLast }: RowProps) {
         })
       }
       trailing={
-        <View style={styles.buttons}>
-          <IconButton
-            icon="arrow_upward"
-            label={`Move ${name} up`}
-            tone="muted"
-            disabled={index === 0}
-            onPress={() => moveTo(index - 1)}
-          />
-          <IconButton
-            icon="arrow_downward"
-            label={`Move ${name} down`}
-            tone="muted"
-            disabled={isLast}
-            onPress={() => moveTo(index + 1)}
-          />
-          <IconButton icon="delete" label={`Remove ${name}`} tone="muted" onPress={remove} />
-        </View>
+        <MoveAndRemoveButtons
+          name={name}
+          index={index}
+          isLast={isLast}
+          onMove={moveTo}
+          onRemove={remove}
+        />
       }
     />
   );
 }
-
-const styles = StyleSheet.create({
-  // The last button's touch area runs to the row's edge.
-  buttons: {
-    flexDirection: 'row',
-    marginRight: -space.md,
-  },
-});

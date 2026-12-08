@@ -13,7 +13,7 @@ import {
   chooseExercise,
   chooseFromWorkout,
   chooserGroups,
-  leftToAdd,
+  categoryChoices,
 } from '@/exercise-choice';
 import { scriptedPrompter } from '@/scripted-prompter';
 
@@ -288,7 +288,21 @@ describe("A Category's chooser", () => {
   it('lists only what the search found that the Category starts without', () => {
     const found = [{ id: 'bench' }, { id: 'dip' }, { id: 'squat' }];
 
-    expect(leftToAdd(found, [{ id: 'squat' }, { id: 'bench' }])).toEqual([{ id: 'dip' }]);
+    expect(categoryChoices(found, [{ id: 'squat' }, { id: 'bench' }])).toEqual({
+      library: [{ id: 'dip' }],
+      alreadyThere: [],
+    });
+  });
+
+  it('names those the Category starts with, when the search found only those', () => {
+    const inCategory = [{ id: 'squat' }, { id: 'bench' }, { id: 'dip' }];
+
+    expect(categoryChoices([{ id: 'bench' }, { id: 'squat' }], inCategory)).toEqual({
+      library: [],
+      alreadyThere: [{ id: 'bench' }, { id: 'squat' }],
+    });
+    // A search that found nothing at all is a miss, as anywhere else.
+    expect(categoryChoices([], inCategory)).toEqual({ library: [], alreadyThere: [] });
   });
 
   it('says why when the Category refuses the Exercise, and leaves it as it was', async () => {

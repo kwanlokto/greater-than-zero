@@ -62,7 +62,9 @@ describe('Built-in Splits', () => {
 
     const preview = await tracker.getBuiltInSplit(pushPullLegs.id);
 
-    expect(preview?.categories.map(({ name, keepsYours }) => [name, keepsYours])).toEqual([
+    expect(
+      preview?.categories.map(({ name, keepsYours }) => [name, keepsYours?.from ?? null]),
+    ).toEqual([
       ['Push', 'latest workout'],
       ['Pull', null],
       ['Legs', 'edit'],

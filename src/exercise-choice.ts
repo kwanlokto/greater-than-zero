@@ -120,14 +120,18 @@ export function chooserGroups<
   return { toDo, skipped, library };
 }
 
-// What the chooser lists when choosing for a Category: what the library
-// search found, less the Exercises its next Workout starts with already, as
-// each is there once.
-export function leftToAdd<Found extends { id: string }>(
+// What the chooser lists when choosing for a Category, from what the library
+// search found: those its next Workout doesn't start with yet, as each is
+// there once. When the search found only ones it starts with, those are named
+// instead (alreadyThere), so the search isn't taken for a miss, with a new
+// Exercise of the same name offered.
+export function categoryChoices<Found extends { id: string }>(
   found: Found[],
   inCategory: { id: string }[],
-): Found[] {
-  return found.filter(exercise => inCategory.every(({ id }) => id !== exercise.id));
+): { library: Found[]; alreadyThere: Found[] } {
+  const isThere = (exercise: Found) => inCategory.some(({ id }) => id === exercise.id);
+  const library = found.filter(exercise => !isThere(exercise));
+  return { library, alreadyThere: library.length === 0 ? found.filter(isThere) : [] };
 }
 
 // Choosing an Exercise already in a Workout in progress, still to do or

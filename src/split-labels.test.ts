@@ -97,6 +97,10 @@ describe("Where a Category's Exercises come from, under them as the lifter edits
   it('says it starts empty with none of those', () => {
     expect(startsWithSource({ from: 'nothing', exercises: [] }, today)).toBe('Starts empty');
   });
+
+  it('says the lifter took them all out, when that left none', () => {
+    expect(startsWithSource({ from: 'edit', exercises: [] }, today)).toBe('You took them all out');
+  });
 });
 
 describe('A built-in Split in the list to pick from', () => {
@@ -129,7 +133,11 @@ describe("A built-in Split's Category in its preview", () => {
     expect(
       builtInCategoryLine({
         startingExercises: exercises('Overhead Press', 'Lateral Raise'),
-        keepsYours: 'latest workout',
+        keepsYours: {
+          from: 'latest workout',
+          workout: { id: 'w', localDate: '2026-12-04' },
+          exercises: exercises('Dumbbell Shoulder Press'),
+        },
       }),
     ).toBe('Done before: repeats your latest workout');
   });
@@ -138,8 +146,17 @@ describe("A built-in Split's Category in its preview", () => {
     expect(
       builtInCategoryLine({
         startingExercises: exercises('Overhead Press', 'Lateral Raise'),
-        keepsYours: 'edit',
+        keepsYours: { from: 'edit', exercises: exercises('Arnold Press') },
       }),
     ).toBe('Edited: starts with your exercises');
+  });
+
+  it('says it starts empty instead, when the lifter took every Exercise out', () => {
+    expect(
+      builtInCategoryLine({
+        startingExercises: exercises('Overhead Press', 'Lateral Raise'),
+        keepsYours: { from: 'edit', exercises: [] },
+      }),
+    ).toBe('Edited: starts empty');
   });
 });

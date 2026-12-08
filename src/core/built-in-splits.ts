@@ -8,7 +8,7 @@ import type { Categories } from './categories';
 import { exerciseQueryColumns, type Exercise } from './exercises';
 import { notDeleted, stillThere } from './records';
 import { builtInCategories, builtInSplitEntries, builtInSplits, startingExercises } from './schema';
-import { startsWith } from './starting-exercises';
+import { startsWith, type StartsWith } from './starting-exercises';
 import type { TrackerDatabase } from './tracker';
 
 // A Split Notch comes with, e.g. Push / Pull / Legs.
@@ -39,7 +39,7 @@ export type BuiltInCategoryToPreview = BuiltInCategory & {
   // using the Split keeps: a repeat of their latest Workout in it, or the
   // Exercises they set for it. Null when they have no Category of that name,
   // or it would start with these.
-  keepsYours: 'latest workout' | 'edit' | null;
+  keepsYours: Extract<StartsWith, { from: 'latest workout' | 'edit' }> | null;
 };
 
 type BuiltInSplitDependencies = {
@@ -77,8 +77,8 @@ export function createBuiltInSplits({
   function keepsYours(name: string): BuiltInCategoryToPreview['keepsYours'] {
     const category = findCalled(db, name);
     if (!category) return null;
-    const { from } = startsWith(db, category.id);
-    return from === 'latest workout' || from === 'edit' ? from : null;
+    const theirs = startsWith(db, category.id);
+    return theirs.from === 'latest workout' || theirs.from === 'edit' ? theirs : null;
   }
 
   const commands = {

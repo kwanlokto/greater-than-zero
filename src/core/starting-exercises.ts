@@ -76,7 +76,7 @@ function builtInStartingExercises(q: TrackerDatabase, categoryId: string): Exerc
 }
 
 // The Exercises the lifter set for the Category, in order.
-function setExercises(q: TrackerDatabase, categoryId: string): Exercise[] {
+function editedExercises(q: TrackerDatabase, categoryId: string): Exercise[] {
   return q
     .select(exerciseColumns)
     .from(categoryExercises)
@@ -105,7 +105,7 @@ function editIsNewest(q: TrackerDatabase, categoryId: string): boolean {
 // run inside a transaction.
 export function startsWith(q: TrackerDatabase, categoryId: string): StartsWith {
   if (editIsNewest(q, categoryId)) {
-    return { from: 'edit', exercises: eachOnce(setExercises(q, categoryId)) };
+    return { from: 'edit', exercises: eachOnce(editedExercises(q, categoryId)) };
   }
   const latest = latestFinishedWorkoutIn(q, categoryId);
   if (latest) {
@@ -132,13 +132,13 @@ export function exercisesToStartWith(q: TrackerDatabase, categoryId: string): Ex
 type StartingExerciseDependencies = {
   db: TrackerDatabase;
   now: () => Date;
-  categories: Pick<Categories, 'requireCategory'>;
+  categories: Pick<Categories, 'findCategory' | 'requireCategory'>;
 };
 
 export function createStartingExercises({
   db,
   now,
-  categories: { requireCategory },
+  categories: { findCategory, requireCategory },
 }: StartingExerciseDependencies) {
   // An Exercise still in the library.
   function requireInLibrary(tx: TrackerDatabase, exerciseId: string): Exercise {
@@ -205,11 +205,7 @@ export function createStartingExercises({
     // The Category with what its next Workout starts with now, to edit.
     // Undefined once it's deleted.
     async getCategoryExercises(categoryId: string): Promise<CategoryExercises | undefined> {
-      const category = db
-        .select({ id: categories.id, name: categories.name })
-        .from(categories)
-        .where(stillThere(categories, categoryId))
-        .get();
+      const category = findCategory(db, categoryId);
       return category && { ...category, startsWith: startsWith(db, category.id) };
     },
 

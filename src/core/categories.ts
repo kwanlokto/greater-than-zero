@@ -33,13 +33,14 @@ function called(name: string) {
 export type Categories = ReturnType<typeof createCategories>;
 
 export function createCategories({ db, now }: { db: TrackerDatabase; now: () => Date }) {
-  // Synchronous, like the two below, so they can run inside a transaction.
+  // Synchronous, like those below, so they can run inside a transaction.
+  // Undefined once it's deleted.
+  function findCategory(tx: TrackerDatabase, id: string): Category | undefined {
+    return tx.select(categoryColumns).from(categories).where(stillThere(categories, id)).get();
+  }
+
   function requireCategory(tx: TrackerDatabase, id: string): Category {
-    const category = tx
-      .select(categoryColumns)
-      .from(categories)
-      .where(stillThere(categories, id))
-      .get();
+    const category = findCategory(tx, id);
     if (!category) throw new Error('No such Category');
     return category;
   }
@@ -146,5 +147,5 @@ export function createCategories({ db, now }: { db: TrackerDatabase; now: () => 
     },
   };
 
-  return { commands, requireCategory, findCalled, findOrCreate, findOrCreateFor };
+  return { commands, findCategory, requireCategory, findCalled, findOrCreate, findOrCreateFor };
 }

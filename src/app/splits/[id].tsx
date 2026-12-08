@@ -1,11 +1,11 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
-import { IconButton } from '@/components/icon-button';
 import { ListGroup, ListRow } from '@/components/list-row';
+import { MoveAndRemoveButtons } from '@/components/move-and-remove-buttons';
 import { NameField } from '@/components/name-field';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
@@ -156,29 +156,13 @@ function SplitEntryRow({ split, entry, index }: RowProps) {
         router.navigate({ pathname: '/categories/[id]', params: { id: entry.category.id } })
       }
       trailing={
-        <View style={styles.buttons}>
-          <IconButton
-            icon="arrow_upward"
-            label={`Move ${name} up`}
-            tone="muted"
-            disabled={index === 0}
-            onPress={() => moveTo(index - 1)}
-          />
-          <IconButton
-            icon="arrow_downward"
-            label={`Move ${name} down`}
-            tone="muted"
-            disabled={isLast}
-            onPress={() => moveTo(index + 1)}
-          />
-          {/* Plain, not red: the question that follows is where the warning goes. */}
-          <IconButton
-            icon="delete"
-            label={`Remove ${name}`}
-            tone="muted"
-            onPress={confirmRemove}
-          />
-        </View>
+        <MoveAndRemoveButtons
+          name={name}
+          index={index}
+          isLast={isLast}
+          onMove={moveTo}
+          onRemove={confirmRemove}
+        />
       }
     />
   );
@@ -187,10 +171,5 @@ function SplitEntryRow({ split, entry, index }: RowProps) {
 const styles = StyleSheet.create({
   add: {
     marginTop: space.sm,
-  },
-  // The last button's touch area runs to the row's edge.
-  buttons: {
-    flexDirection: 'row',
-    marginRight: -space.md,
   },
 });

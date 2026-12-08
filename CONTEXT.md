@@ -21,7 +21,7 @@ A Split Notch comes with, to pick from: its Categories by name, in order, each w
 _Avoid_: Template, preset, program
 
 **Starting Exercises**:
-The Exercises a Category's next Workout begins with when it isn't a repeat: the ones the lifter set for the Category, while no Workout in it finished since is newer; or, before any Workout in it is finished, those of the built-in Category it came from. Each comes with the Sets of the last Workout it was done in. Once a Workout started from them is finished, repeats take over again.
+The Exercises a Category's next Workout begins with when it isn't a repeat: the ones the lifter set for the Category, while no Workout in it finished since is newer; or, before any Workout in it is finished, those of the built-in Category it came from. Each comes with the Sets of the last Workout it was done in. Once a Workout in the Category started after the lifter's change is finished, however it was started, repeats take over again.
 _Avoid_: Template, plan, default exercises
 
 **Repeat**:

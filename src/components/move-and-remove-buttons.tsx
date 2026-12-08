@@ -1,0 +1,47 @@
+import { StyleSheet, View } from 'react-native';
+
+import { IconButton } from '@/components/icon-button';
+import { space } from '@/theme';
+
+type Props = {
+  // What the row is, for the buttons' labels: "Move Push up".
+  name: string;
+  index: number;
+  isLast: boolean;
+  // Moves it to `toIndex`, counting from 0.
+  onMove: (toIndex: number) => void | Promise<unknown>;
+  onRemove: () => void | Promise<unknown>;
+};
+
+// The buttons at the end of a row in a list the lifter puts in order: up a
+// place, down a place, and remove. Remove is plain, not red: a question that
+// follows is where a warning goes.
+export function MoveAndRemoveButtons({ name, index, isLast, onMove, onRemove }: Props) {
+  return (
+    <View style={styles.buttons}>
+      <IconButton
+        icon="arrow_upward"
+        label={`Move ${name} up`}
+        tone="muted"
+        disabled={index === 0}
+        onPress={() => onMove(index - 1)}
+      />
+      <IconButton
+        icon="arrow_downward"
+        label={`Move ${name} down`}
+        tone="muted"
+        disabled={isLast}
+        onPress={() => onMove(index + 1)}
+      />
+      <IconButton icon="delete" label={`Remove ${name}`} tone="muted" onPress={onRemove} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  // The last button's touch area runs to the row's edge.
+  buttons: {
+    flexDirection: 'row',
+    marginRight: -space.md,
+  },
+});
