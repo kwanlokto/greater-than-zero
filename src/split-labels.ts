@@ -16,13 +16,6 @@ function inOrder(names: string[]): string {
   return names.join(' → ');
 }
 
-// What starting a Category brings, under its name on its Split: how many
-// Exercises, or that it starts empty.
-export function startsWithCount({ exercises }: StartsWith): string {
-  if (exercises.length === 0) return 'Starts empty';
-  return exercises.length === 1 ? '1 exercise' : `${exercises.length} exercises`;
-}
-
 // Next up's line on Today: when its latest Workout was done, that the lifter
 // edited it, or that it's not done yet; then what starting it brings. The
 // first part comes first, so a long list of Exercises is what gets cut short.
@@ -46,8 +39,6 @@ export function startsWithSource(startsWith: StartsWith, today: string): string 
       return `From your latest workout, ${lastDone(startsWith.workout.localDate, today)}`;
     case 'edit':
       return startsWith.exercises.length > 0 ? 'As you set them' : 'You took them all out';
-    case 'built-in split':
-      return 'From the built-in split';
     case 'nothing':
       return 'Starts empty';
   }

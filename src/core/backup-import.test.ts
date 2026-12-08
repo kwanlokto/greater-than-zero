@@ -97,23 +97,18 @@ describe('Backup import', () => {
     expect((await newPhone.getNextUp())?.name).toBe('Pull');
   });
 
-  it("keeps a built-in Split's Categories starting from their Exercises", async () => {
+  it("brings in a built-in Split's Categories starting empty, as built-in Categories bring no Exercises", async () => {
     const oldPhone = await phoneWithData();
     const newPhone = createTracker(createTestDatabase(), { openScratchDatabase });
 
     await newPhone.importBackup(await oldPhone.exportBackup('1.2.3'));
 
     const [arnold] = (await newPhone.getSplits()).filter(each => each.name === 'Arnold');
-    const split = await newPhone.getSplit(arnold.id);
-    expect(split?.entries[0].startsWith).toEqual({
-      from: 'built-in split',
-      exercises: [
-        expect.objectContaining({ name: 'Bench Press' }),
-        expect.objectContaining({ name: 'Pull-up' }),
-        expect.objectContaining({ name: 'Incline Dumbbell Press' }),
-        expect.objectContaining({ name: 'Barbell Row' }),
-        expect.objectContaining({ name: 'Cable Fly' }),
-      ],
+    const chestAndBack = (await newPhone.getSplit(arnold.id))?.entries[0].category;
+    expect(chestAndBack?.name).toBe('Chest & Back');
+    expect((await newPhone.getCategoryExercises(chestAndBack!.id))?.startsWith).toEqual({
+      from: 'nothing',
+      exercises: [],
     });
   });
 

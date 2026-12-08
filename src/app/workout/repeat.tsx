@@ -134,7 +134,7 @@ function InCategory({ categoryId }: { categoryId: string }) {
           onPress={() =>
             router.navigate({
               pathname: '/categories/[id]',
-              params: { id: categoryId, toStart: 'true' },
+              params: { id: categoryId },
             })
           }
         />

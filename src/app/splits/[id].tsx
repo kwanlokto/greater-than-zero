@@ -9,15 +9,13 @@ import { NameField } from '@/components/name-field';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { Toggle } from '@/components/toggle';
-import type { SplitEntry, SplitToShow, StartsWith } from '@/core/tracker';
+import type { Split, SplitEntry } from '@/core/tracker';
 import { tracker } from '@/database';
 import { confirmThenRun, runOrAlert } from '@/run-or-alert';
-import { startsWithCount } from '@/split-labels';
 import { useTrackerQuery } from '@/use-tracker-query';
 
 // One Split: its name, whether it's the active one, and its Categories in
-// the order they come up, each with what starting it brings. Every change is
-// saved as it's made.
+// the order they come up, by name. Every change is saved as it's made.
 export default function SplitScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -110,17 +108,16 @@ export default function SplitScreen() {
 }
 
 type RowProps = {
-  split: SplitToShow;
-  entry: SplitEntry & { startsWith: StartsWith };
+  split: Split;
+  entry: SplitEntry;
   index: number;
 };
 
-// A Category at its place in the Split, with how many Exercises starting it
-// brings under its name, opening them to change when tapped, and buttons to
-// move it and to take it out. No place number, as on S43: on a narrow phone
-// it left a long name too little room.
+// A Category at its place in the Split: its name only, as a Split holds
+// Categories and not their Exercises, and buttons to move it and to take it
+// out. The row itself opens nothing. No place number, as on S43: on a narrow
+// phone it left a long name too little room.
 function SplitEntryRow({ split, entry, index }: RowProps) {
-  const router = useRouter();
   const { name } = entry.category;
   const isLast = index === split.entries.length - 1;
 
@@ -146,12 +143,6 @@ function SplitEntryRow({ split, entry, index }: RowProps) {
   return (
     <ListRow
       title={name}
-      subtitle={startsWithCount(entry.startsWith)}
-      accessibilityHint="Opens the exercises it starts with"
-      // navigate, not push, so a double tap opens them once.
-      onPress={() =>
-        router.navigate({ pathname: '/categories/[id]', params: { id: entry.category.id } })
-      }
       trailing={
         <MoveAndRemoveButtons
           name={name}

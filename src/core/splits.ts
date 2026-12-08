@@ -7,12 +7,7 @@ import type { BuiltInSplits } from './built-in-splits';
 import type { Categories, Category } from './categories';
 import { splitEntries, splits } from './schema';
 import type { SessionHistory } from './session-history';
-import {
-  readyToStart,
-  startsWith,
-  type CategoryExercises,
-  type StartsWith,
-} from './starting-exercises';
+import { readyToStart, type CategoryExercises } from './starting-exercises';
 import type { TrackerDatabase } from './tracker';
 
 // Categories done in turn, e.g. Push → Pull → Legs. The active one decides
@@ -29,11 +24,6 @@ export type Split = {
 export type SplitEntry = {
   id: string;
   category: Category;
-};
-
-// A Split as its own screen shows it, each Category with what it starts with.
-export type SplitToShow = Omit<Split, 'entries'> & {
-  entries: (SplitEntry & { startsWith: StartsWith })[];
 };
 
 // The Category to do next from the active Split, with what starting it
@@ -129,8 +119,7 @@ export function createSplits({
   // whenever it was done and whichever Split was active then. The first one
   // when none of them has been done. Null with no active Split, or an empty
   // one. Starting it repeats its latest finished Workout, or starts one in it
-  // with the Exercises set for it, if they're newer, or with its starting
-  // Exercises, or empty (see StartsWith).
+  // with the Exercises set for it, if they're newer, or empty (see StartsWith).
   async function findNextUp(): Promise<NextUp | null> {
     const [active] = await findSplits(activeSplit());
     if (!active || active.entries.length === 0) return null;
@@ -162,10 +151,11 @@ export function createSplits({
     // The lifter's Split of a built-in one's name, whatever its capitals, as
     // they left it: a name is one Split. With none, a new one: its name, and
     // its Categories in order, each the lifter's Category of that name,
-    // whatever its capitals, or a new one, now with that built-in Category's
-    // starting Exercises. One the lifter has done or set Exercises for keeps
-    // starting with its own (see StartsWith). Picking it is choosing to follow
-    // it, so it's the active one, in place of any other.
+    // whatever its capitals, or a new one. Built-in Categories bring no
+    // Exercises, so each starts as the lifter's Category of that name would:
+    // from its latest Workout, the Exercises the lifter set, or empty (see
+    // StartsWith). Picking it is choosing to follow it, so it's the active
+    // one, in place of any other.
     async createSplitFromBuiltIn(builtInSplitId: string): Promise<{ id: string }> {
       // Together, so a failure leaves no Split or Categories behind, and a
       // double tap finds the Split the first one made.
@@ -314,18 +304,10 @@ export function createSplits({
       return findSplits(undefined);
     },
 
-    // The Split, each Category with what starting it brings (see StartsWith).
-    // Undefined once it's deleted.
-    async getSplit(id: string): Promise<SplitToShow | undefined> {
+    // The Split, its Categories in order. Undefined once it's deleted.
+    async getSplit(id: string): Promise<Split | undefined> {
       const [split] = await findSplits(eq(splits.id, id));
-      if (!split) return undefined;
-      return {
-        ...split,
-        entries: split.entries.map(entry => ({
-          ...entry,
-          startsWith: startsWith(db, entry.category.id),
-        })),
-      };
+      return split;
     },
 
     // The Category to do next from the active Split, with what starting it

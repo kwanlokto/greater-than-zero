@@ -1,20 +1,6 @@
 import { createTestDatabase } from './test-database';
 import { doCategoryWorkout, findExerciseByName, names } from './test-helpers';
-import { createTracker, type Exercise, type Tracker } from './tracker';
-
-// Each built-in Category's starting Exercises, by its name, as the lifter's
-// Split shows them once every built-in Split is used.
-async function startingExercisesOnceUsed(tracker: Tracker): Promise<Record<string, Exercise[]>> {
-  const found: Record<string, Exercise[]> = {};
-  for (const { id } of await tracker.getBuiltInSplitsToPick()) {
-    const used = await tracker.createSplitFromBuiltIn(id);
-    for (const { category, startsWith } of (await tracker.getSplit(used.id))?.entries ?? []) {
-      expect(startsWith.from).toBe('built-in split');
-      found[category.name] = startsWith.exercises;
-    }
-  }
-  return found;
-}
+import { createTracker } from './tracker';
 
 describe('Built-in Splits', () => {
   it('are these five, in order, each with its Categories in order', async () => {
@@ -34,31 +20,19 @@ describe('Built-in Splits', () => {
     ]);
   });
 
-  it('start each of their Categories with these Exercises from the library, in order', async () => {
+  it('bring no Exercises: every Category of each, once used, starts empty', async () => {
     const tracker = createTracker(createTestDatabase());
 
-    const startingExercises = await startingExercisesOnceUsed(tracker);
+    const startsWith = [];
+    for (const { id } of await tracker.getBuiltInSplitsToPick()) {
+      const used = await tracker.createSplitFromBuiltIn(id);
+      for (const { category } of (await tracker.getSplit(used.id))?.entries ?? []) {
+        startsWith.push((await tracker.getCategoryExercises(category.id))?.startsWith);
+      }
+    }
 
-    const byName = Object.entries(startingExercises).map(([category, exercises]) => [
-      category,
-      names(exercises),
-    ]);
-    expect(Object.fromEntries(byName)).toEqual({
-      Push: ['Bench Press', 'Overhead Press', 'Incline Dumbbell Press', 'Lateral Raise', 'Triceps Pushdown'],
-      Pull: ['Deadlift', 'Pull-up', 'Seated Cable Row', 'Face Pull', 'Barbell Curl'],
-      Legs: ['Squat', 'Romanian Deadlift', 'Leg Press', 'Leg Curl', 'Standing Calf Raise'],
-      Upper: ['Bench Press', 'Barbell Row', 'Overhead Press', 'Lat Pulldown', 'Dumbbell Curl'],
-      Lower: ['Squat', 'Romanian Deadlift', 'Bulgarian Split Squat', 'Leg Curl', 'Standing Calf Raise'],
-      'Chest & Back': ['Bench Press', 'Pull-up', 'Incline Dumbbell Press', 'Barbell Row', 'Cable Fly'],
-      'Shoulders & Arms': ['Overhead Press', 'Lateral Raise', 'Barbell Curl', 'Skull Crusher', 'Hammer Curl'],
-      Chest: ['Bench Press', 'Incline Dumbbell Press', 'Dip', 'Cable Fly', 'Push-up'],
-      Back: ['Deadlift', 'Pull-up', 'Barbell Row', 'Lat Pulldown', 'Seated Cable Row'],
-      Shoulders: ['Overhead Press', 'Dumbbell Shoulder Press', 'Lateral Raise', 'Reverse Fly', 'Face Pull'],
-      Arms: ['Barbell Curl', 'Close-Grip Bench Press', 'Hammer Curl', 'Skull Crusher', 'Triceps Pushdown'],
-      'Chest & Triceps': ['Bench Press', 'Incline Dumbbell Press', 'Cable Fly', 'Dip', 'Triceps Pushdown'],
-      'Back & Biceps': ['Deadlift', 'Pull-up', 'Barbell Row', 'Barbell Curl', 'Hammer Curl'],
-      'Legs & Shoulders': ['Squat', 'Romanian Deadlift', 'Overhead Press', 'Lateral Raise', 'Standing Calf Raise'],
-    });
+    // 3 + 5 + 3 + 5 + 3 Categories, Legs and Push among them more than once.
+    expect(startsWith).toEqual(Array(19).fill({ from: 'nothing', exercises: [] }));
   });
 
   it('leave out those the lifter has a Split of the name of, whatever its capitals', async () => {
@@ -101,18 +75,13 @@ describe('Built-in Splits', () => {
     expect(await tracker.getBuiltInSplit('no-such-split')).toBeUndefined();
   });
 
-  it('keep to the rules: three or more Categories each, five starting Exercises each, nothing twice', async () => {
+  it('keep to the rules: three or more Categories each, none twice', async () => {
     const tracker = createTracker(createTestDatabase());
 
     for (const { categories } of await tracker.getBuiltInSplitsToPick()) {
       const categoryNames = names(categories);
       expect(categoryNames.length).toBeGreaterThanOrEqual(3);
       expect(new Set(categoryNames).size).toBe(categoryNames.length);
-    }
-    for (const startingExercises of Object.values(await startingExercisesOnceUsed(tracker))) {
-      expect(startingExercises).toHaveLength(5);
-      expect(new Set(names(startingExercises)).size).toBe(startingExercises.length);
-      expect(startingExercises.every(exercise => !exercise.isCustom)).toBe(true);
     }
   });
 
@@ -225,8 +194,8 @@ describe('Using a built-in Split', () => {
     const made = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
 
     const split = await tracker.getSplit(made.id);
-    expect(split?.entries[2]).toMatchObject({
-      category: { id: legs.id },
+    expect(split?.entries[2].category.id).toBe(legs.id);
+    expect(await tracker.getCategoryExercises(legs.id)).toMatchObject({
       startsWith: { from: 'edit', exercises: [{ name: 'Squat' }] },
     });
   });

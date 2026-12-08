@@ -89,7 +89,6 @@ export {
   type NextUp,
   type Split,
   type SplitEntry,
-  type SplitToShow,
 } from './splits';
 export { type CategoryExercises, type StartsWith } from './starting-exercises';
 export {

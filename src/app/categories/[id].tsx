@@ -17,14 +17,14 @@ import { space } from '@/theme';
 import { useToday } from '@/use-today';
 import { useTrackerQuery } from '@/use-tracker-query';
 
-// The Exercises a Category's next Workout starts with, to change: in order,
-// each to move, swap or take out, and more to add. It opens on what starting
-// the Category would bring now, and the first change makes that list the
-// lifter's own. Every change is saved as it's made. Opened from the
-// Category's list of Workouts to choose from (S38, toStart), it also starts
-// the Category, with what it starts with then.
+// The Exercises a Category's next Workout starts with, to change and start
+// it from: in order, each to move, swap or take out, and more to add. It opens
+// on what starting the Category would bring now, and the first change makes
+// that list the lifter's own. Every change is saved as it's made, so going
+// back without starting keeps them for next time. Opened only by "New set of
+// exercises" on the Category's list of Workouts (S38), from Next up.
 export default function CategoryExercisesScreen() {
-  const { id, toStart } = useLocalSearchParams<{ id: string; toStart?: string }>();
+  const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   // Null once there's no such Category, e.g. after it's deleted.
   const category = useTrackerQuery(
@@ -66,20 +66,15 @@ export default function CategoryExercisesScreen() {
       <Stack.Screen
         options={{
           title: name,
-          // Only when opened to start, by "New set of exercises": opened from
-          // the Split's screen, it changes the Exercises and nothing more.
-          headerRight:
-            toStart === 'true'
-              ? () => (
-                  <Button
-                    size="small"
-                    label="Start"
-                    accessibilityLabel={`Start ${name} workout`}
-                    onPress={start}
-                    style={styles.start}
-                  />
-                )
-              : undefined,
+          headerRight: () => (
+            <Button
+              size="small"
+              label="Start"
+              accessibilityLabel={`Start ${name} workout`}
+              onPress={start}
+              style={styles.start}
+            />
+          ),
         }}
       />
       {startsWith.exercises.length === 0 ? (

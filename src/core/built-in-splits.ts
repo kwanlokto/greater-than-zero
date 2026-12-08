@@ -1,6 +1,6 @@
 // The built-in Splits: the Splits Notch comes with, which the lifter picks
-// from to make a Split of their own. Each of their Categories comes with
-// starting Exercises. Migrations write them; the core only reads them.
+// from to make a Split of their own. Their Categories are names, with no
+// Exercises. Migrations write them; the core only reads them.
 
 import { and, asc, eq, type SQL } from 'drizzle-orm';
 

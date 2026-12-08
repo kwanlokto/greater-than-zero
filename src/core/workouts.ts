@@ -108,7 +108,8 @@ export type Workout = {
 // Repeating a finished Workout, it's a copy of that Workout's Exercises, in
 // its Category, with the Sets logged then planned as they were done.
 // Otherwise it starts in a Category if one is given, and empty, unless it
-// starts today in one with starting Exercises and nothing finished in it.
+// starts today in one whose Exercises the lifter set since its latest
+// finished Workout.
 export type NewWorkout = {
   localDate?: string;
   // The Category to start it in.

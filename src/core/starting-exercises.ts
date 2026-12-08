@@ -1,5 +1,6 @@
-// What a Category's next Workout starts with, decided once: Next up, a
-// Split's own screen and starting a Workout all ask here, so they agree. The
+// What a Category's next Workout starts with, decided once: Next up, the
+// Category's own Exercises (S43) and starting a Workout all ask here, so they
+// agree. The
 // lifter sets it here too.
 
 import { and, asc, eq } from 'drizzle-orm';
@@ -8,13 +9,7 @@ import type { Categories, Category } from './categories';
 import { exerciseColumns, type Exercise } from './exercises';
 import { localDateOf } from './local-dates';
 import { moveInList, notDeleted, positionAfterLast, softDelete, stillThere } from './records';
-import {
-  categories,
-  categoryExercises,
-  exerciseEntries,
-  exercises,
-  startingExercises,
-} from './schema';
+import { categories, categoryExercises, exerciseEntries, exercises } from './schema';
 import { latestFinishedWorkoutIn } from './session-history';
 import type { TrackerDatabase } from './tracker';
 import type { NewWorkout, Workout } from './workouts';
@@ -25,9 +20,8 @@ import type { NewWorkout, Workout } from './workouts';
 //   since comes after the change;
 // - 'latest workout': its latest finished Workout, which starting it repeats,
 //   with that Workout's Exercises;
-// - 'built-in split': with neither, the starting Exercises of the built-in
-//   Category it came from;
-// - 'nothing': none of those, so it starts empty.
+// - 'nothing': neither, so it starts empty. A Category a built-in Split
+//   brought starts so too: built-in Categories bring no Exercises (#73).
 // Its Exercises are in the order they come, each once.
 export type StartsWith =
   | { from: 'edit'; exercises: Exercise[] }
@@ -36,7 +30,6 @@ export type StartsWith =
       workout: Pick<Workout, 'id' | 'localDate'>;
       exercises: Exercise[];
     }
-  | { from: 'built-in split'; exercises: Exercise[] }
   | { from: 'nothing'; exercises: Exercise[] };
 
 // A Category with what its next Workout starts with, as the lifter edits it
@@ -56,23 +49,6 @@ function exercisesInWorkout(q: TrackerDatabase, workoutId: string): Exercise[] {
     .innerJoin(exercises, eq(exerciseEntries.exerciseId, exercises.id))
     .where(and(eq(exerciseEntries.workoutId, workoutId), notDeleted(exerciseEntries)))
     .orderBy(asc(exerciseEntries.position))
-    .all();
-}
-
-// The starting Exercises of the built-in Category the Category was found or
-// made for when a built-in Split was last used, in order. None for one no
-// built-in Split was used with.
-function builtInStartingExercises(q: TrackerDatabase, categoryId: string): Exercise[] {
-  return q
-    .select(exerciseColumns)
-    .from(categories)
-    .innerJoin(
-      startingExercises,
-      eq(startingExercises.builtInCategoryId, categories.builtInCategoryId),
-    )
-    .innerJoin(exercises, eq(startingExercises.exerciseId, exercises.id))
-    .where(and(eq(categories.id, categoryId), notDeleted(startingExercises)))
-    .orderBy(asc(startingExercises.position))
     .all();
 }
 
@@ -116,8 +92,6 @@ export function startsWith(q: TrackerDatabase, categoryId: string): StartsWith {
       exercises: eachOnce(exercisesInWorkout(q, latest.id)),
     };
   }
-  const builtIn = builtInStartingExercises(q, categoryId);
-  if (builtIn.length > 0) return { from: 'built-in split', exercises: eachOnce(builtIn) };
   return { from: 'nothing', exercises: [] };
 }
 
@@ -138,9 +112,9 @@ export function readyToStart(q: TrackerDatabase, category: Category): CategoryEx
 }
 
 // What a Workout started today in the Category begins with when it isn't a
-// repeat: the Exercises set for it, or its built-in starting Exercises, in
-// order. None when it starts from its latest finished Workout, which
-// starting it repeats instead, or starts empty.
+// repeat: the Exercises set for it, in order. None when it starts from its
+// latest finished Workout, which starting it repeats instead, or starts
+// empty.
 export function exercisesToStartWith(q: TrackerDatabase, categoryId: string): Exercise[] {
   const starting = startsWith(q, categoryId);
   return starting.from === 'latest workout' ? [] : starting.exercises;

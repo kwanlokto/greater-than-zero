@@ -118,7 +118,7 @@ export default function TodayScreen() {
                   name={nextUp.name}
                   detail={nextUpLine(nextUp.startsWith, today)}
                   // Repeats its latest Workout, or starts one with the
-                  // Exercises set for it or its starting Exercises, or empty.
+                  // Exercises set for it, or empty.
                   // Guarded by the button: a double tap starts one Workout.
                   onStart={() => start(nextUp.start)}
                   // navigate, not push, so a double tap opens the list once.

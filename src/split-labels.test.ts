@@ -1,11 +1,6 @@
 import type { Exercise } from '@/core/tracker';
 
-import {
-  describeBuiltInOrder,
-  nextUpLine,
-  startsWithCount,
-  startsWithSource,
-} from './split-labels';
+import { describeBuiltInOrder, nextUpLine, startsWithSource } from './split-labels';
 
 // Exercises for the labels that go only by their names.
 function exercises(...names: string[]): Exercise[] {
@@ -20,20 +15,6 @@ function exercises(...names: string[]): Exercise[] {
     maxReps: 12,
   }));
 }
-
-describe('What starting a Category brings, under its name on a Split', () => {
-  it('counts its Exercises', () => {
-    expect(
-      startsWithCount({ from: 'built-in split', exercises: exercises('Squat', 'Leg Press') }),
-    ).toBe('2 exercises');
-    expect(startsWithCount({ from: 'edit', exercises: exercises('Squat') })).toBe('1 exercise');
-  });
-
-  it('says it starts empty with none', () => {
-    expect(startsWithCount({ from: 'nothing', exercises: [] })).toBe('Starts empty');
-    expect(startsWithCount({ from: 'edit', exercises: [] })).toBe('Starts empty');
-  });
-});
 
 describe("Next up's line on Today", () => {
   const today = '2026-12-07';
@@ -58,10 +39,7 @@ describe("Next up's line on Today", () => {
     expect(nextUpLine({ from: 'edit', exercises: [] }, today)).toBe('Edited: starts empty');
   });
 
-  it("says it's not done yet, with its starting Exercises", () => {
-    expect(
-      nextUpLine({ from: 'built-in split', exercises: exercises('Deadlift', 'Pull-up') }, today),
-    ).toBe('Not done yet · Deadlift, Pull-up');
+  it("says it's not done yet and starts empty, with nothing set for it", () => {
     expect(nextUpLine({ from: 'nothing', exercises: [] }, today)).toBe(
       'Not done yet: starts empty',
     );
@@ -84,13 +62,10 @@ describe("Where a Category's Exercises come from, under them as the lifter edits
     ).toBe('From your latest workout, 3 days ago');
   });
 
-  it('says the lifter set them, or that they came with a built-in split', () => {
+  it('says the lifter set them', () => {
     expect(startsWithSource({ from: 'edit', exercises: exercises('Squat') }, today)).toBe(
       'As you set them',
     );
-    expect(
-      startsWithSource({ from: 'built-in split', exercises: exercises('Squat') }, today),
-    ).toBe('From the built-in split');
   });
 
   it('says it starts empty with none of those', () => {
