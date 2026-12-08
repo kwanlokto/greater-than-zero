@@ -170,7 +170,8 @@ export const categoryExercises = sqliteTable(
 );
 
 // Categories done in turn, e.g. Push → Pull → Legs, deciding which is next up
-// whatever the weekday.
+// whatever the weekday. Names are unique among those not deleted, whatever
+// their capitals, which the core enforces.
 export const splits = sqliteTable('splits', {
   ...rowColumns,
   name: text('name').notNull(),

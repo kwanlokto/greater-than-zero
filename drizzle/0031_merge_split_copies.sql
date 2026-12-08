@@ -4,24 +4,8 @@
 -- every phone keeps the same. The rest are deleted with their places, as
 -- deleting a Split does, at the time this runs. Nothing else changes: the
 -- copies shared their Categories, and Workouts don't refer to Splits.
--- A Split goes when another of its name ranks above it; the one ranked first
--- is never changed, so each statement finds the same ones.
-UPDATE `split_entries`
-SET `deleted_at` = CAST(unixepoch('subsec') * 1000 AS INTEGER),
-	`updated_at` = CAST(unixepoch('subsec') * 1000 AS INTEGER)
-WHERE `deleted_at` IS NULL
-	AND `split_id` IN (
-		SELECT `copy`.`id` FROM `splits` AS `copy`
-		WHERE `copy`.`deleted_at` IS NULL
-			AND EXISTS (
-				SELECT 1 FROM `splits` AS `kept`
-				WHERE `kept`.`deleted_at` IS NULL
-					AND `kept`.`name` = `copy`.`name` COLLATE NOCASE
-					AND (`kept`.`is_active`, `kept`.`created_at`, `kept`.`id`)
-						> (`copy`.`is_active`, `copy`.`created_at`, `copy`.`id`)
-			)
-	);
---> statement-breakpoint
+-- A Split goes when another of its name ranks above it. The one ranked first
+-- is never changed, so every other still finds it.
 UPDATE `splits`
 SET `deleted_at` = CAST(unixepoch('subsec') * 1000 AS INTEGER),
 	`updated_at` = CAST(unixepoch('subsec') * 1000 AS INTEGER),
@@ -34,3 +18,11 @@ WHERE `deleted_at` IS NULL
 			AND (`kept`.`is_active`, `kept`.`created_at`, `kept`.`id`)
 				> (`splits`.`is_active`, `splits`.`created_at`, `splits`.`id`)
 	);
+--> statement-breakpoint
+-- Their places, at the same moment. Deleting a Split always takes its places
+-- with it, so those still there in a deleted Split are the ones just deleted.
+UPDATE `split_entries`
+SET `deleted_at` = (SELECT `deleted_at` FROM `splits` WHERE `splits`.`id` = `split_id`),
+	`updated_at` = (SELECT `deleted_at` FROM `splits` WHERE `splits`.`id` = `split_id`)
+WHERE `deleted_at` IS NULL
+	AND `split_id` IN (SELECT `id` FROM `splits` WHERE `deleted_at` IS NOT NULL);

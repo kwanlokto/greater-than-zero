@@ -359,6 +359,11 @@ describe('Migrations', () => {
         ['ua-lower', true],
         ['ua-upper', true],
       ]);
+      // Each place went at the moment its Split did.
+      expect(
+        db.all(sql`SELECT split_entries.id FROM split_entries JOIN splits ON splits.id = split_id
+                   WHERE split_entries.deleted_at IS NOT splits.deleted_at`),
+      ).toEqual([]);
     });
 
     it('keeps every Category and Workout, and what is next up', async () => {

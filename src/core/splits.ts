@@ -65,9 +65,9 @@ function switchOffActive(tx: TrackerDatabase): void {
 export function findSplitCalled(
   q: TrackerDatabase,
   name: string,
-): Pick<Split, 'id' | 'name'> | undefined {
+): Omit<Split, 'entries'> | undefined {
   return q
-    .select({ id: splits.id, name: splits.name })
+    .select({ id: splits.id, name: splits.name, isActive: splits.isActive })
     .from(splits)
     .where(and(sql`${splits.name} = ${name.trim()} COLLATE NOCASE`, notDeleted(splits)))
     .get();
@@ -79,11 +79,11 @@ function requireSplitName(typed: string): string {
   return name;
 }
 
-// Refuses a name another Split has. `renaming` is the Split being renamed,
+// Refuses a name another Split has. `renamingId` is the Split being renamed,
 // which may change its own name's capitals.
-function refuseTaken(tx: TrackerDatabase, name: string, renaming?: string): void {
+function refuseTaken(tx: TrackerDatabase, name: string, renamingId?: string): void {
   const taken = findSplitCalled(tx, name);
-  if (taken && taken.id !== renaming) {
+  if (taken && taken.id !== renamingId) {
     throw new Error(`There's already a Split called ${taken.name}`);
   }
 }
@@ -171,8 +171,10 @@ export function createSplits({
       // double tap finds the Split the first one made.
       return db.transaction(tx => {
         const builtIn = requireBuiltInSplit(tx, builtInSplitId);
-        switchOffActive(tx);
         const theirs = findSplitCalled(tx, builtIn.name);
+        // Already the active one, it's left as it is.
+        if (theirs?.isActive) return { id: theirs.id };
+        switchOffActive(tx);
         if (theirs) {
           tx.update(splits).set({ isActive: true }).where(eq(splits.id, theirs.id)).run();
           return { id: theirs.id };
