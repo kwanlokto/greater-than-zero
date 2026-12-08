@@ -1,5 +1,5 @@
 import { createTestDatabase } from './test-database';
-import { doCategoryWorkout, findExerciseByName, names } from './test-helpers';
+import { doCategoryWorkout, findExerciseByName, names, startsWithOf } from './test-helpers';
 import { createTracker } from './tracker';
 
 describe('Built-in Splits', () => {
@@ -27,12 +27,12 @@ describe('Built-in Splits', () => {
     for (const { id } of await tracker.getBuiltInSplitsToPick()) {
       const used = await tracker.createSplitFromBuiltIn(id);
       for (const { category } of (await tracker.getSplit(used.id))?.entries ?? []) {
-        startsWith.push((await tracker.getCategoryExercises(category.id))?.startsWith);
+        startsWith.push(await startsWithOf(tracker, category.id));
       }
     }
 
     // 3 + 5 + 3 + 5 + 3 Categories, Legs and Push among them more than once.
-    expect(startsWith).toEqual(Array(19).fill({ from: 'nothing', exercises: [] }));
+    expect(startsWith).toEqual(Array(19).fill({ from: 'nothing', names: [] }));
   });
 
   it('leave out those the lifter has a Split of the name of, whatever its capitals', async () => {
@@ -195,9 +195,7 @@ describe('Using a built-in Split', () => {
 
     const split = await tracker.getSplit(made.id);
     expect(split?.entries[2].category.id).toBe(legs.id);
-    expect(await tracker.getCategoryExercises(legs.id)).toMatchObject({
-      startsWith: { from: 'edit', exercises: [{ name: 'Squat' }] },
-    });
+    expect(await startsWithOf(tracker, legs.id)).toEqual({ from: 'edit', names: ['Squat'] });
   });
 
   it("switches on the lifter's Split of its name instead, as they left it, keeping the other", async () => {

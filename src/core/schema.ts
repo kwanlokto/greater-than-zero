@@ -91,11 +91,11 @@ export const exercises = sqliteTable('exercises', {
   maxReps: integer('max_reps').notNull().default(12),
 });
 
-// The Splits Notch comes with, to pick from. Only migrations write the four
+// The Splits Notch comes with, to pick from. Only migrations write the three
 // built-in tables, with fixed IDs and timestamps, so they're the same on every
 // install and in every Backup file. A later change updates their rows in
-// place, never deletes and re-inserts them, since the lifter's Categories
-// refer to built-in Categories. They never grow, so they need no indexes.
+// place, never deletes and re-inserts them, so each ID always means the same
+// Split or Category. They never grow, so they need no indexes.
 export const builtInSplits = sqliteTable('built_in_splits', {
   ...rowColumns,
   name: text('name').notNull(),
@@ -372,7 +372,6 @@ export const builtInSplitEntriesRelations = relations(builtInSplitEntries, ({ on
     references: [builtInCategories.id],
   }),
 }));
-
 
 export const splitsRelations = relations(splits, ({ many }) => ({
   entries: many(splitEntries),

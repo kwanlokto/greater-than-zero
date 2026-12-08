@@ -1,7 +1,6 @@
 // What a Category's next Workout starts with, decided once: Next up, the
 // Category's own Exercises (S43) and starting a Workout all ask here, so they
-// agree. The
-// lifter sets it here too.
+// agree. The lifter sets it here too.
 
 import { and, asc, eq } from 'drizzle-orm';
 
@@ -80,7 +79,7 @@ function editIsNewest(q: TrackerDatabase, categoryId: string): boolean {
 
 // What starting the Category brings (see StartsWith). Synchronous, so it can
 // run inside a transaction.
-export function startsWith(q: TrackerDatabase, categoryId: string): StartsWith {
+function startsWith(q: TrackerDatabase, categoryId: string): StartsWith {
   if (editIsNewest(q, categoryId)) {
     return { from: 'edit', exercises: eachOnce(editedExercises(q, categoryId)) };
   }

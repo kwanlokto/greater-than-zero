@@ -12,6 +12,7 @@ import {
   doCategoryWorkout,
   doWorkout,
   findExerciseByName,
+  startsWithOf,
   startWorkoutWith,
 } from './test-helpers';
 import { createTracker, type BackupFile, type Tracker } from './tracker';
@@ -106,10 +107,7 @@ describe('Backup import', () => {
     const [arnold] = (await newPhone.getSplits()).filter(each => each.name === 'Arnold');
     const chestAndBack = (await newPhone.getSplit(arnold.id))?.entries[0].category;
     expect(chestAndBack?.name).toBe('Chest & Back');
-    expect((await newPhone.getCategoryExercises(chestAndBack!.id))?.startsWith).toEqual({
-      from: 'nothing',
-      exercises: [],
-    });
+    expect(await startsWithOf(newPhone, chestAndBack!.id)).toEqual({ from: 'nothing', names: [] });
   });
 
   it('keeps the Exercises the lifter set for a Category starting its next Workout', async () => {

@@ -11,7 +11,7 @@ import {
   openScratchDatabase,
   schemaVersionBefore,
 } from './test-database';
-import { doWorkout } from './test-helpers';
+import { doWorkout, startsWithOf } from './test-helpers';
 import { createTracker, type Tracker } from './tracker';
 
 type OldDatabase = ReturnType<typeof createTestDatabaseAt>;
@@ -238,20 +238,25 @@ describe('A Backup file from an older version of Notch', () => {
     const phone = oldestPhone();
     const schemaVersion = schemaVersionBefore('0032_drop_built_in_starting_exercises');
     migrateTo(phone, schemaVersion);
-    // Pull, trained, and a new Chest, never done, both made by a built-in
-    // Split, so Chest started with the built-in Chest's Exercises.
-    phone.run(sql`INSERT INTO categories (id, name) VALUES ('chest', 'Chest')`);
+    // Pull, trained, and two new Categories never done, all made by a
+    // built-in Split: Chest, which started with the built-in Chest's
+    // Exercises, and Back, whose Exercises the lifter set to Deadlift.
+    phone.run(sql`INSERT INTO categories (id, name, exercises_edited_at)
+                  VALUES ('chest', 'Chest', NULL), ('back', 'Back', 1796600000000)`);
     phone.run(sql`UPDATE categories
                   SET built_in_category_id =
                     (SELECT id FROM built_in_categories WHERE built_in_categories.name = categories.name)
-                  WHERE name IN ('Pull', 'Chest')`);
+                  WHERE name IN ('Pull', 'Chest', 'Back')`);
+    phone.run(sql`INSERT INTO category_exercises (id, category_id, exercise_id, position)
+                  SELECT 'back-deadlift', 'back', id, 0 FROM exercises WHERE name = 'Deadlift'`);
 
     const newPhone = await importJustAsUpdated(phone, schemaVersion);
 
-    expect((await newPhone.getCategoryExercises('chest'))?.startsWith).toEqual({
-      from: 'nothing',
-      exercises: [],
-    });
+    expect(await startsWithOf(newPhone, 'chest')).toEqual({ from: 'nothing', names: [] });
+    expect(await startsWithOf(newPhone, 'back')).toEqual({ from: 'edit', names: ['Deadlift'] });
+    const { tables } = JSON.parse(await newPhone.exportBackup('1.0.0')) as { tables: Tables };
+    expect(Object.keys(tables)).not.toContain('starting_exercises');
+    expect(Object.keys(tables.categories[0])).not.toContain('built_in_category_id');
   });
 
   it.each<[string, (tables: Tables) => void]>([

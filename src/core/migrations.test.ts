@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 
 import { createTestDatabaseBefore, migrateToLatest } from './test-database';
-import { findExerciseByName } from './test-helpers';
+import { findExerciseByName, startsWithOf } from './test-helpers';
 import { createTracker } from './tracker';
 
 type OldDatabase = ReturnType<typeof createTestDatabaseBefore>;
@@ -447,19 +447,21 @@ describe('Migrations', () => {
       expect(columnsOf(db, 'categories')).not.toContain('built_in_category_id');
     });
 
-    it('starts a Category never done empty, keeping what the lifter set and every Workout', async () => {
+    it('starts a Category never done empty, keeping what the lifter set, every Workout and the library', async () => {
       const db = phoneWithBuiltInCategories();
+      const library = () => db.all(sql`SELECT * FROM exercises ORDER BY rowid`);
+      const libraryBefore = library();
 
       migrateToLatest(db);
 
       const tracker = createTracker(db);
-      const startsWith = async (id: string) => {
-        const found = (await tracker.getCategoryExercises(id))?.startsWith;
-        return found && [found.from, found.exercises.map(({ name }) => name)];
-      };
-      expect(await startsWith('push')).toEqual(['nothing', []]);
-      expect(await startsWith('pull')).toEqual(['latest workout', ['Bench Press']]);
-      expect(await startsWith('legs')).toEqual(['edit', ['Squat']]);
+      expect(await startsWithOf(tracker, 'push')).toEqual({ from: 'nothing', names: [] });
+      expect(await startsWithOf(tracker, 'pull')).toEqual({
+        from: 'latest workout',
+        names: ['Bench Press'],
+      });
+      expect(await startsWithOf(tracker, 'legs')).toEqual({ from: 'edit', names: ['Squat'] });
+      expect(library()).toEqual(libraryBefore);
       const { workouts } = await tracker.getDay('2026-09-28');
       expect(workouts.map(workout => [workout.categoryName, workout.entries[0].sets.length])).toEqual(
         [['Pull', 2]],

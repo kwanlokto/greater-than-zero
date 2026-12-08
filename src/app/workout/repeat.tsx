@@ -92,8 +92,8 @@ function EveryKind() {
 
 // One Category's finished Workouts, newest first, those that read the same
 // once (see getCategoryWorkouts), under a way to start it with a new set of
-// Exercises instead: S43, opened to start. Every row is in the Category, so
-// each leads with its Exercises rather than its name.
+// Exercises instead: S43, which only this opens. Every row is in the
+// Category, so each leads with its Exercises rather than its name.
 function InCategory({ categoryId }: { categoryId: string }) {
   const router = useRouter();
   const repeat = useRepeat();

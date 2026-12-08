@@ -5,6 +5,7 @@ import {
   doCategoryWorkout,
   findExerciseByName,
   names,
+  startsWithOf,
   weightsAndReps,
 } from './test-helpers';
 import { createTracker, type NewWorkout, type Tracker } from './tracker';
@@ -28,12 +29,12 @@ async function withPushPullLegs() {
   const [pushPullLegs] = await tracker.getBuiltInSplitsToPick();
   const split = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
   const ids = new Map((await tracker.getCategories()).map(({ id, name }) => [name, id]));
-  const set: [string, string[]][] = [
+  const exercisesSetFor: [string, string[]][] = [
     ['Push', pushExercises],
     ['Pull', ['Deadlift', 'Pull-up']],
     ['Legs', ['Squat']],
   ];
-  for (const [category, exerciseNames] of set) {
+  for (const [category, exerciseNames] of exercisesSetFor) {
     for (const name of exerciseNames) {
       await tracker.addExerciseToCategory(ids.get(category)!, await idOf(tracker, name));
     }
@@ -69,12 +70,6 @@ async function doNextUp(tracker: Tracker, set = { weight: 60, reps: 8 }) {
   await tracker.logSet(workout!.entries[0].id, set, 'kg');
   await tracker.finishWorkout(started.id);
   return started;
-}
-
-// What the Category starts with, as its own Exercises (S43) show it.
-async function startsWithOf(tracker: Tracker, categoryId: string) {
-  const startsWith = (await tracker.getCategoryExercises(categoryId))?.startsWith;
-  return startsWith && { from: startsWith.from, names: names(startsWith.exercises) };
 }
 
 // The Exercises a Workout started this way begins with, by name.

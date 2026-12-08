@@ -10,6 +10,13 @@ export function names(items: { name: string }[]) {
   return items.map(item => item.name);
 }
 
+// What starting the Category brings, as its own Exercises (S43) show it:
+// where from, and its Exercises by name.
+export async function startsWithOf(tracker: Tracker, categoryId: string) {
+  const startsWith = (await tracker.getCategoryExercises(categoryId))?.startsWith;
+  return startsWith && { from: startsWith.from, names: names(startsWith.exercises) };
+}
+
 export async function findExerciseByName(tracker: Tracker, name: string) {
   const found = await tracker.searchExercises({ query: name });
   const exercise = found.find(candidate => candidate.name === name);
