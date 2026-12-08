@@ -47,3 +47,9 @@ The preview of a built-in Split now lists its Categories by name, in order, with
 - #69 accepted that one built-in Split could be used twice, making two Splits. That's reversed: the lifter's Split of that name, even an empty one they named themselves, is switched on as it is, not filled from the built-in one.
 - A deleted Split frees its name, so using the built-in Split again makes a fresh one. So does renaming theirs.
 - The core enforces the rule, as for Category names. There's no database constraint, as a deleted Split keeps its row and name.
+
+## Amendment: New split offers only the built-in Splits the lifter doesn't have (2026-12-08)
+
+New split lists only the built-in Splits the lifter has no Split of the name of, by the same match "Use this split" makes, and has no list once they have them all (#72). Picking one they had only switched theirs on, so the list offered again what the lifter already had, mixed in with what they could start. A Split they have is switched on from Settings → Splits. The preview no longer says when the lifter has the Split, as the app no longer opens it for one; reached anyway, from a link, "Use this split" still switches theirs on.
+
+- It goes by name, so a renamed Split doesn't hide its built-in Split, and using that makes a fresh one, as before. Remembering which built-in Split a Split was made from was left out: it would be a second rule beside a name being one Split.

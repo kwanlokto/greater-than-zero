@@ -6,7 +6,7 @@ import { createTracker, type Exercise, type Tracker } from './tracker';
 // Split shows them once every built-in Split is used.
 async function startingExercisesOnceUsed(tracker: Tracker): Promise<Record<string, Exercise[]>> {
   const found: Record<string, Exercise[]> = {};
-  for (const { id } of await tracker.getBuiltInSplits()) {
+  for (const { id } of await tracker.getBuiltInSplitsToPick()) {
     const used = await tracker.createSplitFromBuiltIn(id);
     for (const { category, startsWith } of (await tracker.getSplit(used.id))?.entries ?? []) {
       expect(startsWith.from).toBe('built-in split');
@@ -20,7 +20,7 @@ describe('Built-in Splits', () => {
   it('are these five, in order, each with its Categories in order', async () => {
     const tracker = createTracker(createTestDatabase());
 
-    const builtIn = await tracker.getBuiltInSplits();
+    const builtIn = await tracker.getBuiltInSplitsToPick();
 
     expect(builtIn.map(({ name, categories }) => [name, names(categories)])).toEqual([
       ['Push / Pull / Legs', ['Push', 'Pull', 'Legs']],
@@ -61,34 +61,50 @@ describe('Built-in Splits', () => {
     });
   });
 
-  it("say whether the lifter has a Split of their name, whatever its capitals, with their Categories in order", async () => {
+  it('leave out those the lifter has a Split of the name of, whatever its capitals', async () => {
     const tracker = createTracker(createTestDatabase());
-    const [pushPullLegs, , arnold, bodyPart] = await tracker.getBuiltInSplits();
     await tracker.createSplit('push / pull / LEGS');
     await tracker.deleteSplit((await tracker.createSplit('Arnold')).id);
     await tracker.renameSplit((await tracker.createSplit('Body Part')).id, 'Body Parts');
 
-    const previews = [];
-    for (const { id } of [pushPullLegs, arnold, bodyPart]) {
-      previews.push(await tracker.getBuiltInSplit(id));
+    const builtIn = await tracker.getBuiltInSplitsToPick();
+
+    // A deleted Split and a renamed one don't count.
+    expect(builtIn.map(({ name }) => name)).toEqual([
+      'Push / Pull / Legs + Upper / Lower',
+      'Arnold',
+      'Body Part',
+      'Chest & Triceps / Back & Biceps / Legs & Shoulders',
+    ]);
+  });
+
+  it('are none once the lifter has every one', async () => {
+    const tracker = createTracker(createTestDatabase());
+    for (const { id } of await tracker.getBuiltInSplitsToPick()) {
+      await tracker.createSplitFromBuiltIn(id);
     }
 
-    expect(
-      previews.map(
-        preview => preview && [preview.name, names(preview.categories), preview.lifterHasOne],
-      ),
-    ).toEqual([
-      ['Push / Pull / Legs', ['Push', 'Pull', 'Legs'], true],
-      ['Arnold', ['Chest & Back', 'Shoulders & Arms', 'Legs'], false],
-      ['Body Part', ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms'], false],
-    ]);
+    expect(await tracker.getBuiltInSplitsToPick()).toEqual([]);
+  });
+
+  it('read one by ID, as listed, whether the lifter has a Split of its name or not', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const [pushPullLegs, , arnold] = await tracker.getBuiltInSplitsToPick();
+    await tracker.createSplitFromBuiltIn(pushPullLegs.id);
+
+    const previews = [
+      await tracker.getBuiltInSplit(pushPullLegs.id),
+      await tracker.getBuiltInSplit(arnold.id),
+    ];
+
+    expect(previews).toEqual([pushPullLegs, arnold]);
     expect(await tracker.getBuiltInSplit('no-such-split')).toBeUndefined();
   });
 
   it('keep to the rules: three or more Categories each, five starting Exercises each, nothing twice', async () => {
     const tracker = createTracker(createTestDatabase());
 
-    for (const { categories } of await tracker.getBuiltInSplits()) {
+    for (const { categories } of await tracker.getBuiltInSplitsToPick()) {
       const categoryNames = names(categories);
       expect(categoryNames.length).toBeGreaterThanOrEqual(3);
       expect(new Set(categoryNames).size).toBe(categoryNames.length);
@@ -104,13 +120,15 @@ describe('Built-in Splits', () => {
     const firstInstall = createTracker(createTestDatabase());
     const secondInstall = createTracker(createTestDatabase());
 
-    expect(await secondInstall.getBuiltInSplits()).toEqual(await firstInstall.getBuiltInSplits());
+    expect(await secondInstall.getBuiltInSplitsToPick()).toEqual(
+      await firstInstall.getBuiltInSplitsToPick(),
+    );
   });
 
   it('keep their IDs from one app version to the next', async () => {
     const tracker = createTracker(createTestDatabase());
 
-    const builtIn = await tracker.getBuiltInSplits();
+    const builtIn = await tracker.getBuiltInSplitsToPick();
 
     // More may be added, but a published ID must never change, disappear or
     // move to another one.
@@ -155,7 +173,7 @@ const publishedCategoryIds = {
 describe('Using a built-in Split', () => {
   it("makes a Split of the lifter's own, with its name and Categories in order, and switches it on", async () => {
     const tracker = createTracker(createTestDatabase());
-    const [pushPullLegs] = await tracker.getBuiltInSplits();
+    const [pushPullLegs] = await tracker.getBuiltInSplitsToPick();
 
     const made = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
 
@@ -172,7 +190,7 @@ describe('Using a built-in Split', () => {
   it('switches off the Split that was active, which is kept', async () => {
     const tracker = createTracker(createTestDatabase());
     const own = await tracker.createSplit('Mine');
-    const [, pushPullLegsUpperLower] = await tracker.getBuiltInSplits();
+    const [, pushPullLegsUpperLower] = await tracker.getBuiltInSplitsToPick();
 
     await tracker.createSplitFromBuiltIn(pushPullLegsUpperLower.id);
 
@@ -187,7 +205,7 @@ describe('Using a built-in Split', () => {
     const tracker = createTracker(createTestDatabase());
     const push = await tracker.createCategory('push');
     await doCategoryWorkout(tracker, push.id);
-    const [pushPullLegs] = await tracker.getBuiltInSplits();
+    const [pushPullLegs] = await tracker.getBuiltInSplitsToPick();
 
     const made = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
 
@@ -202,7 +220,7 @@ describe('Using a built-in Split', () => {
     const tracker = createTracker(createTestDatabase());
     const legs = await tracker.createCategory('Legs');
     await tracker.addExerciseToCategory(legs.id, (await findExerciseByName(tracker, 'Squat')).id);
-    const [pushPullLegs] = await tracker.getBuiltInSplits();
+    const [pushPullLegs] = await tracker.getBuiltInSplitsToPick();
 
     const made = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
 
@@ -215,7 +233,7 @@ describe('Using a built-in Split', () => {
 
   it("switches on the lifter's Split of its name instead, as they left it, keeping the other", async () => {
     const tracker = createTracker(createTestDatabase());
-    const [, , arnold] = await tracker.getBuiltInSplits();
+    const [, , arnold] = await tracker.getBuiltInSplitsToPick();
     const theirs = await tracker.createSplitFromBuiltIn(arnold.id);
     // Chest & Back, Shoulders & Arms, Legs: moved, one cut and one added.
     const entries = (await tracker.getSplit(theirs.id))?.entries ?? [];
@@ -239,8 +257,8 @@ describe('Using a built-in Split', () => {
 
   it('takes a Split the lifter named so, whatever its capitals, making nothing for it', async () => {
     const tracker = createTracker(createTestDatabase());
+    const [pushPullLegs] = await tracker.getBuiltInSplitsToPick();
     const theirs = await tracker.createSplit('push / pull / LEGS');
-    const [pushPullLegs] = await tracker.getBuiltInSplits();
 
     const used = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
 
@@ -253,7 +271,7 @@ describe('Using a built-in Split', () => {
 
   it("leaves the lifter's Split of its name on when it's on already", async () => {
     const tracker = createTracker(createTestDatabase());
-    const [pushPullLegs] = await tracker.getBuiltInSplits();
+    const [pushPullLegs] = await tracker.getBuiltInSplitsToPick();
     const theirs = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
 
     await tracker.createSplitFromBuiltIn(pushPullLegs.id);
@@ -265,7 +283,7 @@ describe('Using a built-in Split', () => {
 
   it('makes a fresh Split once the lifter deleted theirs, or renamed it', async () => {
     const tracker = createTracker(createTestDatabase());
-    const [pushPullLegs] = await tracker.getBuiltInSplits();
+    const [pushPullLegs] = await tracker.getBuiltInSplitsToPick();
     const deleted = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
     await tracker.deleteSplit(deleted.id);
     const renamed = await tracker.createSplitFromBuiltIn(pushPullLegs.id);

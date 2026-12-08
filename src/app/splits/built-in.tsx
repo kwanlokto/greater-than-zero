@@ -10,14 +10,14 @@ import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { tracker } from '@/database';
 import { runOrAlert } from '@/run-or-alert';
-import { builtInSplitNote } from '@/split-labels';
 import { textInset } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 
 // A built-in Split before it's used: its Categories in order, by name only, as
 // what each starts with changes once the lifter trains. "Use this split" makes
-// it the lifter's own, switched on, and opens it; when they have a Split of
-// its name, it switches that one on instead, as they left it.
+// it the lifter's own, switched on, and opens it. New split lists only the
+// ones the lifter has no Split of the name of; reached for one anyway, from a
+// link, it switches theirs on instead, as they left it.
 export default function BuiltInSplitScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -58,7 +58,10 @@ export default function BuiltInSplitScreen() {
         {split.name}
       </AppText>
       <Button size="large" label="Use this split" onPress={use} />
-      <Note>{builtInSplitNote(split)}</Note>
+      <Note>
+        Its categories come up in this order. Each comes with exercises to start from, yours to
+        change.
+      </Note>
       <ListGroup>
         {split.categories.map((category, index) => (
           <ListRow key={category.id} title={`${index + 1}. ${category.name}`} />

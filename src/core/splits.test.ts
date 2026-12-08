@@ -296,7 +296,7 @@ describe('Splits', () => {
 
   it("say what each Category starts with: its latest Workout's Exercises, else its starting ones, else none", async () => {
     const tracker = createTracker(createTestDatabase());
-    const [pushPullLegs] = await tracker.getBuiltInSplits();
+    const [pushPullLegs] = await tracker.getBuiltInSplitsToPick();
     const { id } = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
     await tracker.addCategoryToSplit(id, { name: 'Abs' });
     // Push done once, with only Bench Press kept.

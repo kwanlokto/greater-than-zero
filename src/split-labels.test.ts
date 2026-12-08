@@ -1,7 +1,6 @@
 import type { Exercise } from '@/core/tracker';
 
 import {
-  builtInSplitNote,
   describeBuiltInOrder,
   nextUpLine,
   startsWithCount,
@@ -116,20 +115,5 @@ describe('A built-in Split in the list to pick from', () => {
         ],
       }),
     ).toBe('Push → Pull → Legs');
-  });
-});
-
-describe("A built-in Split's preview", () => {
-  it('says each Category comes with Exercises to start from, which the lifter can change', () => {
-    expect(builtInSplitNote({ lifterHasOne: false })).toBe(
-      'Its categories come up in this order. ' +
-        'Each comes with exercises to start from, yours to change.',
-    );
-  });
-
-  it("says using it switches the lifter's own on, as they left it, when they have one", () => {
-    expect(builtInSplitNote({ lifterHasOne: true })).toBe(
-      'You already have this split. Using it switches yours on, as you left it.',
-    );
   });
 });

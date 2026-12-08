@@ -19,7 +19,7 @@ const pushStartingExercises = [
 
 // A tracker with Push / Pull / Legs picked from the built-in Splits.
 async function withPushPullLegs(tracker: Tracker = createTracker(createTestDatabase())) {
-  const [pushPullLegs] = await tracker.getBuiltInSplits();
+  const [pushPullLegs] = await tracker.getBuiltInSplitsToPick();
   const split = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
   return { tracker, split };
 }

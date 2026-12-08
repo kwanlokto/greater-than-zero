@@ -1,10 +1,4 @@
-import type {
-  BuiltInSplit,
-  BuiltInSplitToPreview,
-  Exercise,
-  Split,
-  StartsWith,
-} from '@/core/tracker';
+import type { BuiltInSplit, Exercise, Split, StartsWith } from '@/core/tracker';
 import { lastDone } from '@/workout-labels';
 
 // "Push → Pull → Legs", under a Split's name.
@@ -57,18 +51,6 @@ export function startsWithSource(startsWith: StartsWith, today: string): string 
     case 'nothing':
       return 'Starts empty';
   }
-}
-
-// Under "Use this split" in a built-in Split's preview, which lists its
-// Categories by name only: what each comes with, or, when the lifter has a
-// Split of its name, that using it switches theirs on as it is.
-export function builtInSplitNote({
-  lifterHasOne,
-}: Pick<BuiltInSplitToPreview, 'lifterHasOne'>): string {
-  return lifterHasOne
-    ? 'You already have this split. Using it switches yours on, as you left it.'
-    : 'Its categories come up in this order. ' +
-        'Each comes with exercises to start from, yours to change.';
 }
 
 // Exercises by name, in order, each once.
