@@ -22,7 +22,7 @@ const pushStartingExercises = [
 async function withPushPullLegs() {
   const clock = clockAt('2026-12-07T18:00:00-05:00');
   const tracker = createTracker(createTestDatabase(), clock);
-  const [pushPullLegs] = await tracker.getBuiltInSplits();
+  const [pushPullLegs] = await tracker.getBuiltInSplitsToPick();
   const split = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
   const ids = new Map((await tracker.getCategories()).map(({ id, name }) => [name, id]));
   return {
@@ -270,7 +270,7 @@ describe("A Category's Exercises, as the lifter sets them", () => {
 
   it('are the same in every Split the Category is in', async () => {
     const { tracker, split, push } = await withPushPullLegs();
-    const pushPullLegsUpperLower = (await tracker.getBuiltInSplits()).find(
+    const pushPullLegsUpperLower = (await tracker.getBuiltInSplitsToPick()).find(
       ({ name }) => name === 'Push / Pull / Legs + Upper / Lower',
     )!;
     const other = await tracker.createSplitFromBuiltIn(pushPullLegsUpperLower.id);

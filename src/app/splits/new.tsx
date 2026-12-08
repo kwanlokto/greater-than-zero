@@ -13,7 +13,7 @@ import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 // from; none once they have them all.
 export default function NewSplitScreen() {
   const router = useRouter();
-  const builtIn = useTrackerQuery(() => tracker.getBuiltInSplits(), []);
+  const builtIn = useTrackerQuery(() => tracker.getBuiltInSplitsToPick(), []);
   // Drawn once the built-in Splits are there, so their list doesn't arrive
   // under the form late. Should the read fail, the form still shows.
   const ready = useAllLoaded([builtIn]);

@@ -72,7 +72,7 @@ export function createBuiltInSplits({ db }: { db: TrackerDatabase }) {
     // The built-in Splits the lifter has no Split of the name of, whatever its
     // capitals, in the order "New split" lists them: using one they have only
     // switches theirs on.
-    async getBuiltInSplits(): Promise<BuiltInSplit[]> {
+    async getBuiltInSplitsToPick(): Promise<BuiltInSplit[]> {
       const all = await findBuiltInSplits(undefined);
       return all.filter(({ name }) => findSplitCalled(db, name) === undefined);
     },

@@ -16,8 +16,8 @@ import { useTrackerQuery } from '@/use-tracker-query';
 // A built-in Split before it's used: its Categories in order, by name only, as
 // what each starts with changes once the lifter trains. "Use this split" makes
 // it the lifter's own, switched on, and opens it. New split lists only the
-// ones the lifter has no Split of the name of; reached for one anyway, by a
-// double tap or an old link, it switches theirs on instead, as they left it.
+// ones the lifter has no Split of the name of; reached for one anyway, from a
+// link, it switches theirs on instead, as they left it.
 export default function BuiltInSplitScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
