@@ -234,6 +234,26 @@ describe('A Backup file from an older version of Notch', () => {
     ]);
   });
 
+  it('from before built-in Categories lost their Exercises, with Categories linked to them, imports just as the phone updated', async () => {
+    const phone = oldestPhone();
+    const schemaVersion = schemaVersionBefore('0032_drop_built_in_starting_exercises');
+    migrateTo(phone, schemaVersion);
+    // Pull, trained, and a new Chest, never done, both made by a built-in
+    // Split, so Chest started with the built-in Chest's Exercises.
+    phone.run(sql`INSERT INTO categories (id, name) VALUES ('chest', 'Chest')`);
+    phone.run(sql`UPDATE categories
+                  SET built_in_category_id =
+                    (SELECT id FROM built_in_categories WHERE built_in_categories.name = categories.name)
+                  WHERE name IN ('Pull', 'Chest')`);
+
+    const newPhone = await importJustAsUpdated(phone, schemaVersion);
+
+    expect((await newPhone.getCategoryExercises('chest'))?.startsWith).toEqual({
+      from: 'nothing',
+      exercises: [],
+    });
+  });
+
   it.each<[string, (tables: Tables) => void]>([
     [
       'leaves out a table its version had',

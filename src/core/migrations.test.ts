@@ -411,4 +411,68 @@ describe('Migrations', () => {
       expect(rows()).toEqual(before);
     });
   });
+
+  describe('removing what built-in Categories brought', () => {
+    // A phone from before then. Push and Pull came from built-in Push / Pull
+    // / Legs, linked to its built-in Categories: Push never done, so starting
+    // with the built-in Exercises; Pull done once, with Bench Press. Legs,
+    // linked too, has Squat set by the lifter.
+    function phoneWithBuiltInCategories() {
+      const db = createTestDatabaseBefore('0032_drop_built_in_starting_exercises');
+      for (const [id, name] of [
+        ['push', 'Push'],
+        ['pull', 'Pull'],
+        ['legs', 'Legs'],
+      ]) {
+        db.run(sql`INSERT INTO categories (id, name, built_in_category_id)
+                   SELECT ${id}, ${name}, id FROM built_in_categories WHERE name = ${name}`);
+      }
+      db.run(sql`UPDATE categories SET exercises_edited_at = 1796600000000 WHERE id = 'legs'`);
+      db.run(sql`INSERT INTO category_exercises (id, category_id, exercise_id, position)
+                 SELECT 'legs-squat', 'legs', id, 0 FROM exercises WHERE name = 'Squat'`);
+      addBenchWorkout(db);
+      db.run(sql`UPDATE workouts SET category_id = 'pull'`);
+      return db;
+    }
+
+    it("drops the built-in Categories' Exercises and each Category's link to its built-in Category", () => {
+      const db = phoneWithBuiltInCategories();
+
+      migrateToLatest(db);
+
+      expect(db.all(sql`PRAGMA foreign_key_check`)).toEqual([]);
+      expect(
+        db.all(sql`SELECT name FROM sqlite_master WHERE name = 'starting_exercises'`),
+      ).toEqual([]);
+      expect(columnsOf(db, 'categories')).not.toContain('built_in_category_id');
+    });
+
+    it('starts a Category never done empty, keeping what the lifter set and every Workout', async () => {
+      const db = phoneWithBuiltInCategories();
+
+      migrateToLatest(db);
+
+      const tracker = createTracker(db);
+      const startsWith = async (id: string) => {
+        const found = (await tracker.getCategoryExercises(id))?.startsWith;
+        return found && [found.from, found.exercises.map(({ name }) => name)];
+      };
+      expect(await startsWith('push')).toEqual(['nothing', []]);
+      expect(await startsWith('pull')).toEqual(['latest workout', ['Bench Press']]);
+      expect(await startsWith('legs')).toEqual(['edit', ['Squat']]);
+      const { workouts } = await tracker.getDay('2026-09-28');
+      expect(workouts.map(workout => [workout.categoryName, workout.entries[0].sets.length])).toEqual(
+        [['Pull', 2]],
+      );
+    });
+
+    it('keeps the built-in Splits and their Categories, by name', async () => {
+      const db = phoneWithBuiltInCategories();
+
+      migrateToLatest(db);
+
+      const builtIn = await createTracker(db).getBuiltInSplitsToPick();
+      expect(builtIn.map(({ categories }) => categories.length)).toEqual([3, 5, 3, 5, 3]);
+    });
+  });
 });

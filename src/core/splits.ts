@@ -82,7 +82,7 @@ type SplitDependencies = {
   db: TrackerDatabase;
   now: () => Date;
   history: Pick<SessionHistory, 'lastDoneAmong'>;
-  categories: Pick<Categories, 'requireCategory' | 'findOrCreate' | 'findOrCreateFor'>;
+  categories: Pick<Categories, 'requireCategory' | 'findOrCreate'>;
   builtInSplits: Pick<BuiltInSplits, 'requireBuiltInSplit'>;
 };
 
@@ -175,7 +175,7 @@ export function createSplits({
           .returning({ id: splits.id })
           .get();
         builtIn.categories.forEach((builtInCategory, position) => {
-          const category = categories.findOrCreateFor(tx, builtInCategory);
+          const category = categories.findOrCreate(tx, builtInCategory.name);
           tx.insert(splitEntries)
             .values({ splitId: split.id, categoryId: category.id, position })
             .run();

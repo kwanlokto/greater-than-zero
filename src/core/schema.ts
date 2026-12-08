@@ -103,7 +103,7 @@ export const builtInSplits = sqliteTable('built_in_splits', {
   position: integer('position').notNull(),
 });
 
-// One Category of the built-in Splits, by name, with its starting Exercises.
+// One Category of the built-in Splits, by name only: it brings no Exercises.
 // A name is one built-in Category, in whichever Splits it's in.
 export const builtInCategories = sqliteTable('built_in_categories', {
   ...rowColumns,
@@ -122,30 +122,12 @@ export const builtInSplitEntries = sqliteTable('built_in_split_entries', {
   position: integer('position').notNull(),
 });
 
-// An Exercise from the library that a built-in Category's first Workout
-// starts with, at its place in that Workout's order.
-export const startingExercises = sqliteTable('starting_exercises', {
-  ...rowColumns,
-  builtInCategoryId: text('built_in_category_id')
-    .notNull()
-    .references(() => builtInCategories.id),
-  exerciseId: text('exercise_id')
-    .notNull()
-    .references(() => exercises.id),
-  position: integer('position').notNull(),
-});
-
 // A kind of Workout the lifter names, such as Push. Workouts belong to one or
 // none, and Splits put them in order. Names are unique among those not
 // deleted, which the core enforces.
 export const categories = sqliteTable('categories', {
   ...rowColumns,
   name: text('name').notNull(),
-  // The built-in Category it was found or made for when the lifter picked a
-  // built-in Split, whose starting Exercises its first Workout starts with,
-  // unless the lifter has set its Exercises. Empty for one no built-in Split
-  // was used with.
-  builtInCategoryId: text('built_in_category_id').references(() => builtInCategories.id),
   // When the lifter last set the Exercises its next Workout starts with (see
   // categoryExercises). Empty until they do.
   exercisesEditedAt: integer('exercises_edited_at', { mode: 'timestamp_ms' }),
@@ -391,17 +373,6 @@ export const builtInSplitEntriesRelations = relations(builtInSplitEntries, ({ on
   }),
 }));
 
-export const builtInCategoriesRelations = relations(builtInCategories, ({ many }) => ({
-  startingExercises: many(startingExercises),
-}));
-
-export const startingExercisesRelations = relations(startingExercises, ({ one }) => ({
-  builtInCategory: one(builtInCategories, {
-    fields: [startingExercises.builtInCategoryId],
-    references: [builtInCategories.id],
-  }),
-  exercise: one(exercises, { fields: [startingExercises.exerciseId], references: [exercises.id] }),
-}));
 
 export const splitsRelations = relations(splits, ({ many }) => ({
   entries: many(splitEntries),

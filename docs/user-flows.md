@@ -47,7 +47,7 @@ IDs are permanent. A new screen or dialog takes the next free number, and a remo
 | S40 | Choose Category for a Workout | `/workout/category` | `src/app/workout/category.tsx` |
 | S41 | Workout overview | `/workout/overview` | `src/app/workout/overview.tsx` |
 | S42 | Built-in split: its Categories by name, in order, to use it | `/splits/built-in` | `src/app/splits/built-in.tsx` |
-| S43 | Category's exercises: what its next Workout starts with, to change, or to start it from | `/categories/[id]` | `src/app/categories/[id].tsx` |
+| S43 | Category's exercises: what its next Workout starts with, to change and start it from | `/categories/[id]` | `src/app/categories/[id].tsx` |
 
 Retired with Templates: S26 Templates, S27 New Template or Save as template, S28 Template, S29 Choose exercise for a Template, S30 Target.
 
@@ -117,7 +117,11 @@ flowchart LR
   S05 -->|Repeat a workout, or Choose on Next up| S38["S38 Repeat a workout"]
   S38 -->|tap a Workout, or an earlier one| S09
   S38 -->|New set of exercises, opened by Choose| S43["S43 Category's exercises"]
-  S43 -->|Start, opened from S38: opens over S05| S09
+  S43 -->|Start: opens over S05| S09
+  S43 -->|Add exercise, or tap an Exercise to swap it| S10["S10 Choose exercise"]
+  S10 -->|pick an Exercise| S43
+  S10 -->|New exercise, or after a search that found nothing| S36["S36 New exercise"]
+  S36 -->|Add exercise: added, or swapped in| S43
   S05 -->|the Done card, once a Workout is finished today| S11["S11 Past Workout"]
   S05 -->|Pick a split, with no Splits yet| S32["S32 New Split"]
   S05 -->|Pick a split, with some but none active, or the active one empty| S31["S31 Splits"]
@@ -126,7 +130,9 @@ flowchart LR
   S05 -->|All weigh-ins| S23["S23 Weigh-ins"]
 ```
 
-S38 lists the latest Workout of each kind, and "Show earlier workouts" lists every other finished one on S38 itself. Opened by Choose on the Next up card, it lists only Next up's Category instead, titled with its name: every finished Workout in it, newest first, those with the same Exercises in the same order once, and "Show more" on S38 itself. "New set of exercises" above them opens S43 with a Start button, which starts the Category as Next up's Start would; S43 and S38 close onto S05 first, so hiding the Workout lands on S05. Leaving S43 without starting goes back to S38, whose list is unchanged, as a change on S43 only sets what the next Workout starts with. A Workout tapped on S38 takes S38's place, as from "Repeat a workout". Once a Workout is finished today, the Done card for the latest takes the Start section's place, and "Start another" brings the Start section back on S05 itself, until a Workout starts. Today's Weigh-in is entered on S05 itself.
+S38 lists the latest Workout of each kind, and "Show earlier workouts" lists every other finished one on S38 itself. Opened by Choose on the Next up card, it lists only Next up's Category instead, titled with its name: every finished Workout in it, newest first, those with the same Exercises in the same order once, and "Show more" on S38 itself. "New set of exercises" above them opens S43 with a Start button, which starts the Category as Next up's Start would; S43 and S38 close onto S05 first, so hiding the Workout lands on S05. Leaving S43 without starting goes back to S38, whose list is unchanged, as a change on S43 only sets what the next Workout starts with.
+
+S43 opens on what starting the Category brings now: its latest Workout's Exercises, the ones the lifter set for it, or nothing, as built-in Categories bring no Exercises. S38 is the only way in, so it always has Start. The first change there makes the list the lifter's own, and the Category's next Workout starts with it until a Workout in it started since is finished. Moving and removing happen on the screen itself, removing without asking. S10 opened from S43 leaves out the Exercises already there, and names them when they're all a search found. S36 opened from it puts the new one in the Category and returns to S43; if the new Exercise is made but can't be put in the Category, S36 closes onto S10 after the alert, as it does for a Workout. A Workout tapped on S38 takes S38's place, as from "Repeat a workout". Once a Workout is finished today, the Done card for the latest takes the Start section's place, and "Start another" brings the Start section back on S05 itself, until a Workout starts. Today's Weigh-in is entered on S05 itself.
 
 ### Working out
 
@@ -277,13 +283,6 @@ flowchart TD
   S33 -->|a Category's 🗑| D15{{"D15 Remove from Split?"}}
   S33 -->|Delete split| D14{{"D14 Delete Split?"}}
   D14 -->|Delete| S31
-  S33 -->|tap a Category| S43["S43 Category's exercises"]
-  S43 -->|Add exercise, or tap an Exercise to swap it| S10["S10 Choose exercise"]
-  S10 -->|pick an Exercise| S43
-  S10 -->|New exercise, or after a search that found nothing| S36["S36 New exercise"]
-  S36 -->|Add exercise: added, or swapped in| S43
 ```
 
-A Category is made where it's used, by naming a Workout on S40, adding a new name to a Split on S34 or using a built-in Split on S42, so S39 only renames and deletes. S42 takes the lifter's Category of each name, whatever its capitals, and makes the rest. Renaming a Category or Split, reordering and switching a Split on happen on the screen itself. A Split named on S32 is active at once when none is; one made on S42 is active in place of any other, which stays, switched off. A name is one Split, whatever its capitals: S32 and S33 refuse a name another Split has, and S32 lists only the built-in Splits the lifter has no Split of the name of, with no list once they have them all. Should S42 be reached for one they have anyway, "Use this split" switches theirs on, as they left it. S34 stays open while Categories are added, each leaving its list, until Done. S33 takes the place of S32, and of S42 too when a built-in Split is used, so "back" from S33 returns to where S32 was opened: S31, or S05.
-
-S43 opens on what starting the Category brings now: its latest Workout's Exercises, the ones the lifter set for it, or its starting Exercises. Opened from S33 it only changes them, with no Start button, and "back" returns to S33; opened from S38 it has Start (see S05's map). The first change there makes the list the lifter's own, and the Category's next Workout starts with it until a Workout in it started since is finished. Moving and removing happen on the screen itself, removing without asking. S10 opened from S43 leaves out the Exercises already there, and names them when they're all a search found. S36 opened from it puts the new one in the Category and returns to S43; if the new Exercise is made but can't be put in the Category, S36 closes onto S10 after the alert, as it does for a Workout.
+A Category is made where it's used, by naming a Workout on S40, adding a new name to a Split on S34 or using a built-in Split on S42, so S39 only renames and deletes. S42 takes the lifter's Category of each name, whatever its capitals, and makes the rest. Renaming a Category or Split, reordering and switching a Split on happen on the screen itself. A Split named on S32 is active at once when none is; one made on S42 is active in place of any other, which stays, switched off. A name is one Split, whatever its capitals: S32 and S33 refuse a name another Split has, and S32 lists only the built-in Splits the lifter has no Split of the name of, with no list once they have them all. Should S42 be reached for one they have anyway, "Use this split" switches theirs on, as they left it. S34 stays open while Categories are added, each leaving its list, until Done. A Category on S33 is its name, with buttons to move it and take it out; the row opens nothing, as a Split holds Categories and not their Exercises. S33 takes the place of S32, and of S42 too when a built-in Split is used, so "back" from S33 returns to where S32 was opened: S31, or S05.
