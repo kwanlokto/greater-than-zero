@@ -958,6 +958,27 @@ export function createWorkouts({
       };
     },
 
+    // The Category's finished Workouts, to choose one to repeat, the newest
+    // first, those that read the same listed once: the newest of them. Two
+    // read the same when they hold the same Exercises in the same order, each
+    // counted once, whatever their Sets. Exercises go by name, as the list
+    // shows them, so no two rows read the same. As many as `limit`, and
+    // whether there are more, as getEarlierWorkouts gives them.
+    async getCategoryWorkouts(
+      categoryId: string,
+      limit: number,
+    ): Promise<{ workouts: Workout[]; more: boolean }> {
+      const seen = new Set<string>();
+      const ids: string[] = [];
+      for (const { id, exerciseNames } of await history.finishedInCategoryLatestFirst(categoryId)) {
+        const reads = JSON.stringify([...new Set(exerciseNames)]);
+        if (seen.has(reads)) continue;
+        seen.add(reads);
+        ids.push(id);
+      }
+      return { workouts: await latestFirst(ids.slice(0, limit)), more: ids.length > limit };
+    },
+
     // The local dates on a month's calendar, given as YYYY-MM, with at least
     // one finished Workout, in order: the month's own, and those of the days
     // either side that fill its first and last weeks (see calendarWeeks).

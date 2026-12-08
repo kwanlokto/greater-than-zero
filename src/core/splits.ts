@@ -7,7 +7,7 @@ import type { BuiltInSplits } from './built-in-splits';
 import type { Categories, Category } from './categories';
 import { splitEntries, splits } from './schema';
 import type { SessionHistory } from './session-history';
-import { startsWith, type StartsWith } from './starting-exercises';
+import { startFor, startsWith, type StartsWith } from './starting-exercises';
 import type { TrackerDatabase } from './tracker';
 import type { NewWorkout } from './workouts';
 
@@ -118,14 +118,7 @@ export function createSplits({
     const lastIndex = active.entries.findIndex(({ category }) => category.id === lastDone);
     const { category } = active.entries[(lastIndex + 1) % active.entries.length];
     const starting = startsWith(db, category.id);
-    return {
-      ...category,
-      startsWith: starting,
-      start:
-        starting.from === 'latest workout'
-          ? { repeatOf: starting.workout.id }
-          : { categoryId: category.id },
-    };
+    return { ...category, startsWith: starting, start: startFor(category.id, starting) };
   }
 
   const commands = {

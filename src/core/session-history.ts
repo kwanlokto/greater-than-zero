@@ -328,6 +328,32 @@ export function createSessionHistory(
       return last?.categoryId ?? undefined;
     },
 
+    // Every finished Workout in the Category, the latest first, with the names
+    // of the Exercises still in it, in the Workout's order. For telling which
+    // of them read the same.
+    async finishedInCategoryLatestFirst(
+      categoryId: string,
+    ): Promise<{ id: string; exerciseNames: string[] }[]> {
+      const rows = await db
+        .select({ id: workouts.id, exerciseName: exercises.name })
+        .from(workouts)
+        .leftJoin(
+          exerciseEntries,
+          and(eq(exerciseEntries.workoutId, workouts.id), notDeleted(exerciseEntries)),
+        )
+        .leftJoin(exercises, eq(exercises.id, exerciseEntries.exerciseId))
+        .where(and(eq(workouts.categoryId, categoryId), finished()))
+        // By ID before position, so a Workout's rows stay together.
+        .orderBy(...latestWorkoutFirst, asc(workouts.id), asc(exerciseEntries.position));
+      const found = new Map<string, string[]>();
+      for (const { id, exerciseName } of rows) {
+        const names = found.get(id) ?? [];
+        if (exerciseName !== null) names.push(exerciseName);
+        found.set(id, names);
+      }
+      return [...found].map(([id, exerciseNames]) => ({ id, exerciseNames }));
+    },
+
     // Every finished Workout, the latest first, with its Category and the
     // Exercises still in it. For telling which Workouts are the same kind.
     async finishedWorkoutsLatestFirst(): Promise<

@@ -354,3 +354,58 @@ describe("A Category's Exercises, as the lifter sets them", () => {
     });
   });
 });
+
+describe("Starting a Category from its Exercises, as S43's Start does", () => {
+  // The start S43 has for the Category.
+  async function startOf(tracker: Tracker, categoryId: string) {
+    return (await tracker.getCategoryExercises(categoryId))?.start;
+  }
+
+  it('is the start Next up has for the Category, before and after the lifter sets its Exercises', async () => {
+    const { tracker, push } = await withPushPullLegs();
+    expect(await startOf(tracker, push)).toEqual((await tracker.getNextUp())?.start);
+
+    await tracker.removeExerciseFromCategory(push, await idOf(tracker, 'Lateral Raise'));
+
+    expect(await startOf(tracker, push)).toEqual((await tracker.getNextUp())?.start);
+  });
+
+  it('repeats its latest Workout while that is what it starts with', async () => {
+    const { tracker, push } = await withPushPullLegs();
+    const latest = await doNextUp(tracker);
+
+    expect(await startOf(tracker, push)).toEqual({ repeatOf: latest.id });
+  });
+
+  it('starts a Workout in it with the Exercises set for it, each planned from its last Sets, while they are newer', async () => {
+    const { tracker, clock, push } = await withPushPullLegs();
+    await doNextUp(tracker, { weight: 70, reps: 6 });
+    anHourLater(clock);
+    await tracker.addExerciseToCategory(push, await idOf(tracker, 'Dip'));
+
+    const started = await tracker.startWorkout(await startOf(tracker, push));
+
+    const workout = await tracker.getWorkout(started.id);
+    expect(workout?.categoryName).toBe('Push');
+    expect(names(workout!.entries.map(({ exercise }) => exercise))).toEqual([
+      ...pushStartingExercises,
+      'Dip',
+    ]);
+    expect(weightsAndReps(workout!.entries[0].plannedSets)).toEqual([[70, 6]]);
+  });
+
+  it('starts an empty Workout in it once every Exercise is taken out', async () => {
+    const { tracker, clock, push } = await withPushPullLegs();
+    await doNextUp(tracker);
+    anHourLater(clock);
+    for (const { id } of (await tracker.getCategoryExercises(push))!.startsWith.exercises) {
+      await tracker.removeExerciseFromCategory(push, id);
+    }
+
+    const started = await tracker.startWorkout(await startOf(tracker, push));
+
+    const workout = await tracker.getWorkout(started.id);
+    expect(workout?.categoryName).toBe('Push');
+    expect(workout?.entries).toEqual([]);
+  });
+});
