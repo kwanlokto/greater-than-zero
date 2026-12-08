@@ -84,9 +84,9 @@ describe('A built-in Split in the list to pick from', () => {
         id: 'ppl',
         name: 'Push / Pull / Legs',
         categories: [
-          { id: 'push', name: 'Push' },
-          { id: 'pull', name: 'Pull' },
-          { id: 'legs', name: 'Legs' },
+          { id: 'push', name: 'Push', muscleGroups: ['chest', 'shoulders', 'triceps'] },
+          { id: 'pull', name: 'Pull', muscleGroups: ['back', 'biceps'] },
+          { id: 'legs', name: 'Legs', muscleGroups: ['quads', 'hamstrings', 'glutes', 'calves', 'core'] },
         ],
       }),
     ).toBe('Push → Pull → Legs');

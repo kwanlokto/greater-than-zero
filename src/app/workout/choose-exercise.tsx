@@ -6,7 +6,7 @@ import { alertPrompter } from '@/alert-prompter';
 import { AppText } from '@/components/app-text';
 import { EmptyState } from '@/components/empty-state';
 import { ExerciseBrowser, ExerciseRow } from '@/components/exercise-browser';
-import type { EntryToLog, Exercise } from '@/core/tracker';
+import type { EntryToLog, Exercise, MuscleGroup } from '@/core/tracker';
 import { tracker } from '@/database';
 import {
   categoryChoices,
@@ -35,8 +35,16 @@ export default function ChooseExerciseScreen() {
       categoryId === undefined ? null : ((await tracker.getCategoryExercises(categoryId)) ?? null),
     [categoryId],
   );
-  // Listed once they're known, so none is listed and then taken away.
-  const ready = useAllLoaded(categoryId === undefined ? [] : [category]);
+  // The Category whose muscle groups the list starts narrowed to: the one
+  // chosen for, or the Workout's. Null for a Workout in no Category.
+  const choosingFor = choice?.choosingFor;
+  const narrowTo = useTrackerQuery(
+    async () => (choosingFor ? tracker.getNarrowingCategory(choosingFor) : null),
+    [JSON.stringify(choosingFor)],
+  );
+  // Listed once they're known, so none is listed and then taken away, and the
+  // chips are the Category's from the start.
+  const ready = useAllLoaded(categoryId === undefined ? [narrowTo] : [category, narrowTo]);
   // One tap picks one Exercise, even if the lifter taps again while leaving.
   const choosing = useRef(false);
 
@@ -95,10 +103,15 @@ export default function ChooseExerciseScreen() {
           renderExercise={exercise => (
             <ExerciseRow exercise={exercise} icon={choice.icon} onPress={() => choose(exercise)} />
           )}
+          narrowTo={narrowTo}
           // One the library lacks is made without leaving the Workout: New
-          // exercise is told what this chooser was opened for, and does it.
-          onNewExercise={name =>
-            router.navigate({ pathname: '/exercises/new', params: { name, ...choice.params } })
+          // exercise is told what this chooser was opened for, and does it,
+          // starting with the muscle group the list is narrowed to, if one.
+          onNewExercise={(name, muscleGroup?: MuscleGroup) =>
+            router.navigate({
+              pathname: '/exercises/new',
+              params: { name, ...(muscleGroup && { muscleGroup }), ...choice.params },
+            })
           }
           arrange={
             categoryId !== undefined

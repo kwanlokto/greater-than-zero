@@ -116,13 +116,18 @@ export function weightsAndReps(loggedSets: { weight: number | null; reps: number
   return loggedSets.map(set => [set.weight, set.reps]);
 }
 
+// A new Category, for a test its muscle groups don't matter to.
+export function createCategoryCalled(tracker: Tracker, name: string) {
+  return tracker.createCategory(name, ['chest']);
+}
+
 // A Split of new Categories with these names, in order.
 export async function createSplitWith(tracker: Tracker, name: string, categoryNames: string[]) {
   const split = await tracker.createSplit(name);
   const categories = [];
   const entries = [];
   for (const categoryName of categoryNames) {
-    const category = await tracker.createCategory(categoryName);
+    const category = await createCategoryCalled(tracker, categoryName);
     categories.push(category);
     entries.push(await tracker.addCategoryToSplit(split.id, { id: category.id }));
   }

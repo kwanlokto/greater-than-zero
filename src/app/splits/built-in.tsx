@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef } from 'react';
 import { StyleSheet } from 'react-native';
 
+import { muscleGroupsLine } from '@/category-labels';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { EmptyState } from '@/components/empty-state';
@@ -13,8 +14,9 @@ import { runOrAlert } from '@/run-or-alert';
 import { textInset } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 
-// A built-in Split before it's used: its Categories in order, by name only, as
-// built-in Categories bring no Exercises. "Use this split" makes it the
+// A built-in Split before it's used: its Categories in order, by name and the
+// muscle groups each trains (the lifter's own for a name they have, as using
+// it keeps theirs), as built-in Categories bring no Exercises. "Use this split" makes it the
 // lifter's own, switched on, and opens it. New split lists only the ones the
 // lifter has no Split of the name of; reached for one anyway, from a link, it
 // switches theirs on instead, as they left it.
@@ -61,7 +63,11 @@ export default function BuiltInSplitScreen() {
       <Note>Its categories come up in this order.</Note>
       <ListGroup>
         {split.categories.map((category, index) => (
-          <ListRow key={category.id} title={`${index + 1}. ${category.name}`} />
+          <ListRow
+            key={category.id}
+            title={`${index + 1}. ${category.name}`}
+            subtitle={muscleGroupsLine(category.muscleGroups)}
+          />
         ))}
       </ListGroup>
     </Screen>

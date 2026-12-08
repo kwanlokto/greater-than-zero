@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { muscleGroupsLine } from '@/category-labels';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Input } from '@/components/input';
@@ -17,8 +18,10 @@ import { useTrackerQuery } from '@/use-tracker-query';
 
 // Picks Categories to add to the end of a Split, in the order they're
 // tapped: ones it can still take, or new ones by name, so a Split can be laid
-// out before any of it is trained. It stays open until Done, so a whole Split
-// is one visit.
+// out before any of it is trained. A name the lifter has, whatever its
+// capitals, adds that one; another opens New category, for its muscle groups,
+// which comes back here. It stays open until Done, so a whole Split is one
+// visit.
 export default function ChooseSplitCategoryScreen() {
   const { splitId } = useLocalSearchParams<{ splitId: string }>();
   const router = useRouter();
@@ -37,12 +40,23 @@ export default function ChooseSplitCategoryScreen() {
   }, [splitId]);
   const [newName, setNewName] = useState('');
 
-  async function add(choice: { id: string } | { name: string }) {
-    const added = await runOrAlert("Couldn't add the category", () =>
-      tracker.addCategoryToSplit(splitId, choice),
+  async function add(id: string) {
+    return runOrAlert("Couldn't add the category", () =>
+      tracker.addCategoryToSplit(splitId, { id }),
     );
+  }
+
+  async function addByName() {
+    const name = newName.trim();
+    if (!name) return;
+    const named = await tracker.getCategoryCalled(name);
     // Ready for the next name.
-    if (added && 'name' in choice) setNewName('');
+    if (!named) {
+      setNewName('');
+      router.navigate({ pathname: '/categories/new', params: { name, splitId } });
+    } else if (await add(named.id)) {
+      setNewName('');
+    }
   }
 
   if (!categories) return null;
@@ -83,7 +97,7 @@ export default function ChooseSplitCategoryScreen() {
           accessibilityLabel="New category name"
           autoCapitalize="words"
           returnKeyType="done"
-          onSubmitEditing={() => newName.trim() && add({ name: newName })}
+          onSubmitEditing={addByName}
           style={styles.name}
         />
         {/* As tall as the box it's paired with. */}
@@ -93,7 +107,7 @@ export default function ChooseSplitCategoryScreen() {
           icon="add"
           disabled={!newName.trim()}
           // Guarded by the button: a double tap adds it once.
-          onPress={() => add({ name: newName })}
+          onPress={addByName}
         />
       </View>
       {addable.length > 0 ? (
@@ -102,11 +116,14 @@ export default function ChooseSplitCategoryScreen() {
             <ListRow
               key={category.id}
               title={category.name}
+              subtitle={muscleGroupsLine(category.muscleGroups)}
               accessibilityLabel={`Add ${category.name}`}
               trailingIcon="add_circle"
               trailingIconTone="primary"
               // Guarded by the row, and by the core: a double tap adds it once.
-              onPress={() => add({ id: category.id })}
+              onPress={async () => {
+                await add(category.id);
+              }}
             />
           ))}
         </ListGroup>

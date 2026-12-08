@@ -90,6 +90,8 @@ export default function RootLayout() {
                 title until that's loaded, so no stand-in word shows first. */}
             <Stack.Screen name="exercises/[id]" options={{ title: '' }} />
             <Stack.Screen name="categories/[id]" options={{ title: '' }} />
+            <Stack.Screen name="categories/new" options={{ title: 'New category' }} />
+            <Stack.Screen name="categories/muscle-groups" options={{ title: '' }} />
             <Stack.Screen name="splits/index" options={{ title: 'Splits' }} />
             <Stack.Screen name="splits/new" options={{ title: 'New split' }} />
             <Stack.Screen name="splits/built-in" options={{ title: 'Built-in split' }} />

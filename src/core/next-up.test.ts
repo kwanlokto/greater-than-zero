@@ -1,6 +1,7 @@
 import { createTestDatabase } from './test-database';
 import {
   clockAt,
+  createCategoryCalled,
   createSplitWith,
   deleteCategoryAsOlderAppsDid,
   doCategoryWorkout,
@@ -60,7 +61,7 @@ describe('Next up', () => {
       split,
       categories: [push],
     } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
-    const arms = await tracker.createCategory('Arms');
+    const arms = await createCategoryCalled(tracker, 'Arms');
     await tracker.setActiveSplit(split.id);
     await doCategoryWorkout(tracker, push.id);
 
@@ -86,7 +87,7 @@ describe('Next up', () => {
   it('counts Workouts done before their Category joined the Split', async () => {
     const tracker = createTracker(createTestDatabase());
     const { split } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull']);
-    const legs = await tracker.createCategory('Legs');
+    const legs = await createCategoryCalled(tracker, 'Legs');
     await tracker.setActiveSplit(split.id);
     await doCategoryWorkout(tracker, legs.id);
     expect(await nextUpName(tracker)).toBe('Push');

@@ -1,6 +1,7 @@
 import { createTestDatabase } from './test-database';
 import {
   clockAt,
+  createCategoryCalled,
   doCategoryWorkout,
   doWorkoutWithEach as doWorkoutOf,
   startWorkoutWithEach,
@@ -20,8 +21,8 @@ describe('The Workouts to repeat', () => {
   it('are one per Category: its latest finished Workout', async () => {
     const clock = clockAt('2026-11-02T18:00:00-05:00');
     const tracker = createTracker(createTestDatabase(), clock);
-    const push = await tracker.createCategory('Push');
-    const pull = await tracker.createCategory('Pull');
+    const push = await createCategoryCalled(tracker, 'Push');
+    const pull = await createCategoryCalled(tracker, 'Pull');
     await doCategoryWorkout(tracker, push.id);
     clock.setTime('2026-11-04T18:00:00-05:00');
     await doCategoryWorkout(tracker, pull.id);
@@ -69,7 +70,7 @@ describe('The Workouts to repeat', () => {
   it("keep a Category's Workouts apart from ones in none with the same Exercises", async () => {
     const clock = clockAt('2026-11-02T18:00:00-05:00');
     const tracker = createTracker(createTestDatabase(), clock);
-    const push = await tracker.createCategory('Push');
+    const push = await createCategoryCalled(tracker, 'Push');
     await doCategoryWorkout(tracker, push.id);
     clock.setTime('2026-11-05T18:00:00-05:00');
     await doWorkoutOf(tracker, ['Bench Press']);
@@ -115,8 +116,8 @@ describe('The earlier Workouts to repeat', () => {
   it('are every finished Workout the list of Workouts to repeat leaves out, the latest first', async () => {
     const clock = clockAt('2026-11-02T18:00:00-05:00');
     const tracker = createTracker(createTestDatabase(), clock);
-    const push = await tracker.createCategory('Push');
-    const pull = await tracker.createCategory('Pull');
+    const push = await createCategoryCalled(tracker, 'Push');
+    const pull = await createCategoryCalled(tracker, 'Pull');
     await doCategoryWorkout(tracker, push.id);
     clock.setTime('2026-11-03T18:00:00-05:00');
     await doCategoryWorkout(tracker, pull.id);
@@ -138,7 +139,7 @@ describe('The earlier Workouts to repeat', () => {
   it('come as many as asked for, saying whether there are more, and a longer list carries on the shorter', async () => {
     const clock = clockAt('2026-11-02T18:00:00-05:00');
     const tracker = createTracker(createTestDatabase(), clock);
-    const push = await tracker.createCategory('Push');
+    const push = await createCategoryCalled(tracker, 'Push');
     for (const day of ['03', '04', '05', '06']) {
       await doCategoryWorkout(tracker, push.id);
       clock.setTime(`2026-11-${day}T18:00:00-05:00`);
@@ -163,7 +164,7 @@ describe('The earlier Workouts to repeat', () => {
     const clock = clockAt('2026-11-02T18:00:00-05:00');
     const tracker = createTracker(createTestDatabase(), clock);
     expect(await tracker.getEarlierWorkouts(20)).toEqual({ workouts: [], more: false });
-    const push = await tracker.createCategory('Push');
+    const push = await createCategoryCalled(tracker, 'Push');
     await doCategoryWorkout(tracker, push.id);
     clock.setTime('2026-11-04T18:00:00-05:00');
     await doWorkoutOf(tracker, ['Squat']);
@@ -188,7 +189,7 @@ describe('The earlier Workouts to repeat', () => {
   it('put a backfilled Workout by the day it counts toward, not when it was typed in', async () => {
     const clock = clockAt('2026-11-02T18:00:00-05:00');
     const tracker = createTracker(createTestDatabase(), clock);
-    const push = await tracker.createCategory('Push');
+    const push = await createCategoryCalled(tracker, 'Push');
     await doCategoryWorkout(tracker, push.id);
     clock.setTime('2026-11-06T18:00:00-05:00');
     await doCategoryWorkout(tracker, push.id);
@@ -205,7 +206,7 @@ describe('The earlier Workouts to repeat', () => {
   it('leave out Workouts in progress and deleted ones', async () => {
     const clock = clockAt('2026-11-02T18:00:00-05:00');
     const tracker = createTracker(createTestDatabase(), clock);
-    const push = await tracker.createCategory('Push');
+    const push = await createCategoryCalled(tracker, 'Push');
     const { workout: deleted } = await doCategoryWorkout(tracker, push.id);
     clock.setTime('2026-11-04T18:00:00-05:00');
     await doCategoryWorkout(tracker, push.id);

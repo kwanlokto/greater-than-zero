@@ -1,5 +1,6 @@
 import { createTestDatabase } from '@/core/test-database';
 import {
+  createCategoryCalled,
   entriesOf,
   findExerciseByName,
   names,
@@ -249,7 +250,7 @@ describe("A Category's chooser", () => {
   // A Category the lifter set to start with Bench Press.
   async function pushWithBench() {
     const tracker = createTracker(createTestDatabase());
-    const push = await tracker.createCategory('Push');
+    const push = await createCategoryCalled(tracker, 'Push');
     const bench = await findExerciseByName(tracker, 'Bench Press');
     await tracker.addExerciseToCategory(push.id, bench.id);
     return { tracker, push, bench };
@@ -332,5 +333,30 @@ describe("A Category's chooser", () => {
 
     expect(outcome).toBe('placed');
     expect(await exercisesFor(tracker, push.id)).toEqual(['Bench Press', 'Landmine Press']);
+  });
+});
+
+describe('What the chooser is narrowed by', () => {
+  it("is the Category of the Workout it's choosing for, of the Exercise it swaps, or the Category itself", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const pull = await tracker.createCategory('Pull', ['back', 'biceps']);
+    const { workout, entry } = await startWorkoutWith(tracker, 'Barbell Row', {
+      categoryId: pull.id,
+    });
+    const row = await findExerciseByName(tracker, 'Barbell Row');
+    const openedFor = [
+      { nextIn: workout.id },
+      { workoutId: workout.id },
+      { swapEntryId: entry.id },
+      { categoryId: pull.id },
+      { categoryId: pull.id, swapExerciseId: row.id },
+    ];
+
+    const narrowing = [];
+    for (const params of openedFor) {
+      narrowing.push(await tracker.getNarrowingCategory(choiceFor(params)!.choosingFor));
+    }
+
+    expect(narrowing).toEqual(openedFor.map(() => pull));
   });
 });

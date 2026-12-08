@@ -1,5 +1,10 @@
 import { createTestDatabase } from './test-database';
-import { createSplitWith, deleteCategoryAsOlderAppsDid, names } from './test-helpers';
+import {
+  createCategoryCalled,
+  createSplitWith,
+  deleteCategoryAsOlderAppsDid,
+  names,
+} from './test-helpers';
 import { canAddToSplit, createTracker, type Split, type Tracker } from './tracker';
 
 function categoryNamesOf(split: Split | undefined) {
@@ -13,9 +18,9 @@ async function activeSplitNames(tracker: Tracker) {
 describe('Splits', () => {
   it('hold a name and Categories, in the order they were added', async () => {
     const tracker = createTracker(createTestDatabase());
-    const push = await tracker.createCategory('Push');
-    const pull = await tracker.createCategory('Pull');
-    const legs = await tracker.createCategory('Legs');
+    const push = await createCategoryCalled(tracker, 'Push');
+    const pull = await createCategoryCalled(tracker, 'Pull');
+    const legs = await createCategoryCalled(tracker, 'Legs');
 
     const split = await tracker.createSplit('PPL');
     for (const category of [push, pull, legs]) {
@@ -131,8 +136,8 @@ describe('Splits', () => {
   it('leave out a Category an older app deleted', async () => {
     const db = createTestDatabase();
     const tracker = createTracker(db);
-    const push = await tracker.createCategory('Push');
-    const pull = await tracker.createCategory('Pull');
+    const push = await createCategoryCalled(tracker, 'Push');
+    const pull = await createCategoryCalled(tracker, 'Pull');
     const ppl = await tracker.createSplit('PPL');
     const pushPull = await tracker.createSplit('Push Pull');
     for (const split of [ppl, pushPull]) {
@@ -214,7 +219,7 @@ describe('Splits', () => {
 
   it('hold each Category once', async () => {
     const tracker = createTracker(createTestDatabase());
-    const push = await tracker.createCategory('Push');
+    const push = await createCategoryCalled(tracker, 'Push');
     const split = await tracker.createSplit('PPL');
     await tracker.addCategoryToSplit(split.id, { id: push.id });
 
@@ -226,8 +231,8 @@ describe('Splits', () => {
 
   it('tell screens which Categories can still be added', async () => {
     const tracker = createTracker(createTestDatabase());
-    const push = await tracker.createCategory('Push');
-    const pull = await tracker.createCategory('Pull');
+    const push = await createCategoryCalled(tracker, 'Push');
+    const pull = await createCategoryCalled(tracker, 'Pull');
     const split = await tracker.createSplit('PPL');
     await tracker.addCategoryToSplit(split.id, { id: push.id });
 
@@ -241,38 +246,42 @@ describe('Splits', () => {
     const tracker = createTracker(createTestDatabase());
     const split = await tracker.createSplit('PPL');
 
-    await tracker.addCategoryToSplit(split.id, { name: 'Push' });
-    await tracker.addCategoryToSplit(split.id, { name: ' Pull ' });
+    await tracker.addCategoryToSplit(split.id, { name: 'Push', muscleGroups: ['chest'] });
+    await tracker.addCategoryToSplit(split.id, { name: ' Pull ', muscleGroups: ['back', 'biceps'] });
 
     expect(categoryNamesOf(await tracker.getSplit(split.id))).toEqual(['Push', 'Pull']);
-    expect(names(await tracker.getCategories())).toEqual(['Pull', 'Push']);
+    expect(await tracker.getCategories()).toMatchObject([
+      { name: 'Pull', muscleGroups: ['back', 'biceps'] },
+      { name: 'Push', muscleGroups: ['chest'] },
+    ]);
     await tracker.setActiveSplit(split.id);
     expect((await tracker.getNextUp())?.name).toBe('Push');
   });
 
-  it('take the Category there already when a name is in use, whatever its capitals', async () => {
+  it("don't make a Category by a name in use, whatever its capitals", async () => {
     const tracker = createTracker(createTestDatabase());
-    const legs = await tracker.createCategory('Legs');
+    await tracker.createCategory('Legs', ['quads']);
     const split = await tracker.createSplit('PPL');
 
-    await tracker.addCategoryToSplit(split.id, { name: 'legs' });
+    await expect(
+      tracker.addCategoryToSplit(split.id, { name: 'legs', muscleGroups: ['back'] }),
+    ).rejects.toThrow("There's already a Category called Legs");
 
-    const [entry] = (await tracker.getSplit(split.id))?.entries ?? [];
-    expect(entry.category).toEqual({ id: legs.id, name: 'Legs' });
-    expect(names(await tracker.getCategories())).toEqual(['Legs']);
-    await expect(tracker.addCategoryToSplit(split.id, { name: 'LEGS' })).rejects.toThrow(
-      'Legs is already in that Split',
-    );
+    expect((await tracker.getSplit(split.id))?.entries).toEqual([]);
+    expect(await tracker.getCategories()).toMatchObject([{ name: 'Legs', muscleGroups: ['quads'] }]);
   });
 
-  it("don't take a Category with no name, and none is made", async () => {
+  it("don't take a new Category with no name or no muscle group, and none is made", async () => {
     const tracker = createTracker(createTestDatabase());
     const split = await tracker.createSplit('PPL');
 
-    await expect(tracker.addCategoryToSplit(split.id, { name: '  ' })).rejects.toThrow(
+    await expect(tracker.addCategoryToSplit(split.id, { name: '  ', muscleGroups: ['chest'] })).rejects.toThrow(
       'A Category needs a name',
     );
-    await expect(tracker.addCategoryToSplit('no-such', { name: 'Push' })).rejects.toThrow(
+    await expect(tracker.addCategoryToSplit(split.id, { name: 'Abs', muscleGroups: [] })).rejects.toThrow(
+      'A Category needs at least one muscle group',
+    );
+    await expect(tracker.addCategoryToSplit('no-such', { name: 'Push', muscleGroups: ['chest'] })).rejects.toThrow(
       'No such Split',
     );
     expect(await tracker.getCategories()).toEqual([]);
@@ -281,8 +290,8 @@ describe('Splits', () => {
   it("can't take a Category an older app deleted, or go in a deleted Split", async () => {
     const db = createTestDatabase();
     const tracker = createTracker(db);
-    const push = await tracker.createCategory('Push');
-    const pull = await tracker.createCategory('Pull');
+    const push = await createCategoryCalled(tracker, 'Push');
+    const pull = await createCategoryCalled(tracker, 'Pull');
     const split = await tracker.createSplit('PPL');
     const gone = await tracker.createSplit('Old');
     deleteCategoryAsOlderAppsDid(db, pull.id);
@@ -300,7 +309,7 @@ describe('Splits', () => {
     const tracker = createTracker(createTestDatabase());
     const [pushPullLegs] = await tracker.getBuiltInSplitsToPick();
     const { id } = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
-    await tracker.addCategoryToSplit(id, { name: 'Abs' });
+    await tracker.addCategoryToSplit(id, { name: 'Abs', muscleGroups: ['chest'] });
 
     const split = await tracker.getSplit(id);
 

@@ -35,17 +35,30 @@ describe('Exercise library', () => {
   it('filters by main muscle group', async () => {
     const tracker = createTracker(createTestDatabase());
 
-    const found = await tracker.searchExercises({ muscleGroup: 'hamstrings' });
+    const found = await tracker.searchExercises({ muscleGroups: ['hamstrings'] });
 
     expect(names(found)).toEqual(['Leg Curl', 'Romanian Deadlift']);
+  });
+
+  it('filters to any of several muscle groups, as a Category narrows it', async () => {
+    const tracker = createTracker(createTestDatabase());
+
+    const found = await tracker.searchExercises({ muscleGroups: ['hamstrings', 'glutes'] });
+
+    expect(names(found)).toEqual(['Hip Thrust', 'Leg Curl', 'Romanian Deadlift']);
   });
 
   it('applies the search and the muscle-group filter together', async () => {
     const tracker = createTracker(createTestDatabase());
 
-    const found = await tracker.searchExercises({ query: 'curl', muscleGroup: 'biceps' });
+    const found = await tracker.searchExercises({ query: 'curl', muscleGroups: ['biceps'] });
+    const onLegDay = await tracker.searchExercises({
+      query: 'curl',
+      muscleGroups: ['quads', 'hamstrings'],
+    });
 
     expect(names(found)).toEqual(['Barbell Curl', 'Dumbbell Curl', 'Hammer Curl', 'Preacher Curl']);
+    expect(names(onLegDay)).toEqual(['Leg Curl']);
   });
 
   it('lists the whole library in name order when the search is blank and no filter is set', async () => {

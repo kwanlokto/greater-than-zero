@@ -35,7 +35,13 @@ export {
   type WeighIn,
 } from './body-weight';
 export { type BuiltInCategory, type BuiltInSplit } from './built-in-splits';
-export { type Category, type CategoryChoice } from './categories';
+export {
+  inLibraryOrder,
+  type Category,
+  type CategoryChoice,
+  type ChoosingFor,
+  type NewCategory,
+} from './categories';
 export { endsAs, type ExerciseState } from './current-exercise';
 export {
   problemWithRepRange,
@@ -153,9 +159,9 @@ export function createTracker(
   // Each area is made after the ones it reads from.
   const history = createSessionHistory(db, { getDisplayUnit });
   const reads = createWorkoutReads(db, { getDisplayUnit });
-  const categoryArea = createCategories({ db });
+  const categoryArea = createCategories({ db, now });
   const startingExerciseArea = createStartingExercises({ db, now, categories: categoryArea });
-  const builtInSplitArea = createBuiltInSplits({ db });
+  const builtInSplitArea = createBuiltInSplits({ db, categories: categoryArea });
   const splitArea = createSplits({
     db,
     now,

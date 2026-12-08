@@ -4,8 +4,8 @@ import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
 
 import { moveInList, notDeleted, positionAfterLast, softDelete, stillThere } from './records';
 import type { BuiltInSplits } from './built-in-splits';
-import type { Categories, Category } from './categories';
-import { splitEntries, splits } from './schema';
+import { inLibraryOrder, type Categories, type Category, type NewCategory } from './categories';
+import { categoryMuscleGroups, splitEntries, splits } from './schema';
 import type { SessionHistory } from './session-history';
 import { readyToStart, type CategoryExercises } from './starting-exercises';
 import type { TrackerDatabase } from './tracker';
@@ -82,7 +82,7 @@ type SplitDependencies = {
   db: TrackerDatabase;
   now: () => Date;
   history: Pick<SessionHistory, 'lastDoneAmong'>;
-  categories: Pick<Categories, 'requireCategory' | 'findOrCreate'>;
+  categories: Pick<Categories, 'requireCategory' | 'create' | 'findOrCreate'>;
   builtInSplits: Pick<BuiltInSplits, 'requireBuiltInSplit'>;
 };
 
@@ -98,7 +98,7 @@ export function createSplits({
   // The Splits matching `where`, by name, each with its Categories in order.
   // Deleted Splits and removed Categories are left out.
   async function findSplits(where: SQL | undefined): Promise<Split[]> {
-    return db.query.splits.findMany({
+    const found = await db.query.splits.findMany({
       where: and(where, notDeleted(splits)),
       orderBy: sql`${splits.name} COLLATE NOCASE`,
       columns: { id: true, name: true, isActive: true },
@@ -107,10 +107,30 @@ export function createSplits({
           where: notDeleted(splitEntries),
           orderBy: asc(splitEntries.position),
           columns: { id: true },
-          with: { category: { columns: { id: true, name: true } } },
+          with: {
+            category: {
+              columns: { id: true, name: true },
+              with: {
+                muscleGroups: {
+                  where: notDeleted(categoryMuscleGroups),
+                  columns: { muscleGroup: true },
+                },
+              },
+            },
+          },
         },
       },
     });
+    return found.map(split => ({
+      ...split,
+      entries: split.entries.map(({ id, category: { muscleGroups, ...category } }) => ({
+        id,
+        category: {
+          ...category,
+          muscleGroups: inLibraryOrder(muscleGroups.map(({ muscleGroup }) => muscleGroup)),
+        },
+      })),
+    }));
   }
 
   // The Category to do next from the active Split: the one after the
@@ -151,11 +171,11 @@ export function createSplits({
     // The lifter's Split of a built-in one's name, whatever its capitals, as
     // they left it: a name is one Split. With none, a new one: its name, and
     // its Categories in order, each the lifter's Category of that name,
-    // whatever its capitals, or a new one. Built-in Categories bring no
-    // Exercises, so each starts as the lifter's Category of that name would:
-    // from its latest Workout, the Exercises the lifter set, or empty (see
-    // StartsWith). Picking it is choosing to follow it, so it's the active
-    // one, in place of any other.
+    // whatever its capitals, or a new one with the built-in Category's muscle
+    // groups. Built-in Categories bring no Exercises, so each starts as the
+    // lifter's Category of that name would: from its latest Workout, the
+    // Exercises the lifter set, or empty (see StartsWith). Picking it is
+    // choosing to follow it, so it's the active one, in place of any other.
     async createSplitFromBuiltIn(builtInSplitId: string): Promise<{ id: string }> {
       // Together, so a failure leaves no Split or Categories behind, and a
       // double tap finds the Split the first one made.
@@ -175,7 +195,7 @@ export function createSplits({
           .returning({ id: splits.id })
           .get();
         builtIn.categories.forEach((builtInCategory, position) => {
-          const category = categories.findOrCreate(tx, builtInCategory.name);
+          const category = categories.findOrCreate(tx, builtInCategory);
           tx.insert(splitEntries)
             .values({ splitId: split.id, categoryId: category.id, position })
             .run();
@@ -185,12 +205,12 @@ export function createSplits({
     },
 
     // Appends the Category after the ones already in the Split: one there
-    // already, or one by its name, made if there's none called that yet, so a
-    // Split can be laid out before any of it is trained. Enforces
-    // canAddToSplit's rule against the saved Split.
+    // already, or a new one, so a Split can be laid out before any of it is
+    // trained. A new one's name can't be one in use. Enforces canAddToSplit's
+    // rule against the saved Split.
     async addCategoryToSplit(
       splitId: string,
-      choice: { id: string } | { name: string },
+      choice: { id: string } | NewCategory,
     ): Promise<{ id: string }> {
       // Checked and inserted together, so a double tap adds it once.
       return db.transaction(tx => {
@@ -203,7 +223,7 @@ export function createSplits({
         const category =
           'id' in choice
             ? categories.requireCategory(tx, choice.id)
-            : categories.findOrCreate(tx, choice.name);
+            : categories.create(tx, choice);
         const categoryId = category.id;
         const already = tx
           .select({ id: splitEntries.id })

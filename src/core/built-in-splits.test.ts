@@ -1,5 +1,11 @@
 import { createTestDatabase } from './test-database';
-import { doCategoryWorkout, findExerciseByName, names, startsWithOf } from './test-helpers';
+import {
+  createCategoryCalled,
+  doCategoryWorkout,
+  findExerciseByName,
+  names,
+  startsWithOf,
+} from './test-helpers';
 import { createTracker } from './tracker';
 
 describe('Built-in Splits', () => {
@@ -18,6 +24,53 @@ describe('Built-in Splits', () => {
         ['Chest & Triceps', 'Back & Biceps', 'Legs & Shoulders'],
       ],
     ]);
+  });
+
+  it('give each Category the muscle groups it trains', async () => {
+    const tracker = createTracker(createTestDatabase());
+
+    const builtIn = await tracker.getBuiltInSplitsToPick();
+
+    const groups = Object.fromEntries(
+      builtIn.flatMap(({ categories }) => categories.map(c => [c.name, c.muscleGroups])),
+    );
+    expect(groups).toEqual({
+      Push: ['chest', 'shoulders', 'triceps'],
+      Pull: ['back', 'biceps'],
+      Legs: ['quads', 'hamstrings', 'glutes', 'calves', 'core'],
+      Upper: ['chest', 'back', 'shoulders', 'biceps', 'triceps'],
+      Lower: ['quads', 'hamstrings', 'glutes', 'calves', 'core'],
+      'Chest & Back': ['chest', 'back'],
+      'Shoulders & Arms': ['shoulders', 'biceps', 'triceps'],
+      Chest: ['chest'],
+      Back: ['back'],
+      Shoulders: ['shoulders'],
+      Arms: ['biceps', 'triceps'],
+      'Chest & Triceps': ['chest', 'triceps'],
+      'Back & Biceps': ['back', 'biceps'],
+      'Legs & Shoulders': ['shoulders', 'quads', 'hamstrings', 'glutes', 'calves', 'core'],
+    });
+  });
+
+  it("show the muscle groups of the lifter's own Category of a name, as using one keeps it", async () => {
+    const tracker = createTracker(createTestDatabase());
+    await tracker.createCategory('pull', ['back']);
+    const [pushPullLegs] = await tracker.getBuiltInSplitsToPick();
+
+    const preview = await tracker.getBuiltInSplit(pushPullLegs.id);
+
+    expect(preview?.categories.map(({ name, muscleGroups }) => [name, muscleGroups])).toEqual([
+      ['Push', ['chest', 'shoulders', 'triceps']],
+      ['Pull', ['back']],
+      ['Legs', ['quads', 'hamstrings', 'glutes', 'calves', 'core']],
+    ]);
+  });
+
+  it("give a typed name a built-in Category's muscle groups, whatever its capitals, and others none", async () => {
+    const tracker = createTracker(createTestDatabase());
+
+    expect(await tracker.getBuiltInMuscleGroups(' chest & BACK ')).toEqual(['chest', 'back']);
+    expect(await tracker.getBuiltInMuscleGroups('Bench Day')).toEqual([]);
   });
 
   it('bring no Exercises: every Category of each, once used, starts empty', async () => {
@@ -156,6 +209,19 @@ describe('Using a built-in Split', () => {
     expect(names(await tracker.getCategories())).toEqual(['Legs', 'Pull', 'Push']);
   });
 
+  it('makes each new Category with the muscle groups of its built-in Category', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const [pushPullLegs] = await tracker.getBuiltInSplitsToPick();
+
+    await tracker.createSplitFromBuiltIn(pushPullLegs.id);
+
+    expect((await tracker.getCategories()).map(({ name, muscleGroups }) => [name, muscleGroups])).toEqual([
+      ['Legs', ['quads', 'hamstrings', 'glutes', 'calves', 'core']],
+      ['Pull', ['back', 'biceps']],
+      ['Push', ['chest', 'shoulders', 'triceps']],
+    ]);
+  });
+
   it('switches off the Split that was active, which is kept', async () => {
     const tracker = createTracker(createTestDatabase());
     const own = await tracker.createSplit('Mine');
@@ -172,14 +238,19 @@ describe('Using a built-in Split', () => {
 
   it('takes the Category the lifter has by each name, whatever its capitals, with its Workouts', async () => {
     const tracker = createTracker(createTestDatabase());
-    const push = await tracker.createCategory('push');
+    const push = await tracker.createCategory('push', ['chest']);
     await doCategoryWorkout(tracker, push.id);
     const [pushPullLegs] = await tracker.getBuiltInSplitsToPick();
 
     const made = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
 
     const split = await tracker.getSplit(made.id);
-    expect(split?.entries[0].category).toEqual({ id: push.id, name: 'push' });
+    // Kept as it is, its muscle groups too.
+    expect(split?.entries[0].category).toEqual({
+      id: push.id,
+      name: 'push',
+      muscleGroups: ['chest'],
+    });
     expect(names(await tracker.getCategories())).toEqual(['Legs', 'Pull', 'push']);
     // Push is done, so next up is the one after it.
     expect((await tracker.getNextUp())?.name).toBe('Pull');
@@ -187,7 +258,7 @@ describe('Using a built-in Split', () => {
 
   it('keeps the Exercises the lifter set for a Category they have by its name', async () => {
     const tracker = createTracker(createTestDatabase());
-    const legs = await tracker.createCategory('Legs');
+    const legs = await createCategoryCalled(tracker, 'Legs');
     await tracker.addExerciseToCategory(legs.id, (await findExerciseByName(tracker, 'Squat')).id);
     const [pushPullLegs] = await tracker.getBuiltInSplitsToPick();
 
@@ -206,7 +277,7 @@ describe('Using a built-in Split', () => {
     const entries = (await tracker.getSplit(theirs.id))?.entries ?? [];
     await tracker.moveCategoryInSplit(entries[2].id, 0);
     await tracker.removeCategoryFromSplit(entries[1].id);
-    await tracker.addCategoryToSplit(theirs.id, { name: 'Core' });
+    await tracker.addCategoryToSplit(theirs.id, { name: 'Core', muscleGroups: ['chest'] });
     const other = await tracker.createSplit('Mine');
     await tracker.setActiveSplit(other.id);
 

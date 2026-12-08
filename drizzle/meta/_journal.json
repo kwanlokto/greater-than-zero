@@ -232,6 +232,13 @@
       "when": 1796751643339,
       "tag": "0032_drop_built_in_starting_exercises",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1796761490208,
+      "tag": "0033_category_muscle_groups",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 # User flows
 
-Every screen in Notch has an ID, `S01` to `S43`, and every dialog one from `D01` to `D22`. Use them to name a screen in an issue, a PR or a conversation: "S12's › button" says exactly where.
+Every screen in Notch has an ID, `S01` to `S45`, and every dialog one from `D01` to `D22`. Use them to name a screen in an issue, a PR or a conversation: "S12's › button" says exactly where.
 
 IDs are permanent. A new screen or dialog takes the next free number, and a removed one's ID is retired, never reused: the retired ones are listed under each table. When a change adds, removes or reconnects a screen or dialog, update this file in the same change.
 
@@ -47,6 +47,8 @@ IDs are permanent. A new screen or dialog takes the next free number, and a remo
 | S41 | Workout overview | `/workout/overview` | `src/app/workout/overview.tsx` |
 | S42 | Built-in split: its Categories by name, in order, to use it | `/splits/built-in` | `src/app/splits/built-in.tsx` |
 | S43 | Category's exercises, from Choose on Next up: what its next Workout starts with, to change and start it from | `/categories/[id]` | `src/app/categories/[id].tsx` |
+| S44 | New category: its name and the muscle groups it trains | `/categories/new` | `src/app/categories/new.tsx` |
+| S45 | Category's muscle groups, to change | `/categories/muscle-groups` | `src/app/categories/muscle-groups.tsx` |
 
 Retired with Templates: S26 Templates, S27 New Template or Save as template, S28 Template, S29 Choose exercise for a Template, S30 Target.
 
@@ -155,7 +157,10 @@ flowchart LR
   S10 -->|New exercise, or after a search that found nothing| S36["S36 New exercise"]
   S36 -->|Add exercise: added, or swapped in| S09
   S09 -->|its title| S40["S40 Choose Category"]
-  S40 -->|pick one, add one, or No category| S09
+  S40 -->|pick one, add a name you have, or No category| S09
+  S40 -->|Add, a name you don't have| S44["S44 New category"]
+  S44 -->|Create category: past S40| S09
+  S40 -->|a Category's ✎| S45["S45 Category's muscle groups"]
   S09 -->|Finish, once a Set is logged| D01{{"D01 Finish workout?"}}
   S09 -->|Discard| D05{{"D05 Discard this workout?"}}
   D01 -->|Finish| S05["S05 Today"]
@@ -168,7 +173,7 @@ flowchart LR
 
 S09 opens from S01, S05, S11, S12, S38, S43 and the Workout bar on any tab. Hiding it goes "back" to where it was opened, or to S05 after S38, S43 or S11: the Workout takes S38's place, and a start from S43 or a repeat from S11 closes the screens under it before it opens. Finishing or discarding it closes everything above the tabs and shows S05. A backfilled Workout goes to the S12 it was added to instead, opening it if it isn't underneath. The header's button is Discard until a Set is logged and Finish after.
 
-S09 shows one Exercise, the current one, and only it takes Sets. Of that Exercise it shows the next Set: the first planned one, which Skip set drops, or a new one when none is planned. Once none is planned it offers a new one, for a Set more, and says the plan is done if a planned Set was logged. The Sets logged fold behind their count, which opens them to correct. Skip (before a Set) or Done (after one) brings up the next Exercise still to do in the Workout's order; nothing moves on by itself. With none left, S09 offers Finish workout and Add another exercise. "Back to …" reopens the Exercise just left, until a Set is logged for the current one. S10 opened from S09 lists the Workout's own Exercises still to do and skipped above the library: picking one of those does it now, and picking from the library adds it at the place reached. S41 shows every Exercise under Done, Current, To do and Skipped, each with its Set count, which opens to its Sets to correct or delete them. An Exercise can be removed there through D06, but nothing is logged or swapped, so nothing there changes what comes next. The dotted line to D18 is a question that comes up on its own. Nothing is asked after a Workout finishes.
+S09 shows one Exercise, the current one, and only it takes Sets. Of that Exercise it shows the next Set: the first planned one, which Skip set drops, or a new one when none is planned. Once none is planned it offers a new one, for a Set more, and says the plan is done if a planned Set was logged. The Sets logged fold behind their count, which opens them to correct. Skip (before a Set) or Done (after one) brings up the next Exercise still to do in the Workout's order; nothing moves on by itself. With none left, S09 offers Finish workout and Add another exercise. "Back to …" reopens the Exercise just left, until a Set is logged for the current one. S10 opened from S09 lists the Workout's own Exercises still to do and skipped above the library: picking one of those does it now, and picking from the library adds it at the place reached. S10 opened for a Workout in a Category, from S09, S11 or D06's Swap, or for a Category from S43, starts narrowed to the Category's muscle groups, with All exercises one chip away; a search that finds nothing there offers All exercises when it has matches, and S36 opened from a list narrowed to one muscle group starts with it picked. S41 shows every Exercise under Done, Current, To do and Skipped, each with its Set count, which opens to its Sets to correct or delete them. An Exercise can be removed there through D06, but nothing is logged or swapped, so nothing there changes what comes next. The dotted line to D18 is a question that comes up on its own. Nothing is asked after a Workout finishes.
 
 ### History
 
@@ -187,7 +192,10 @@ flowchart TD
   S11 -->|Repeat this workout: opens over S05| S09
   S11 -->|Go to the workout in progress| S09
   S11 -->|its title| S40["S40 Choose Category"]
-  S40 -->|pick one, add one, or No category| S11
+  S40 -->|pick one, add a name you have, or No category| S11
+  S40 -->|Add, a name you don't have| S44["S44 New category"]
+  S44 -->|Create category: past S40| S11
+  S40 -->|a Category's ✎| S45["S45 Category's muscle groups"]
   S11 -->|Delete workout| D08{{"D08 Delete this workout?"}}
   D08 -->|Delete| S12
 ```
@@ -279,10 +287,13 @@ flowchart TD
   S32 -->|tap a built-in Split| S42["S42 Built-in split"]
   S42 -->|Use this split: active, in place of any other| S33
   S33 -->|Add category| S34["S34 Choose Category"]
-  S34 -->|pick Categories, or add them by new names, then Done| S33
+  S34 -->|pick Categories, or add names you have, then Done| S33
+  S34 -->|Add, a name you don't have| S44["S44 New category"]
+  S44 -->|Create category: added| S34
+  S33 -->|tap a Category| S45["S45 Category's muscle groups"]
   S33 -->|a Category's 🗑| D15{{"D15 Remove from Split?"}}
   S33 -->|Delete split| D14{{"D14 Delete Split?"}}
   D14 -->|Delete| S31
 ```
 
-A Category is made where it's used, by naming a Workout on S40, adding a new name to a Split on S34 or using a built-in Split on S42, and is never renamed or deleted. S42 takes the lifter's Category of each name, whatever its capitals, and makes the rest. Renaming a Split, reordering and switching one on happen on the screen itself. A Split named on S32 is active at once when none is; one made on S42 is active in place of any other, which stays, switched off. A name is one Split, whatever its capitals: S32 and S33 refuse a name another Split has, and S32 lists only the built-in Splits the lifter has no Split of the name of, with no list once they have them all. Should S42 be reached for one they have anyway, "Use this split" switches theirs on, as they left it. S34 stays open while Categories are added, each leaving its list, until Done. A Category on S33 is its name, with buttons to move it and take it out; the row opens nothing, as a Split holds Categories and not their Exercises. S33 takes the place of S32, and of S42 too when a built-in Split is used, so "back" from S33 returns to where S32 was opened: S31, or S05.
+A Category is made where it's used, and is never renamed or deleted. A name typed on S40 or S34 that the lifter has, whatever its capitals, takes that Category; any other opens S44, for the muscle groups it trains, at least one, picked already when the name is a built-in Category's. S44 from S40 puts the Workout in the new Category and returns to the Workout, past S40; from S34 it adds it to the Split and returns to S34, open for more. S44 refuses a name in use. S42 takes the lifter's Category of each name, whatever its capitals, and makes the rest with the built-in Category's muscle groups. Renaming a Split, reordering and switching one on happen on the screen itself. A Split named on S32 is active at once when none is; one made on S42 is active in place of any other, which stays, switched off. A name is one Split, whatever its capitals: S32 and S33 refuse a name another Split has, and S32 lists only the built-in Splits the lifter has no Split of the name of, with no list once they have them all. Should S42 be reached for one they have anyway, "Use this split" switches theirs on, as they left it. S34 stays open while Categories are added, each leaving its list, until Done. A Category's row on S33, S34, S40 and S42 shows its muscle groups under its name; S42 shows what the Split will get, the lifter's own for a name they have. On S33 the row has buttons to move it and take it out, and opens S45 to change its muscle groups; S40's ✎ opens S45 too, for a Category in no Split. S45 saves each tap and keeps at least one. S33 takes the place of S32, and of S42 too when a built-in Split is used, so "back" from S33 returns to where S32 was opened: S31, or S05.

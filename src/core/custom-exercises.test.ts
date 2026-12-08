@@ -12,7 +12,7 @@ describe('Custom Exercises', () => {
       muscleGroup: 'shoulders',
     });
 
-    expect(await tracker.searchExercises({ query: 'arnold', muscleGroup: 'shoulders' })).toEqual([
+    expect(await tracker.searchExercises({ query: 'arnold', muscleGroups: ['shoulders'] })).toEqual([
       {
         id: created.id,
         name: 'Arnold Press',
@@ -34,7 +34,7 @@ describe('Custom Exercises', () => {
       muscleGroup: 'shoulders',
     });
 
-    const found = await tracker.searchExercises({ query: 'press', muscleGroup: 'shoulders' });
+    const found = await tracker.searchExercises({ query: 'press', muscleGroups: ['shoulders'] });
 
     expect(names(found)).toEqual(['arnold press', 'Dumbbell Shoulder Press', 'Overhead Press']);
   });
@@ -155,6 +155,6 @@ describe('Built-in Exercises', () => {
     await expect(tracker.hideExercise(benchPress.id)).rejects.toThrow(
       'Only custom Exercises in the library can be changed',
     );
-    expect(names(await tracker.searchExercises({ muscleGroup: 'chest' }))).toContain('Bench Press');
+    expect(names(await tracker.searchExercises({ muscleGroups: ['chest'] }))).toContain('Bench Press');
   });
 });

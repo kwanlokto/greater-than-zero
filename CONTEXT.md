@@ -5,8 +5,12 @@ A lifter's own training and food log, kept on their phone: Workouts repeated fro
 ## Language
 
 **Category**:
-A kind of Workout the lifter names, such as Push. A Workout has one or none, and a Split is an ordered cycle of them. Once made, a Category keeps its name and is never deleted.
+A kind of Workout the lifter names, such as Push. A Workout has one or none, and a Split is an ordered cycle of them. Once made, a Category keeps its name and is never deleted. It trains one or more Muscle groups, which the lifter picks when they make it and can change.
 _Avoid_: Routine, template, type
+
+**Muscle group**:
+One of ten: Chest, Back, Shoulders, Biceps, Triceps, Quads, Hamstrings, Glutes, Calves, Core. An Exercise has one, its main one. A Category has at least one, and choosing an Exercise for it, or for a Workout in it, starts narrowed to those, with every Exercise a tap away. Pull is Back and Biceps: a curl is Biceps.
+_Avoid_: Body part, target, muscle
 
 **Next up**:
 The Category the active Split suggests doing next: the one after the Category of the latest finished Workout in it. Starting it repeats that Category's latest Workout, unless the lifter has changed its Starting Exercises since. Then, or with nothing finished in it, it starts a Workout from the Category's Starting Exercises, or empty with none. Choosing instead offers each of the Category's finished Workouts to repeat, those with the same Exercises in the same order once, or a new set of Starting Exercises to start from.
@@ -17,7 +21,7 @@ An ordered cycle of Categories, such as Push → Pull → Legs, done in turn wha
 _Avoid_: Rotation, routine, program, schedule
 
 **Built-in Split**:
-A Split Notch comes with, to pick from: its Categories by name, in order, with no Exercises. Using one makes the lifter's own Split, which is theirs to change, or switches on the one they already have by its name, as they left it.
+A Split Notch comes with, to pick from: its Categories by name, in order, each with its Muscle groups and no Exercises. Using one makes the lifter's own Split, which is theirs to change, or switches on the one they already have by its name, as they left it.
 _Avoid_: Template, preset, program
 
 **Starting Exercises**:

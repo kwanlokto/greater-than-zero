@@ -1,6 +1,7 @@
 import { createTestDatabase } from './test-database';
 import {
   clockAt,
+  createCategoryCalled,
   createSplitWith,
   doCategoryWorkout,
   doWorkout,
@@ -278,7 +279,7 @@ describe('Repeating a Workout', () => {
     const clock = clockAt('2026-11-16T18:00:00-05:00');
     const tracker = createTracker(createTestDatabase(), clock);
     const done = await pushDay(tracker);
-    const push = await tracker.createCategory('Push');
+    const push = await createCategoryCalled(tracker, 'Push');
 
     await expect(
       tracker.startWorkout({ repeatOf: done.id, localDate: '2026-11-10' }),
@@ -310,7 +311,7 @@ describe('Repeating a Workout', () => {
 
   it('stays in that Category even when its Exercises are swapped on the day', async () => {
     const tracker = createTracker(createTestDatabase());
-    const push = await tracker.createCategory('Push');
+    const push = await createCategoryCalled(tracker, 'Push');
     const { workout: done } = await doCategoryWorkout(tracker, push.id);
 
     const repeat = await tracker.startWorkout({ repeatOf: done.id });

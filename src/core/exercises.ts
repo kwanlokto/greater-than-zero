@@ -1,6 +1,6 @@
 // The Exercise library: the built-in Exercises and the lifter's own.
 
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 
 import { notDeleted } from './records';
 import { exercises, type MuscleGroup, type TrackingType } from './schema';
@@ -43,7 +43,8 @@ export type ExerciseSearch = {
   // Text typed by the lifter: every word must appear somewhere in the name,
   // ignoring case and hyphens.
   query?: string;
-  muscleGroup?: MuscleGroup;
+  // Only Exercises of these muscle groups, any of them. Every group without.
+  muscleGroups?: readonly MuscleGroup[];
 };
 
 export const exerciseColumns = {
@@ -91,7 +92,7 @@ export function createExercises({ db, now }: { db: TrackerDatabase; now: () => D
   }
 
   const commands = {
-    async searchExercises({ query = '', muscleGroup }: ExerciseSearch): Promise<Exercise[]> {
+    async searchExercises({ query = '', muscleGroups }: ExerciseSearch): Promise<Exercise[]> {
       const words = query.toLowerCase().replace(/-/g, '').split(/\s+/).filter(Boolean);
       const searchableName = sql`replace(lower(${exercises.name}), '-', '')`;
       return db
@@ -101,7 +102,7 @@ export function createExercises({ db, now }: { db: TrackerDatabase; now: () => D
           and(
             notDeleted(exercises),
             ...words.map(word => sql`instr(${searchableName}, ${word}) > 0`),
-            muscleGroup && eq(exercises.muscleGroup, muscleGroup),
+            muscleGroups && inArray(exercises.muscleGroup, [...muscleGroups]),
           ),
         )
         .orderBy(sql`${exercises.name} COLLATE NOCASE`);

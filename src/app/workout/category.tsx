@@ -2,7 +2,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { muscleGroupsLine } from '@/category-labels';
 import { Button } from '@/components/button';
+import { IconButton } from '@/components/icon-button';
 import { Input } from '@/components/input';
 import { ListGroup, ListRow } from '@/components/list-row';
 import { Note } from '@/components/note';
@@ -15,6 +17,9 @@ import { useTrackerQuery } from '@/use-tracker-query';
 
 // Chooses the Category of a Workout, in progress or finished: one there
 // already, a new one typed in, or none. A repeat of the Workout stays in it.
+// A name the lifter has, whatever its capitals, picks that one; another opens
+// New category, for its muscle groups. Each Category's muscle groups are
+// changed from its edit button, as one in no Split has no other place.
 export default function ChooseWorkoutCategoryScreen() {
   const { workoutId } = useLocalSearchParams<{ workoutId: string }>();
   const router = useRouter();
@@ -33,6 +38,14 @@ export default function ChooseWorkoutCategoryScreen() {
     if (chosen) router.back();
   }
 
+  async function chooseByName() {
+    const name = newName.trim();
+    if (!name) return;
+    const named = await tracker.getCategoryCalled(name);
+    if (named) await choose({ id: named.id });
+    else router.navigate({ pathname: '/categories/new', params: { name, workoutId } });
+  }
+
   if (!categories || workout === undefined) return null;
 
   return (
@@ -49,7 +62,7 @@ export default function ChooseWorkoutCategoryScreen() {
           accessibilityLabel="New category name"
           autoCapitalize="words"
           returnKeyType="done"
-          onSubmitEditing={() => newName.trim() && choose({ name: newName })}
+          onSubmitEditing={chooseByName}
           style={styles.name}
         />
         {/* As tall as the box it's paired with. */}
@@ -59,7 +72,7 @@ export default function ChooseWorkoutCategoryScreen() {
           icon="add"
           disabled={!newName.trim()}
           // Guarded by the button: a double tap adds it once.
-          onPress={() => choose({ name: newName })}
+          onPress={chooseByName}
         />
       </View>
       <ListGroup>
@@ -67,9 +80,22 @@ export default function ChooseWorkoutCategoryScreen() {
           <ListRow
             key={category.id}
             title={category.name}
+            subtitle={muscleGroupsLine(category.muscleGroups)}
             selected={workout?.categoryId === category.id}
             accessibilityHint="Puts this workout in this category"
             onPress={() => choose({ id: category.id })}
+            trailing={
+              <IconButton
+                icon="edit"
+                label={`Change ${category.name}'s muscle groups`}
+                onPress={() =>
+                  router.navigate({
+                    pathname: '/categories/muscle-groups',
+                    params: { id: category.id },
+                  })
+                }
+              />
+            }
           />
         ))}
         <ListRow

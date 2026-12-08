@@ -368,14 +368,16 @@ describe('Migrations', () => {
 
     it('keeps every Category and Workout, and what is next up', async () => {
       const db = phoneWithCopies();
-      // The schema is the same either side, so the tracker reads it before.
-      const before = await createTracker(db).getNextUp();
 
       migrateToLatest(db);
 
       const tracker = createTracker(db);
-      expect(before?.name).toBe('Pull');
-      expect(await tracker.getNextUp()).toEqual(before);
+      // As before: the Workout done last was in Push, and Pull is done empty.
+      expect(await tracker.getNextUp()).toMatchObject({
+        id: 'pull',
+        name: 'Pull',
+        startsWith: { from: 'nothing', exercises: [] },
+      });
       expect((await tracker.getCategories()).map(({ name }) => name)).toEqual([
         'Chest & Back',
         'Legs',
@@ -475,6 +477,63 @@ describe('Migrations', () => {
 
       const builtIn = await createTracker(db).getBuiltInSplitsToPick();
       expect(builtIn.map(({ categories }) => categories.length)).toEqual([3, 5, 3, 5, 3]);
+    });
+  });
+  describe('giving each Category muscle groups', () => {
+    // A phone from before Categories had muscle groups, with one of each
+    // kind the update tells apart.
+    function phoneWithCategories() {
+      const db = createTestDatabaseBefore('0033_category_muscle_groups');
+      db.run(sql`INSERT INTO categories (id, name) VALUES
+                 ('pull', 'pull'), ('done', 'Bench Day'), ('set', 'Leg Day'), ('unused', 'Someday')`);
+      // Done in, with Bench Press and Barbell Curl.
+      addBenchWorkout(db);
+      db.run(sql`INSERT INTO exercise_entries (id, workout_id, exercise_id, position)
+                 SELECT 'entry-2', 'workout-1', id, 1 FROM exercises WHERE name = 'Barbell Curl'`);
+      db.run(sql`UPDATE workouts SET category_id = 'done'`);
+      // A built-in name done with Bench Press too, which the name outranks.
+      db.run(sql`INSERT INTO workouts (id, local_date, started_at, finished_at, category_id)
+                 VALUES ('workout-2', '2026-09-29', 1790722800000, 1790726400000, 'pull')`);
+      db.run(sql`INSERT INTO exercise_entries (id, workout_id, exercise_id, position)
+                 SELECT 'entry-3', 'workout-2', id, 0 FROM exercises WHERE name = 'Bench Press'`);
+      // Set to start with Squat, never done.
+      db.run(sql`INSERT INTO category_exercises (id, category_id, exercise_id, position)
+                 SELECT 'set-squat', 'set', id, 0 FROM exercises WHERE name = 'Squat'`);
+      // Only a Workout still in progress, which doesn't count.
+      db.run(sql`INSERT INTO workouts (id, local_date, started_at, category_id)
+                 VALUES ('workout-3', '2026-09-30', 1790809200000, 'unused')`);
+      db.run(sql`INSERT INTO exercise_entries (id, workout_id, exercise_id, position)
+                 SELECT 'entry-4', 'workout-3', id, 0 FROM exercises WHERE name = 'Squat'`);
+      return db;
+    }
+
+    it("goes by a built-in Category's name, then the Exercises used, then gives every group", async () => {
+      const db = phoneWithCategories();
+
+      migrateToLatest(db);
+
+      const categories = await createTracker(db).getCategories();
+      expect(categories.map(({ name, muscleGroups }) => [name, muscleGroups])).toEqual([
+        ['Bench Day', ['chest', 'biceps']],
+        ['Leg Day', ['quads']],
+        ['pull', ['back', 'biceps']],
+        [
+          'Someday',
+          [
+            'chest',
+            'back',
+            'shoulders',
+            'biceps',
+            'triceps',
+            'quads',
+            'hamstrings',
+            'glutes',
+            'calves',
+            'core',
+          ],
+        ],
+      ]);
+      expect(db.all(sql`PRAGMA foreign_key_check`)).toEqual([]);
     });
   });
 });

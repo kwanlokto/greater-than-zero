@@ -103,11 +103,22 @@ export const builtInSplits = sqliteTable('built_in_splits', {
   position: integer('position').notNull(),
 });
 
-// One Category of the built-in Splits, by name only: it brings no Exercises.
-// A name is one built-in Category, in whichever Splits it's in.
+// One Category of the built-in Splits, by name and the muscle groups it trains
+// (see builtInCategoryMuscleGroups): it brings no Exercises. A name is one
+// built-in Category, in whichever Splits it's in.
 export const builtInCategories = sqliteTable('built_in_categories', {
   ...rowColumns,
   name: text('name').notNull(),
+});
+
+// A muscle group a built-in Category trains, which a Category made from it
+// starts with (see categoryMuscleGroups).
+export const builtInCategoryMuscleGroups = sqliteTable('built_in_category_muscle_groups', {
+  ...rowColumns,
+  builtInCategoryId: text('built_in_category_id')
+    .notNull()
+    .references(() => builtInCategories.id),
+  muscleGroup: text('muscle_group', { enum: muscleGroups }).notNull(),
 });
 
 // A built-in Category in a built-in Split, at its place in the cycle.
@@ -132,6 +143,20 @@ export const categories = sqliteTable('categories', {
   // categoryExercises). Empty until they do.
   exercisesEditedAt: integer('exercises_edited_at', { mode: 'timestamp_ms' }),
 });
+
+// A muscle group a Category trains, one row each: Choose exercise starts
+// narrowed to them. A Category has at least one, which the core enforces.
+export const categoryMuscleGroups = sqliteTable(
+  'category_muscle_groups',
+  {
+    ...rowColumns,
+    categoryId: text('category_id')
+      .notNull()
+      .references(() => categories.id),
+    muscleGroup: text('muscle_group', { enum: muscleGroups }).notNull(),
+  },
+  table => [index('category_muscle_groups_category_id').on(table.categoryId)],
+);
 
 // The Exercises the lifter set for a Category's next Workout to start with,
 // in order, each once. They're its starting Exercises until a Workout in it
@@ -362,6 +387,20 @@ export const builtInSplitsRelations = relations(builtInSplits, ({ many }) => ({
   entries: many(builtInSplitEntries),
 }));
 
+export const builtInCategoriesRelations = relations(builtInCategories, ({ many }) => ({
+  muscleGroups: many(builtInCategoryMuscleGroups),
+}));
+
+export const builtInCategoryMuscleGroupsRelations = relations(
+  builtInCategoryMuscleGroups,
+  ({ one }) => ({
+    builtInCategory: one(builtInCategories, {
+      fields: [builtInCategoryMuscleGroups.builtInCategoryId],
+      references: [builtInCategories.id],
+    }),
+  }),
+);
+
 export const builtInSplitEntriesRelations = relations(builtInSplitEntries, ({ one }) => ({
   builtInSplit: one(builtInSplits, {
     fields: [builtInSplitEntries.builtInSplitId],
@@ -375,6 +414,17 @@ export const builtInSplitEntriesRelations = relations(builtInSplitEntries, ({ on
 
 export const splitsRelations = relations(splits, ({ many }) => ({
   entries: many(splitEntries),
+}));
+
+export const categoriesRelations = relations(categories, ({ many }) => ({
+  muscleGroups: many(categoryMuscleGroups),
+}));
+
+export const categoryMuscleGroupsRelations = relations(categoryMuscleGroups, ({ one }) => ({
+  category: one(categories, {
+    fields: [categoryMuscleGroups.categoryId],
+    references: [categories.id],
+  }),
 }));
 
 export const splitEntriesRelations = relations(splitEntries, ({ one }) => ({

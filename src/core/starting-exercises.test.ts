@@ -1,5 +1,11 @@
 import { createTestDatabase } from './test-database';
-import { doCategoryWorkout, names, startWorkoutWithEach, weightsAndReps } from './test-helpers';
+import {
+  createCategoryCalled,
+  doCategoryWorkout,
+  names,
+  startWorkoutWithEach,
+  weightsAndReps,
+} from './test-helpers';
 import { createTracker, type NewWorkout, type Tracker } from './tracker';
 
 // A tracker with Push / Pull / Legs picked from the built-in Splits.
@@ -74,9 +80,9 @@ describe('A Category from a built-in Split', () => {
 
   it('repeats its latest Workout when the Category was done before the Split was picked', async () => {
     const tracker = createTracker(createTestDatabase());
-    const pull = await tracker.createCategory('Pull');
+    const pull = await createCategoryCalled(tracker, 'Pull');
     const { workout: latestPull } = await doCategoryWorkout(tracker, pull.id);
-    const push = await tracker.createCategory('Push');
+    const push = await createCategoryCalled(tracker, 'Push');
     await doCategoryWorkout(tracker, push.id);
     await withPushPullLegs(tracker);
 

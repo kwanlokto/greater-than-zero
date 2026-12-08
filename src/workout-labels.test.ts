@@ -1,5 +1,10 @@
 import { createTestDatabase } from '@/core/test-database';
-import { clockAt, doWorkoutWithEach, findExerciseByName } from '@/core/test-helpers';
+import {
+  clockAt,
+  createCategoryCalled,
+  doWorkoutWithEach,
+  findExerciseByName,
+} from '@/core/test-helpers';
 import { createTracker, type NewWorkout, type Tracker, type Workout } from '@/core/tracker';
 import { formatTimeOfDay } from '@/dates';
 
@@ -164,7 +169,7 @@ describe('Workout labels', () => {
     // The card's first line is the Workout's name, and the summary is the same
     // under either.
     expect(workoutName(workout)).toBe('Workout');
-    const category = await tracker.createCategory('Push');
+    const category = await createCategoryCalled(tracker, 'Push');
     const inPush = await done(
       [
         ['Bench Press', 3],

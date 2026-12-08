@@ -291,11 +291,11 @@ describe('The flow map', () => {
 
   it('is behind when a screen is listed but not drawn', () => {
     const row = '| S23 | Weigh-ins | `/weigh-ins` | `src/app/weigh-ins.tsx` |';
-    const added = '| S44 | Stats | `/stats` | `src/app/stats.tsx` |';
+    const added = '| S46 | Stats | `/stats` | `src/app/stats.tsx` |';
     const map = changed(realMap, row, `${row}\n${added}`);
 
     expect(problemsWith(map, sourcesWith('src/app/stats.tsx', ''))).toEqual([
-      'S44 is listed but not drawn.',
+      'S46 is listed but not drawn.',
     ]);
   });
 

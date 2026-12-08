@@ -1,5 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
+import { muscleGroupsLine } from '@/category-labels';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
@@ -15,7 +16,8 @@ import { confirmThenRun, runOrAlert } from '@/run-or-alert';
 import { useTrackerQuery } from '@/use-tracker-query';
 
 // One Split: its name, whether it's the active one, and its Categories in
-// the order they come up, by name. Every change is saved as it's made.
+// the order they come up, each by name and the muscle groups it trains, which
+// a tap opens to change. Every change is saved as it's made.
 export default function SplitScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -113,12 +115,13 @@ type RowProps = {
   index: number;
 };
 
-// A Category at its place in the Split: its name only, as a Split holds
-// Categories and not their Exercises, and buttons to move it and to take it
-// out. The row itself opens nothing. No place number, as on S43: on a narrow
-// phone it left a long name too little room.
+// A Category at its place in the Split: its name and the muscle groups it
+// trains, not its Exercises, as a Split holds Categories; and buttons to move
+// it and to take it out. The row opens its muscle groups, to change. No place
+// number, as on S43: on a narrow phone it left a long name too little room.
 function SplitEntryRow({ split, entry, index }: RowProps) {
-  const { name } = entry.category;
+  const router = useRouter();
+  const { id, name, muscleGroups } = entry.category;
   const isLast = index === split.entries.length - 1;
 
   const moveTo = (toIndex: number) =>
@@ -143,6 +146,9 @@ function SplitEntryRow({ split, entry, index }: RowProps) {
   return (
     <ListRow
       title={name}
+      subtitle={muscleGroupsLine(muscleGroups)}
+      accessibilityHint="Opens its muscle groups"
+      onPress={() => router.navigate({ pathname: '/categories/muscle-groups', params: { id } })}
       trailing={
         <MoveAndRemoveButtons
           name={name}

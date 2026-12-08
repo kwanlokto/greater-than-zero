@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import { useMemo, useState, type ReactElement } from 'react';
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Chip } from '@/components/chip';
@@ -8,9 +8,10 @@ import type { IconName } from '@/components/icon';
 import { Input } from '@/components/input';
 import { ListRow } from '@/components/list-row';
 import { useBottomInset } from '@/components/screen';
-import { muscleGroups, type Exercise, type MuscleGroup } from '@/core/tracker';
+import type { Category, Exercise, MuscleGroup } from '@/core/tracker';
 import { tracker } from '@/database';
-import { exerciseDetails, muscleGroupLabels } from '@/exercise-labels';
+import { exerciseDetails } from '@/exercise-labels';
+import { narrowingFor, offersAllExercises, startingGroupFor } from '@/exercise-narrowing';
 import { space, useAppTheme } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 
@@ -19,33 +20,53 @@ type Props = {
   // Room to leave under the last row, e.g. for a floating button.
   bottomSpace?: number;
   // Offers a new Exercise, from a floating button and when nothing matches,
-  // handing over what's typed in the search box as its name.
-  onNewExercise?: (typedName: string) => void;
+  // handing over what's typed in the search box as its name, and the muscle
+  // group the list is narrowed to, if it's one.
+  onNewExercise?: (typedName: string, muscleGroup?: MuscleGroup) => void;
+  // The Category whose muscle groups the list starts narrowed to (see
+  // narrowingFor). Without one, every group, as the library has.
+  narrowTo?: Pick<Category, 'name' | 'muscleGroups'> | null;
   // Lays out what the search found: rows of its own above the library's, and
   // the Exercises the library still lists. Without it, the library lists all.
   arrange?: (found: Exercise[]) => { above: ReactElement | null; library: Exercise[] };
 };
 
-// The Exercise library with a search bar and a muscle-group filter, its rows
-// running the width of the screen.
+// The Exercise library with a search bar and muscle-group chips, its rows
+// running the width of the screen. A search looks within the chip picked.
 export function ExerciseBrowser({
   renderExercise,
   bottomSpace = 0,
   onNewExercise,
   arrange,
+  narrowTo = null,
 }: Props) {
   const { colors } = useAppTheme();
   const bottomInset = useBottomInset();
   const [query, setQuery] = useState('');
-  const [muscleGroup, setMuscleGroup] = useState<MuscleGroup>();
+  const narrowing = useMemo(() => narrowingFor(narrowTo), [narrowTo]);
+  const [chipKey, setChipKey] = useState(narrowing.firstKey);
+  const chip = narrowing.chips.find(({ key }) => key === chipKey) ?? narrowing.chips[0];
+  const groups = chip.muscleGroups;
   const exercises = useTrackerQuery(
-    () => tracker.searchExercises({ query, muscleGroup }),
-    [query, muscleGroup],
+    () => tracker.searchExercises({ query, muscleGroups: groups }),
+    [query, groups?.join()],
+  );
+  // How many the search finds among every Exercise, for a list a Category
+  // narrowed: when it finds none there, those are offered instead.
+  const inLibrary = useTrackerQuery(
+    async () =>
+      narrowing.byCategory && groups ? (await tracker.searchExercises({ query })).length : 0,
+    [query, narrowing.byCategory, groups?.join()],
   );
   const typedName = query.trim();
-  const newExercise = onNewExercise && (() => onNewExercise(typedName));
+  const newExercise =
+    onNewExercise && (() => onNewExercise(typedName, startingGroupFor(chip)));
   const { above, library } =
     arrange && exercises ? arrange(exercises) : { above: null, library: exercises ?? [] };
+  const everything = narrowing.chips.find(({ muscleGroups }) => muscleGroups === undefined);
+  const offerEverything =
+    everything &&
+    offersAllExercises({ narrowing, chip, listed: library.length, inLibrary: inLibrary ?? 0 });
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surface }]}>
@@ -67,17 +88,12 @@ export function ExerciseBrowser({
         style={styles.filterBar}
         contentContainerStyle={styles.filters}
       >
-        <Chip
-          label="All"
-          selected={muscleGroup === undefined}
-          onPress={() => setMuscleGroup(undefined)}
-        />
-        {muscleGroups.map(group => (
+        {narrowing.chips.map(({ key, label }) => (
           <Chip
-            key={group}
-            label={muscleGroupLabels[group]}
-            selected={group === muscleGroup}
-            onPress={() => setMuscleGroup(group)}
+            key={key}
+            label={label}
+            selected={key === chip.key}
+            onPress={() => setChipKey(key)}
           />
         ))}
       </ScrollView>
@@ -94,7 +110,20 @@ export function ExerciseBrowser({
         }}
         // Said only once the search is in, and nothing is listed at all.
         ListEmptyComponent={
-          exercises && !above ? (
+          exercises && !above && offerEverything ? (
+            // Every Exercise has some the narrowed list hasn't: offered
+            // first, so the lifter doesn't make one they already have.
+            <EmptyState
+              icon="search"
+              title="No exercises match here."
+              message={`${inLibrary} in ${everything.label} ${inLibrary === 1 ? 'does' : 'do'}.`}
+              action={{
+                label: `Look in ${everything.label}`,
+                icon: 'search',
+                onPress: () => setChipKey(everything.key),
+              }}
+            />
+          ) : exercises && !above ? (
             <EmptyState
               icon="search"
               title="No exercises match."

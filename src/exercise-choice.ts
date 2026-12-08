@@ -17,8 +17,9 @@ export type ChoiceParams = {
 type Chosen = Pick<Exercise, 'id'>;
 
 // What choosing an Exercise from the library does there: how the chooser is
-// titled, how its rows are marked, and the command that puts an Exercise in
-// the Workout or the Category. New exercise, opened from the chooser, is
+// titled, how its rows are marked, what it's choosing for (whose Category
+// narrows the list: see getNarrowingCategory), and the command that puts an
+// Exercise in the Workout or the Category. New exercise, opened from the chooser, is
 // handed `params` so it can do the same with the Exercise it makes. Undefined
 // when the chooser was opened for none of them.
 export function choiceFor({
@@ -34,6 +35,7 @@ export function choiceFor({
       icon: 'swap_horiz',
       failure: "Couldn't swap the exercise",
       params: { categoryId, swapExerciseId },
+      choosingFor: { categoryId },
       put: (tracker: Tracker, exercise: Chosen): Promise<unknown> =>
         tracker.swapExerciseInCategory(categoryId, swapExerciseId, exercise.id),
     } as const;
@@ -44,6 +46,7 @@ export function choiceFor({
       icon: 'add_circle',
       failure: "Couldn't add the exercise",
       params: { categoryId },
+      choosingFor: { categoryId },
       put: (tracker: Tracker, exercise: Chosen): Promise<unknown> =>
         tracker.addExerciseToCategory(categoryId, exercise.id),
     } as const;
@@ -54,6 +57,7 @@ export function choiceFor({
       icon: 'swap_horiz',
       failure: "Couldn't swap the exercise",
       params: { swapEntryId },
+      choosingFor: { exerciseEntryId: swapEntryId },
       // Adding and swapping return different things; only whether it ran
       // matters.
       put: (tracker: Tracker, exercise: Chosen): Promise<unknown> =>
@@ -68,6 +72,7 @@ export function choiceFor({
       icon: 'add_circle',
       failure: "Couldn't add the exercise",
       params: { nextIn },
+      choosingFor: { workoutId: nextIn },
       put: (tracker: Tracker, exercise: Chosen): Promise<unknown> =>
         tracker.addExerciseToWorkout(nextIn, exercise.id),
     } as const;
@@ -78,6 +83,7 @@ export function choiceFor({
       icon: 'add_circle',
       failure: "Couldn't add the exercise",
       params: { workoutId },
+      choosingFor: { workoutId },
       put: (tracker: Tracker, exercise: Chosen): Promise<unknown> =>
         tracker.addExerciseToWorkout(workoutId, exercise.id),
     } as const;
