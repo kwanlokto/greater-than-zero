@@ -34,11 +34,7 @@ export {
   type BodyWeightTrend,
   type WeighIn,
 } from './body-weight';
-export {
-  type BuiltInCategory,
-  type BuiltInSplit,
-  type BuiltInSplitToPreview,
-} from './built-in-splits';
+export { type BuiltInCategory, type BuiltInSplit } from './built-in-splits';
 export { type Category, type CategoryChoice } from './categories';
 export { endsAs, type ExerciseState } from './current-exercise';
 export {

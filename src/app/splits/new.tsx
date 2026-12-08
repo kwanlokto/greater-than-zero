@@ -9,7 +9,8 @@ import { describeBuiltInOrder } from '@/split-labels';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 
 // Names a new Split, then opens it to add Categories. Under the name, the
-// built-in Splits, each opening a preview to use it from.
+// built-in Splits the lifter doesn't have, each opening a preview to use it
+// from; none once they have them all.
 export default function NewSplitScreen() {
   const router = useRouter();
   const builtIn = useTrackerQuery(() => tracker.getBuiltInSplits(), []);
@@ -28,7 +29,7 @@ export default function NewSplitScreen() {
 
   return (
     <NameForm placeholder="e.g. Upper / Lower" submitLabel="Create split" onSubmit={create}>
-      {builtIn && (
+      {builtIn && builtIn.length > 0 && (
         <Section title="Or start from one of these">
           <ListGroup>
             {builtIn.map(split => (

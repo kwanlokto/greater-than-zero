@@ -24,13 +24,6 @@ export type BuiltInCategory = {
   name: string;
 };
 
-// A built-in Split as its preview shows it, before the lifter uses it.
-export type BuiltInSplitToPreview = BuiltInSplit & {
-  // Whether the lifter has a Split of its name, whatever its capitals, which
-  // using it switches on as it is.
-  lifterHasOne: boolean;
-};
-
 export type BuiltInSplits = ReturnType<typeof createBuiltInSplits>;
 
 export function createBuiltInSplits({ db }: { db: TrackerDatabase }) {
@@ -76,16 +69,20 @@ export function createBuiltInSplits({ db }: { db: TrackerDatabase }) {
   }
 
   const commands = {
-    // Every built-in Split, in the order "New split" lists them.
-    getBuiltInSplits(): Promise<BuiltInSplit[]> {
-      return findBuiltInSplits(undefined);
+    // The built-in Splits the lifter has no Split of the name of, whatever its
+    // capitals, in the order "New split" lists them: using one they have only
+    // switches theirs on.
+    async getBuiltInSplits(): Promise<BuiltInSplit[]> {
+      const all = await findBuiltInSplits(undefined);
+      return all.filter(({ name }) => findSplitCalled(db, name) === undefined);
     },
 
-    // A built-in Split, and whether the lifter has a Split of its name.
-    // Undefined when there's no such built-in Split.
-    async getBuiltInSplit(id: string): Promise<BuiltInSplitToPreview | undefined> {
+    // A built-in Split, whether the lifter has one of its name or not, so its
+    // preview stays put while "Use this split" leaves it. Undefined when
+    // there's no such built-in Split.
+    async getBuiltInSplit(id: string): Promise<BuiltInSplit | undefined> {
       const [split] = await findBuiltInSplits(eq(builtInSplits.id, id));
-      return split && { ...split, lifterHasOne: findSplitCalled(db, split.name) !== undefined };
+      return split;
     },
   };
 
