@@ -27,6 +27,7 @@ Where the app and the spec differ, the app wins when ADR 0004 records the choice
 | Material 3 | Notch |
 | --- | --- |
 | Filled, tonal, outlined or text button | `Button`, by `variant` |
+| Buttons sharing a row's width | `ButtonGroup` |
 | Icon button | `IconButton` |
 | FAB, extended FAB | `Fab`, through `Screen`'s `fab` |
 | Top app bar | `AppBar` |

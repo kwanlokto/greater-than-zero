@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { ButtonGroup } from '@/components/button-group';
 import { Card, cardColors } from '@/components/card';
 import { DailyTotalsCard } from '@/components/daily-totals-card';
 import { Icon } from '@/components/icon';
@@ -128,9 +129,10 @@ export default function TodayScreen() {
                     })
                   }
                 />
-                {/* The other ways to start, small beside the one above. On a
-                    narrow phone the second wraps under the first. */}
-                <View style={styles.otherWays}>
+                {/* The other ways to start, small beside the one above, sharing
+                    the width under it. On a narrow phone the second goes
+                    under the first. */}
+                <ButtonGroup>
                   {/* Nothing to repeat until a Workout has been finished. */}
                   {toRepeat.length > 0 && (
                     <Button
@@ -149,7 +151,7 @@ export default function TodayScreen() {
                     accessibilityLabel="Start empty workout"
                     onPress={() => start()}
                   />
-                </View>
+                </ButtonGroup>
               </>
             ) : (
               // With nothing next up, the ways to start are the section
@@ -333,11 +335,6 @@ const styles = StyleSheet.create({
   doneLabel: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.sm,
-  },
-  otherWays: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: space.sm,
   },
   // One under the other: side by side at this size, their labels don't fit a
