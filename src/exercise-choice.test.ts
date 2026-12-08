@@ -13,6 +13,7 @@ import {
   chooseExercise,
   chooseFromWorkout,
   chooserGroups,
+  leftToAdd,
 } from '@/exercise-choice';
 import { scriptedPrompter } from '@/scripted-prompter';
 
@@ -241,5 +242,81 @@ describe('Choosing what to do next in a Workout in progress', () => {
       ['Squat', 'done'],
       ['Lunge', 'current'],
     ]);
+  });
+});
+
+describe("A Category's chooser", () => {
+  // A Category the lifter set to start with Bench Press.
+  async function pushWithBench() {
+    const tracker = createTracker(createTestDatabase());
+    const push = await tracker.createCategory('Push');
+    const bench = await findExerciseByName(tracker, 'Bench Press');
+    await tracker.addExerciseToCategory(push.id, bench.id);
+    return { tracker, push, bench };
+  }
+
+  // The names of the Exercises the Category's next Workout starts with.
+  async function exercisesFor(tracker: Tracker, categoryId: string) {
+    return names((await tracker.getCategoryExercises(categoryId))?.startsWith.exercises ?? []);
+  }
+
+  it('adds the Exercise chosen after those the next Workout in it starts with', async () => {
+    const { tracker, push } = await pushWithBench();
+    const { prompter, told } = scriptedPrompter();
+    const choice = choiceFor({ categoryId: push.id })!;
+
+    const dip = await findExerciseByName(tracker, 'Dip');
+    expect(await chooseExercise(tracker, prompter, choice, dip)).toBe('placed');
+
+    expect(choice.title).toBe('Add exercise');
+    expect(await exercisesFor(tracker, push.id)).toEqual(['Bench Press', 'Dip']);
+    expect(told).toEqual([]);
+  });
+
+  it('swaps the Exercise chosen into the place it was opened for', async () => {
+    const { tracker, push, bench } = await pushWithBench();
+    const { prompter } = scriptedPrompter();
+    const choice = choiceFor({ categoryId: push.id, swapExerciseId: bench.id })!;
+
+    const dip = await findExerciseByName(tracker, 'Dip');
+    expect(await chooseExercise(tracker, prompter, choice, dip)).toBe('placed');
+
+    expect(choice.title).toBe('Swap exercise');
+    expect(await exercisesFor(tracker, push.id)).toEqual(['Dip']);
+  });
+
+  it('lists only what the search found that the Category starts without', () => {
+    const found = [{ id: 'bench' }, { id: 'dip' }, { id: 'squat' }];
+
+    expect(leftToAdd(found, [{ id: 'squat' }, { id: 'bench' }])).toEqual([{ id: 'dip' }]);
+  });
+
+  it('says why when the Category refuses the Exercise, and leaves it as it was', async () => {
+    const { tracker, push, bench } = await pushWithBench();
+    const { prompter, told } = scriptedPrompter();
+
+    expect(await chooseExercise(tracker, prompter, choiceFor({ categoryId: push.id })!, bench)).toBe(
+      'refused',
+    );
+
+    expect(told).toEqual([
+      { title: "Couldn't add the exercise", message: 'Bench Press is already in Push' },
+    ]);
+    expect(await exercisesFor(tracker, push.id)).toEqual(['Bench Press']);
+  });
+
+  it('puts a new Exercise made from it in the Category too', async () => {
+    const { tracker, push } = await pushWithBench();
+    const { prompter } = scriptedPrompter();
+
+    const outcome = await addNewExercise(
+      tracker,
+      prompter,
+      choiceFor({ categoryId: push.id }),
+      landminePress,
+    );
+
+    expect(outcome).toBe('placed');
+    expect(await exercisesFor(tracker, push.id)).toEqual(['Bench Press', 'Landmine Press']);
   });
 });

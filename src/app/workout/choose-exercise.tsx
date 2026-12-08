@@ -12,9 +12,11 @@ import {
   chooseExercise,
   chooseFromWorkout,
   chooserGroups,
+  leftToAdd,
   type ChoiceParams,
 } from '@/exercise-choice';
 import { space } from '@/theme';
+import { useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 import { stateTitles } from '@/workout-labels';
 
@@ -23,10 +25,22 @@ export default function ChooseExerciseScreen() {
   const choice = choiceFor(params);
   const router = useRouter();
   const workout = useWorkoutInProgress();
+  // Choosing for a Category, the Exercises its next Workout starts with
+  // already, which are left out (see leftToAdd).
+  const { categoryId } = params;
+  const inCategory = useTrackerQuery(
+    async () =>
+      categoryId === undefined
+        ? []
+        : ((await tracker.getCategoryExercises(categoryId))?.startsWith.exercises ?? []),
+    [categoryId],
+  );
   // One tap picks one Exercise, even if the lifter taps again while leaving.
   const choosing = useRef(false);
 
   if (!choice) return null;
+  // Drawn once they're known, so none is listed and then taken away.
+  if (inCategory === undefined) return null;
 
   async function pick(run: () => Promise<'placed' | 'refused'>) {
     if (choosing.current) return;
@@ -44,7 +58,7 @@ export default function ChooseExerciseScreen() {
   // first (see chooserGroups).
   const inWorkout =
     params.nextIn !== undefined && workout?.id === params.nextIn ? workout.entries : [];
-  const arrange = (found: Exercise[]) => {
+  const arrangeNext = (found: Exercise[]) => {
     const { toDo, skipped, library } = chooserGroups(inWorkout, found);
     const above =
       toDo.length + skipped.length === 0 ? null : (
@@ -69,7 +83,13 @@ export default function ChooseExerciseScreen() {
         onNewExercise={name =>
           router.navigate({ pathname: '/exercises/new', params: { name, ...choice.params } })
         }
-        arrange={params.nextIn !== undefined ? arrange : undefined}
+        arrange={
+          params.nextIn !== undefined
+            ? arrangeNext
+            : categoryId !== undefined
+              ? found => ({ above: null, library: leftToAdd(found, inCategory) })
+              : undefined
+        }
       />
     </>
   );

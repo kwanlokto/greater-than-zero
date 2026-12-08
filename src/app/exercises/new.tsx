@@ -7,9 +7,9 @@ import { Screen } from '@/components/screen';
 import { tracker } from '@/database';
 import { addNewExercise, choiceFor, type ChoiceParams } from '@/exercise-choice';
 
-// Opened from the library, it adds an Exercise there. Opened from a Workout's
+// Opened from the library, it adds an Exercise there. Opened from the
 // chooser, it's also told what the chooser was for, and does that with the
-// Exercise it makes: adds it to the Workout, or swaps it in.
+// Exercise it makes: adds it to the Workout or the Category, or swaps it in.
 type Params = ChoiceParams & { name?: string };
 
 export default function NewExerciseScreen() {
@@ -33,8 +33,9 @@ export default function NewExerciseScreen() {
           // Stays on the form when it's refused, to fix and try again.
           if (outcome === 'refused') leaving.current = false;
           else if (outcome === 'in the library') router.back();
-          // Back to the Workout, past the chooser. If it couldn't be put
-          // there, only as far as the chooser, where it's now listed to pick.
+          // Back to the Workout or the Category, past the chooser. If it
+          // couldn't be put there, only as far as the chooser, where it's now
+          // listed to pick.
           else router.dismiss(outcome === 'placed' ? 2 : 1);
         }}
       />
