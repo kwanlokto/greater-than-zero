@@ -7,7 +7,7 @@ import { ActionSheet, type SheetAction } from '@/components/action-sheet';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
-import { Chip } from '@/components/chip';
+import { AssistChip, Chip } from '@/components/chip';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import { ProblemLine } from '@/components/problem-line';
@@ -29,7 +29,7 @@ import { actionsFor, removeExercise, type ExerciseAction } from '@/exercise-acti
 import { newSetBadge, nextSetOf } from '@/next-set';
 import { runOrAlert } from '@/run-or-alert';
 import { unbroken } from '@/text';
-import { alpha, minTouch, radius, space, useAppTheme } from '@/theme';
+import { alpha, minTouch, radius, space, type, useAppTheme } from '@/theme';
 import { loggedSetCount, setCount, setLabels, unloggedLine } from '@/workout-labels';
 
 // What a card offers goes by where its Exercise stands, and by whether it's in
@@ -87,7 +87,7 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
   // Set's unit from then on.
   const [startedIn, setStartedIn] = useState<WeightUnit>();
   // The row for a new Set. After logging, the weight and the warm-up mark
-  // stay; reps clear, so a stray tap can't log a duplicate Set. "Same as last
+  // stay; reps clear, so a stray tap can't log a duplicate Set. "Repeat last
   // set" is for repeating one.
   const next = useSetFields(trackingType, startedIn ?? displayUnit);
   // Being logged, the one Set to log, its heading, badge and Last time.
@@ -164,7 +164,7 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
   }));
 
   return (
-    <Card prominent style={styles.card}>
+    <Card prominent={logging} style={styles.card}>
       <View style={styles.header}>
         <AppText variant="titleLarge" style={styles.name}>
           {entry.exercise.name}
@@ -291,7 +291,7 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
                 variant="text"
                 size="small"
                 icon="content_copy"
-                label="Same as last set"
+                label="Repeat last set"
                 onPress={async () => {
                   await runOrAlert("Couldn't copy the last Set", () =>
                     tracker.logSameAsLastSet(entry.id),
@@ -508,10 +508,11 @@ function SetEditor({ set, trackingType, onDone }: SetEditorProps) {
           onValueChange={edit.setIsWarmUp}
         />
       </View>
+      {/* Save last, at the end, as in a dialog; Delete at the start, apart. */}
       <View style={styles.editorActions}>
-        <Button label="Save" disabled={!edit.values} onPress={save} style={styles.editorAction} />
-        <Button variant="outlined" label="Cancel" onPress={onDone} style={styles.editorAction} />
         <IconButton icon="delete" label="Delete" tone="danger" tonal onPress={remove} />
+        <Button variant="outlined" label="Cancel" onPress={onDone} style={styles.editorAction} />
+        <Button label="Save" disabled={!edit.values} onPress={save} style={styles.editorAction} />
       </View>
       {/* Under the buttons, so they don't move while a number is typed. */}
       {edit.problem && <ProblemLine problem={edit.problem} />}
@@ -573,25 +574,17 @@ function LastTimeLine({ entry, sets, oneLine }: LastTimeLineProps) {
 // of its rep range. Tapping it opens the Exercise, where that range is kept
 // and the rule is spelled out, so the hint explains itself.
 function ReadyToGoHeavierLine({ entry, onPress }: { entry: EntryToLog; onPress: () => void }) {
-  const { colors } = useAppTheme();
   if (!entry.readyToGoHeavier) return null;
 
   return (
-    <Pressable
-      accessibilityRole="button"
+    <AssistChip
+      label="Ready to go heavier"
+      icon="trending_up"
+      done
       accessibilityHint="Opens this exercise's rep range, which the hint goes by"
-      // Drawn as a chip; touched like a button 48 high.
-      hitSlop={8}
       onPress={onPress}
-      android_ripple={{ color: alpha(colors.onTertiaryContainer, 0.12) }}
-      style={[styles.ready, { backgroundColor: colors.tertiaryContainer }]}
-    >
-      <Icon name="trending_up" size={18} color={colors.onTertiaryContainer} />
-      <AppText variant="labelLarge" style={{ color: colors.onTertiaryContainer }}>
-        Ready to go heavier
-      </AppText>
-      <Icon name="chevron_right" size={18} color={colors.onTertiaryContainer} />
-    </Pressable>
+      style={styles.ready}
+    />
   );
 }
 
@@ -611,7 +604,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    gap: space.xs,
+    gap: space.sm,
     minHeight: minTouch,
     marginVertical: -space.sm,
   },
@@ -622,26 +615,19 @@ const styles = StyleSheet.create({
   },
   lastTime: {
     flexDirection: 'row',
-    gap: space.xs,
+    gap: space.sm,
   },
   planDone: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.xs,
+    gap: space.sm,
   },
-  // Level with the first line of the text beside it.
+  // Level with the first line of the text beside it: an 18 icon in its line.
   lastTimeIcon: {
-    paddingTop: 1,
+    paddingTop: (type.bodyMedium.lineHeight - 18) / 2,
   },
   ready: {
-    flexDirection: 'row',
-    alignItems: 'center',
     alignSelf: 'flex-start',
-    gap: space.sm,
-    minHeight: 32,
-    borderRadius: radius.sm,
-    paddingHorizontal: space.sm,
-    overflow: 'hidden',
   },
   sets: {
     gap: space.sm,
@@ -658,7 +644,7 @@ const styles = StyleSheet.create({
   badge: {
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: radius.full,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -690,7 +676,7 @@ const styles = StyleSheet.create({
   },
   anotherApart: {
     paddingTop: space.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
   },
   options: {
     flexDirection: 'row',

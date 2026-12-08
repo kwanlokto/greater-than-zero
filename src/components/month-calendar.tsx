@@ -5,7 +5,7 @@ import { IconButton } from '@/components/icon-button';
 import { addMonths, calendarWeeks, monthOf, partsOf, relativeToToday } from '@/core/tracker';
 import { formatLocalDateWithWeekday, formatMonth, weekdayInitials } from '@/dates';
 import { dayColors, type DayFacts } from '@/day-colors';
-import { alpha, minTouch, space, useAppTheme } from '@/theme';
+import { alpha, minTouch, space, textInset, useAppTheme } from '@/theme';
 
 type Props = {
   // YYYY-MM.
@@ -121,7 +121,11 @@ function CalendarDay({ localDate, onPress, ...day }: CalendarDayProps) {
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      android_ripple={{ color: alpha(colors.onSurface, 0.12), borderless: true, radius: 24 }}
+      android_ripple={{
+        color: alpha(colors.onSurface, 0.12),
+        borderless: true,
+        radius: minTouch / 2,
+      }}
       style={styles.place}
     >
       <DayMark fill={look.fill} ring={look.ring}>
@@ -195,7 +199,7 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: space.xs,
+    paddingLeft: textInset,
     marginRight: -space.sm,
     paddingBottom: space.sm,
   },

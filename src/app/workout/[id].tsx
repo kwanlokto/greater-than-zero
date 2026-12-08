@@ -1,17 +1,15 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { StyleSheet } from 'react-native';
-
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
 import { ExerciseEntryCard, entryCardKey } from '@/components/exercise-entry-card';
+import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { WorkoutTitle } from '@/components/workout-title';
 import { tracker } from '@/database';
 import { confirmThenRun, runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
-import { space, textInset } from '@/theme';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 import { finishedWorkoutWhen, workoutName } from '@/workout-labels';
@@ -78,9 +76,7 @@ export default function PastWorkoutScreen() {
           headerTitle: () => <WorkoutTitle workoutId={workout.id} title={workoutName(workout)} />,
         }}
       />
-      <AppText variant="bodyMedium" tone="muted" style={styles.times}>
-        {finishedWorkoutWhen(workout)}
-      </AppText>
+      <Note>{finishedWorkoutWhen(workout)}</Note>
       {workoutInProgress === null && (
         <Button size="large" icon="repeat" label="Repeat this workout" onPress={repeat} />
       )}
@@ -93,6 +89,7 @@ export default function PastWorkoutScreen() {
           </AppText>
           <Button
             variant="tonal"
+            size="small"
             icon="fitness_center"
             label="Go to the workout in progress"
             onPress={() => router.navigate('/workout')}
@@ -115,11 +112,3 @@ export default function PastWorkoutScreen() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  // Under the title in the bar, which it belongs with.
-  times: {
-    paddingHorizontal: textInset,
-    marginTop: -space.sm,
-  },
-});

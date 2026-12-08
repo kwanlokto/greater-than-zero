@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.md,
+    gap: space.lg,
     minHeight: 60,
     paddingHorizontal: space.lg,
     paddingVertical: space.sm,

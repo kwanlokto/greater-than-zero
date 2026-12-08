@@ -47,10 +47,14 @@ export function MacroTargetsForm({ initial, submitLabel, onSubmit }: Props) {
   return (
     <View style={styles.form}>
       {box('calories', 'Calories a day')}
-      <View style={styles.row}>{gramMacros.map(macro => box(macro, macroNames[macro], true))}</View>
-      <AppText variant="bodySmall" tone="muted" style={styles.note}>
-        Leave any blank for no target.
-      </AppText>
+      <View>
+        <View style={styles.row}>
+          {gramMacros.map(macro => box(macro, macroNames[macro], true))}
+        </View>
+        <AppText variant="bodySmall" tone="muted" style={styles.note}>
+          Leave any blank for no target.
+        </AppText>
+      </View>
       <Button size="large" label={submitLabel} disabled={!values} onPress={submit} />
       {/* Under the button, so it doesn't move while a number is typed. */}
       {problem && <ProblemLine problem={problem} inset />}
@@ -72,7 +76,7 @@ const styles = StyleSheet.create({
   },
   // Under the boxes, where a box's own hint would go.
   note: {
-    marginTop: -space.sm,
+    paddingTop: space.xs,
     paddingHorizontal: supportingInset,
   },
 });

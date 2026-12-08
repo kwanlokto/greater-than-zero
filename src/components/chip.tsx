@@ -1,6 +1,13 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 
-import { Icon } from '@/components/icon';
+import { Icon, type IconName } from '@/components/icon';
 import { alpha, maxFontScale, minTouch, radius, space, type, useAppTheme } from '@/theme';
 
 type Props = {
@@ -43,6 +50,67 @@ export function Chip({ label, selected, onPress }: Props) {
   );
 }
 
+type AssistProps = {
+  label: string;
+  // Leads the label: in the accent on an outlined chip, in the chip's own
+  // colour on a filled one.
+  icon: IconName;
+  // Filled in the colour of what's done, for good news such as "Ready to go
+  // heavier"; outlined otherwise.
+  done?: boolean;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+  onPress: () => void;
+  // Its place in a row, such as how much of it it may take.
+  style?: StyleProp<ViewStyle>;
+};
+
+// A chip that opens something rather than choosing: Material's assist chip,
+// with a chevron saying it opens. Its label stays on one line, cut short when
+// the row is too narrow for it.
+export function AssistChip({
+  label,
+  icon,
+  done = false,
+  accessibilityLabel,
+  accessibilityHint,
+  onPress,
+  style,
+}: AssistProps) {
+  const { colors } = useAppTheme();
+  const content = done ? colors.onTertiaryContainer : colors.onSurface;
+  const reach = (minTouch - height) / 2;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
+      hitSlop={{ top: reach, bottom: reach }}
+      onPress={onPress}
+      android_ripple={{ color: alpha(content, 0.12) }}
+      style={[
+        styles.chip,
+        styles.assist,
+        done
+          ? { backgroundColor: colors.tertiaryContainer, borderColor: 'transparent' }
+          : { borderColor: colors.outlineVariant },
+        style,
+      ]}
+    >
+      <Icon name={icon} size={18} color={done ? content : colors.primary} />
+      <Text
+        maxFontSizeMultiplier={maxFontScale}
+        numberOfLines={1}
+        style={[type.labelLarge, styles.assistLabel, { color: content }]}
+      >
+        {label}
+      </Text>
+      <Icon name="chevron_right" size={18} color={done ? content : colors.onSurfaceVariant} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   touch: {
     paddingVertical: (minTouch - height) / 2,
@@ -61,5 +129,12 @@ const styles = StyleSheet.create({
   selected: {
     borderColor: 'transparent',
     paddingLeft: space.sm,
+  },
+  // An icon at each end, each 8 from the edge.
+  assist: {
+    paddingHorizontal: space.sm,
+  },
+  assistLabel: {
+    flexShrink: 1,
   },
 });

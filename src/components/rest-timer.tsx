@@ -8,7 +8,7 @@ import { restSecondsLeft } from '@/core/tracker';
 import { tracker } from '@/database';
 import { formatDuration } from '@/durations';
 import { runOrAlert } from '@/run-or-alert';
-import { space, useAppTheme } from '@/theme';
+import { minTouch, space, useAppTheme } from '@/theme';
 
 type Props = {
   workoutId: string;
@@ -42,7 +42,13 @@ export function RestTimer({ workoutId, restEndsAt }: Props) {
 
   return (
     <View style={styles.bar}>
-      <Button variant="tonal" label="−15 s" onPress={() => move(-15)} style={styles.move} />
+      <Button
+        variant="tonal"
+        label="−15 s"
+        accessibilityLabel="15 seconds less rest"
+        onPress={() => move(-15)}
+        style={styles.move}
+      />
       <View style={styles.reading}>
         <AppText variant="labelMedium" tone="muted">
           Rest
@@ -57,7 +63,13 @@ export function RestTimer({ workoutId, restEndsAt }: Props) {
           {formatDuration(secondsLeft)}
         </AppText>
       </View>
-      <Button variant="tonal" label="+15 s" onPress={() => move(15)} style={styles.move} />
+      <Button
+        variant="tonal"
+        label="+15 s"
+        accessibilityLabel="15 seconds more rest"
+        onPress={() => move(15)}
+        style={styles.move}
+      />
     </View>
   );
 }
@@ -87,6 +99,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.md,
   },
+  // The two as wide as each other, whatever their labels.
   move: {
     minWidth: 84,
     paddingHorizontal: space.lg,
@@ -103,6 +116,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.sm,
-    minHeight: 48,
+    minHeight: minTouch,
   },
 });

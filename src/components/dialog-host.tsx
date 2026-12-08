@@ -27,6 +27,7 @@ export function DialogHost() {
     >
       {dialog && (
         <Pressable
+          accessibilityRole="button"
           accessibilityLabel="Dismiss"
           onPress={() => dialog.answer(false)}
           style={[styles.scrim, { backgroundColor: colors.scrim }]}
@@ -73,12 +74,15 @@ const styles = StyleSheet.create({
   scrim: {
     flex: 1,
     justifyContent: 'center',
-    paddingHorizontal: 28,
+    paddingHorizontal: space.xl,
   },
+  // Material's 280 to 560 wide, filling a phone less the scrim's 24 at each
+  // side.
   dialog: {
     alignSelf: 'center',
     width: '100%',
-    maxWidth: 400,
+    minWidth: 280,
+    maxWidth: 560,
     borderRadius: radius.xxl,
     padding: space.xl,
     gap: space.lg,

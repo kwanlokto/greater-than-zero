@@ -1,7 +1,7 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { alpha, maxFontScale, space, type, useAppTheme } from '@/theme';
+import { alpha, maxFontScale, radius, space, type, useAppTheme } from '@/theme';
 
 // The tabs along the bottom of the screen: Material's navigation bar. The open
 // tab's icon sits in a pill, and each tab's `tabBarIcon` draws its icon solid
@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
   pill: {
     width: 64,
     height: 32,
-    borderRadius: 16,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },

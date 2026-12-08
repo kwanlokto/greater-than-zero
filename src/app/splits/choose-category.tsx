@@ -12,7 +12,7 @@ import { canAddToSplit } from '@/core/tracker';
 import { tracker } from '@/database';
 import { describeCategoryOrder } from '@/split-labels';
 import { runOrAlert } from '@/run-or-alert';
-import { space } from '@/theme';
+import { space, textInset } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 
 // Picks Categories to add to the end of a Split, in the order they're
@@ -30,7 +30,8 @@ export default function ChooseSplitCategoryScreen() {
     const [all, splits] = await Promise.all([tracker.getCategories(), tracker.getSplits()]);
     const split = splits.find(({ id }) => id === splitId);
     return {
-      added: split && split.entries.length > 0 ? describeCategoryOrder(split) : undefined,
+      added: split ? describeCategoryOrder(split) : undefined,
+      none: !split || split.entries.length === 0,
       addable: split ? all.filter(({ id }) => canAddToSplit(split, id)) : [],
     };
   }, [splitId]);
@@ -45,7 +46,7 @@ export default function ChooseSplitCategoryScreen() {
   }
 
   if (!categories) return null;
-  const { added, addable } = categories;
+  const { added, none, addable } = categories;
 
   return (
     <Screen>
@@ -62,8 +63,18 @@ export default function ChooseSplitCategoryScreen() {
           ),
         }}
       />
-      {/* What's in it so far, so each tap is seen to land, in order. */}
-      {added && <AppText variant="titleMedium">{added}</AppText>}
+      {/* What's in it so far, so each tap is seen to land, in order. One line
+          from the start, so the first tap doesn't push the list down: the
+          newest at its end stays in sight. */}
+      <AppText
+        variant="titleMedium"
+        tone={none ? 'muted' : 'default'}
+        numberOfLines={1}
+        ellipsizeMode="head"
+        style={styles.added}
+      >
+        {added}
+      </AppText>
       <View style={styles.newCategory}>
         <Input
           value={newName}
@@ -113,6 +124,9 @@ const styles = StyleSheet.create({
   // Clear of the bar's edge, where an icon button would bring its own room.
   done: {
     marginRight: space.sm,
+  },
+  added: {
+    paddingHorizontal: textInset,
   },
   newCategory: {
     flexDirection: 'row',

@@ -107,6 +107,7 @@ export default function DayScreen() {
               </AppText>
               <Button
                 variant="tonal"
+                size="small"
                 icon="fitness_center"
                 label="Go to the workout in progress"
                 onPress={() => router.navigate('/workout')}

@@ -5,13 +5,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { MacroTargetsForm } from '@/components/macro-targets-form';
+import { Note } from '@/components/note';
 import { unitNames } from '@/components/unit-picker';
 import { Wordmark } from '@/components/wordmark';
 import { weightUnits, type MacroTargets, type WeightUnit } from '@/core/tracker';
 import { tracker } from '@/database';
 import { useFinishOnboarding } from '@/onboarding';
 import { runOrAlert } from '@/run-or-alert';
-import { alpha, radius, space, useAppTheme } from '@/theme';
+import { alpha, radius, space, textInset, useAppTheme } from '@/theme';
 import { useGuardedPress } from '@/use-guarded-press';
 
 const noTargets: MacroTargets = { calories: null, protein: null, carbs: null, fat: null };
@@ -43,7 +44,7 @@ export default function OnboardingScreen() {
           <Wordmark height={32} color={colors.onSurface} />
           <View style={styles.question}>
             <StepCount step={1} />
-            <AppText accessibilityRole="header" variant="headlineMedium">
+            <AppText accessibilityRole="header" variant="headlineMedium" style={styles.text}>
               Which unit do you lift in?
             </AppText>
             <View style={styles.units}>
@@ -51,9 +52,7 @@ export default function OnboardingScreen() {
                 <UnitTile key={unit} unit={unit} onPress={() => chooseUnit(unit)} />
               ))}
             </View>
-            <AppText variant="bodyMedium" tone="muted">
-              You can change this later in Settings.
-            </AppText>
+            <Note>You can change this later in Settings.</Note>
           </View>
         </View>
       </SafeAreaView>
@@ -64,13 +63,11 @@ export default function OnboardingScreen() {
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.surface }]}>
       <ScrollView contentContainerStyle={styles.scrolling} keyboardShouldPersistTaps="handled">
         <StepCount step={2} />
-        <AppText accessibilityRole="header" variant="headlineMedium">
+        <AppText accessibilityRole="header" variant="headlineMedium" style={styles.text}>
           Daily targets
         </AppText>
-        <AppText>How much do you aim to eat each day?</AppText>
-        <AppText variant="bodyMedium" tone="muted">
-          Optional: leave any blank, or skip them. You can set them later in Settings.
-        </AppText>
+        <AppText style={styles.text}>How much do you aim to eat each day?</AppText>
+        <Note>Optional: leave any blank, or skip them. You can set them later in Settings.</Note>
         <MacroTargetsForm initial={noTargets} submitLabel="Save targets" onSubmit={saveTargets} />
         <Button variant="text" label="Skip for now" onPress={finishOnboarding} />
       </ScrollView>
@@ -80,7 +77,7 @@ export default function OnboardingScreen() {
 
 function StepCount({ step }: { step: number }) {
   return (
-    <AppText variant="labelLarge" tone="primary">
+    <AppText variant="labelLarge" tone="muted" style={styles.text}>
       Step {step} of 2
     </AppText>
   );
@@ -120,7 +117,7 @@ const styles = StyleSheet.create({
   unitStep: {
     flex: 1,
     justifyContent: 'space-between',
-    paddingHorizontal: space.xl,
+    paddingHorizontal: space.lg,
     paddingTop: space.xxl,
     paddingBottom: space.xl,
   },
@@ -139,8 +136,14 @@ const styles = StyleSheet.create({
     padding: space.lg,
     overflow: 'hidden',
   },
+  // The margins of every other screen.
   scrolling: {
-    padding: space.xl,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.xl,
     gap: space.lg,
+  },
+  // Text set straight on the screen starts where a section's title does.
+  text: {
+    paddingHorizontal: textInset,
   },
 });

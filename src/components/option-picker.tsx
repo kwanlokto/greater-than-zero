@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { alpha, maxFontScale, radius, space, type, useAppTheme } from '@/theme';
+import { alpha, maxFontScale, minTouch, radius, space, type, useAppTheme } from '@/theme';
 
 type Props<T extends string> = {
   options: readonly T[];
@@ -46,7 +46,10 @@ export function OptionPicker<T extends string>({
             accessibilityLabel={accessibilityLabels?.[option]}
             accessibilityState={{ checked: selected }}
             onPress={() => onChange(option)}
-            hitSlop={{ top: compact ? 8 : 4, bottom: compact ? 8 : 4 }}
+            hitSlop={{
+              top: (minTouch - (compact ? compactHeight : height)) / 2,
+              bottom: (minTouch - (compact ? compactHeight : height)) / 2,
+            }}
             android_ripple={{ color: alpha(content, 0.12) }}
             style={[
               styles.option,
@@ -69,6 +72,10 @@ export function OptionPicker<T extends string>({
   );
 }
 
+// Material's 40, or 32 at the end of a row. Either is touched like 48.
+const height = 40;
+const compactHeight = 32;
+
 const styles = StyleSheet.create({
   track: {
     flexDirection: 'row',
@@ -79,14 +86,16 @@ const styles = StyleSheet.create({
   option: {
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 40,
+    minHeight: height,
     paddingHorizontal: space.md,
   },
   fill: {
     flex: 1,
   },
+  // As wide as it's tall to the touch, for a short label such as "kg".
   compact: {
-    minHeight: 32,
+    minHeight: compactHeight,
+    minWidth: minTouch,
   },
   divided: {
     borderLeftWidth: 1,

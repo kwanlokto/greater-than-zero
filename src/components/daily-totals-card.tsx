@@ -137,7 +137,8 @@ const styles = StyleSheet.create({
   columns: {
     flexDirection: 'row',
     gap: space.lg,
-    marginTop: space.xs,
+    // 16 from the calories above, with the card's 8.
+    marginTop: space.sm,
   },
   column: {
     flex: 1,
@@ -146,7 +147,8 @@ const styles = StyleSheet.create({
   meter: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    gap: 4,
+    // Material's gap between what's done and the track.
+    gap: space.xs,
   },
   track: {
     alignItems: 'flex-end',
@@ -163,7 +165,7 @@ const styles = StyleSheet.create({
   left: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: space.xs,
   },
   leftText: {
     flexShrink: 1,

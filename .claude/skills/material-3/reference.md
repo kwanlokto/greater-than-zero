@@ -10,8 +10,17 @@ Google's Material 3 values (m3.material.io), in dp, for building a component the
 
 ## Buttons
 
-- **Size and shape:** 40 high with fully rounded corners. The label is `labelLarge`, in sentence case.
-- **Padding:** 24 at each side, or 16 on the side with an 18 icon, with 8 between icon and label.
+- **Sizes** (Material 3 Expressive), each fully rounded, its label in sentence case:
+
+  | Size | Height | Padding each side | Icon, and gap to label | Label |
+  | --- | --- | --- | --- | --- |
+  | Extra small | 32 | 12 | 20, 4 | `labelLarge` |
+  | Small | 40 | 16 | 20, 8 | `labelLarge` |
+  | Medium | 56 | 24 | 24, 8 | `titleMedium` |
+  | Large | 96 | 48 | 32, 12 | `headlineSmall` |
+  | Extra large | 136 | 64 | 40, 16 | `headlineLarge` |
+
+- **Outline:** 1 on an outlined small or medium button, 2 on large, 3 on extra large.
 - **Text button:** 12 at each side, or 16 on the side away from its icon.
 - **Colours:**
   - Filled: `primary` / `onPrimary`.
@@ -19,7 +28,7 @@ Google's Material 3 values (m3.material.io), in dp, for building a component the
   - Outlined: a 1 outline with a `primary` label.
   - Text: a `primary` label.
   - Elevated: `surfaceContainerLow` at level 1, rarely used.
-- **In Notch:** 40, 48 or 56 by `size` (ADR 0004).
+- **In Notch** (`Button`'s `size`): small is Expressive's small and large is its medium, in height, padding and label. Medium, 48 high with 24 padding and `labelLarge`, sits between them for the gym (ADR 0004). The side with the icon is narrower than Expressive's, 12 on small and 16 on the others, and a small button's icon is 18.
 
 ## Icon button
 

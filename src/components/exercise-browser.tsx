@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
   },
   search: {
     marginHorizontal: space.lg,
-    marginTop: space.xs,
+    marginTop: space.sm,
   },
   // Keeps its height: a ScrollView would otherwise give it up to the list.
   filterBar: {

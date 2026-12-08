@@ -1,5 +1,4 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { StyleSheet } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -14,7 +13,6 @@ import type { SplitEntry, SplitToShow, StartsWith } from '@/core/tracker';
 import { tracker } from '@/database';
 import { confirmThenRun, runOrAlert } from '@/run-or-alert';
 import { startsWithCount } from '@/split-labels';
-import { space } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 
 // One Split: its name, whether it's the active one, and its Categories in
@@ -96,17 +94,16 @@ export default function SplitScreen() {
             ))}
           </ListGroup>
         )}
-        <Button
-          variant={split.entries.length === 0 ? 'filled' : 'outlined'}
-          size="large"
-          icon="add"
-          label="Add category"
-          onPress={() =>
-            router.push({ pathname: '/splits/choose-category', params: { splitId: id } })
-          }
-          style={styles.add}
-        />
       </Section>
+      <Button
+        variant={split.entries.length === 0 ? 'filled' : 'outlined'}
+        size="large"
+        icon="add"
+        label="Add category"
+        onPress={() =>
+          router.push({ pathname: '/splits/choose-category', params: { splitId: id } })
+        }
+      />
       <Button variant="text" destructive label="Delete split" onPress={confirmDelete} />
     </Screen>
   );
@@ -167,9 +164,3 @@ function SplitEntryRow({ split, entry, index }: RowProps) {
     />
   );
 }
-
-const styles = StyleSheet.create({
-  add: {
-    marginTop: space.sm,
-  },
-});

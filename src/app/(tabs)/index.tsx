@@ -232,7 +232,7 @@ function NextUp({ name, detail, onStart, onChoose }: NextUpProps) {
     <Card tone="primary" prominent>
       <View style={styles.lead}>
         <View style={styles.leadText}>
-          <AppText accessibilityRole="header" variant="labelLarge" tone="primary">
+          <AppText accessibilityRole="header" variant="labelLarge" style={{ color: content }}>
             Next up
           </AppText>
           <AppText variant="headlineSmall" numberOfLines={1} style={{ color: content }}>
@@ -308,15 +308,17 @@ const styles = StyleSheet.create({
   lead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.md,
+    gap: space.lg,
   },
   leadText: {
     flex: 1,
   },
+  // Far enough under Start that Choose's touch area doesn't reach it.
   detailLine: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
+    marginTop: space.sm,
   },
   detail: {
     flex: 1,
@@ -331,7 +333,7 @@ const styles = StyleSheet.create({
   doneLabel: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.xs,
+    gap: space.sm,
   },
   otherWays: {
     flexDirection: 'row',

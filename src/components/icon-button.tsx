@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
-import { alpha, minTouch, useAppTheme } from '@/theme';
+import { alpha, busyOpacity, minTouch, useAppTheme } from '@/theme';
 import { useGuardedPress } from '@/use-guarded-press';
 
 type Props = {
@@ -37,7 +37,7 @@ export function IconButton({
   });
   const inactive = disabled || busy;
   const danger = tone === 'danger';
-  const color = tonal
+  const toneColor = tonal
     ? danger
       ? colors.onErrorContainer
       : colors.onSecondaryContainer
@@ -48,11 +48,16 @@ export function IconButton({
         : tone === 'muted'
           ? colors.onSurfaceVariant
           : colors.onSurface;
+  // Disabled, as Material greys any control: its icon at 38% and its circle at
+  // 12% of the text colour.
+  const color = disabled ? alpha(colors.onSurface, 0.38) : toneColor;
   const container = !tonal
     ? 'transparent'
-    : danger
-      ? colors.errorContainer
-      : colors.secondaryContainer;
+    : disabled
+      ? alpha(colors.onSurface, 0.12)
+      : danger
+        ? colors.errorContainer
+        : colors.secondaryContainer;
 
   return (
     <Pressable
@@ -61,8 +66,8 @@ export function IconButton({
       accessibilityState={{ disabled: inactive }}
       disabled={inactive}
       onPress={press}
-      android_ripple={{ color: alpha(color, 0.12), borderless: true, radius: circle / 2 }}
-      style={[styles.button, inactive && styles.inactive, style]}
+      android_ripple={{ color: alpha(toneColor, 0.12), borderless: true, radius: circle / 2 }}
+      style={[styles.button, busy && styles.busy, style]}
     >
       <View style={[styles.circle, { backgroundColor: container }]}>
         <Icon name={icon} size={size} color={color} />
@@ -87,7 +92,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  inactive: {
-    opacity: 0.38,
+  busy: {
+    opacity: busyOpacity,
   },
 });

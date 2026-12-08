@@ -35,13 +35,6 @@ export default function ChooseWorkoutCategoryScreen() {
 
   if (!categories || workout === undefined) return null;
 
-  // A filled radio button marks the one the Workout is in.
-  const mark = (chosen: boolean) =>
-    ({
-      trailingIcon: chosen ? 'radio_button_checked' : 'radio_button_unchecked',
-      trailingIconTone: chosen ? 'primary' : 'muted',
-    }) as const;
-
   return (
     <Screen>
       <Note>
@@ -74,14 +67,14 @@ export default function ChooseWorkoutCategoryScreen() {
           <ListRow
             key={category.id}
             title={category.name}
-            {...mark(workout?.categoryId === category.id)}
+            selected={workout?.categoryId === category.id}
             accessibilityHint="Puts this workout in this category"
             onPress={() => choose({ id: category.id })}
           />
         ))}
         <ListRow
           title="No category"
-          {...mark(workout?.categoryId === null)}
+          selected={workout?.categoryId === null}
           onPress={() => choose(null)}
         />
       </ListGroup>

@@ -38,6 +38,8 @@ export type Palette = {
   onErrorContainer: string;
   // Behind a sheet or a dialog.
   scrim: string;
+  // The shadow under the one thing that floats, the floating button.
+  shadow: string;
 };
 
 // Tones of four palettes: a vivid blue (hue 270), a cool blue-grey for
@@ -68,6 +70,7 @@ export const light: Palette = {
   errorContainer: '#FFDAD6',
   onErrorContainer: '#410002',
   scrim: 'rgba(0, 0, 0, 0.32)',
+  shadow: '#000000',
 };
 
 export const dark: Palette = {
@@ -95,6 +98,7 @@ export const dark: Palette = {
   errorContainer: '#93000A',
   onErrorContainer: '#FFDAD6',
   scrim: 'rgba(0, 0, 0, 0.5)',
+  shadow: '#000000',
 };
 
 // A colour seen through, e.g. the wash a pressed control gets: its own text

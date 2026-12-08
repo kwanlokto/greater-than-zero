@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Icon, type IconName } from '@/components/icon';
-import { space, useAppTheme } from '@/theme';
+import { radius, space, useAppTheme } from '@/theme';
 
 type Props = {
   icon?: IconName;
@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
   icon: {
     width: 56,
     height: 56,
-    borderRadius: 28,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: space.sm,

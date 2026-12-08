@@ -10,8 +10,10 @@ import {
 import { Icon, type IconName } from '@/components/icon';
 import {
   alpha,
+  busyOpacity,
   buttonHeight,
   maxFontScale,
+  minTouch,
   radius,
   space,
   type,
@@ -117,7 +119,7 @@ export function Button({
       accessibilityState={{ disabled: disabled || busy }}
       disabled={disabled || busy}
       // The small size is 40 high; this brings its touch area up to 48.
-      hitSlop={hitSlop ?? (size === 'small' ? { top: 4, bottom: 4 } : undefined)}
+      hitSlop={hitSlop ?? (size === 'small' ? smallSlop : undefined)}
       onPress={press}
       android_ripple={{ color: alpha(tint.content, 0.12) }}
       style={[
@@ -142,6 +144,10 @@ export function Button({
   );
 }
 
+// A small button's touch reaches 48 above and below what's drawn.
+const smallReach = (minTouch - buttonHeight.small) / 2;
+const smallSlop = { top: smallReach, bottom: smallReach };
+
 const styles = StyleSheet.create({
   button: {
     flexDirection: 'row',
@@ -157,7 +163,7 @@ const styles = StyleSheet.create({
   },
   // Its work is still running.
   busy: {
-    opacity: 0.6,
+    opacity: busyOpacity,
   },
 });
 

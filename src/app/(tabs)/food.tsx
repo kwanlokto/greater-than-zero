@@ -52,7 +52,6 @@ export default function FoodScreen() {
           variant="outlined"
           icon="content_copy"
           label="Copy a meal"
-          accessibilityLabel="Copy a past meal"
           onPress={() => router.navigate('/meals/choose-past-meal')}
           style={styles.shortcut}
         />

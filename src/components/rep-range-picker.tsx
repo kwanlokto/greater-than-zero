@@ -28,7 +28,7 @@ export function RepRangePicker({ exercise }: { exercise: Exercise }) {
 
   return (
     <Section title="Rep range">
-      <Card style={styles.card}>
+      <Card>
         <View style={styles.range}>
           <Input
             value={boxes.minReps}
@@ -71,14 +71,12 @@ export function RepRangePicker({ exercise }: { exercise: Exercise }) {
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: space.md,
-  },
   range: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
   },
+  // Room for three figures.
   box: {
     width: 72,
   },

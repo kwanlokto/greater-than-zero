@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { useAppTheme } from '@/theme';
+import { radius, useAppTheme } from '@/theme';
 
 type Props = {
   value: boolean;
@@ -9,7 +9,8 @@ type Props = {
 };
 
 // An on/off switch, as Material draws it: off, a small handle in an outlined
-// track; on, a larger one in a track filled with the accent.
+// track; on, a larger one in a track filled with the accent. Pressed, the
+// handle grows, staying centred where it is.
 export function Toggle({ value, onValueChange, accessibilityLabel }: Props) {
   const { colors } = useAppTheme();
 
@@ -28,23 +29,34 @@ export function Toggle({ value, onValueChange, accessibilityLabel }: Props) {
           : { backgroundColor: colors.surfaceContainerHighest, borderColor: colors.outline },
       ]}
     >
-      <View
-        style={
-          value
-            ? [styles.handleOn, { backgroundColor: colors.onPrimary }]
-            : [styles.handleOff, { backgroundColor: colors.outline }]
-        }
-      />
+      {({ pressed }) => (
+        <View
+          style={[
+            pressed ? styles.handlePressed : value ? styles.handleOn : styles.handleOff,
+            {
+              backgroundColor: value
+                ? pressed
+                  ? colors.primaryContainer
+                  : colors.onPrimary
+                : pressed
+                  ? colors.onSurfaceVariant
+                  : colors.outline,
+            },
+          ]}
+        />
+      )}
     </Pressable>
   );
 }
 
+// Material's switch: a 52 × 32 track inside a 2 outline. Each handle's centre
+// is 16 from its end of the track, whatever its size.
 const styles = StyleSheet.create({
   track: {
     width: 52,
     height: 32,
     borderWidth: 2,
-    borderRadius: 16,
+    borderRadius: radius.full,
     justifyContent: 'center',
     alignItems: 'flex-start',
   },
@@ -54,13 +66,18 @@ const styles = StyleSheet.create({
   handleOff: {
     width: 16,
     height: 16,
-    borderRadius: 8,
-    marginHorizontal: 4,
+    borderRadius: radius.full,
+    marginHorizontal: 6,
   },
   handleOn: {
     width: 24,
     height: 24,
-    borderRadius: 12,
+    borderRadius: radius.full,
     marginHorizontal: 2,
+  },
+  handlePressed: {
+    width: 28,
+    height: 28,
+    borderRadius: radius.full,
   },
 });

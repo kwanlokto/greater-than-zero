@@ -72,7 +72,7 @@ export function MealCard({ meal, hint = 'Opens this meal for editing', action, o
 
 const styles = StyleSheet.create({
   card: {
-    gap: space.md,
+    gap: space.lg,
   },
   header: {
     flexDirection: 'row',
@@ -92,15 +92,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
+    // A chip's height and insets.
     minHeight: 32,
     borderRadius: radius.sm,
     paddingLeft: space.sm,
-    paddingRight: space.md,
+    paddingRight: space.lg,
   },
   items: {
     gap: space.xs,
-    paddingTop: space.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: space.lg,
+    borderTopWidth: 1,
   },
   item: {
     flexDirection: 'row',

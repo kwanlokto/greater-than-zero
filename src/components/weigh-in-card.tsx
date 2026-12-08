@@ -5,7 +5,6 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Input } from '@/components/input';
-import { ProblemLine } from '@/components/problem-line';
 import { formatWeight, type WeighIn, type WeightUnit } from '@/core/tracker';
 import { formatTimeOfDay } from '@/dates';
 import { readWeighIn } from '@/form-values';
@@ -64,6 +63,7 @@ export function WeighInCard({ weighIn, displayUnit, onSave }: Props) {
           accessibilityLabel={`Body weight in ${displayUnit}`}
           placeholder={weighIn ? String(weighIn.displayWeight.value) : 'e.g. 82.4'}
           suffix={displayUnit}
+          error={problem}
           numeral
           style={styles.input}
         />
@@ -76,8 +76,9 @@ export function WeighInCard({ weighIn, displayUnit, onSave }: Props) {
           onPress={save}
         />
       </View>
-      {problem && <ProblemLine problem={problem} />}
-      {changing && <Button variant="text" label="Cancel" onPress={() => setChanging(false)} />}
+      {changing && (
+        <Button variant="text" size="small" label="Cancel" onPress={() => setChanging(false)} />
+      )}
     </Card>
   );
 }
@@ -98,7 +99,8 @@ const styles = StyleSheet.create({
   },
   entry: {
     flexDirection: 'row',
-    alignItems: 'center',
+    // Level at the top, so the box's error line doesn't move Save.
+    alignItems: 'flex-start',
     gap: space.md,
   },
   input: {

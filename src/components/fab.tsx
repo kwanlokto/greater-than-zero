@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { alpha, maxFontScale, radius, space, type, useAppTheme } from '@/theme';
+import { alpha, busyOpacity, maxFontScale, radius, space, type, useAppTheme } from '@/theme';
 import { useGuardedPress } from '@/use-guarded-press';
 
 type Props = {
@@ -34,6 +34,7 @@ export function Fab({ label, onTab = false, onPress }: Props) {
         styles.fab,
         {
           backgroundColor: colors.primaryContainer,
+          shadowColor: colors.shadow,
           bottom: space.lg + (onTab ? 0 : insets.bottom),
         },
         busy && styles.busy,
@@ -56,19 +57,18 @@ const styles = StyleSheet.create({
     right: space.lg,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.sm,
+    gap: space.md,
     minHeight: 56,
     paddingLeft: space.lg,
     paddingRight: 20,
     borderRadius: radius.lg,
     overflow: 'hidden',
     elevation: 3,
-    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 6,
   },
   busy: {
-    opacity: 0.6,
+    opacity: busyOpacity,
   },
 });

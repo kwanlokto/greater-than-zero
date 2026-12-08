@@ -1,13 +1,12 @@
 import { Stack, useRouter } from 'expo-router';
 import { useRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { alertPrompter } from '@/alert-prompter';
-import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { AssistChip } from '@/components/chip';
 import { EmptyState } from '@/components/empty-state';
 import { ExerciseEntryCard, entryCardKey } from '@/components/exercise-entry-card';
-import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import { RestTimer } from '@/components/rest-timer';
 import { Screen } from '@/components/screen';
@@ -18,7 +17,7 @@ import { discardWorkout, finishWorkout, type Landing } from '@/leave-workout';
 import { nextSetOf } from '@/next-set';
 import { runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
-import { alpha, buttonHeight, radius, space, useAppTheme } from '@/theme';
+import { buttonHeight, space } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 import {
@@ -97,8 +96,10 @@ export default function WorkoutScreen() {
           // The exit that works now: one started by mistake is discarded from
           // here, and once a Set is logged it's finished from here.
           headerRight: () =>
+            // Tonal, so the screen's one filled button is what's to do next.
             canFinish ? (
               <Button
+                variant="tonal"
                 size="small"
                 label="Finish"
                 accessibilityLabel="Finish workout"
@@ -188,28 +189,14 @@ type ProgressLineProps = {
 // How far along the Workout is, e.g. "1 done · 3 to do", as a chip. Opens the
 // overview of every Exercise in it.
 function ProgressLine({ progress, besideBackTo, onPress }: ProgressLineProps) {
-  const { colors } = useAppTheme();
-
   return (
-    <Pressable
-      accessibilityRole="button"
+    <AssistChip
+      label={progress}
+      icon="checklist"
       accessibilityLabel={`${progress}. Show every exercise`}
-      // Drawn 32 high; touched like 48.
-      hitSlop={8}
       onPress={onPress}
-      android_ripple={{ color: alpha(colors.onSurface, 0.12) }}
-      style={[
-        styles.progress,
-        besideBackTo && styles.progressBeside,
-        { borderColor: colors.outlineVariant },
-      ]}
-    >
-      <Icon name="checklist" size={18} color={colors.primary} />
-      <AppText variant="labelLarge" numberOfLines={1} style={styles.progressText}>
-        {progress}
-      </AppText>
-      <Icon name="chevron_right" size={18} color={colors.onSurfaceVariant} />
-    </Pressable>
+      style={besideBackTo && styles.progressBeside}
+    />
   );
 }
 
@@ -316,26 +303,13 @@ const styles = StyleSheet.create({
   exit: {
     marginRight: space.sm,
   },
-  progress: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    minHeight: 32,
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    paddingHorizontal: space.sm,
-    overflow: 'hidden',
-  },
   // Leaves "Back to …" the rest of the row: a count longer than this, with
   // Exercises skipped as well, is cut short while the two share it.
   progressBeside: {
     maxWidth: '60%',
   },
-  progressText: {
-    flexShrink: 1,
-  },
   moveOn: {
-    gap: space.xs,
+    gap: space.sm,
   },
   // As tall as "Back to …", whether or not it's there.
   topRow: {

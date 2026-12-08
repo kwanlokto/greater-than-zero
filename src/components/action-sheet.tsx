@@ -20,8 +20,8 @@ type Props = {
   onClose: () => void;
 };
 
-// A menu that slides up from the bottom of the screen, within reach of a
-// thumb: Material's bottom sheet. Tapping outside it, or the back button,
+// A menu at the bottom of the screen, within reach of a thumb: Material's
+// bottom sheet. Tapping outside it, or the back button,
 // closes it.
 export function ActionSheet({ visible, title, actions, onClose }: Props) {
   const { colors } = useAppTheme();
@@ -37,6 +37,7 @@ export function ActionSheet({ visible, title, actions, onClose }: Props) {
       onRequestClose={onClose}
     >
       <Pressable
+        accessibilityRole="button"
         accessibilityLabel="Close menu"
         onPress={onClose}
         style={[styles.scrim, { backgroundColor: colors.scrim }]}
@@ -88,22 +89,27 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
   },
+  // As wide as the screen on a phone, and no wider than Material's 640 on a
+  // tablet.
   sheet: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 640,
     borderTopLeftRadius: radius.xxl,
     borderTopRightRadius: radius.xxl,
     overflow: 'hidden',
   },
+  // Material's drag handle, 22 above and below it, so it sits in a 48 band.
   handle: {
     alignSelf: 'center',
     width: 32,
     height: 4,
-    borderRadius: 2,
-    marginTop: space.lg,
-    marginBottom: space.sm,
+    borderRadius: radius.full,
+    marginVertical: 22,
   },
   title: {
     paddingHorizontal: space.xl,
-    paddingVertical: space.sm,
+    paddingBottom: space.sm,
   },
   action: {
     flexDirection: 'row',

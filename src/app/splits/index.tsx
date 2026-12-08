@@ -1,7 +1,5 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components/app-text';
 import { EmptyState } from '@/components/empty-state';
 import { Fab } from '@/components/fab';
 import { ListGroup, ListRow } from '@/components/list-row';
@@ -9,7 +7,6 @@ import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { tracker } from '@/database';
 import { describeCategoryOrder } from '@/split-labels';
-import { radius, space, useAppTheme } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 
 export default function SplitsScreen() {
@@ -34,7 +31,7 @@ export default function SplitsScreen() {
                 key={split.id}
                 title={split.name}
                 subtitle={describeCategoryOrder(split)}
-                trailing={split.isActive ? <ActiveBadge /> : undefined}
+                value={split.isActive ? 'Active' : undefined}
                 onPress={() =>
                   router.push({ pathname: '/splits/[id]', params: { id: split.id } })
                 }
@@ -46,23 +43,3 @@ export default function SplitsScreen() {
     </Screen>
   );
 }
-
-function ActiveBadge() {
-  const { colors } = useAppTheme();
-
-  return (
-    <View style={[styles.badge, { backgroundColor: colors.secondaryContainer }]}>
-      <AppText variant="labelLarge" style={{ color: colors.onSecondaryContainer }}>
-        Active
-      </AppText>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  badge: {
-    borderRadius: radius.sm,
-    paddingHorizontal: space.md,
-    paddingVertical: space.xs,
-  },
-});

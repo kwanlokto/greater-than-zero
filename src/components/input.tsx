@@ -14,8 +14,10 @@ import { AppText } from '@/components/app-text';
 import { Icon, type IconName } from '@/components/icon';
 import { ProblemLine } from '@/components/problem-line';
 import {
+  alpha,
   fonts,
   maxFontScale,
+  minTouch,
   radius,
   space,
   supportingInset,
@@ -133,10 +135,15 @@ export function Input({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Clear"
-            hitSlop={14}
+            hitSlop={clearSlop}
+            android_ripple={{
+              color: alpha(colors.onSurfaceVariant, 0.12),
+              borderless: true,
+              radius: minTouch / 2,
+            }}
             onPress={onClear}
           >
-            <Icon name="cancel" filled size={20} color={colors.onSurfaceVariant} />
+            <Icon name="cancel" filled color={colors.onSurfaceVariant} />
           </Pressable>
         )}
         {label !== undefined && (
@@ -174,6 +181,12 @@ export function Input({
     </View>
   );
 }
+
+// The clear button's icon is 24, and its touch 48.
+const clearSlop = (minTouch - 24) / 2;
+
+// The label's top, inside the outline, that centres it on the outline.
+const labelTop = -type.bodySmall.lineHeight / 2 - 1;
 
 const styles = StyleSheet.create({
   // Room for the label, which stands half above the outline it sits in.
@@ -214,7 +227,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     fontFamily: fonts.regular,
-    fontSize: 16,
+    fontSize: type.bodyLarge.fontSize,
     paddingVertical: 0,
     paddingHorizontal: 0,
   },
@@ -223,7 +236,7 @@ const styles = StyleSheet.create({
   },
   numeral: {
     fontFamily: fonts.medium,
-    fontSize: 20,
+    fontSize: type.numeral.fontSize,
   },
   multilineInput: {
     minHeight: 24,
@@ -232,12 +245,13 @@ const styles = StyleSheet.create({
   // Sits in the outline, over a gap the colour of the screen.
   label: {
     position: 'absolute',
-    top: -9,
+    top: labelTop,
     left: space.md,
     paddingHorizontal: space.xs,
   },
+  // The thicker outline moves the inside in by 1, so the label keeps its place.
   labelRing: {
-    top: -10,
+    top: labelTop - 1,
     left: space.md - 1,
   },
   // The line under the box: its help, or why what's typed is refused.

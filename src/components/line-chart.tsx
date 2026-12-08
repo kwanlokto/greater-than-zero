@@ -5,7 +5,7 @@ import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { AppText } from '@/components/app-text';
 import { dayNumberOf } from '@/core/tracker';
 import { formatLocalDate } from '@/dates';
-import { fonts, space, useAppTheme } from '@/theme';
+import { fonts, space, type, useAppTheme } from '@/theme';
 
 // A value on a local date, as YYYY-MM-DD, and how it reads, e.g. "116.7 kg".
 export type ChartPoint = { localDate: string; value: number; label: string };
@@ -82,6 +82,7 @@ export function LineChart({ points, wholeNumbers = false, description, height = 
       </View>
       <View
         accessible
+        accessibilityRole="image"
         accessibilityLabel={description}
         onLayout={event => setWidth(event.nativeEvent.layout.width)}
         onStartShouldSetResponder={() => true}
@@ -108,7 +109,7 @@ export function LineChart({ points, wholeNumbers = false, description, height = 
                 key={`tick-${tick}`}
                 x={margin.left - 6}
                 y={yOf(tick) + 4}
-                fontSize={12}
+                fontSize={type.bodySmall.fontSize}
                 textAnchor="end"
                 fill={colors.onSurfaceVariant}
               >
@@ -151,7 +152,7 @@ export function LineChart({ points, wholeNumbers = false, description, height = 
               fontFamily={fonts.regular}
               x={points.length === 1 ? xs[0] : margin.left}
               y={height - 6}
-              fontSize={12}
+              fontSize={type.bodySmall.fontSize}
               textAnchor={points.length === 1 ? 'middle' : 'start'}
               fill={colors.onSurfaceVariant}
             >
@@ -162,7 +163,7 @@ export function LineChart({ points, wholeNumbers = false, description, height = 
                 fontFamily={fonts.regular}
                 x={width - margin.right}
                 y={height - 6}
-                fontSize={12}
+                fontSize={type.bodySmall.fontSize}
                 textAnchor="end"
                 fill={colors.onSurfaceVariant}
               >

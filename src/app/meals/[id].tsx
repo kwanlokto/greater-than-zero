@@ -1,6 +1,5 @@
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { StyleSheet } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -15,7 +14,6 @@ import { tracker } from '@/database';
 import { formatTimeOfDay } from '@/dates';
 import { describeFoodItem, describeMacros } from '@/food-labels';
 import { confirmThenRun, runOrAlert } from '@/run-or-alert';
-import { space } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 
 // One Meal: its name, when it was eaten, its Food items and their totals.
@@ -97,14 +95,13 @@ export default function MealScreen() {
             ))}
           </ListGroup>
         )}
-        <Button
-          size="large"
-          icon="add"
-          label="Add food"
-          onPress={() => router.push({ pathname: '/meals/choose-food', params: { mealId: id } })}
-          style={styles.add}
-        />
       </Section>
+      <Button
+        size="large"
+        icon="add"
+        label="Add food"
+        onPress={() => router.push({ pathname: '/meals/choose-food', params: { mealId: id } })}
+      />
       <Button variant="outlined" icon="content_copy" label="Copy to today" onPress={copyToToday} />
       <Button variant="text" destructive label="Delete meal" onPress={confirmDelete} />
     </Screen>
@@ -138,9 +135,3 @@ function MealTimeRow({ meal }: { meal: Meal }) {
     />
   );
 }
-
-const styles = StyleSheet.create({
-  add: {
-    marginTop: space.sm,
-  },
-});

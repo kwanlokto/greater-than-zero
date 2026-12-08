@@ -81,7 +81,7 @@ export function ExerciseForm({ initial, trackingTypeFixed = false, submitLabel, 
 
 const styles = StyleSheet.create({
   form: {
-    gap: space.xl,
+    gap: space.lg,
   },
   // The chips bring their own room above and below, which keeps their rows 48
   // apart.

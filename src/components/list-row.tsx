@@ -24,6 +24,9 @@ type RowProps = {
   trailingIconTone?: 'muted' | 'primary';
   // Anything else at the far end, in place of the icon.
   trailing?: ReactNode;
+  // One of a list to choose one from: a radio button at the far end, filled
+  // for the one that's chosen.
+  selected?: boolean;
   onPress?: () => void | Promise<void>;
   // False when pressing it does something here rather than opening a screen,
   // so it gets no chevron.
@@ -46,6 +49,7 @@ export function ListRow({
   trailingIcon,
   trailingIconTone = 'muted',
   trailing,
+  selected,
   onPress,
   opens = true,
   accessibilityLabel,
@@ -56,7 +60,11 @@ export function ListRow({
   const { press, busy } = useGuardedPress(async () => {
     await onPress?.();
   });
-  const endIcon = trailingIcon ?? (onPress && opens ? 'chevron_right' : undefined);
+  const choice = selected !== undefined;
+  const radio = selected ? 'radio_button_checked' : 'radio_button_unchecked';
+  const endIcon =
+    trailingIcon ?? (choice ? radio : onPress && opens ? 'chevron_right' : undefined);
+  const endTone = choice ? (selected ? 'primary' : 'muted') : trailingIconTone;
   const look = [
     styles.row,
     subtitle !== undefined && styles.twoLines,
@@ -88,7 +96,7 @@ export function ListRow({
         (endIcon && (
           <Icon
             name={endIcon}
-            color={trailingIconTone === 'primary' ? colors.primary : colors.onSurfaceVariant}
+            color={endTone === 'primary' ? colors.primary : colors.onSurfaceVariant}
           />
         ))}
     </>
@@ -98,10 +106,10 @@ export function ListRow({
 
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={choice ? 'radio' : 'button'}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: busy }}
+      accessibilityState={choice ? { checked: selected, disabled: busy } : { disabled: busy }}
       disabled={busy}
       onPress={press}
       android_ripple={{ color: alpha(colors.onSurface, 0.12) }}
