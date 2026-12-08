@@ -2,13 +2,11 @@
 // from to make a Split of their own. Each of their Categories comes with
 // starting Exercises. Migrations write them; the core only reads them.
 
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, type SQL } from 'drizzle-orm';
 
-import type { Categories } from './categories';
-import { exerciseQueryColumns, type Exercise } from './exercises';
 import { notDeleted, stillThere } from './records';
-import { builtInCategories, builtInSplitEntries, builtInSplits, startingExercises } from './schema';
-import { startsWith, type StartsWith } from './starting-exercises';
+import { builtInCategories, builtInSplitEntries, builtInSplits } from './schema';
+import { findSplitCalled } from './splits';
 import type { TrackerDatabase } from './tracker';
 
 // A Split Notch comes with, e.g. Push / Pull / Legs.
@@ -27,32 +25,15 @@ export type BuiltInCategory = {
 };
 
 // A built-in Split as its preview shows it, before the lifter uses it.
-export type BuiltInSplitToPreview = Omit<BuiltInSplit, 'categories'> & {
-  categories: BuiltInCategoryToPreview[];
-};
-
-// One of its Categories, with what its first Workout would start with.
-export type BuiltInCategoryToPreview = BuiltInCategory & {
-  // What its first Workout starts with, in that Workout's order.
-  startingExercises: Exercise[];
-  // What the lifter's Category with this name starts with instead, which
-  // using the Split keeps: a repeat of their latest Workout in it, or the
-  // Exercises they set for it. Null when they have no Category of that name,
-  // or it would start with these.
-  keepsYours: Extract<StartsWith, { from: 'latest workout' | 'edit' }> | null;
-};
-
-type BuiltInSplitDependencies = {
-  db: TrackerDatabase;
-  categories: Pick<Categories, 'findCalled'>;
+export type BuiltInSplitToPreview = BuiltInSplit & {
+  // Whether the lifter has a Split of its name, whatever its capitals, which
+  // using it switches on as it is.
+  lifterHasOne: boolean;
 };
 
 export type BuiltInSplits = ReturnType<typeof createBuiltInSplits>;
 
-export function createBuiltInSplits({
-  db,
-  categories: { findCalled },
-}: BuiltInSplitDependencies) {
+export function createBuiltInSplits({ db }: { db: TrackerDatabase }) {
   // The built-in Split with its Categories in order. Synchronous, so it can
   // run inside a transaction.
   function requireBuiltInSplit(tx: TrackerDatabase, id: string): BuiltInSplit {
@@ -72,77 +53,39 @@ export function createBuiltInSplits({
     return { ...split, categories: inOrder };
   }
 
-  // What the lifter's Category of this name starts with instead (see
-  // BuiltInCategoryToPreview).
-  function keepsYours(name: string): BuiltInCategoryToPreview['keepsYours'] {
-    const category = findCalled(db, name);
-    if (!category) return null;
-    const theirs = startsWith(db, category.id);
-    return theirs.from === 'latest workout' || theirs.from === 'edit' ? theirs : null;
+  // The built-in Splits matching `where`, in the order "New split" lists them,
+  // each with its Categories in order.
+  async function findBuiltInSplits(where: SQL | undefined): Promise<BuiltInSplit[]> {
+    const found = await db.query.builtInSplits.findMany({
+      where: and(where, notDeleted(builtInSplits)),
+      orderBy: asc(builtInSplits.position),
+      columns: { id: true, name: true },
+      with: {
+        entries: {
+          where: notDeleted(builtInSplitEntries),
+          orderBy: asc(builtInSplitEntries.position),
+          columns: {},
+          with: { builtInCategory: { columns: { id: true, name: true } } },
+        },
+      },
+    });
+    return found.map(({ entries, ...split }) => ({
+      ...split,
+      categories: entries.map(({ builtInCategory }) => builtInCategory),
+    }));
   }
 
   const commands = {
     // Every built-in Split, in the order "New split" lists them.
-    async getBuiltInSplits(): Promise<BuiltInSplit[]> {
-      const found = await db.query.builtInSplits.findMany({
-        where: notDeleted(builtInSplits),
-        orderBy: asc(builtInSplits.position),
-        columns: { id: true, name: true },
-        with: {
-          entries: {
-            where: notDeleted(builtInSplitEntries),
-            orderBy: asc(builtInSplitEntries.position),
-            columns: {},
-            with: { builtInCategory: { columns: { id: true, name: true } } },
-          },
-        },
-      });
-      return found.map(({ entries, ...split }) => ({
-        ...split,
-        categories: entries.map(({ builtInCategory }) => builtInCategory),
-      }));
+    getBuiltInSplits(): Promise<BuiltInSplit[]> {
+      return findBuiltInSplits(undefined);
     },
 
-    // A built-in Split with each Category's starting Exercises. Undefined
-    // when there's no such built-in Split.
+    // A built-in Split, and whether the lifter has a Split of its name.
+    // Undefined when there's no such built-in Split.
     async getBuiltInSplit(id: string): Promise<BuiltInSplitToPreview | undefined> {
-      const found = await db.query.builtInSplits.findFirst({
-        where: and(eq(builtInSplits.id, id), notDeleted(builtInSplits)),
-        columns: { id: true, name: true },
-        with: {
-          entries: {
-            where: notDeleted(builtInSplitEntries),
-            orderBy: asc(builtInSplitEntries.position),
-            columns: {},
-            with: {
-              builtInCategory: {
-                columns: { id: true, name: true },
-                with: {
-                  startingExercises: {
-                    where: notDeleted(startingExercises),
-                    orderBy: asc(startingExercises.position),
-                    columns: {},
-                    with: { exercise: { columns: exerciseQueryColumns } },
-                  },
-                },
-              },
-            },
-          },
-        },
-      });
-      if (!found) return undefined;
-      const { entries, ...split } = found;
-      return {
-        ...split,
-        categories: entries.map(({ builtInCategory }) => {
-          const { startingExercises: starting, ...category } = builtInCategory;
-          return {
-            ...category,
-            startingExercises: starting.map(({ exercise }) => exercise),
-            keepsYours: keepsYours(category.name),
-          };
-        }),
-      };
+      const [split] = await findBuiltInSplits(eq(builtInSplits.id, id));
+      return split && { ...split, lifterHasOne: findSplitCalled(db, split.name) !== undefined };
     },
   };
 

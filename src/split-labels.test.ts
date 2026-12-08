@@ -1,7 +1,7 @@
 import type { Exercise } from '@/core/tracker';
 
 import {
-  builtInCategoryLine,
+  builtInSplitNote,
   describeBuiltInOrder,
   nextUpLine,
   startsWithCount,
@@ -119,44 +119,17 @@ describe('A built-in Split in the list to pick from', () => {
   });
 });
 
-describe("A built-in Split's Category in its preview", () => {
-  it('lists its starting Exercises', () => {
-    expect(
-      builtInCategoryLine({
-        startingExercises: exercises('Overhead Press', 'Lateral Raise'),
-        keepsYours: null,
-      }),
-    ).toBe('Overhead Press, Lateral Raise');
+describe("A built-in Split's preview", () => {
+  it('says each Category comes with Exercises to start from, which the lifter can change', () => {
+    expect(builtInSplitNote({ lifterHasOne: false })).toBe(
+      'Its categories come up in this order. ' +
+        'Each comes with exercises to start from, yours to change.',
+    );
   });
 
-  it("says the lifter's latest Workout repeats instead, once they've done it", () => {
-    expect(
-      builtInCategoryLine({
-        startingExercises: exercises('Overhead Press', 'Lateral Raise'),
-        keepsYours: {
-          from: 'latest workout',
-          workout: { id: 'w', localDate: '2026-12-04' },
-          exercises: exercises('Dumbbell Shoulder Press'),
-        },
-      }),
-    ).toBe('Done before: repeats your latest workout');
-  });
-
-  it('says the Exercises the lifter set start it instead', () => {
-    expect(
-      builtInCategoryLine({
-        startingExercises: exercises('Overhead Press', 'Lateral Raise'),
-        keepsYours: { from: 'edit', exercises: exercises('Arnold Press') },
-      }),
-    ).toBe('Edited: starts with your exercises');
-  });
-
-  it('says it starts empty instead, when the lifter took every Exercise out', () => {
-    expect(
-      builtInCategoryLine({
-        startingExercises: exercises('Overhead Press', 'Lateral Raise'),
-        keepsYours: { from: 'edit', exercises: [] },
-      }),
-    ).toBe('Edited: starts empty');
+  it("says using it switches the lifter's own on, as they left it, when they have one", () => {
+    expect(builtInSplitNote({ lifterHasOne: true })).toBe(
+      'You already have this split. Using it switches yours on, as you left it.',
+    );
   });
 });

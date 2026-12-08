@@ -59,10 +59,33 @@ function switchOffActive(tx: TrackerDatabase): void {
   tx.update(splits).set({ isActive: false }).where(eq(splits.isActive, true)).run();
 }
 
+// The lifter's Split called `name`, whatever its capitals ("arnold" is
+// "Arnold"), if there is one: a name is one Split. Synchronous, so it can run
+// inside a transaction.
+export function findSplitCalled(
+  q: TrackerDatabase,
+  name: string,
+): Pick<Split, 'id' | 'name'> | undefined {
+  return q
+    .select({ id: splits.id, name: splits.name })
+    .from(splits)
+    .where(and(sql`${splits.name} = ${name.trim()} COLLATE NOCASE`, notDeleted(splits)))
+    .get();
+}
+
 function requireSplitName(typed: string): string {
   const name = typed.trim();
   if (!name) throw new Error('A Split needs a name');
   return name;
+}
+
+// Refuses a name another Split has. `renaming` is the Split being renamed,
+// which may change its own name's capitals.
+function refuseTaken(tx: TrackerDatabase, name: string, renaming?: string): void {
+  const taken = findSplitCalled(tx, name);
+  if (taken && taken.id !== renaming) {
+    throw new Error(`There's already a Split called ${taken.name}`);
+  }
 }
 
 type SplitDependencies = {
@@ -119,30 +142,41 @@ export function createSplits({
 
   const commands = {
     // A Split made while none is active is the active one at once, so next
-    // up shows without the lifter finding a switch.
+    // up shows without the lifter finding a switch. A name another Split has,
+    // whatever its capitals, is refused.
     async createSplit(name: string): Promise<{ id: string }> {
-      // Checked and inserted together, so there's never more than one active.
+      const wanted = requireSplitName(name);
+      // Checked and inserted together, so there's never more than one active,
+      // or two of one name.
       return db.transaction(tx => {
+        refuseTaken(tx, wanted);
         const active = tx.select({ id: splits.id }).from(splits).where(activeSplit()).get();
         return tx
           .insert(splits)
-          .values({ name: requireSplitName(name), isActive: !active })
+          .values({ name: wanted, isActive: !active })
           .returning({ id: splits.id })
           .get();
       });
     },
 
-    // A Split of the lifter's own from a built-in one: its name, and its
-    // Categories in order, each the lifter's Category of that name, whatever
-    // its capitals, or a new one, now with that built-in Category's starting
-    // Exercises. One the lifter has done or set Exercises for keeps starting
-    // with its own (see StartsWith). Picking it is choosing to follow it, so
-    // it's the active one, in place of any other.
+    // The lifter's Split of a built-in one's name, whatever its capitals, as
+    // they left it: a name is one Split. With none, a new one: its name, and
+    // its Categories in order, each the lifter's Category of that name,
+    // whatever its capitals, or a new one, now with that built-in Category's
+    // starting Exercises. One the lifter has done or set Exercises for keeps
+    // starting with its own (see StartsWith). Picking it is choosing to follow
+    // it, so it's the active one, in place of any other.
     async createSplitFromBuiltIn(builtInSplitId: string): Promise<{ id: string }> {
-      // Together, so a failure leaves no Split or Categories behind.
+      // Together, so a failure leaves no Split or Categories behind, and a
+      // double tap finds the Split the first one made.
       return db.transaction(tx => {
         const builtIn = requireBuiltInSplit(tx, builtInSplitId);
         switchOffActive(tx);
+        const theirs = findSplitCalled(tx, builtIn.name);
+        if (theirs) {
+          tx.update(splits).set({ isActive: true }).where(eq(splits.id, theirs.id)).run();
+          return { id: theirs.id };
+        }
         const split = tx
           .insert(splits)
           .values({ name: builtIn.name, isActive: true })
@@ -205,13 +239,20 @@ export function createSplits({
       });
     },
 
+    // Refused, like a new Split's name, when another Split has the name.
     async renameSplit(id: string, name: string): Promise<void> {
-      const renamed = await db
-        .update(splits)
-        .set({ name: requireSplitName(name) })
-        .where(stillThere(splits, id))
-        .returning({ id: splits.id });
-      if (renamed.length === 0) throw new Error('No such Split');
+      const wanted = requireSplitName(name);
+      // Checked and renamed together, so there's never two of one name.
+      db.transaction(tx => {
+        refuseTaken(tx, wanted, id);
+        const renamed = tx
+          .update(splits)
+          .set({ name: wanted })
+          .where(stillThere(splits, id))
+          .returning({ id: splits.id })
+          .all();
+        if (renamed.length === 0) throw new Error('No such Split');
+      });
     },
 
     // Soft delete: the others keep their positions, so their order holds.

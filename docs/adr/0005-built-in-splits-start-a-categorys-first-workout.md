@@ -27,7 +27,7 @@ This reverses the rejection above of a starting list the lifter edits: the list 
 
 - ADR 0001's "a plan can't be written ahead for a Workout never done" now holds for no Category: the lifter writes a Category's Exercises ahead, though not their Sets.
 - While a change is newer, Next up starts from it, and "Repeat a workout" still repeats exactly the Workout picked, so the two can differ.
-- Using a built-in Split keeps the Exercises of a Category the lifter has by that name and has changed, as it keeps one already done, and the preview says which.
+- Using a built-in Split keeps the Exercises of a Category the lifter has by that name and has changed, as it keeps one already done. The preview said which until it listed Category names only (see "One Split per name" below).
 - There's no reset. Taking every Exercise out is a change too, and the next Workout starts empty.
 - The list is stored in rows of its own, with the moment of the last change on the Category. Both go into Backup files.
 
@@ -37,3 +37,13 @@ Choose on the Next up card lists the Category's finished Workouts, newest first 
 
 - The list groups Workouts by their Exercises, which ADR 0001 kept for Workouts with no Category only. Within one Category the name can't tell them apart, and one swapped Exercise only adds a row. Order counts, so a Workout done in another order can be picked again.
 - Starting Exercises, and those the lifter set, are used by S43's Start as well as Next up. Both start the Category the same way, so they can't disagree. "Repeat a workout" from Today still lists finished Workouts only.
+
+## Amendment: one Split per name (2026-12-08)
+
+A name is one Split, whatever its capitals, as a name is one Category (#71). "Use this split" on a built-in Split whose name the lifter already has switches their Split on, as they left it, instead of making another, and naming or renaming a Split to a name in use is refused. Copies made before were merged once, on update and in older Backup files: of each name the active Split is kept, else the one made last, and the rest are deleted with their places (migration 0031). Using a built-in Split twice left two rows of one name in Settings → Splits, with the very same Categories behind them, as a Category belongs to the lifter and not to a Split.
+
+The preview of a built-in Split now lists its Categories by name, in order, without their starting Exercises or whether the lifter's Category of that name keeps its own. What a Category starts with changes from one Workout to the next, and with Choose and S43 the lifter changes it at will, so the lists described something that soon stopped being true. The starting Exercises are still what a Category's first Workout starts with, and S33 still shows how many each Category starts with.
+
+- #69 accepted that one built-in Split could be used twice, making two Splits. That's reversed: the lifter's Split of that name, even an empty one they named themselves, is switched on as it is, not filled from the built-in one.
+- A deleted Split frees its name, so using the built-in Split again makes a fresh one. So does renaming theirs.
+- The core enforces the rule, as for Category names. There's no database constraint, as a deleted Split keeps its row and name.

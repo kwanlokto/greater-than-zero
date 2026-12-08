@@ -264,4 +264,146 @@ describe('Migrations', () => {
       });
     });
   });
+
+  describe('merging Splits of one name', () => {
+    // A phone from before then, when a name could be more than one Split:
+    // Push / Pull / Legs three times, the active one made neither first nor
+    // last; Arnold twice, none active, and once more deleted; Upper / Lower
+    // in two capitals, made at the same moment; and Full Body once. A
+    // finished Workout of Bench Press in Push.
+    function phoneWithCopies() {
+      const db = createTestDatabaseBefore('0031_merge_split_copies');
+      db.run(sql`INSERT INTO categories (id, name)
+                 VALUES ('push', 'Push'), ('pull', 'Pull'), ('legs', 'Legs'),
+                        ('chest-back', 'Chest & Back'), ('upper', 'Upper'), ('lower', 'Lower')`);
+      db.run(sql`INSERT INTO splits (id, name, is_active, created_at, deleted_at)
+                 VALUES ('ppl-1', 'Push / Pull / Legs', 0, 1796000000000, NULL),
+                        ('ppl-2', 'Push / Pull / Legs', 1, 1796100000000, NULL),
+                        ('ppl-3', 'Push / Pull / Legs', 0, 1796200000000, NULL),
+                        ('arnold-1', 'Arnold', 0, 1796000000000, NULL),
+                        ('arnold-2', 'Arnold', 0, 1796100000000, NULL),
+                        ('arnold-gone', 'Arnold', 0, 1796200000000, 1796300000000),
+                        ('ul-a', 'upper / lower', 0, 1796000000000, NULL),
+                        ('ul-b', 'Upper / Lower', 0, 1796000000000, NULL),
+                        ('full', 'Full Body', 0, 1796000000000, NULL)`);
+      db.run(sql`INSERT INTO split_entries (id, split_id, category_id, position)
+                 VALUES ('p1-push', 'ppl-1', 'push', 0), ('p1-pull', 'ppl-1', 'pull', 1),
+                        ('p1-legs', 'ppl-1', 'legs', 2),
+                        ('p2-legs', 'ppl-2', 'legs', 0), ('p2-push', 'ppl-2', 'push', 1),
+                        ('p2-pull', 'ppl-2', 'pull', 2),
+                        ('p3-push', 'ppl-3', 'push', 0), ('p3-pull', 'ppl-3', 'pull', 1),
+                        ('a1-chest-back', 'arnold-1', 'chest-back', 0),
+                        ('a1-legs', 'arnold-1', 'legs', 1),
+                        ('a2-chest-back', 'arnold-2', 'chest-back', 0),
+                        ('ua-upper', 'ul-a', 'upper', 0), ('ua-lower', 'ul-a', 'lower', 1),
+                        ('ub-lower', 'ul-b', 'lower', 0), ('ub-upper', 'ul-b', 'upper', 1),
+                        ('full-legs', 'full', 'legs', 0)`);
+      db.run(sql`UPDATE split_entries SET deleted_at = 1796300000000
+                 WHERE split_id = 'arnold-gone'`);
+      addBenchWorkout(db);
+      db.run(sql`UPDATE workouts SET category_id = 'push'`);
+      return db;
+    }
+
+    it('keeps one Split of each name: the active one, else the one made last, a tie going by ID', async () => {
+      const db = phoneWithCopies();
+
+      migrateToLatest(db);
+
+      expect(db.all(sql`PRAGMA foreign_key_check`)).toEqual([]);
+      const splits = await createTracker(db).getSplits();
+      expect(
+        splits.map(({ id, name, isActive, entries }) => [
+          id,
+          name,
+          isActive,
+          entries.map(({ category }) => category.name),
+        ]),
+      ).toEqual([
+        ['arnold-2', 'Arnold', false, ['Chest & Back']],
+        ['full', 'Full Body', false, ['Legs']],
+        ['ppl-2', 'Push / Pull / Legs', true, ['Legs', 'Push', 'Pull']],
+        ['ul-b', 'Upper / Lower', false, ['Lower', 'Upper']],
+      ]);
+    });
+
+    it('deletes the others with their places, as deleting a Split does', () => {
+      const db = phoneWithCopies();
+
+      migrateToLatest(db);
+
+      // Each row the merge deleted was last changed when it was deleted.
+      const deleted = (table: 'splits' | 'split_entries') =>
+        db
+          .all<{ id: string; changedThen: number }>(
+            sql`SELECT id, updated_at = deleted_at AS changedThen
+                FROM ${sql.identifier(table)} WHERE deleted_at IS NOT NULL ORDER BY id`,
+          )
+          .map(({ id, changedThen }) => [id, changedThen === 1]);
+      expect(deleted('splits')).toEqual([
+        ['arnold-1', true],
+        // Deleted before, so left as it was.
+        ['arnold-gone', false],
+        ['ppl-1', true],
+        ['ppl-3', true],
+        ['ul-a', true],
+      ]);
+      expect(deleted('split_entries')).toEqual([
+        ['a1-chest-back', true],
+        ['a1-legs', true],
+        ['p1-legs', true],
+        ['p1-pull', true],
+        ['p1-push', true],
+        ['p3-pull', true],
+        ['p3-push', true],
+        ['ua-lower', true],
+        ['ua-upper', true],
+      ]);
+    });
+
+    it('keeps every Category and Workout, and what is next up', async () => {
+      const db = phoneWithCopies();
+      // The schema is the same either side, so the tracker reads it before.
+      const before = await createTracker(db).getNextUp();
+
+      migrateToLatest(db);
+
+      const tracker = createTracker(db);
+      expect(before?.name).toBe('Pull');
+      expect(await tracker.getNextUp()).toEqual(before);
+      expect((await tracker.getCategories()).map(({ name }) => name)).toEqual([
+        'Chest & Back',
+        'Legs',
+        'Lower',
+        'Pull',
+        'Push',
+        'Upper',
+      ]);
+      const { workouts } = await tracker.getDay('2026-09-28');
+      expect(workouts.map(workout => [workout.categoryName, workout.entries[0].sets.length])).toEqual(
+        [['Push', 2]],
+      );
+    });
+
+    it('changes nothing on a phone with no two Splits of one name', () => {
+      const db = createTestDatabaseBefore('0031_merge_split_copies');
+      db.run(sql`INSERT INTO categories (id, name) VALUES ('push', 'Push'), ('legs', 'Legs')`);
+      db.run(sql`INSERT INTO splits (id, name, is_active)
+                 VALUES ('ppl', 'Push / Pull / Legs', 1),
+                        ('ppl-ul', 'Push / Pull / Legs + Upper / Lower', 0),
+                        ('pushpull', 'PushPull', 0), ('push-pull', 'Push Pull', 0)`);
+      db.run(sql`INSERT INTO split_entries (id, split_id, category_id, position)
+                 VALUES ('e1', 'ppl', 'push', 0), ('e2', 'ppl-ul', 'legs', 0),
+                        ('e3', 'pushpull', 'push', 0), ('e4', 'push-pull', 'legs', 0)`);
+      const rows = () => [
+        db.all(sql`SELECT * FROM splits ORDER BY id`),
+        db.all(sql`SELECT * FROM split_entries ORDER BY id`),
+      ];
+      const before = rows();
+
+      migrateToLatest(db);
+
+      expect(rows()).toEqual(before);
+    });
+  });
 });

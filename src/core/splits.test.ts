@@ -39,6 +39,37 @@ describe('Splits', () => {
     expect((await tracker.getSplit(split.id))?.name).toBe('Push Pull Legs');
   });
 
+  it("can't be made with a name in use, whatever its capitals, until that Split is deleted", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const arnold = await tracker.createSplit('Arnold');
+
+    await expect(tracker.createSplit('arnold')).rejects.toThrow(
+      "There's already a Split called Arnold",
+    );
+    await expect(tracker.createSplit('  ARNOLD ')).rejects.toThrow(
+      "There's already a Split called Arnold",
+    );
+    expect(names(await tracker.getSplits())).toEqual(['Arnold']);
+
+    await tracker.deleteSplit(arnold.id);
+    await tracker.createSplit('arnold');
+    expect(names(await tracker.getSplits())).toEqual(['arnold']);
+  });
+
+  it("can't be renamed to another Split's name, but can change its own name's capitals", async () => {
+    const tracker = createTracker(createTestDatabase());
+    await tracker.createSplit('Arnold');
+    const ppl = await tracker.createSplit('PPL');
+
+    await expect(tracker.renameSplit(ppl.id, 'ARNOLD')).rejects.toThrow(
+      "There's already a Split called Arnold",
+    );
+    expect(names(await tracker.getSplits())).toEqual(['Arnold', 'PPL']);
+
+    await tracker.renameSplit(ppl.id, 'ppl');
+    expect(names(await tracker.getSplits())).toEqual(['Arnold', 'ppl']);
+  });
+
   it('can have Categories removed, keeping the rest in order', async () => {
     const tracker = createTracker(createTestDatabase());
     const { split, entries } = await createSplitWith(tracker, 'PPL', [

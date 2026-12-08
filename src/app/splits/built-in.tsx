@@ -4,19 +4,20 @@ import { StyleSheet } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
+import { ListGroup, ListRow } from '@/components/list-row';
 import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { tracker } from '@/database';
 import { runOrAlert } from '@/run-or-alert';
-import { builtInCategoryLine } from '@/split-labels';
+import { builtInSplitNote } from '@/split-labels';
 import { textInset } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 
-// A built-in Split before it's used: its Categories in order, each with what
-// its first Workout starts with. "Use this split" makes it the lifter's own,
-// switched on, and opens it.
+// A built-in Split before it's used: its Categories in order, by name only, as
+// what each starts with changes once the lifter trains. "Use this split" makes
+// it the lifter's own, switched on, and opens it; when they have a Split of
+// its name, it switches that one on instead, as they left it.
 export default function BuiltInSplitScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -35,8 +36,8 @@ export default function BuiltInSplitScreen() {
       using.current = false;
       return;
     }
-    // The new Split takes the place of this preview and of New split under
-    // it, so going back from it returns to where New split was opened.
+    // The Split takes the place of this preview and of New split under it,
+    // so going back from it returns to where New split was opened.
     router.dismiss();
     router.replace({ pathname: '/splits/[id]', params: { id: made.result.id } });
   }
@@ -57,18 +58,12 @@ export default function BuiltInSplitScreen() {
         {split.name}
       </AppText>
       <Button size="large" label="Use this split" onPress={use} />
-      <Note>
-        Its categories come up in this order. The first workout in each starts with these
-        exercises, and every one after repeats your latest.
-      </Note>
-      {split.categories.map((category, index) => (
-        <Card key={category.id}>
-          <AppText variant="titleMedium">{`${index + 1}. ${category.name}`}</AppText>
-          <AppText variant="bodyMedium" tone="muted">
-            {builtInCategoryLine(category)}
-          </AppText>
-        </Card>
-      ))}
+      <Note>{builtInSplitNote(split)}</Note>
+      <ListGroup>
+        {split.categories.map((category, index) => (
+          <ListRow key={category.id} title={`${index + 1}. ${category.name}`} />
+        ))}
+      </ListGroup>
     </Screen>
   );
 }

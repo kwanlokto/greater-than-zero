@@ -37,7 +37,6 @@ export {
 export {
   type BuiltInCategory,
   type BuiltInSplit,
-  type BuiltInCategoryToPreview,
   type BuiltInSplitToPreview,
 } from './built-in-splits';
 export { type Category, type CategoryChoice } from './categories';
@@ -161,7 +160,7 @@ export function createTracker(
   const reads = createWorkoutReads(db, { getDisplayUnit });
   const categoryArea = createCategories({ db, now });
   const startingExerciseArea = createStartingExercises({ db, now, categories: categoryArea });
-  const builtInSplitArea = createBuiltInSplits({ db, categories: categoryArea });
+  const builtInSplitArea = createBuiltInSplits({ db });
   const splitArea = createSplits({
     db,
     now,

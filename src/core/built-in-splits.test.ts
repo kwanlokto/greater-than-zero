@@ -1,6 +1,20 @@
 import { createTestDatabase } from './test-database';
 import { doCategoryWorkout, findExerciseByName, names } from './test-helpers';
-import { createTracker } from './tracker';
+import { createTracker, type Exercise, type Tracker } from './tracker';
+
+// Each built-in Category's starting Exercises, by its name, as the lifter's
+// Split shows them once every built-in Split is used.
+async function startingExercisesOnceUsed(tracker: Tracker): Promise<Record<string, Exercise[]>> {
+  const found: Record<string, Exercise[]> = {};
+  for (const { id } of await tracker.getBuiltInSplits()) {
+    const used = await tracker.createSplitFromBuiltIn(id);
+    for (const { category, startsWith } of (await tracker.getSplit(used.id))?.entries ?? []) {
+      expect(startsWith.from).toBe('built-in split');
+      found[category.name] = startsWith.exercises;
+    }
+  }
+  return found;
+}
 
 describe('Built-in Splits', () => {
   it('are these five, in order, each with its Categories in order', async () => {
@@ -23,14 +37,13 @@ describe('Built-in Splits', () => {
   it('start each of their Categories with these Exercises from the library, in order', async () => {
     const tracker = createTracker(createTestDatabase());
 
-    const startingExercises: Record<string, string[]> = {};
-    for (const { id } of await tracker.getBuiltInSplits()) {
-      for (const category of (await tracker.getBuiltInSplit(id))?.categories ?? []) {
-        startingExercises[category.name] = names(category.startingExercises);
-      }
-    }
+    const startingExercises = await startingExercisesOnceUsed(tracker);
 
-    expect(startingExercises).toEqual({
+    const byName = Object.entries(startingExercises).map(([category, exercises]) => [
+      category,
+      names(exercises),
+    ]);
+    expect(Object.fromEntries(byName)).toEqual({
       Push: ['Bench Press', 'Overhead Press', 'Incline Dumbbell Press', 'Lateral Raise', 'Triceps Pushdown'],
       Pull: ['Deadlift', 'Pull-up', 'Seated Cable Row', 'Face Pull', 'Barbell Curl'],
       Legs: ['Squat', 'Romanian Deadlift', 'Leg Press', 'Leg Curl', 'Standing Calf Raise'],
@@ -48,42 +61,42 @@ describe('Built-in Splits', () => {
     });
   });
 
-  it("say which of their Categories the lifter has, by name whatever its capitals, and keeps what they did or set", async () => {
+  it("say whether the lifter has a Split of their name, whatever its capitals, with their Categories in order", async () => {
     const tracker = createTracker(createTestDatabase());
-    const push = await tracker.createCategory('push');
-    await doCategoryWorkout(tracker, push.id);
-    // A Workout discarded in Pull was never done.
-    const pull = await tracker.createCategory('Pull');
-    const discarded = await tracker.startWorkout({ categoryId: pull.id });
-    await tracker.discardWorkout(discarded.id);
-    const legs = await tracker.createCategory('LEGS');
-    await tracker.addExerciseToCategory(legs.id, (await findExerciseByName(tracker, 'Squat')).id);
-    const [pushPullLegs] = await tracker.getBuiltInSplits();
+    const [pushPullLegs, , arnold, bodyPart] = await tracker.getBuiltInSplits();
+    await tracker.createSplit('push / pull / LEGS');
+    await tracker.deleteSplit((await tracker.createSplit('Arnold')).id);
+    await tracker.renameSplit((await tracker.createSplit('Body Part')).id, 'Body Parts');
 
-    const preview = await tracker.getBuiltInSplit(pushPullLegs.id);
+    const previews = [];
+    for (const { id } of [pushPullLegs, arnold, bodyPart]) {
+      previews.push(await tracker.getBuiltInSplit(id));
+    }
 
     expect(
-      preview?.categories.map(({ name, keepsYours }) => [name, keepsYours?.from ?? null]),
+      previews.map(
+        preview => preview && [preview.name, names(preview.categories), preview.lifterHasOne],
+      ),
     ).toEqual([
-      ['Push', 'latest workout'],
-      ['Pull', null],
-      ['Legs', 'edit'],
+      ['Push / Pull / Legs', ['Push', 'Pull', 'Legs'], true],
+      ['Arnold', ['Chest & Back', 'Shoulders & Arms', 'Legs'], false],
+      ['Body Part', ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms'], false],
     ]);
+    expect(await tracker.getBuiltInSplit('no-such-split')).toBeUndefined();
   });
 
   it('keep to the rules: three or more Categories each, five starting Exercises each, nothing twice', async () => {
     const tracker = createTracker(createTestDatabase());
 
-    for (const { id } of await tracker.getBuiltInSplits()) {
-      const split = await tracker.getBuiltInSplit(id);
-      const categoryNames = names(split?.categories ?? []);
+    for (const { categories } of await tracker.getBuiltInSplits()) {
+      const categoryNames = names(categories);
       expect(categoryNames.length).toBeGreaterThanOrEqual(3);
       expect(new Set(categoryNames).size).toBe(categoryNames.length);
-      for (const { startingExercises } of split?.categories ?? []) {
-        expect(startingExercises).toHaveLength(5);
-        expect(new Set(names(startingExercises)).size).toBe(startingExercises.length);
-        expect(startingExercises.every(exercise => !exercise.isCustom)).toBe(true);
-      }
+    }
+    for (const startingExercises of Object.values(await startingExercisesOnceUsed(tracker))) {
+      expect(startingExercises).toHaveLength(5);
+      expect(new Set(names(startingExercises)).size).toBe(startingExercises.length);
+      expect(startingExercises.every(exercise => !exercise.isCustom)).toBe(true);
     }
   });
 
@@ -200,18 +213,74 @@ describe('Using a built-in Split', () => {
     });
   });
 
-  it('can be used twice, making two Splits over the same Categories', async () => {
+  it("switches on the lifter's Split of its name instead, as they left it, keeping the other", async () => {
     const tracker = createTracker(createTestDatabase());
     const [, , arnold] = await tracker.getBuiltInSplits();
+    const theirs = await tracker.createSplitFromBuiltIn(arnold.id);
+    // Chest & Back, Shoulders & Arms, Legs: moved, one cut and one added.
+    const entries = (await tracker.getSplit(theirs.id))?.entries ?? [];
+    await tracker.moveCategoryInSplit(entries[2].id, 0);
+    await tracker.removeCategoryFromSplit(entries[1].id);
+    await tracker.addCategoryToSplit(theirs.id, { name: 'Core' });
+    const other = await tracker.createSplit('Mine');
+    await tracker.setActiveSplit(other.id);
 
-    const first = await tracker.createSplitFromBuiltIn(arnold.id);
-    const second = await tracker.createSplitFromBuiltIn(arnold.id);
+    const used = await tracker.createSplitFromBuiltIn(arnold.id);
 
-    const categoryIdsOf = async (id: string) =>
-      (await tracker.getSplit(id))?.entries.map(({ category }) => category.id);
-    expect(await categoryIdsOf(second.id)).toEqual(await categoryIdsOf(first.id));
-    expect((await tracker.getSplit(first.id))?.isActive).toBe(false);
-    expect((await tracker.getSplit(second.id))?.isActive).toBe(true);
+    expect(used).toEqual({ id: theirs.id });
+    expect((await tracker.getSplits()).map(({ name, isActive }) => [name, isActive])).toEqual([
+      ['Arnold', true],
+      ['Mine', false],
+    ]);
+    expect(names((await tracker.getSplit(theirs.id))?.entries.map(e => e.category) ?? [])).toEqual(
+      ['Legs', 'Chest & Back', 'Core'],
+    );
+  });
+
+  it('takes a Split the lifter named so, whatever its capitals, making nothing for it', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const theirs = await tracker.createSplit('push / pull / LEGS');
+    const [pushPullLegs] = await tracker.getBuiltInSplits();
+
+    const used = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
+
+    expect(used).toEqual({ id: theirs.id });
+    expect(await tracker.getSplits()).toEqual([
+      { id: theirs.id, name: 'push / pull / LEGS', isActive: true, entries: [] },
+    ]);
+    expect(await tracker.getCategories()).toEqual([]);
+  });
+
+  it("leaves the lifter's Split of its name on when it's on already", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const [pushPullLegs] = await tracker.getBuiltInSplits();
+    const theirs = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
+
+    await tracker.createSplitFromBuiltIn(pushPullLegs.id);
+
+    expect((await tracker.getSplits()).map(({ id, isActive }) => [id, isActive])).toEqual([
+      [theirs.id, true],
+    ]);
+  });
+
+  it('makes a fresh Split once the lifter deleted theirs, or renamed it', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const [pushPullLegs] = await tracker.getBuiltInSplits();
+    const deleted = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
+    await tracker.deleteSplit(deleted.id);
+    const renamed = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
+    await tracker.renameSplit(renamed.id, 'My PPL');
+
+    const fresh = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
+
+    expect([deleted.id, renamed.id]).not.toContain(fresh.id);
+    expect((await tracker.getSplits()).map(({ name, isActive }) => [name, isActive])).toEqual([
+      ['My PPL', false],
+      ['Push / Pull / Legs', true],
+    ]);
+    expect(names((await tracker.getSplit(fresh.id))?.entries.map(e => e.category) ?? [])).toEqual(
+      ['Push', 'Pull', 'Legs'],
+    );
   });
 
   it("is refused for a built-in Split that doesn't exist, making nothing", async () => {

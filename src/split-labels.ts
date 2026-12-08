@@ -1,6 +1,6 @@
 import type {
-  BuiltInCategoryToPreview,
   BuiltInSplit,
+  BuiltInSplitToPreview,
   Exercise,
   Split,
   StartsWith,
@@ -59,20 +59,16 @@ export function startsWithSource(startsWith: StartsWith, today: string): string 
   }
 }
 
-// A built-in Split's Category in its preview: what its first Workout starts
-// with, unless the lifter's Category of that name starts with their own:
-// their latest Workout repeated, or the Exercises they set for it, if any.
-export function builtInCategoryLine({
-  startingExercises,
-  keepsYours,
-}: Pick<BuiltInCategoryToPreview, 'startingExercises' | 'keepsYours'>): string {
-  if (keepsYours?.from === 'latest workout') return 'Done before: repeats your latest workout';
-  if (keepsYours?.from === 'edit') {
-    return keepsYours.exercises.length > 0
-      ? 'Edited: starts with your exercises'
-      : 'Edited: starts empty';
-  }
-  return exerciseList(startingExercises);
+// Under "Use this split" in a built-in Split's preview, which lists its
+// Categories by name only: what each comes with, or, when the lifter has a
+// Split of its name, that using it switches theirs on as it is.
+export function builtInSplitNote({
+  lifterHasOne,
+}: Pick<BuiltInSplitToPreview, 'lifterHasOne'>): string {
+  return lifterHasOne
+    ? 'You already have this split. Using it switches yours on, as you left it.'
+    : 'Its categories come up in this order. ' +
+        'Each comes with exercises to start from, yours to change.';
 }
 
 // Exercises by name, in order, each once.

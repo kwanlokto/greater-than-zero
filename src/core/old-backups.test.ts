@@ -178,6 +178,20 @@ async function phoneWithAWorkout() {
   return phone;
 }
 
+// Imports the phone's Backup file, at the schema version it's at, on a phone
+// of today's version, and checks that gives just what the phone has once it
+// updates itself.
+async function importJustAsUpdated(phone: OldDatabase, schemaVersion: number) {
+  const file = backupFileOf(phone, formatVersionAt(schemaVersion));
+  migrateToLatest(phone);
+  const newPhone = await phoneWithAWorkout();
+
+  await newPhone.importBackup(file);
+
+  expect(await dataOn(newPhone)).toEqual(await dataOn(createTracker(phone)));
+  return newPhone;
+}
+
 describe('A Backup file from an older version of Notch', () => {
   const versions = Array.from(
     { length: journal.entries.length - oldest + 1 },
@@ -189,19 +203,36 @@ describe('A Backup file from an older version of Notch', () => {
     async schemaVersion => {
       const phone = oldestPhone();
       migrateTo(phone, schemaVersion);
-      const file = backupFileOf(phone, formatVersionAt(schemaVersion));
-      migrateToLatest(phone);
-      const newPhone = await phoneWithAWorkout();
 
-      await newPhone.importBackup(file);
+      const newPhone = await importJustAsUpdated(phone, schemaVersion);
 
-      expect(await dataOn(newPhone)).toEqual(await dataOn(createTracker(phone)));
       expect(await newPhone.getWorkoutInProgress()).toMatchObject({
         categoryName: 'Pull',
         entries: [{ exercise: { name: 'Pull-up' }, state: 'current' }],
       });
     },
   );
+
+  it('from before Splits of one name were merged, holding copies, imports just as the phone updated', async () => {
+    const phone = oldestPhone();
+    const schemaVersion = schemaVersionBefore('0031_merge_split_copies');
+    migrateTo(phone, schemaVersion);
+    // Push / Pull / Legs three times, in two capitals, the first made active.
+    phone.run(sql`INSERT INTO splits (id, name, is_active, created_at) VALUES
+                    ('ppl-1', 'Push / Pull / Legs', 1, 1000),
+                    ('ppl-2', 'push / pull / legs', 0, 2000),
+                    ('ppl-3', 'Push / Pull / Legs', 0, 3000)`);
+    phone.run(sql`INSERT INTO split_entries (id, split_id, category_id, position)
+                  SELECT 'place-' || splits.id, splits.id, categories.id, 0
+                  FROM splits, categories WHERE categories.name = 'Pull'`);
+
+    const newPhone = await importJustAsUpdated(phone, schemaVersion);
+
+    const splits = await newPhone.getSplits();
+    expect(splits.map(({ id, entries }) => [id, entries.map(e => e.category.name)])).toEqual([
+      ['ppl-1', ['Pull']],
+    ]);
+  });
 
   it.each<[string, (tables: Tables) => void]>([
     [
