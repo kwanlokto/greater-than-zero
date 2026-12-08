@@ -9,7 +9,7 @@ A kind of Workout the lifter names, such as Push. A Workout has one or none, and
 _Avoid_: Routine, template, type
 
 **Next up**:
-The Category the active Split suggests doing next: the one after the Category of the latest finished Workout in it. Starting it repeats that Category's latest Workout. With nothing finished in it, it starts a Workout from the Category's starting Exercises, or empty with none.
+The Category the active Split suggests doing next: the one after the Category of the latest finished Workout in it. Starting it repeats that Category's latest Workout, unless the lifter has changed its Starting Exercises since. Then, or with nothing finished in it, it starts a Workout from the Category's Starting Exercises, or empty with none.
 _Avoid_: Next workout (it's a Category)
 
 **Split**:
@@ -21,7 +21,7 @@ A Split Notch comes with, to pick from: its Categories by name, in order, each w
 _Avoid_: Template, preset, program
 
 **Starting Exercises**:
-The Exercises a Category that came from a built-in Split begins its first Workout with. Once a Workout in it is finished, repeats take over and they aren't used again.
+The Exercises a Category's next Workout begins with when it isn't a repeat: the ones the lifter set for the Category, while no Workout in it finished since is newer; or, before any Workout in it is finished, those of the built-in Category it came from. Each comes with the Sets of the last Workout it was done in. Once a Workout started from them is finished, repeats take over again.
 _Avoid_: Template, plan, default exercises
 
 **Repeat**:
