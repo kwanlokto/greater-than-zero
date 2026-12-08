@@ -2,6 +2,7 @@ import { createTestDatabase } from './test-database';
 import {
   clockAt,
   createSplitWith,
+  deleteCategoryAsOlderAppsDid,
   doCategoryWorkout,
   doWorkout,
   startWorkoutWith,
@@ -133,8 +134,9 @@ describe('Next up', () => {
     expect(await nextUpName(tracker)).toBe('Legs');
   });
 
-  it('goes back to the first Category when the only one done has been deleted', async () => {
-    const tracker = createTracker(createTestDatabase());
+  it('goes back to the first Category when an older app deleted the only one done', async () => {
+    const db = createTestDatabase();
+    const tracker = createTracker(db);
     const {
       split,
       categories: [, pull],
@@ -142,7 +144,7 @@ describe('Next up', () => {
     await tracker.setActiveSplit(split.id);
     await doCategoryWorkout(tracker, pull.id);
 
-    await tracker.deleteCategory(pull.id);
+    deleteCategoryAsOlderAppsDid(db, pull.id);
 
     expect(await nextUpName(tracker)).toBe('Push');
   });

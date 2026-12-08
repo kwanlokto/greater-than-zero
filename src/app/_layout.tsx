@@ -89,7 +89,6 @@ export default function RootLayout() {
             {/* A screen named after what it opens, here and below, has a blank
                 title until that's loaded, so no stand-in word shows first. */}
             <Stack.Screen name="exercises/[id]" options={{ title: '' }} />
-            <Stack.Screen name="categories/index" options={{ title: 'Categories' }} />
             <Stack.Screen name="categories/[id]" options={{ title: '' }} />
             <Stack.Screen name="splits/index" options={{ title: 'Splits' }} />
             <Stack.Screen name="splits/new" options={{ title: 'New split' }} />

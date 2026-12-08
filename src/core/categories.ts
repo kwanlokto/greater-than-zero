@@ -2,9 +2,9 @@
 // is in one or none, a repeat stays in the one its source was in, and
 // Splits put them in order.
 
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, sql } from 'drizzle-orm';
 
-import { notDeleted, softDelete, stillThere } from './records';
+import { notDeleted, stillThere } from './records';
 import { categories, workouts } from './schema';
 import type { TrackerDatabase } from './tracker';
 
@@ -32,7 +32,7 @@ function called(name: string) {
 
 export type Categories = ReturnType<typeof createCategories>;
 
-export function createCategories({ db, now }: { db: TrackerDatabase; now: () => Date }) {
+export function createCategories({ db }: { db: TrackerDatabase }) {
   // Synchronous, like those below, so they can run inside a transaction.
   // Undefined once it's deleted.
   function findCategory(tx: TrackerDatabase, id: string): Category | undefined {
@@ -80,36 +80,6 @@ export function createCategories({ db, now }: { db: TrackerDatabase; now: () => 
     // A Category with no Workouts in it yet.
     async createCategory(name: string): Promise<Category> {
       return db.transaction(tx => create(tx, name));
-    },
-
-    // Renames it everywhere it shows: its Workouts and Splits go by it.
-    async renameCategory(id: string, name: string): Promise<void> {
-      const wanted = requireCategoryName(name);
-      db.transaction(tx => {
-        const taken = tx
-          .select(categoryColumns)
-          .from(categories)
-          .where(and(called(wanted), ne(categories.id, id)))
-          .get();
-        if (taken) throw new Error(`There's already a Category called ${taken.name}`);
-        const renamed = tx
-          .update(categories)
-          .set({ name: wanted })
-          .where(stillThere(categories, id))
-          .returning({ id: categories.id })
-          .all();
-        if (renamed.length === 0) throw new Error('No such Category');
-      });
-    },
-
-    // Its Workouts stay in History, in no Category, and it leaves every
-    // Split.
-    async deleteCategory(id: string): Promise<void> {
-      db.transaction(tx => {
-        const deleted = softDelete(tx, categories, eq(categories.id, id), now());
-        if (deleted.length === 0) throw new Error('No such Category');
-        tx.update(workouts).set({ categoryId: null }).where(eq(workouts.categoryId, id)).run();
-      });
     },
 
     // Puts a Workout, in progress or finished, in a Category, or in none.

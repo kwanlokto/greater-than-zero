@@ -153,7 +153,7 @@ export function createTracker(
   // Each area is made after the ones it reads from.
   const history = createSessionHistory(db, { getDisplayUnit });
   const reads = createWorkoutReads(db, { getDisplayUnit });
-  const categoryArea = createCategories({ db, now });
+  const categoryArea = createCategories({ db });
   const startingExerciseArea = createStartingExercises({ db, now, categories: categoryArea });
   const builtInSplitArea = createBuiltInSplits({ db });
   const splitArea = createSplits({

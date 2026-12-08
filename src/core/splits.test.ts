@@ -1,5 +1,5 @@
 import { createTestDatabase } from './test-database';
-import { createSplitWith, names } from './test-helpers';
+import { createSplitWith, deleteCategoryAsOlderAppsDid, names } from './test-helpers';
 import { canAddToSplit, createTracker, type Split, type Tracker } from './tracker';
 
 function categoryNamesOf(split: Split | undefined) {
@@ -128,8 +128,9 @@ describe('Splits', () => {
     await expect(tracker.deleteSplit(ppl.id)).rejects.toThrow('No such Split');
   });
 
-  it('lose a Category when it is deleted', async () => {
-    const tracker = createTracker(createTestDatabase());
+  it('leave out a Category an older app deleted', async () => {
+    const db = createTestDatabase();
+    const tracker = createTracker(db);
     const push = await tracker.createCategory('Push');
     const pull = await tracker.createCategory('Pull');
     const ppl = await tracker.createSplit('PPL');
@@ -139,7 +140,7 @@ describe('Splits', () => {
       await tracker.addCategoryToSplit(split.id, { id: pull.id });
     }
 
-    await tracker.deleteCategory(push.id);
+    deleteCategoryAsOlderAppsDid(db, push.id);
 
     expect((await tracker.getSplits()).map(categoryNamesOf)).toEqual([['Pull'], ['Pull']]);
   });
@@ -277,13 +278,14 @@ describe('Splits', () => {
     expect(await tracker.getCategories()).toEqual([]);
   });
 
-  it("can't take a deleted Category, or go in a deleted Split", async () => {
-    const tracker = createTracker(createTestDatabase());
+  it("can't take a Category an older app deleted, or go in a deleted Split", async () => {
+    const db = createTestDatabase();
+    const tracker = createTracker(db);
     const push = await tracker.createCategory('Push');
     const pull = await tracker.createCategory('Pull');
     const split = await tracker.createSplit('PPL');
     const gone = await tracker.createSplit('Old');
-    await tracker.deleteCategory(pull.id);
+    deleteCategoryAsOlderAppsDid(db, pull.id);
     await tracker.deleteSplit(gone.id);
 
     await expect(tracker.addCategoryToSplit(split.id, { id: pull.id })).rejects.toThrow(

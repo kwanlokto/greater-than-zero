@@ -1,6 +1,6 @@
 import { createTestDatabase } from './test-database';
 import {
-  createSplitWith,
+  deleteCategoryAsOlderAppsDid,
   doCategoryWorkout,
   doWorkout,
   names,
@@ -115,57 +115,14 @@ describe('Categories', () => {
     );
   });
 
-  it('are renamed everywhere at once: on their Workouts and in Splits', async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { split, categories } = await createSplitWith(tracker, 'PPL', ['Psuh', 'Pull']);
-    const { workout } = await doCategoryWorkout(tracker, categories[0].id);
-
-    await tracker.renameCategory(categories[0].id, 'Push');
-
-    expect(await categoryNameOf(tracker, workout.id)).toBe('Push');
-    const renamed = await tracker.getSplit(split.id);
-    expect(renamed?.entries.map(({ category }) => category.name)).toEqual(['Push', 'Pull']);
-  });
-
-  it("can't be renamed to a blank name or another Category's, but can change their own capitals", async () => {
-    const tracker = createTracker(createTestDatabase());
-    const push = await tracker.createCategory('push');
-    await tracker.createCategory('Pull');
-
-    await expect(tracker.renameCategory(push.id, ' ')).rejects.toThrow('A Category needs a name');
-    await expect(tracker.renameCategory(push.id, 'pull')).rejects.toThrow(
-      "There's already a Category called Pull",
-    );
-    await expect(tracker.renameCategory('no-such', 'Legs')).rejects.toThrow('No such Category');
-    await tracker.renameCategory(push.id, 'Push');
-
-    expect(names(await tracker.getCategories())).toEqual(['Pull', 'Push']);
-  });
-
-  it('leave their Workouts in History, in no Category, when deleted', async () => {
-    const tracker = createTracker(createTestDatabase());
+  it("deleted by an older app aren't listed, and their names are free again", async () => {
+    const db = createTestDatabase();
+    const tracker = createTracker(db);
     const push = await tracker.createCategory('Push');
-    const { workout } = await doCategoryWorkout(tracker, push.id);
 
-    await tracker.deleteCategory(push.id);
+    deleteCategoryAsOlderAppsDid(db, push.id);
 
     expect(await tracker.getCategories()).toEqual([]);
-    expect(await tracker.getWorkout(workout.id)).toMatchObject({
-      categoryId: null,
-      categoryName: null,
-      entries: [{ sets: [{ weight: 60, reps: 10 }] }],
-    });
-    await expect(tracker.deleteCategory(push.id)).rejects.toThrow('No such Category');
-  });
-
-  it('leave every Split when deleted, and free their name', async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { split, categories } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull']);
-
-    await tracker.deleteCategory(categories[0].id);
-
-    const left = await tracker.getSplit(split.id);
-    expect(left?.entries.map(({ category }) => category.name)).toEqual(['Pull']);
     expect(await tracker.createCategory('Push')).toMatchObject({ name: 'Push' });
   });
 });

@@ -43,13 +43,14 @@ IDs are permanent. A new screen or dialog takes the next free number, and a remo
 | S36 | New exercise: in the library, or straight into a Workout or a Category | `/exercises/new` | `src/app/exercises/new.tsx` |
 | S37 | Edit exercise | `/exercises/[id]` | `src/app/exercises/[id].tsx` |
 | S38 | Repeat a workout: every kind, or one Category's own | `/workout/repeat` | `src/app/workout/repeat.tsx` |
-| S39 | Categories | `/categories` | `src/app/categories/index.tsx` |
 | S40 | Choose Category for a Workout | `/workout/category` | `src/app/workout/category.tsx` |
 | S41 | Workout overview | `/workout/overview` | `src/app/workout/overview.tsx` |
 | S42 | Built-in split: its Categories by name, in order, to use it | `/splits/built-in` | `src/app/splits/built-in.tsx` |
 | S43 | Category's exercises, from Choose on Next up: what its next Workout starts with, to change and start it from | `/categories/[id]` | `src/app/categories/[id].tsx` |
 
 Retired with Templates: S26 Templates, S27 New Template or Save as template, S28 Template, S29 Choose exercise for a Template, S30 Target.
+
+Retired when Categories stopped being renamed or deleted: S39 Categories.
 
 A screen opened for a record that's gone (a deleted Meal, Split, Category or Workout) shows that instead of its content, and S12 shows "No such date." for a date that isn't real. These are states of the screen, not screens of their own.
 
@@ -73,11 +74,12 @@ A screen opened for a record that's gone (a deleted Meal, Split, Category or Wor
 | D19 | Share sheet (Android) | S24, Export | Save or send the Backup file. |
 | D20 | File picker (Android) | S24, Import | Pick a Backup file: D17. |
 | D21 | Time picker (Android) | S13, Eaten at | Moves the Meal within its day. |
-| D22 | Delete *Category*? | S39, a Category's 🗑 | Delete: its Workouts stay in History, in no Category; stays. |
 
 Retired with Templates: D03 Update Template?, D04 Raise the target?, D12 Delete Template?, D13 Remove from Template?
 
 Retired when Finish stopped being offered before a Set is logged: D02 No sets logged yet.
+
+Retired when Categories stopped being renamed or deleted: D22 Delete Category?
 
 The dialogs not marked Android are the app's own, drawn over whatever screen is open; tapping outside one, or going back, declines it.
 
@@ -252,7 +254,6 @@ flowchart LR
   S24["S24 Settings"] -->|Macro targets| S25["S25 Macro targets"]
   S25 -->|Save targets| S24
   S24 -->|Saved foods| S18["S18 Saved foods"]
-  S24 -->|Categories| S39["S39 Categories"]
   S24 -->|Splits| S31["S31 Splits"]
   S24 -->|Export| D19{{"D19 Share sheet"}}
   S24 -->|Import| D20{{"D20 File picker"}}
@@ -272,7 +273,6 @@ S25 returns to whichever screen opened it: S05 or S24. S36 opened from S10, whil
 
 ```mermaid
 flowchart TD
-  S39["S39 Categories"] -->|a Category's 🗑| D22{{"D22 Delete Category?"}}
   S31["S31 Splits"] -->|New split| S32["S32 New Split"]
   S31 -->|tap a Split| S33["S33 Split"]
   S32 -->|Create split: active when no other is| S33
@@ -285,4 +285,4 @@ flowchart TD
   D14 -->|Delete| S31
 ```
 
-A Category is made where it's used, by naming a Workout on S40, adding a new name to a Split on S34 or using a built-in Split on S42, so S39 only renames and deletes. S42 takes the lifter's Category of each name, whatever its capitals, and makes the rest. Renaming a Category or Split, reordering and switching a Split on happen on the screen itself. A Split named on S32 is active at once when none is; one made on S42 is active in place of any other, which stays, switched off. A name is one Split, whatever its capitals: S32 and S33 refuse a name another Split has, and S32 lists only the built-in Splits the lifter has no Split of the name of, with no list once they have them all. Should S42 be reached for one they have anyway, "Use this split" switches theirs on, as they left it. S34 stays open while Categories are added, each leaving its list, until Done. A Category on S33 is its name, with buttons to move it and take it out; the row opens nothing, as a Split holds Categories and not their Exercises. S33 takes the place of S32, and of S42 too when a built-in Split is used, so "back" from S33 returns to where S32 was opened: S31, or S05.
+A Category is made where it's used, by naming a Workout on S40, adding a new name to a Split on S34 or using a built-in Split on S42, and is never renamed or deleted. S42 takes the lifter's Category of each name, whatever its capitals, and makes the rest. Renaming a Split, reordering and switching one on happen on the screen itself. A Split named on S32 is active at once when none is; one made on S42 is active in place of any other, which stays, switched off. A name is one Split, whatever its capitals: S32 and S33 refuse a name another Split has, and S32 lists only the built-in Splits the lifter has no Split of the name of, with no list once they have them all. Should S42 be reached for one they have anyway, "Use this split" switches theirs on, as they left it. S34 stays open while Categories are added, each leaving its list, until Done. A Category on S33 is its name, with buttons to move it and take it out; the row opens nothing, as a Split holds Categories and not their Exercises. S33 takes the place of S32, and of S42 too when a built-in Split is used, so "back" from S33 returns to where S32 was opened: S31, or S05.

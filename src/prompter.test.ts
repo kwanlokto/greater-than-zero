@@ -1,8 +1,8 @@
 import { confirmAndRun, runOrTell } from './prompter';
 import { scriptedPrompter } from './scripted-prompter';
 
-const deletePush = {
-  title: 'Delete Push?',
+const deletePpl = {
+  title: 'Delete PPL?',
   decline: 'Cancel',
   accept: 'Delete',
   destructive: true,
@@ -19,7 +19,7 @@ describe('Running a command', () => {
     const { prompter, told } = scriptedPrompter();
     const command = jest.fn(async () => {});
 
-    expect(await runOrTell(prompter, "Couldn't delete the category", command)).toEqual({
+    expect(await runOrTell(prompter, "Couldn't delete the split", command)).toEqual({
       result: undefined,
     });
     expect(command).toHaveBeenCalledTimes(1);
@@ -38,9 +38,9 @@ describe('Running a command', () => {
     const { prompter, told } = scriptedPrompter();
 
     expect(
-      await runOrTell(prompter, "Couldn't delete the category", refused('No such Category')),
+      await runOrTell(prompter, "Couldn't delete the split", refused('No such Split')),
     ).toBeUndefined();
-    expect(told).toEqual([{ title: "Couldn't delete the category", message: 'No such Category' }]);
+    expect(told).toEqual([{ title: "Couldn't delete the split", message: 'No such Split' }]);
   });
 });
 
@@ -50,9 +50,9 @@ describe('Confirming a command', () => {
     const command = jest.fn(async () => {});
 
     expect(
-      await confirmAndRun(prompter, deletePush, "Couldn't delete the category", command),
+      await confirmAndRun(prompter, deletePpl, "Couldn't delete the split", command),
     ).toBeUndefined();
-    expect(asked).toEqual([deletePush]);
+    expect(asked).toEqual([deletePpl]);
     expect(command).not.toHaveBeenCalled();
   });
 
@@ -61,7 +61,7 @@ describe('Confirming a command', () => {
     const command = jest.fn(async () => {});
 
     expect(
-      await confirmAndRun(prompter, deletePush, "Couldn't delete the category", command),
+      await confirmAndRun(prompter, deletePpl, "Couldn't delete the split", command),
     ).toEqual({ result: undefined });
     expect(command).toHaveBeenCalledTimes(1);
   });
@@ -72,11 +72,11 @@ describe('Confirming a command', () => {
     expect(
       await confirmAndRun(
         prompter,
-        deletePush,
-        "Couldn't delete the category",
-        refused('No such Category'),
+        deletePpl,
+        "Couldn't delete the split",
+        refused('No such Split'),
       ),
     ).toBeUndefined();
-    expect(told).toEqual([{ title: "Couldn't delete the category", message: 'No such Category' }]);
+    expect(told).toEqual([{ title: "Couldn't delete the split", message: 'No such Split' }]);
   });
 });

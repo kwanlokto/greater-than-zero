@@ -1,8 +1,11 @@
+import { eq } from 'drizzle-orm';
+import { categories, categoryExercises, splitEntries, workouts } from './schema';
 import type {
   FoodItemValues,
   NewWorkout,
   SetValues,
   Tracker,
+  TrackerDatabase,
   WeightUnit,
 } from './tracker';
 
@@ -158,3 +161,19 @@ export const granola: FoodItemValues = {
   carbs: 64,
   fat: 29,
 };
+
+// Categories can't be deleted any more, but a phone or Backup file from an
+// older app may hold one that was: marked deleted along with its places in
+// Splits and the Exercises set for it, its Workouts left in no Category.
+export function deleteCategoryAsOlderAppsDid(db: TrackerDatabase, id: string) {
+  const deletedAt = new Date();
+  db.transaction(tx => {
+    tx.update(categories).set({ deletedAt }).where(eq(categories.id, id)).run();
+    tx.update(splitEntries).set({ deletedAt }).where(eq(splitEntries.categoryId, id)).run();
+    tx.update(categoryExercises)
+      .set({ deletedAt })
+      .where(eq(categoryExercises.categoryId, id))
+      .run();
+    tx.update(workouts).set({ categoryId: null }).where(eq(workouts.categoryId, id)).run();
+  });
+}

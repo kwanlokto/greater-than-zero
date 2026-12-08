@@ -2,6 +2,7 @@ import { createTestDatabase } from './test-database';
 import {
   clockAt,
   createSplitWith,
+  deleteCategoryAsOlderAppsDid,
   doCategoryWorkout,
   findExerciseByName,
   names,
@@ -25,7 +26,8 @@ const pushExercises = [
 // above, Pull's and Legs' a few, so each starts with something.
 async function withPushPullLegs() {
   const clock = clockAt('2026-12-07T17:00:00-05:00');
-  const tracker = createTracker(createTestDatabase(), clock);
+  const db = createTestDatabase();
+  const tracker = createTracker(db, clock);
   const [pushPullLegs] = await tracker.getBuiltInSplitsToPick();
   const split = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
   const ids = new Map((await tracker.getCategories()).map(({ id, name }) => [name, id]));
@@ -41,6 +43,7 @@ async function withPushPullLegs() {
   }
   clock.setTime('2026-12-07T18:00:00-05:00');
   return {
+    db,
     tracker,
     clock,
     split,
@@ -334,9 +337,9 @@ describe("A Category's Exercises, as the lifter sets them", () => {
     expect(names(toEdit?.startsWith.exercises ?? [])).toEqual([...pushExercises, 'Dip']);
   });
 
-  it("aren't there to edit once the Category is deleted, and changing them is refused", async () => {
-    const { tracker, push } = await withPushPullLegs();
-    await tracker.deleteCategory(push);
+  it("aren't there to edit in a Category an older app deleted, and changing them is refused", async () => {
+    const { db, tracker, push } = await withPushPullLegs();
+    deleteCategoryAsOlderAppsDid(db, push);
 
     expect(await tracker.getCategoryExercises(push)).toBeUndefined();
     await expect(

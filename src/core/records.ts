@@ -6,8 +6,6 @@ import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 
 import {
-  categories,
-  categoryExercises,
   exerciseEntries,
   foodItems,
   meals,
@@ -36,8 +34,7 @@ export function stillThere(table: Record, id: string): SQL {
 
 // What's deleted along with a row: its children, by the column that names it.
 // A deleted Workout takes its Exercise entries, and an Exercise entry its Sets
-// and planned Sets; a Category its places in Splits and the Exercises set for
-// it; a Split its places; a Meal its Food items.
+// and planned Sets; a Split its places; a Meal its Food items.
 const deletedWith = new Map<SQLiteTable, { table: Record; parent: SQLiteColumn }[]>([
   [workouts, [{ table: exerciseEntries, parent: exerciseEntries.workoutId }]],
   [
@@ -45,13 +42,6 @@ const deletedWith = new Map<SQLiteTable, { table: Record; parent: SQLiteColumn }
     [
       { table: sets, parent: sets.exerciseEntryId },
       { table: plannedSets, parent: plannedSets.exerciseEntryId },
-    ],
-  ],
-  [
-    categories,
-    [
-      { table: splitEntries, parent: splitEntries.categoryId },
-      { table: categoryExercises, parent: categoryExercises.categoryId },
     ],
   ],
   [splits, [{ table: splitEntries, parent: splitEntries.splitId }]],

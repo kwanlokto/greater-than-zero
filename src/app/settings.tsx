@@ -18,12 +18,11 @@ export default function SettingsScreen() {
   const router = useRouter();
   const displayUnit = useTrackerQuery(() => tracker.getDisplayUnit(), []);
   const targets = useTrackerQuery(() => tracker.getMacroTargets(), []);
-  const categories = useTrackerQuery(() => tracker.getCategories(), []);
   const splits = useTrackerQuery(() => tracker.getSplits(), []);
   // Drawn once all of it has loaded, so no row grows a line, pushing the rows
   // under it down, as it arrives. Should a read fail, the rest still shows:
   // Backup is the way out when the data has a problem.
-  const ready = useAllLoaded([displayUnit, targets, categories, splits]);
+  const ready = useAllLoaded([displayUnit, targets, splits]);
   const activeSplit = splits?.find(split => split.isActive);
 
   const targetSummary =
@@ -60,15 +59,6 @@ export default function SettingsScreen() {
       </ListGroup>
       <Section title="Training">
         <ListGroup>
-          <ListRow
-            icon="sell"
-            title="Categories"
-            subtitle={
-              categories &&
-              (categories.length === 1 ? '1 category' : `${categories.length} categories`)
-            }
-            onPress={() => router.navigate('/categories')}
-          />
           <ListRow
             icon="repeat"
             title="Splits"

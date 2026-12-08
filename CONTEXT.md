@@ -5,7 +5,7 @@ A lifter's own training and food log, kept on their phone: Workouts repeated fro
 ## Language
 
 **Category**:
-A kind of Workout the lifter names, such as Push. A Workout has one or none, and a Split is an ordered cycle of them.
+A kind of Workout the lifter names, such as Push. A Workout has one or none, and a Split is an ordered cycle of them. Once made, a Category keeps its name and is never deleted.
 _Avoid_: Routine, template, type
 
 **Next up**:
