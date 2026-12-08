@@ -7,7 +7,6 @@ import { EmptyState } from '@/components/empty-state';
 import { IconButton } from '@/components/icon-button';
 import { ListGroup, ListRow } from '@/components/list-row';
 import { NameField } from '@/components/name-field';
-import { PlaceBadge } from '@/components/place-badge';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { Toggle } from '@/components/toggle';
@@ -121,7 +120,8 @@ type RowProps = {
 
 // A Category at its place in the Split, with how many Exercises starting it
 // brings under its name, opening them to change when tapped, and buttons to
-// move it and to take it out.
+// move it and to take it out. No place number, as on S43: on a narrow phone
+// it left a long name too little room.
 function SplitEntryRow({ split, entry, index }: RowProps) {
   const router = useRouter();
   const { name } = entry.category;
@@ -155,7 +155,6 @@ function SplitEntryRow({ split, entry, index }: RowProps) {
       onPress={() =>
         router.navigate({ pathname: '/categories/[id]', params: { id: entry.category.id } })
       }
-      leading={<PlaceBadge place={index + 1} />}
       trailing={
         <View style={styles.buttons}>
           <IconButton

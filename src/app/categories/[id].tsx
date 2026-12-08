@@ -6,7 +6,6 @@ import { Fab } from '@/components/fab';
 import { IconButton } from '@/components/icon-button';
 import { ListGroup, ListRow } from '@/components/list-row';
 import { Note } from '@/components/note';
-import { PlaceBadge } from '@/components/place-badge';
 import { Screen } from '@/components/screen';
 import type { Exercise } from '@/core/tracker';
 import { tracker } from '@/database';
@@ -88,7 +87,8 @@ type RowProps = {
 };
 
 // An Exercise at its place, swapped for another when tapped, with buttons to
-// move it and to take it out. Taking one out asks nothing: adding it back is
+// move it and to take it out. No place number: on a narrow phone it left a
+// long name too little room. Taking one out asks nothing: adding it back is
 // as quick.
 function ExerciseRow({ categoryId, exercise, index, isLast }: RowProps) {
   const router = useRouter();
@@ -114,7 +114,6 @@ function ExerciseRow({ categoryId, exercise, index, isLast }: RowProps) {
           params: { categoryId, swapExerciseId: exercise.id },
         })
       }
-      leading={<PlaceBadge place={index + 1} />}
       trailing={
         <View style={styles.buttons}>
           <IconButton
