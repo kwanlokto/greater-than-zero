@@ -12,10 +12,6 @@ const InGroup = createContext(false);
 type RowProps = {
   title: string;
   subtitle?: string;
-  // On a row that moves under a finger: the title and the subtitle are each
-  // kept to one line, shrunk a little to fit first, so rows keep their
-  // heights as they swap (ADR 0004's amendment).
-  oneLine?: boolean;
   // An icon in a tinted circle before the text.
   icon?: IconName;
   // Anything else before the text, in place of the icon.
@@ -43,7 +39,6 @@ type RowProps = {
 export function ListRow({
   title,
   subtitle,
-  oneLine = false,
   icon,
   leading,
   value,
@@ -77,21 +72,9 @@ export function ListRow({
         </View>
       )}
       <View style={styles.text}>
-        <AppText
-          numberOfLines={oneLine ? 1 : undefined}
-          adjustsFontSizeToFit={oneLine}
-          minimumFontScale={0.8}
-        >
-          {title}
-        </AppText>
+        <AppText>{title}</AppText>
         {subtitle !== undefined && (
-          <AppText
-            variant="bodyMedium"
-            tone="muted"
-            numberOfLines={oneLine ? 1 : 2}
-            adjustsFontSizeToFit={oneLine}
-            minimumFontScale={0.8}
-          >
+          <AppText variant="bodyMedium" tone="muted" numberOfLines={2}>
             {subtitle}
           </AppText>
         )}

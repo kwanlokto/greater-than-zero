@@ -148,9 +148,9 @@ function SplitEntryRow({ split, entry, index }: RowProps) {
   return (
     <ListRow
       title={name}
+      // At the list's own size, up to two lines: shrunk to fit one, a long
+      // list was too small to read.
       subtitle={startsWithLine(entry.startsWith)}
-      // The rows swap under the finger as they're moved.
-      oneLine
       leading={
         <View style={[styles.place, { backgroundColor: colors.secondaryContainer }]}>
           <AppText variant="labelLarge" style={{ color: colors.onSecondaryContainer }}>
