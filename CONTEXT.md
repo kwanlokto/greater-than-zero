@@ -17,11 +17,11 @@ An ordered cycle of Categories, such as Push → Pull → Legs, done in turn wha
 _Avoid_: Rotation, routine, program, schedule
 
 **Built-in Split**:
-A Split Notch comes with, to pick from: its Categories by name, in order, each with starting Exercises. Using one makes the lifter's own Split, which is theirs to change, or switches on the one they already have by its name, as they left it.
+A Split Notch comes with, to pick from: its Categories by name, in order, with no Exercises. Using one makes the lifter's own Split, which is theirs to change, or switches on the one they already have by its name, as they left it.
 _Avoid_: Template, preset, program
 
 **Starting Exercises**:
-The Exercises a Category's next Workout begins with when it isn't a repeat: the ones the lifter set for the Category, while no Workout in it finished since is newer; or, before any Workout in it is finished, those of the built-in Category it came from. Each comes with the Sets of the last Workout it was done in. Once a Workout in the Category started after the lifter's change is finished, however it was started, repeats take over again.
+The Exercises a Category's next Workout begins with when it isn't a repeat: the ones the lifter set for the Category, while no Workout in it finished since is newer. A Category has none until the lifter sets them, whether they named it or a Built-in Split brought it. Each comes with the Sets of the last Workout it was done in. Once a Workout in the Category started after the lifter's change is finished, however it was started, repeats take over again.
 _Avoid_: Template, plan, default exercises
 
 **Repeat**:

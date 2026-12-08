@@ -53,3 +53,14 @@ The preview of a built-in Split now lists its Categories by name, in order, with
 New split lists only the built-in Splits the lifter has no Split of the name of, by the same match "Use this split" makes, and has no list once they have them all (#72). Picking one they had only switched theirs on, so the list offered again what the lifter already had, mixed in with what they could start. A Split they have is switched on from Settings → Splits. The preview no longer says when the lifter has the Split, as the app no longer opens it for one; reached anyway, from a link, "Use this split" still switches theirs on.
 
 - It goes by name, so a renamed Split doesn't hide its built-in Split, and using that makes a fresh one, as before. Remembering which built-in Split a Split was made from was left out: it would be a second rule beside a name being one Split.
+
+## Amendment: built-in Categories bring no Exercises (2026-12-08)
+
+This reverses the decision above (#73). A built-in Category brings no Exercises. Whether the lifter named a Category or a built-in Split brought it, its next Workout starts with the Exercises the lifter set for it, while they're newer than its latest finished Workout; otherwise it repeats that Workout, or starts empty. Categories already made lose theirs too. Migration 0032 drops the starting Exercises and each Category's link to its built-in Category, on update and in older Backup files.
+
+The five Exercises were Notch's choice, not the lifter's, and they were what a Split showed of its Categories: "5 exercises" under each on S33, and the list S43 opened on. In the lifter's words, "There are no exercises for the default categories." A Split is its Categories in order. A Category's Exercises come from the lifter's own Workouts, or from what they set.
+
+- S33 lists each Category by name, and the row opens nothing. S43 is reached only through Choose → "New set of exercises", for the Category that's next up, and always has Start. The version that only changed the Exercises went with S33's tap. This narrows the 2026-12-07 amendment, which opened S43 from the Category on its Split, and ends "One Split per name"'s "S33 still shows how many each Category starts with".
+- The lifter still writes a Category's Exercises ahead, but only for the one that's next up. Any other gets its Exercises from its first Workout. Letting Settings → Categories open S43 was considered and turned down.
+- The catalogue keeps its Splits and their Categories, by name, for New split and S42, and their IDs stay permanent. No Category points at them now: using a built-in Split finds or makes the lifter's Categories by name alone.
+- The starting Exercises table goes whole, against the rule above that a change to the catalogue updates rows in place. That rule kept Categories' links working, and there are none left to keep.
