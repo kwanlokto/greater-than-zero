@@ -239,6 +239,13 @@
       "when": 1796761490208,
       "tag": "0033_category_muscle_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1796823965395,
+      "tag": "0034_exercise_note",
+      "breakpoints": true
     }
   ]
 }

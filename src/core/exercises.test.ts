@@ -83,6 +83,7 @@ describe('Exercise library', () => {
         muscleGroup: 'back',
         isCustom: false,
         defaultRestSeconds: null,
+        note: null,
         minReps: 8,
         maxReps: 12,
       },

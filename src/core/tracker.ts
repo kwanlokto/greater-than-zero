@@ -44,6 +44,7 @@ export {
 } from './categories';
 export { endsAs, type ExerciseState } from './current-exercise';
 export {
+  exerciseNoteLimit,
   problemWithRepRange,
   type Exercise,
   type ExerciseChanges,

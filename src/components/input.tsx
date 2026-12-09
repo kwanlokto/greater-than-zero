@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useImperativeHandle, useRef, useState, type Ref } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -52,6 +52,8 @@ type Props = Omit<TextInputProps, 'style'> & {
   search?: boolean;
   // The box's place among its neighbours: its width or how it flexes.
   style?: StyleProp<ViewStyle>;
+  // The text box inside, e.g. to focus it once its screen has come in.
+  ref?: Ref<TextInput>;
 };
 
 // The app's text box: outlined, 56 high, and the whole box takes the tap,
@@ -69,10 +71,12 @@ export function Input({
   compact = false,
   search = false,
   style,
+  ref,
   ...props
 }: Props) {
   const { colors } = useAppTheme();
   const input = useRef<TextInput>(null);
+  useImperativeHandle(ref, () => input.current as TextInput, []);
   const [focused, setFocused] = useState(false);
   const ring = focused && !search;
   // The outline's and the label's colour: the warning's while what's typed is

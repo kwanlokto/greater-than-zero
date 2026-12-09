@@ -20,6 +20,7 @@ describe('Custom Exercises', () => {
         muscleGroup: 'shoulders',
         isCustom: true,
         defaultRestSeconds: null,
+        note: null,
         minReps: 8,
         maxReps: 12,
       },
@@ -76,6 +77,7 @@ describe('Custom Exercises', () => {
       muscleGroup: 'shoulders',
       isCustom: true,
       defaultRestSeconds: null,
+      note: null,
       minReps: 8,
       maxReps: 12,
     });

@@ -6,6 +6,8 @@ import { setCount } from '@/workout-labels';
 // Exercise's card gives each its icon, and where it goes.
 export type ExerciseAction =
   | 'Swap exercise'
+  | 'Add note'
+  | 'Edit note'
   | 'Rest and rep range'
   | 'Progress'
   | 'Remove exercise';
@@ -13,13 +15,15 @@ export type ExerciseAction =
 // The actions the sheet offers for an Exercise in a Workout, in order. Swap
 // comes first, and only before a Set is logged for the Exercise, as Sets
 // belong to the Exercise they were done on. It's never offered in the Workout
-// overview, where nothing changes what comes next.
+// overview, where nothing changes what comes next. The Exercise's note comes
+// next: "Edit note" once it has one, so the sheet says whether it has.
 export function actionsFor(
-  entry: Pick<ExerciseEntry, 'sets'>,
+  entry: Pick<ExerciseEntry, 'sets' | 'exercise'>,
   { inOverview }: { inOverview: boolean },
 ): ExerciseAction[] {
   const swap: ExerciseAction[] = canSwapExercise(entry) && !inOverview ? ['Swap exercise'] : [];
-  return [...swap, 'Rest and rep range', 'Progress', 'Remove exercise'];
+  const note: ExerciseAction = entry.exercise.note === null ? 'Add note' : 'Edit note';
+  return [...swap, note, 'Rest and rep range', 'Progress', 'Remove exercise'];
 }
 
 // Removing an Exercise from its Workout, from the sheet. One with no Set goes

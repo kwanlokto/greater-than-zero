@@ -89,6 +89,9 @@ export const exercises = sqliteTable('exercises', {
   // sign to go heavier.
   minReps: integer('min_reps').notNull().default(8),
   maxReps: integer('max_reps').notNull().default(12),
+  // The lifter's own reminder of how to do it, shown while it's being done.
+  // Null for none. Migrations that update built-in Exercises leave it alone.
+  note: text('note'),
 });
 
 // The Splits Notch comes with, to pick from. Only migrations write the three

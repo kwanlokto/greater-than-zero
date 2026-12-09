@@ -11,6 +11,7 @@ function exercises(...names: string[]): Exercise[] {
     muscleGroup: 'chest',
     isCustom: false,
     defaultRestSeconds: null,
+    note: null,
     minReps: 8,
     maxReps: 12,
   }));

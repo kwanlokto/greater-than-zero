@@ -41,7 +41,7 @@ IDs are permanent. A new screen or dialog takes the next free number, and a remo
 | S34 | Choose Category for a Split | `/splits/choose-category` | `src/app/splits/choose-category.tsx` |
 | S35 | Exercise library | `/exercises` | `src/app/exercises/index.tsx` |
 | S36 | New exercise: in the library, or straight into a Workout or a Category | `/exercises/new` | `src/app/exercises/new.tsx` |
-| S37 | Edit exercise | `/exercises/[id]` | `src/app/exercises/[id].tsx` |
+| S37 | Edit exercise: its note, rest and rep range | `/exercises/[id]` | `src/app/exercises/[id].tsx` |
 | S38 | Repeat a workout: every kind, or one Category's own | `/workout/repeat` | `src/app/workout/repeat.tsx` |
 | S40 | Choose Category for a Workout | `/workout/category` | `src/app/workout/category.tsx` |
 | S41 | Workout overview | `/workout/overview` | `src/app/workout/overview.tsx` |
@@ -62,7 +62,7 @@ A screen opened for a record that's gone (a deleted Meal, Split, Category or Wor
 |---|---|---|---|
 | D01 | Finish workout? | S09, Finish, once a Set is logged | Finish: the Workout finishes and closes onto S05, or a backfilled one onto its S12. Cancel: stays. It says first how many Exercises weren't done, which stay in the Workout as skipped. |
 | D05 | Discard this workout? | S09, Discard | Discard: closes onto S05, or a backfilled one onto its S12. Keep it: stays. |
-| D06 | Exercise actions (bottom sheet) | S09, S11, S41: an Exercise's ⋮ | Swap exercise (before any Set is logged, and not on S41): S10. Rest and rep range: S37. Progress: S22. Remove exercise: D07, or removed at once with no Sets. |
+| D06 | Exercise actions (bottom sheet) | S09, S11, S41: an Exercise's ⋮ | Swap exercise (before any Set is logged, and not on S41): S10. Add note, or Edit note once it has one: S37, with the note's box focused. Rest and rep range: S37. Progress: S22. Remove exercise: D07, or removed at once with no Sets. |
 | D07 | Remove *Exercise* and its *n* sets? | D06, Remove exercise | Remove or Cancel; stays. |
 | D08 | Delete this workout? | S11, Delete workout | Delete: back. |
 | D09 | Delete *Meal*? | S13, Delete meal | Delete: back. |
@@ -150,6 +150,7 @@ flowchart LR
   S09 -->|an Exercise's ⋮| D06{{"D06 Exercise actions"}}
   D06 -->|Swap exercise| S10
   D06 -->|Rest and rep range| S37["S37 Edit exercise"]
+  D06 -->|Add note or Edit note| S37
   S09 -->|the Ready to go heavier chip| S37
   D06 -->|Progress| S22["S22 Exercise progress"]
   D06 -->|Remove exercise, with Sets| D07{{"D07 Remove and its sets?"}}
@@ -275,7 +276,7 @@ flowchart LR
   D16 -->|Hide| S35
 ```
 
-S25 returns to whichever screen opened it: S05 or S24. S36 opened from S10, while choosing an Exercise for a Workout, puts the new one in that Workout and returns there instead of to S35. If the new Exercise is made but can't be put in the Workout, S36 closes onto S10 after the alert, where it's now listed to pick. S37 opened from a Workout, by D06 or the "Ready to go heavier" chip, returns to that Workout on Save and after D16's Hide, instead of to S35. Changing the weight unit, and an Exercise's rest length and rep range, happen on the screen itself.
+S25 returns to whichever screen opened it: S05 or S24. S36 opened from S10, while choosing an Exercise for a Workout, puts the new one in that Workout and returns there instead of to S35. If the new Exercise is made but can't be put in the Workout, S36 closes onto S10 after the alert, where it's now listed to pick. S37 opened from a Workout, by D06 or the "Ready to go heavier" chip, returns to that Workout on Save and after D16's Hide, instead of to S35. Changing the weight unit, and an Exercise's note, rest length and rep range, happen on the screen itself.
 
 ### Categories and Splits
 

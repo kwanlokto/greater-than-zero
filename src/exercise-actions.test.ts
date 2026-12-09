@@ -4,7 +4,7 @@ import { createTracker, type Tracker } from '@/core/tracker';
 import { actionsFor, removeExercise } from '@/exercise-actions';
 import { scriptedPrompter } from '@/scripted-prompter';
 
-const withoutSwap = ['Rest and rep range', 'Progress', 'Remove exercise'];
+const withoutSwap = ['Add note', 'Rest and rep range', 'Progress', 'Remove exercise'];
 
 // The names of a Workout's Exercises, in order.
 async function exercisesIn(tracker: Tracker, workoutId: string) {
@@ -49,6 +49,34 @@ describe("The actions an Exercise's sheet offers", () => {
     await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
     const [benchNow] = await entriesOf(tracker, workout.id);
     expect(actionsFor(benchNow, { inOverview: true })).toEqual(withoutSwap);
+  });
+
+  it('offer to edit the note in place of adding one once the Exercise has a note', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout, bench } = await benchAndDip(tracker);
+
+    await tracker.setExerciseNote(bench.exercise.id, 'Shoulder blades back');
+    const [benchNow, dip] = await entriesOf(tracker, workout.id);
+
+    expect(actionsFor(benchNow, { inOverview: false })).toEqual([
+      'Swap exercise',
+      'Edit note',
+      'Rest and rep range',
+      'Progress',
+      'Remove exercise',
+    ]);
+    expect(actionsFor(benchNow, { inOverview: true })).toEqual([
+      'Edit note',
+      'Rest and rep range',
+      'Progress',
+      'Remove exercise',
+    ]);
+    // Only the Exercise with the note.
+    expect(actionsFor(dip, { inOverview: true })).toEqual(withoutSwap);
+
+    await tracker.setExerciseNote(bench.exercise.id, '');
+    const [benchEmptied] = await entriesOf(tracker, workout.id);
+    expect(actionsFor(benchEmptied, { inOverview: true })).toEqual(withoutSwap);
   });
 });
 

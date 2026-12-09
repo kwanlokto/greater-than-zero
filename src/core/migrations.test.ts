@@ -463,7 +463,9 @@ describe('Migrations', () => {
         names: ['Bench Press'],
       });
       expect(await startsWithOf(tracker, 'legs')).toEqual({ from: 'edit', names: ['Squat'] });
-      expect(library()).toEqual(libraryBefore);
+      // Every Exercise as it was, in every column it had: later migrations
+      // add columns of their own, such as its note.
+      expect(library()).toMatchObject(libraryBefore);
       const { workouts } = await tracker.getDay('2026-09-28');
       expect(workouts.map(workout => [workout.categoryName, workout.entries[0].sets.length])).toEqual(
         [['Pull', 2]],

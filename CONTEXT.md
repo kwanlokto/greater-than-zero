@@ -40,6 +40,10 @@ _Avoid_: Target, draft set
 The one Set the current Exercise shows to be logged: its first planned Set, or a new one when none is planned.
 _Avoid_: Current set
 
+**Exercise note**:
+The lifter's own reminder of how to do an Exercise, such as a machine setting or a form cue. An Exercise has one or none, built-in Exercises included, and it is the same in every Workout: changing it changes it everywhere. It shows under the Exercise's name while it's current.
+_Avoid_: Cue, tip, instructions; notes on a Workout's Exercise (those were removed)
+
 **Exercise entry**:
 One Exercise as done in one Workout, holding the Sets logged for it. "Entry" on its own always means this.
 

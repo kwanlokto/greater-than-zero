@@ -5,6 +5,7 @@ import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
 import { ExerciseForm } from '@/components/exercise-form';
+import { ExerciseNoteField } from '@/components/exercise-note-field';
 import { RepRangePicker } from '@/components/rep-range-picker';
 import { RestLengthPicker } from '@/components/rest-length-picker';
 import { Screen } from '@/components/screen';
@@ -13,10 +14,12 @@ import { exerciseDetails } from '@/exercise-labels';
 import { confirmThenRun, runOrAlert } from '@/run-or-alert';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 
-// One Exercise in the library. Every Exercise has a rest length and a rep
-// range to choose; only custom ones can be edited or hidden.
+// One Exercise in the library. Every Exercise has a note to write and a rest
+// length and a rep range to choose; only custom ones can be edited or hidden.
+// Opened with focus=note, from an Exercise's ⋮ sheet, the note's box starts
+// focused.
 export default function ExerciseScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
   const router = useRouter();
   // Null once there's no such Exercise.
   const exercise = useTrackerQuery(async () => (await tracker.getExercise(id)) ?? null, [id]);
@@ -72,10 +75,11 @@ export default function ExerciseScreen() {
         <Card>
           <AppText variant="titleMedium">{exerciseDetails(exercise)}</AppText>
           <AppText variant="bodyMedium" tone="muted">
-            Built in, so only its rest and rep range can be changed.
+            Built in, so only its note, rest and rep range can be changed.
           </AppText>
         </Card>
       )}
+      <ExerciseNoteField exercise={exercise} focus={focus === 'note'} />
       <RestLengthPicker exercise={exercise} defaultSeconds={defaultRestSeconds} />
       <RepRangePicker exercise={exercise} />
       {exercise.isCustom && (

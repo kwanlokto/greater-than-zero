@@ -140,6 +140,12 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
   // rep range are kept, and how it has progressed. Back returns here.
   const openSettings = () =>
     router.navigate({ pathname: '/exercises/[id]', params: { id: entry.exercise.id } });
+  // The same screen, with its note's box focused to type in.
+  const openNote = () =>
+    router.navigate({
+      pathname: '/exercises/[id]',
+      params: { id: entry.exercise.id, focus: 'note' },
+    });
   const openProgress = () =>
     router.navigate({
       pathname: '/progress/[exerciseId]',
@@ -150,6 +156,8 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
   // decided in exercise-actions.ts; how each looks and where it goes is here.
   const sheet: Record<ExerciseAction, Omit<SheetAction, 'label'>> = {
     'Swap exercise': { icon: 'swap_horiz', onPress: swap },
+    'Add note': { icon: 'edit_note', onPress: openNote },
+    'Edit note': { icon: 'edit_note', onPress: openNote },
     'Rest and rep range': { icon: 'timer', onPress: openSettings },
     Progress: { icon: 'monitoring', onPress: openProgress },
     'Remove exercise': {
@@ -177,6 +185,7 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
           style={styles.more}
         />
       </View>
+      {logging && entry.exercise.note !== null && <NoteLine note={entry.exercise.note} />}
       {!inOverview && <LastTimeLine entry={entry} sets={lastTimeShown} oneLine={logging} />}
       {!inOverview && <ReadyToGoHeavierLine entry={entry} onPress={openSettings} />}
       {!logging && entry.sets.length === 0 && (
@@ -535,6 +544,71 @@ function PlanDoneLine() {
   );
 }
 
+// The Exercise's note, under its name while it's being logged: two lines at
+// most, ending in "…" when there's more, which a tap shows and another hides.
+// It starts with two lines for each Exercise that comes up (see
+// entryCardKey). Whether there's more is measured from an unseen copy laid
+// out in full, against the two lines shown: a note that fits takes no tap.
+function NoteLine({ note }: { note: string }) {
+  const { colors } = useAppTheme();
+  const [open, setOpen] = useState(false);
+  const [fullHeight, setFullHeight] = useState(0);
+  // Measured only while two lines show, so it's still known once opened.
+  const [twoLinesHeight, setTwoLinesHeight] = useState(0);
+  const runsOver = fullHeight > twoLinesHeight + 1;
+
+  const line = (
+    <>
+      <View style={styles.lineIcon}>
+        <Icon name="sticky_note_2" size={18} color={colors.onSurfaceVariant} />
+      </View>
+      <View style={styles.setText}>
+        <AppText
+          variant="bodyMedium"
+          tone="muted"
+          numberOfLines={open ? undefined : 2}
+          onLayout={event => {
+            if (!open) setTwoLinesHeight(event.nativeEvent.layout.height);
+          }}
+        >
+          {note}
+        </AppText>
+        <AppText
+          variant="bodyMedium"
+          aria-hidden
+          importantForAccessibility="no-hide-descendants"
+          onLayout={event => setFullHeight(event.nativeEvent.layout.height)}
+          style={styles.unseenCopy}
+        >
+          {note}
+        </AppText>
+      </View>
+    </>
+  );
+
+  // A note that fits is read as text, not as a button that does nothing.
+  if (!runsOver) {
+    return (
+      <View accessible accessibilityLabel={`Note: ${note}`} style={styles.note}>
+        {line}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Note: ${note}`}
+      accessibilityState={{ expanded: open }}
+      accessibilityHint={open ? 'Shows two lines of it' : 'Shows all of it'}
+      onPress={() => setOpen(!open)}
+      android_ripple={{ color: alpha(colors.onSurface, 0.12) }}
+      style={styles.note}
+    >
+      {line}
+    </Pressable>
+  );
+}
+
 // Working Sets from the Exercise's finished Workout before this one, to beat:
 // `sets`, chosen from them by the card. Nothing when it wasn't done before.
 // With none chosen, e.g. for a warm-up, just when that was: the line stays,
@@ -553,7 +627,7 @@ function LastTimeLine({ entry, sets, oneLine }: LastTimeLineProps) {
   const when = `Last time, ${formatLocalDate(lastTime.localDate)}`;
   return (
     <View style={styles.lastTime}>
-      <View style={styles.lastTimeIcon}>
+      <View style={styles.lineIcon}>
         <Icon name="history" size={18} color={colors.onSurfaceVariant} />
       </View>
       <AppText
@@ -617,13 +691,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: space.sm,
   },
+  // Laid out as Last time is. A note running past two lines is at least two
+  // lines high, which the padding makes a touch 48 high, without moving it.
+  note: {
+    flexDirection: 'row',
+    gap: space.sm,
+    paddingVertical: space.xs,
+    marginVertical: -space.xs,
+  },
+  // The note in full, laid out at the width of the one shown, to measure.
+  unseenCopy: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    opacity: 0,
+    pointerEvents: 'none',
+  },
   planDone: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
   },
   // Level with the first line of the text beside it: an 18 icon in its line.
-  lastTimeIcon: {
+  lineIcon: {
     paddingTop: (type.bodyMedium.lineHeight - 18) / 2,
   },
   ready: {

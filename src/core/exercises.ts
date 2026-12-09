@@ -24,6 +24,9 @@ export type Exercise = NewExercise &
     isCustom: boolean;
     // The lifter's own rest after a Set of it, in seconds; null uses the default.
     defaultRestSeconds: number | null;
+    // The lifter's own reminder of how to do it, the same in every Workout;
+    // null for none.
+    note: string | null;
   };
 
 // Why a rep range can't be saved, or undefined when it can.
@@ -35,6 +38,9 @@ export function problemWithRepRange({ minReps, maxReps }: RepRange): string | un
   if (minReps > maxReps) return "A rep range's minimum can't be more than its maximum";
   return undefined;
 }
+
+// The longest an Exercise note can be, in characters: a reminder, not a page.
+export const exerciseNoteLimit = 500;
 
 // The tracking type is fixed once an Exercise is created.
 export type ExerciseChanges = Omit<NewExercise, 'trackingType'>;
@@ -56,6 +62,7 @@ export const exerciseColumns = {
   defaultRestSeconds: exercises.defaultRestSeconds,
   minReps: exercises.minReps,
   maxReps: exercises.maxReps,
+  note: exercises.note,
 };
 
 // The same, for relational queries.
@@ -68,6 +75,7 @@ export const exerciseQueryColumns = {
   defaultRestSeconds: true,
   minReps: true,
   maxReps: true,
+  note: true,
 } as const;
 
 function requireExerciseName(typed: string): string {
@@ -150,6 +158,22 @@ export function createExercises({ db, now }: { db: TrackerDatabase; now: () => D
       const changed = await db
         .update(exercises)
         .set({ minReps: repRange.minReps, maxReps: repRange.maxReps })
+        .where(and(eq(exercises.id, exerciseId), notDeleted(exercises)))
+        .returning({ id: exercises.id });
+      if (changed.length === 0) throw new Error('No such Exercise in the library');
+    },
+
+    // Any Exercise in the library, built-in ones included: a note is the
+    // lifter's own. Spaces at either end are dropped, and an empty note is
+    // none.
+    async setExerciseNote(exerciseId: string, note: string): Promise<void> {
+      const trimmed = note.trim();
+      if (trimmed.length > exerciseNoteLimit) {
+        throw new Error(`A note can be at most ${exerciseNoteLimit} characters`);
+      }
+      const changed = await db
+        .update(exercises)
+        .set({ note: trimmed || null })
         .where(and(eq(exercises.id, exerciseId), notDeleted(exercises)))
         .returning({ id: exercises.id });
       if (changed.length === 0) throw new Error('No such Exercise in the library');
