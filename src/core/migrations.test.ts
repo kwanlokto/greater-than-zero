@@ -478,7 +478,15 @@ describe('Migrations', () => {
       migrateToLatest(db);
 
       const builtIn = await createTracker(db).getBuiltInSplitsToPick();
-      expect(builtIn.map(({ categories }) => categories.length)).toEqual([3, 5, 3, 5, 3]);
+      expect(
+        Object.fromEntries(builtIn.map(({ name, categories }) => [name, categories.length])),
+      ).toMatchObject({
+        'Push / Pull / Legs': 3,
+        'Push / Pull / Legs + Upper / Lower': 5,
+        Arnold: 3,
+        'Body Part': 5,
+        'Chest & Triceps / Back & Biceps / Legs & Shoulders': 3,
+      });
     });
   });
   describe('giving each Category muscle groups', () => {

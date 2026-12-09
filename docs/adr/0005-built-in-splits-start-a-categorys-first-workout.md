@@ -72,3 +72,13 @@ A Category trains one or more Muscle groups, and choosing an Exercise for it, or
 - S33's row opens again, on the Category's Muscle groups (S45), not its Exercises. This reverses "the row opens nothing" above. S43 is still reached only through Choose.
 - Migration 0033 gives the Categories already made their groups: a built-in name, whatever its capitals, gets the catalogue's; any other gets those of the Exercises in its finished Workouts and the ones the lifter set; one with neither gets all ten. Older Backup files get them the same way.
 - A name the lifter types on S34 or S40 still takes their Category of that name. A new one opens New category (S44) to pick its groups first, and making a Category refuses a name in use. Only using a built-in Split finds a Category by the name it's given.
+
+## Amendment: every common split, from one Category up (2026-12-09)
+
+The catalogue grows from five Splits of three or more Categories to 26 of one to six (migration 0035), from the research in `docs/research/training-splits.md`. The lifter asked for every split, including those of fewer than three Categories. This reverses #69's cut of Full Body, Full Body A/B, Upper / Lower and Torso / Limbs. New split lists them fewest Categories first, then the most used first, so the five already there move down the list.
+
+- A Split is a cycle of Categories, with no weekdays or rest days, so programs with the same cycle are one built-in Split: Starting Strength and StrongLifts are Full Body A / B. Push / Pull / Legs is the same at three days a week or six, and Push / Pull / Legs + Upper / Lower also stands for Upper / Lower + Push / Pull / Legs.
+- A Category comes once in a Split, and Next up repeats a Category's latest Workout. So a program that alternates two different sessions of one kind gets a Category for each: Full Body A to D, and PHUL's Upper Power and Upper Hypertrophy.
+- A name is one built-in Category in every Split, so a day that trains other groups gets a name of its own. The two-day Push / Pull's days are Push & Quads and Pull & Hamstrings, not Push / Pull / Legs' Push and Pull. A full-body day trains all ten groups. A day named for a lift ends in "Day", such as Squat Day, so it doesn't read as an Exercise.
+- Left out: nSuns, whose five days are pairs of lifts; splits of movement patterns rather than muscles; and variants that need a Category twice in one cycle.
+- A program's name is the Split's name only where lifters know the split by it, as with Arnold: PHUL, PHAT and 5/3/1. The others are named by their Categories.

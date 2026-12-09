@@ -90,6 +90,30 @@ describe('A built-in Split in the list to pick from', () => {
           { id: 'legs', name: 'Legs', muscleGroups: ['quads', 'hamstrings', 'glutes', 'calves', 'core'] },
         ],
       }),
-    ).toBe('Push → Pull → Legs');
+    ).toBe('Push\u00a0→ Pull\u00a0→ Legs');
+  });
+
+  // A no-break space keeps each arrow and "&" on the line of the word before.
+  it('never starts a wrapped line with an arrow or an ampersand', () => {
+    expect(
+      describeBuiltInOrder({
+        id: 'push-pull',
+        name: 'Push / Pull',
+        categories: [
+          { id: 'push', name: 'Push & Quads', muscleGroups: ['chest', 'quads'] },
+          { id: 'pull', name: 'Pull & Hamstrings', muscleGroups: ['back', 'hamstrings'] },
+        ],
+      }),
+    ).toBe('Push\u00a0& Quads\u00a0→ Pull\u00a0& Hamstrings');
+  });
+
+  it("shows none when it would only say the Split's name again", () => {
+    expect(
+      describeBuiltInOrder({
+        id: 'full-body',
+        name: 'Full Body',
+        categories: [{ id: 'full-body', name: 'Full Body', muscleGroups: ['chest'] }],
+      }),
+    ).toBeUndefined();
   });
 });

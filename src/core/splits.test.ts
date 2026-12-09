@@ -3,6 +3,7 @@ import {
   createCategoryCalled,
   createSplitWith,
   deleteCategoryAsOlderAppsDid,
+  findBuiltInSplit,
   names,
 } from './test-helpers';
 import { canAddToSplit, createTracker, type Split, type Tracker } from './tracker';
@@ -307,7 +308,7 @@ describe('Splits', () => {
 
   it('read one as the list of Splits has it: its Categories in order, and nothing of their Exercises', async () => {
     const tracker = createTracker(createTestDatabase());
-    const [pushPullLegs] = await tracker.getBuiltInSplitsToPick();
+    const pushPullLegs = await findBuiltInSplit(tracker, 'Push / Pull / Legs');
     const { id } = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
     await tracker.addCategoryToSplit(id, { name: 'Abs', muscleGroups: ['chest'] });
 

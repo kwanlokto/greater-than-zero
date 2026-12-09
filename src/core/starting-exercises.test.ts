@@ -2,6 +2,7 @@ import { createTestDatabase } from './test-database';
 import {
   createCategoryCalled,
   doCategoryWorkout,
+  findBuiltInSplit,
   names,
   startWorkoutWithEach,
   weightsAndReps,
@@ -10,7 +11,7 @@ import { createTracker, type NewWorkout, type Tracker } from './tracker';
 
 // A tracker with Push / Pull / Legs picked from the built-in Splits.
 async function withPushPullLegs(tracker: Tracker = createTracker(createTestDatabase())) {
-  const [pushPullLegs] = await tracker.getBuiltInSplitsToPick();
+  const pushPullLegs = await findBuiltInSplit(tracker, 'Push / Pull / Legs');
   const split = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
   return { tracker, split };
 }

@@ -28,7 +28,7 @@ export default function NewSplitScreen() {
   if (!ready) return null;
 
   return (
-    <NameForm placeholder="e.g. Upper / Lower" submitLabel="Create split" onSubmit={create}>
+    <NameForm placeholder="e.g. Home gym" submitLabel="Create split" onSubmit={create}>
       {builtIn && builtIn.length > 0 && (
         <Section title="Or start from one of these">
           <ListGroup>

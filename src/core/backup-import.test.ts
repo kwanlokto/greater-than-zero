@@ -11,6 +11,7 @@ import {
   createSplitWith,
   doCategoryWorkout,
   doWorkout,
+  findBuiltInSplit,
   findExerciseByName,
   startsWithOf,
   startWorkoutWith,
@@ -39,7 +40,7 @@ async function phoneWithData() {
     muscleGroup: 'shoulders',
   });
   await tracker.hideExercise(landmine.id);
-  const arnold = (await tracker.getBuiltInSplitsToPick()).find(each => each.name === 'Arnold')!;
+  const arnold = await findBuiltInSplit(tracker, 'Arnold');
   await tracker.createSplitFromBuiltIn(arnold.id);
   const { split, categories } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull']);
   await tracker.setActiveSplit(split.id);

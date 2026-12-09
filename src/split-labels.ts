@@ -7,13 +7,17 @@ export function describeCategoryOrder({ entries }: Pick<Split, 'entries'>): stri
   return inOrder(entries.map(({ category }) => category.name));
 }
 
-// The same, under a built-in Split's name in the list to pick from.
-export function describeBuiltInOrder({ categories }: BuiltInSplit): string {
-  return inOrder(categories.map(({ name }) => name));
+// The same, under a built-in Split's name in the list to pick from. None for
+// a Split whose one Category has its name, such as Full Body.
+export function describeBuiltInOrder({ name, categories }: BuiltInSplit): string | undefined {
+  const names = categories.map(category => category.name);
+  return names.length === 1 && names[0] === name ? undefined : inOrder(names);
 }
 
+// A no-break space before each arrow and each "&", so a line that wraps
+// never starts with one.
 function inOrder(names: string[]): string {
-  return names.join(' → ');
+  return names.map(name => name.replaceAll(' & ', '\u00a0& ')).join('\u00a0→ ');
 }
 
 // Next up's line on Today: when its latest Workout was done, that the lifter

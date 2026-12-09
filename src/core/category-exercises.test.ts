@@ -4,6 +4,7 @@ import {
   createSplitWith,
   deleteCategoryAsOlderAppsDid,
   doCategoryWorkout,
+  findBuiltInSplit,
   findExerciseByName,
   names,
   startsWithOf,
@@ -28,7 +29,7 @@ async function withPushPullLegs() {
   const clock = clockAt('2026-12-07T17:00:00-05:00');
   const db = createTestDatabase();
   const tracker = createTracker(db, clock);
-  const [pushPullLegs] = await tracker.getBuiltInSplitsToPick();
+  const pushPullLegs = await findBuiltInSplit(tracker, 'Push / Pull / Legs');
   const split = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
   const ids = new Map((await tracker.getCategories()).map(({ id, name }) => [name, id]));
   const exercisesSetFor: [string, string[]][] = [
@@ -281,9 +282,10 @@ describe("A Category's Exercises, as the lifter sets them", () => {
 
   it('are the same whichever Split the Category is in is active', async () => {
     const { tracker, split, push } = await withPushPullLegs();
-    const pushPullLegsUpperLower = (await tracker.getBuiltInSplitsToPick()).find(
-      ({ name }) => name === 'Push / Pull / Legs + Upper / Lower',
-    )!;
+    const pushPullLegsUpperLower = await findBuiltInSplit(
+      tracker,
+      'Push / Pull / Legs + Upper / Lower',
+    );
     const other = await tracker.createSplitFromBuiltIn(pushPullLegsUpperLower.id);
 
     await tracker.addExerciseToCategory(push, await idOf(tracker, 'Dip'));

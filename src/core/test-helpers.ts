@@ -121,6 +121,13 @@ export function createCategoryCalled(tracker: Tracker, name: string) {
   return tracker.createCategory(name, ['chest']);
 }
 
+// The built-in Split of this name, as New split lists it.
+export async function findBuiltInSplit(tracker: Tracker, name: string) {
+  const found = (await tracker.getBuiltInSplitsToPick()).find(split => split.name === name);
+  if (!found) throw new Error(`No built-in Split called ${name}`);
+  return found;
+}
+
 // A Split of new Categories with these names, in order.
 export async function createSplitWith(tracker: Tracker, name: string, categoryNames: string[]) {
   const split = await tracker.createSplit(name);
