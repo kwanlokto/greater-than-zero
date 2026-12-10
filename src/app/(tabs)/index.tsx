@@ -306,8 +306,9 @@ function NextUp({ name, detail, onStart, onChoose }: NextUpProps) {
   );
 }
 
-// The Workout in progress, in Next up's place and colour, laid out like the
-// Done card. Tapping it returns to the Workout.
+// The Workout in progress, in Next up's place and in the Workout bar's colour
+// (the bar isn't on Today), laid out like the Done card. Tapping it returns
+// to the Workout.
 type InProgressProps = {
   // Its name, or its day when it's backfilled.
   title: string;
@@ -318,11 +319,11 @@ type InProgressProps = {
 
 function InProgress({ title, sets, onPress }: InProgressProps) {
   const { colors } = useAppTheme();
-  const { content } = cardColors(colors, 'primary');
+  const { content } = cardColors(colors, 'inProgress');
 
   return (
     <Card
-      tone="primary"
+      tone="inProgress"
       prominent
       onPress={onPress}
       accessibilityHint="Returns to the workout in progress"

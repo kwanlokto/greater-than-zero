@@ -8,7 +8,8 @@ import { backfillTitle, loggedSetsOf, workoutName } from '@/workout-labels';
 
 // Shown on the tabs but Today while a Workout is in progress (see
 // showsWorkoutBar); tapping it returns there.
-// It's the one bar in the accent itself, so it's never missed.
+// It's the one bar in the accent itself, so it's never missed, as Today's In
+// progress card is.
 export function WorkoutBar() {
   const router = useRouter();
   const { colors } = useAppTheme();
