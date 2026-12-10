@@ -1,5 +1,5 @@
 import { Stack, useIsFocused, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { alertPrompter } from '@/alert-prompter';
@@ -12,7 +12,7 @@ import { RestTimer } from '@/components/rest-timer';
 import { Screen, ScreenPage } from '@/components/screen';
 import { WorkoutStepper } from '@/components/workout-stepper';
 import { WorkoutTitle } from '@/components/workout-title';
-import { canFinishWorkout, type WorkoutToLog } from '@/core/tracker';
+import { canFinishWorkout, type WeightUnit, type WorkoutToLog } from '@/core/tracker';
 import { tracker } from '@/database';
 import { discardWorkout, finishWorkout, type Landing } from '@/leave-workout';
 import { runOrAlert } from '@/run-or-alert';
@@ -39,9 +39,6 @@ export default function WorkoutScreen() {
   const workout = useWorkoutInProgress();
   const displayUnit = useTrackerQuery(() => tracker.getDisplayUnit(), []);
   const cancelMoveOn = useMoveOnByItself(workout ?? undefined);
-  // The page a swipe has turned to, from the page the Workout was on, until
-  // the Workout has moved: the stepper follows the swipe meanwhile.
-  const [swipe, setSwipe] = useState<{ to: string; from: string } | null>(null);
 
   if (workout === undefined || displayUnit === undefined) return null;
   if (workout === null) {
@@ -72,44 +69,12 @@ export default function WorkoutScreen() {
 
   // Nothing to record until a Set is logged, so the way out is discarding.
   const canFinish = canFinishWorkout(workout);
-  const { pages, shown, showsSwitch, steps, stepLine } = workoutPages(workout, swipe?.to);
-  // Once the Workout has moved, or moved elsewhere, the swipe is done with.
-  if (swipe && swipe.from !== pages[shown]?.key) setSwipe(null);
 
   // The chooser, to choose what to do next: the Workout's own Exercises still
   // to do, then the library. What's chosen comes in at the place reached.
   // navigate, not push, so a double tap opens it once.
   const chooseNext = () =>
     router.navigate({ pathname: '/workout/choose-exercise', params: { nextIn: workout.id } });
-
-  // Once a Set is logged, Discard leaves the bar for the foot of each page.
-  const discard = canFinish && (
-    <Button variant="text" destructive label="Discard workout" onPress={confirmDiscard} />
-  );
-
-  const renderPage = (page: WorkoutPage) =>
-    page.kind === 'end' ? (
-      <ScreenPage>
-        <EndPage canFinish={canFinish} onFinish={confirmFinish} onAdd={chooseNext} />
-        {discard}
-      </ScreenPage>
-    ) : (
-      <ScreenPage>
-        <ExerciseEntryCard entry={page.entry} displayUnit={displayUnit} />
-        {page.done && <Done entryId={page.entry.id} done={page.done} />}
-        {discard}
-      </ScreenPage>
-    );
-
-  // A swipe makes its page's Exercise the current one, or reaches the end.
-  const goTo = async (page: WorkoutPage) => {
-    setSwipe({ to: page.key, from: pages[shown].key });
-    const moved = await runOrAlert("Couldn't move to that exercise", () =>
-      page.kind === 'end' ? tracker.goToWorkoutEnd(workout.id) : tracker.goToExercise(page.key),
-    );
-    if (moved === undefined) setSwipe(null);
-    return moved !== undefined;
-  };
 
   return (
     <>
@@ -155,55 +120,129 @@ export default function WorkoutScreen() {
             ),
         }}
       />
-      {shown === -1 ? (
-        <Screen>
-          <EmptyState
-            icon="fitness_center"
-            title="No exercises yet"
-            message="Add an exercise to start logging sets."
-          />
-          <Button size="large" icon="add" label="Add exercise" onPress={chooseNext} />
-        </Screen>
-      ) : (
-        <Screen
-          paged
-          top={
-            <WorkoutStepper
-              steps={steps}
-              line={stepLine}
-              action={
-                showsSwitch && (
-                  // Puts the latest Exercise off for another, or chooses
-                  // what's next.
-                  <Button
-                    variant="tonal"
-                    size="small"
-                    icon="swap_horiz"
-                    label="Switch exercise"
-                    onPress={chooseNext}
-                  />
-                )
-              }
-            />
-          }
-          // The rest countdown stays in view, in the panel at the foot of the
-          // screen, and keeps counting as the pages turn.
-          footer={
-            workout.restEndsAt ? (
-              <RestTimer workoutId={workout.id} restEndsAt={workout.restEndsAt} />
-            ) : undefined
-          }
-        >
-          <Pager
-            pages={pages}
-            shownKey={pages[shown].key}
-            renderPage={renderPage}
-            onSwipe={goTo}
-            onSwipeStart={cancelMoveOn}
-          />
-        </Screen>
-      )}
+      <WorkoutBody
+        workout={workout}
+        displayUnit={displayUnit}
+        canFinish={canFinish}
+        onFinish={confirmFinish}
+        onDiscard={confirmDiscard}
+        onChooseNext={chooseNext}
+        onSwipeStart={cancelMoveOn}
+      />
     </>
+  );
+}
+
+type WorkoutBodyProps = {
+  workout: WorkoutToLog;
+  displayUnit: WeightUnit;
+  canFinish: boolean;
+  onFinish: () => Promise<void>;
+  onDiscard: () => Promise<void>;
+  onChooseNext: () => void;
+  onSwipeStart: () => void;
+};
+
+// Under the bar: the stepper and the pages, which a swipe changes, and the
+// rest countdown. A swipe draws only this again, and of the pages only what
+// it changes: each is drawn afresh only once the Workout is read again.
+function WorkoutBody({
+  workout,
+  displayUnit,
+  canFinish,
+  onFinish,
+  onDiscard,
+  onChooseNext,
+  onSwipeStart,
+}: WorkoutBodyProps) {
+  // The page a swipe has turned to, from the page the Workout was on, until
+  // the Workout has moved: the stepper follows the swipe meanwhile.
+  const [swipe, setSwipe] = useState<{ to: string; from: string } | null>(null);
+  const read = useMemo(() => workoutPages(workout), [workout]);
+  const { pages, shown } = read;
+  const { showsSwitch, steps, stepLine } = swipe ? workoutPages(workout, swipe.to) : read;
+  // Once the Workout has moved, or moved elsewhere, the swipe is done with.
+  if (swipe && swipe.from !== pages[shown]?.key) setSwipe(null);
+
+  const renderPage = useCallback(
+    (page: WorkoutPage) => {
+      // Once a Set is logged, Discard leaves the bar for the foot of each page.
+      const discard = canFinish && (
+        <Button variant="text" destructive label="Discard workout" onPress={onDiscard} />
+      );
+      return page.kind === 'end' ? (
+        <ScreenPage>
+          <EndPage canFinish={canFinish} onFinish={onFinish} onAdd={onChooseNext} />
+          {discard}
+        </ScreenPage>
+      ) : (
+        <ScreenPage>
+          <ExerciseEntryCard entry={page.entry} displayUnit={displayUnit} />
+          {page.done && <Done entryId={page.entry.id} done={page.done} />}
+          {discard}
+        </ScreenPage>
+      );
+    },
+    [canFinish, displayUnit, onDiscard, onFinish, onChooseNext],
+  );
+
+  // A swipe makes its page's Exercise the current one, or reaches the end.
+  const goTo = async (page: WorkoutPage) => {
+    setSwipe({ to: page.key, from: pages[shown].key });
+    const moved = await runOrAlert("Couldn't move to that exercise", () =>
+      page.kind === 'end' ? tracker.goToWorkoutEnd(workout.id) : tracker.goToExercise(page.key),
+    );
+    if (moved === undefined) setSwipe(null);
+    return moved !== undefined;
+  };
+
+  return shown === -1 ? (
+    <Screen>
+      <EmptyState
+        icon="fitness_center"
+        title="No exercises yet"
+        message="Add an exercise to start logging sets."
+      />
+      <Button size="large" icon="add" label="Add exercise" onPress={onChooseNext} />
+    </Screen>
+  ) : (
+    <Screen
+      paged
+      top={
+        <WorkoutStepper
+          steps={steps}
+          line={stepLine}
+          action={
+            showsSwitch && (
+              // Puts the latest Exercise off for another, or chooses
+              // what's next.
+              <Button
+                variant="tonal"
+                size="small"
+                icon="swap_horiz"
+                label="Switch exercise"
+                onPress={onChooseNext}
+              />
+            )
+          }
+        />
+      }
+      // The rest countdown stays in view, in the panel at the foot of the
+      // screen, and keeps counting as the pages turn.
+      footer={
+        workout.restEndsAt ? (
+          <RestTimer workoutId={workout.id} restEndsAt={workout.restEndsAt} />
+        ) : undefined
+      }
+    >
+      <Pager
+        pages={pages}
+        shownKey={pages[shown].key}
+        renderPage={renderPage}
+        onSwipe={goTo}
+        onSwipeStart={onSwipeStart}
+      />
+    </Screen>
   );
 }
 

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -212,7 +212,7 @@ export function Pager<P extends Page>({
           const page = pageFor(role);
           return (
             <Slot key={slot} slot={slot} center={center} drag={drag} width={width} onScreen={role === 0}>
-              {page && <Fragment key={page.key}>{renderPage(page)}</Fragment>}
+              {page && <PageContent key={page.key} page={page} render={renderPage} />}
             </Slot>
           );
         })}
@@ -220,6 +220,20 @@ export function Pager<P extends Page>({
     </GestureDetector>
   );
 }
+
+// A page as renderPage draws it. A swipe changes the pager three times, as
+// it lets go, as the data moves and as the page lands, but none of the pages:
+// they're drawn again only when the page or renderPage changes.
+const PageContent = memo(function PageContent({
+  page,
+  render,
+}: {
+  page: Page;
+  // A method, so a renderPage for a narrower kind of page fits.
+  render(page: Page): ReactNode;
+}) {
+  return <>{render(page)}</>;
+});
 
 // Where a slot stands from the middle one: -1 before it, 0, or 1 after it.
 function roleOf(slot: number, center: number): number {
