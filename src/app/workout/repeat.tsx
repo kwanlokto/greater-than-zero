@@ -17,8 +17,8 @@ import { lastDone, workoutExercises, workoutName } from '@/workout-labels';
 // How many earlier Workouts each "Show more" adds.
 const earlierPage = 20;
 
-// Picks a Workout to do again: from every kind done before, or, opened by
-// Choose on Next up, from one Category's own.
+// Picks a Workout to do again: from every kind done before, or, opened from
+// the Next up card, from one Category's own.
 export default function RepeatWorkoutScreen() {
   const { categoryId } = useLocalSearchParams<{ categoryId?: string }>();
   return categoryId === undefined ? (

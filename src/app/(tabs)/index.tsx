@@ -17,7 +17,7 @@ import { tracker } from '@/database';
 import { hasMacroTargets } from '@/food-labels';
 import { runOrAlert } from '@/run-or-alert';
 import { nextUpLine } from '@/split-labels';
-import { buttonHeight, space, type, useAppTheme } from '@/theme';
+import { space, useAppTheme } from '@/theme';
 import { todayLead } from '@/today-lead';
 import { useToday } from '@/use-today';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
@@ -148,8 +148,10 @@ export default function TodayScreen() {
                 // Exercises set for it, or empty.
                 // Guarded by the button: a double tap starts one Workout.
                 onStart={() => start(nextUp.id)}
-                // navigate, not push, so a double tap opens the list once.
-                onChoose={() =>
+                // The card itself opens the Category's own Workouts, to
+                // start another of them instead. navigate, not push, so a
+                // double tap opens the list once.
+                onPress={() =>
                   router.navigate({
                     pathname: '/workout/repeat',
                     params: { categoryId: nextUp.id },
@@ -254,17 +256,23 @@ type NextUpProps = {
   detail: string;
   onStart: () => Promise<void>;
   // Opens the Category's own Workouts, to start another of them instead.
-  onChoose: () => void;
+  onPress: () => void;
 };
 
 // The active Split's next up, to start with one tap: the card the screen
-// leads with, in the accent's container.
-function NextUp({ name, detail, onStart, onChoose }: NextUpProps) {
+// leads with, in the accent's container. Tapping the card anywhere but Start
+// lists the Category's Workouts to choose from.
+function NextUp({ name, detail, onStart, onPress }: NextUpProps) {
   const { colors } = useAppTheme();
   const { content } = cardColors(colors, 'primary');
 
   return (
-    <Card tone="primary" prominent>
+    <Card
+      tone="primary"
+      prominent
+      onPress={onPress}
+      accessibilityHint={`Lists your ${name} workouts, to choose one`}
+    >
       <View style={styles.lead}>
         <View style={styles.leadText}>
           <AppText accessibilityRole="header" variant="labelLarge" style={{ color: content }}>
@@ -283,8 +291,8 @@ function NextUp({ name, detail, onStart, onChoose }: NextUpProps) {
         />
       </View>
       {/* On a line of its own, so the list of Exercises has the card's width,
-          and Choose at its end, not beside Start: there it would cut a long
-          Category's name short on a narrow phone. */}
+          and the chevron that says the card opens at its end, as on the
+          other cards that lead. */}
       <View style={styles.detailLine}>
         <AppText
           variant="bodyMedium"
@@ -293,14 +301,7 @@ function NextUp({ name, detail, onStart, onChoose }: NextUpProps) {
         >
           {detail}
         </AppText>
-        <Button
-          variant="text"
-          size="small"
-          label="Choose"
-          accessibilityLabel={`Choose a ${name} workout`}
-          onPress={onChoose}
-          style={styles.choose}
-        />
+        <Icon name="chevron_right" color={content} />
       </View>
     </Card>
   );
@@ -390,7 +391,6 @@ const styles = StyleSheet.create({
   leadText: {
     flex: 1,
   },
-  // Far enough under Start that Choose's touch area doesn't reach it.
   detailLine: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -399,13 +399,6 @@ const styles = StyleSheet.create({
   },
   detail: {
     flex: 1,
-  },
-  // A text button's label is its edge, so it ends level with Start's edge
-  // above. It adds no height to the line: its touch area reaches over the
-  // card's padding and the line's space instead.
-  choose: {
-    marginRight: -space.lg,
-    marginVertical: -(buttonHeight.small - type.bodyMedium.lineHeight) / 2,
   },
   // The label line of a card that leads: an icon, then a word.
   leadLabel: {

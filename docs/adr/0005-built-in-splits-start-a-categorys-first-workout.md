@@ -82,3 +82,7 @@ The catalogue grows from five Splits of three or more Categories to 26 of one to
 - A name is one built-in Category in every Split, so a day that trains other groups gets a name of its own. The two-day Push / Pull's days are Push & Quads and Pull & Hamstrings, not Push / Pull / Legs' Push and Pull. A full-body day trains all ten groups. A day named for a lift ends in "Day", such as Squat Day, so it doesn't read as an Exercise.
 - Left out: nSuns, whose five days are pairs of lifts; splits of movement patterns rather than muscles; and variants that need a Category twice in one cycle.
 - A program's name is the Split's name only where lifters know the split by it, as with Arnold: PHUL, PHAT and 5/3/1. The others are named by their Categories.
+
+## Amendment: the Next up card is the way to choose (2026-12-10)
+
+Tapping the Next up card anywhere but Start does what Choose did: it lists the Category's finished Workouts, with "New set of exercises" above them. The Choose button is gone. Start still starts the Category as before. Everything above that says "Choose" now means tapping the card.
