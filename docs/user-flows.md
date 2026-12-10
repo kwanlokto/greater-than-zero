@@ -1,6 +1,6 @@
 # User flows
 
-Every screen in Notch has an ID, `S01` to `S45`, and every dialog one from `D01` to `D22`. Use them to name a screen in an issue, a PR or a conversation: "S12's › button" says exactly where.
+Every screen in Notch has an ID, `S01` to `S45`, and every dialog one from `D01` to `D23`. Use them to name a screen in an issue, a PR or a conversation: "S12's › button" says exactly where.
 
 IDs are permanent. A new screen or dialog takes the next free number, and a removed one's ID is retired, never reused: the retired ones are listed under each table. When a change adds, removes or reconnects a screen or dialog, update this file in the same change.
 
@@ -70,19 +70,21 @@ A screen opened for a record that's gone (a deleted Meal, Split, Category or Wor
 | D10 | Remove *food*? | S15, Remove food | Remove: back to S13. |
 | D11 | Delete *Saved food*? | S20, Delete | Delete: back. |
 | D14 | Delete *Split*? | S33, Delete split | Delete: back. |
-| D15 | Remove *Category* from *Split*? | S33, a Category's 🗑 | Remove; stays. |
 | D16 | Hide *Exercise*? | S37, Hide exercise | Hide: back. |
 | D17 | Replace all your data? | S24, Import, after a file is picked | Replace: the Backup replaces everything. |
 | D18 | Notification permission (Android) | a Workout starts while notifications aren't allowed, once a launch | Allow or Don't allow; the in-app rest timer works either way. Android stops showing it after two declines. |
 | D19 | Share sheet (Android) | S24, Export | Save or send the Backup file. |
 | D20 | File picker (Android) | S24, Import | Pick a Backup file: D17. |
 | D21 | Time picker (Android) | S13, Eaten at | Moves the Meal within its day. |
+| D23 | Discard changes? | S33, going back with changes not saved | Discard: back, nothing saved. Keep editing: stays. |
 
 Retired with Templates: D03 Update Template?, D04 Raise the target?, D12 Delete Template?, D13 Remove from Template?
 
 Retired when Finish stopped being offered before a Set is logged: D02 No sets logged yet.
 
 Retired when Categories stopped being renamed or deleted: D22 Delete Category?
+
+Retired when S33 began saving only on Save, so taking a Category out loses nothing: D15 Remove Category from Split?
 
 The dialogs not marked Android are the app's own, drawn over whatever screen is open; tapping outside one, or going back, declines it.
 
@@ -290,9 +292,11 @@ flowchart TD
   S34 -->|Add, a name you don't have| S44["S44 New category"]
   S44 -->|Create category: added| S34
   S33 -->|tap a Category| S45["S45 Category's muscle groups"]
-  S33 -->|a Category's 🗑| D15{{"D15 Remove from Split?"}}
+  S33 -->|Save: saved| S31
+  S33 -->|back, with changes not saved| D23{{"D23 Discard changes?"}}
+  D23 -->|Discard| S31
   S33 -->|Delete split| D14{{"D14 Delete Split?"}}
   D14 -->|Delete| S31
 ```
 
-A Category is made where it's used, and is never renamed or deleted. A name typed on S40 or S34 that the lifter has, whatever its capitals, takes that Category; any other opens S44, for the muscle groups it trains, at least one, picked already when the name is a built-in Category's. S44 from S40 puts the Workout in the new Category and returns to the Workout, past S40; from S34 it adds it to the Split and returns to S34, open for more. S44 refuses a name in use. S42 takes the lifter's Category of each name, whatever its capitals, and makes the rest with the built-in Category's muscle groups. Renaming a Split, reordering and switching one on happen on the screen itself. A Split named on S32 is active at once when none is; one made on S42 is active in place of any other, which stays, switched off. A name is one Split, whatever its capitals: S32 and S33 refuse a name another Split has, and S32 lists only the built-in Splits the lifter has no Split of the name of, with no list once they have them all. Should S42 be reached for one they have anyway, "Use this split" switches theirs on, as they left it. S34 stays open while Categories are added, each leaving its list, until Done. A Category's row on S33, S34, S40 and S42 shows its muscle groups under its name; S42 shows what the Split will get: the lifter's own for a name they have, under their name with its capitals. On S33 the row has buttons to move it and take it out, and opens S45 to change its muscle groups; S40's ✎ opens S45 too, which is how a Category in no Split is reached. S45 saves each tap and keeps at least one. S33 takes the place of S32, and of S42 too when a built-in Split is used, so "back" from S33 returns to where S32 was opened: S31, or S05.
+A Category is made where it's used, and is never renamed or deleted. A name typed on S40 or S34 that the lifter has, whatever its capitals, takes that Category; any other opens S44, for the muscle groups it trains, at least one, picked already when the name is a built-in Category's. S44 from S40 puts the Workout in the new Category and returns to the Workout, past S40; from S34 it adds it to the Split being edited, to be made when the Split is saved, and returns to S34, open for more. S44 refuses a name in use. S42 takes the lifter's Category of each name, whatever its capitals, and makes the rest with the built-in Category's muscle groups. On S33, renaming the Split, switching it on, and adding, moving and taking out Categories, on S33 itself and through S34 and S44, wait until Save, which writes them all at once and goes back; going back without it asks D23 first, when there's something to lose. Taking a Category out doesn't ask, as nothing is lost until Save. Deleting the Split and S45's muscle groups aren't part of it, and are saved at once. A Split named on S32 is active at once when none is; one made on S42 is active in place of any other, which stays, switched off. A name is one Split, whatever its capitals: S32, and S33 on Save, refuse a name another Split has, and S32 lists only the built-in Splits the lifter has no Split of the name of, with no list once they have them all. Should S42 be reached for one they have anyway, "Use this split" switches theirs on, as they left it. S34 stays open while Categories are added, each leaving its list, until Done. A Category's row on S33, S34, S40 and S42 shows its muscle groups under its name; S42 shows what the Split will get: the lifter's own for a name they have, under their name with its capitals. On S33 the row has buttons to move it and take it out, and opens S45 to change its muscle groups, once the Category is made; S40's ✎ opens S45 too, which is how a Category in no Split is reached. S45 saves each tap and keeps at least one. S33 takes the place of S32, and of S42 too when a built-in Split is used, so "back" from S33 returns to where S32 was opened: S31, or S05.

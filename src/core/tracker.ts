@@ -99,6 +99,7 @@ export {
   canAddToSplit,
   type NextUp,
   type Split,
+  type SplitChanges,
   type SplitEntry,
 } from './splits';
 export { type CategoryExercises, type StartsWith } from './starting-exercises';

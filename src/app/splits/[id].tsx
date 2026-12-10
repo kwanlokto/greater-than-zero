@@ -1,30 +1,78 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { usePreventRemove } from 'expo-router/react-navigation';
+import { useEffect, useState } from 'react';
+import { StyleSheet } from 'react-native';
 
+import { alertPrompter } from '@/alert-prompter';
 import { muscleGroupsLine } from '@/category-labels';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
+import { Input } from '@/components/input';
 import { ListGroup, ListRow } from '@/components/list-row';
 import { MoveAndRemoveButtons } from '@/components/move-and-remove-buttons';
-import { NameField } from '@/components/name-field';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { Toggle } from '@/components/toggle';
-import type { Split, SplitEntry } from '@/core/tracker';
+import type { Category } from '@/core/tracker';
 import { tracker } from '@/database';
-import { confirmThenRun, runOrAlert } from '@/run-or-alert';
+import { confirmThenRun } from '@/run-or-alert';
+import {
+  draftCategoryKey,
+  draftOf,
+  isChanged,
+  mayLeaveDraft,
+  saveSplitDraft,
+  splitDrafts,
+  withCategoryMoved,
+  withCategoryRemoved,
+  type DraftCategory,
+  type SplitDraft,
+} from '@/split-draft';
+import { space } from '@/theme';
+import { useSplitDraft } from '@/use-split-draft';
 import { useTrackerQuery } from '@/use-tracker-query';
 
 // One Split: its name, whether it's the active one, and its Categories in
 // the order they come up, each by name and the muscle groups it trains, which
-// a tap opens to change. Every change is saved as it's made.
+// a tap opens to change. Changes wait in a draft (see SplitDraft) until Save,
+// which writes them all and goes back; leaving without it asks before they're
+// lost.
 export default function SplitScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  // Null once there's no such Split, e.g. after it's deleted.
-  const split = useTrackerQuery(async () => (await tracker.getSplit(id)) ?? null, [id]);
+  const navigation = useNavigation();
+  // Null once there's no such Split, e.g. after it's deleted. Every Category,
+  // for the muscle groups of those in the draft, which change on S45.
+  const read = useTrackerQuery(async () => {
+    const [split, categories] = await Promise.all([tracker.getSplit(id), tracker.getCategories()]);
+    return { split: split ?? null, categories };
+  }, [id]);
+  const split = read?.split;
+  const draft = useSplitDraft(id);
+  // Once saved or deleted, leaving loses nothing, so it doesn't ask.
+  const [leaving, setLeaving] = useState(false);
 
-  if (split === undefined) return null;
+  // The draft starts as the Split is saved, and goes with the screen.
+  useEffect(() => {
+    if (split && !splitDrafts.get(id)) splitDrafts.open(id, draftOf(split));
+  }, [id, split]);
+  useEffect(() => () => splitDrafts.close(id), [id]);
+
+  const changed = !leaving && !!split && !!draft && isChanged(draft, split);
+  // The bar's arrow and the phone's back both ask first.
+  usePreventRemove(changed, ({ data }) => {
+    if (!split || !draft) return;
+    void mayLeaveDraft(alertPrompter, split, draft).then(go => {
+      if (go) navigation.dispatch(data.action);
+    });
+  });
+  // After the prevention above has been lifted.
+  useEffect(() => {
+    if (leaving) router.back();
+  }, [leaving, router]);
+
+  if (split === undefined || !read) return null;
   if (split === null) {
     return (
       <Screen>
@@ -33,14 +81,15 @@ export default function SplitScreen() {
       </Screen>
     );
   }
+  if (!draft) return null;
 
-  // Only one Split is active, so turning this one on turns any other off.
-  const setActive = async (active: boolean) => {
-    await runOrAlert("Couldn't change the active split", () =>
-      tracker.setActiveSplit(active ? id : null),
-    );
+  const change = (edit: (editing: SplitDraft) => SplitDraft) => splitDrafts.change(id, edit);
+
+  const save = async () => {
+    await saveSplitDraft(tracker, alertPrompter, split, draft, () => setLeaving(true));
   };
 
+  // Deleting goes at once, whatever is unsaved.
   const confirmDelete = async () => {
     const done = await confirmThenRun(
       {
@@ -53,17 +102,34 @@ export default function SplitScreen() {
       "Couldn't delete the split",
       () => tracker.deleteSplit(id),
     );
-    if (done) router.back();
+    if (done) setLeaving(true);
   };
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: split.name }} />
-      <NameField
-        name={split.name}
+      <Stack.Screen
+        options={{
+          title: split.name,
+          headerRight: () => (
+            <Button
+              variant="text"
+              size="small"
+              label="Save"
+              accessibilityLabel="Save split"
+              onPress={save}
+              style={styles.save}
+            />
+          ),
+        }}
+      />
+      <Input
+        label="Name"
+        value={draft.name}
+        onChangeText={name => change(editing => ({ ...editing, name }))}
+        autoCapitalize="words"
+        returnKeyType="done"
         accessibilityLabel="Split name"
-        failureTitle="Couldn't rename the split"
-        rename={name => tracker.renameSplit(id, name)}
+        strong
       />
       <ListGroup>
         <ListRow
@@ -72,14 +138,14 @@ export default function SplitScreen() {
           trailing={
             <Toggle
               accessibilityLabel="Active split"
-              value={split.isActive}
-              onValueChange={setActive}
+              value={draft.isActive}
+              onValueChange={isActive => change(editing => ({ ...editing, isActive }))}
             />
           }
         />
       </ListGroup>
       <Section title="Categories, in order">
-        {split.entries.length === 0 ? (
+        {draft.categories.length === 0 ? (
           <Card>
             <EmptyState
               icon="list"
@@ -89,14 +155,22 @@ export default function SplitScreen() {
           </Card>
         ) : (
           <ListGroup>
-            {split.entries.map((entry, index) => (
-              <SplitEntryRow key={entry.id} split={split} entry={entry} index={index} />
+            {draft.categories.map((category, index) => (
+              <SplitCategoryRow
+                key={draftCategoryKey(category)}
+                category={category}
+                categories={read.categories}
+                index={index}
+                isLast={index === draft.categories.length - 1}
+                onMove={toIndex => change(editing => withCategoryMoved(editing, index, toIndex))}
+                onRemove={() => change(editing => withCategoryRemoved(editing, index))}
+              />
             ))}
           </ListGroup>
         )}
       </Section>
       <Button
-        variant={split.entries.length === 0 ? 'filled' : 'outlined'}
+        variant={draft.categories.length === 0 ? 'filled' : 'outlined'}
         size="large"
         icon="add"
         label="Add category"
@@ -110,54 +184,55 @@ export default function SplitScreen() {
 }
 
 type RowProps = {
-  split: Split;
-  entry: SplitEntry;
+  category: DraftCategory;
+  // Every Category the lifter has, for the muscle groups of this one.
+  categories: Category[];
   index: number;
+  isLast: boolean;
+  onMove: (toIndex: number) => void;
+  onRemove: () => void;
 };
 
 // A Category at its place in the Split: its name and the muscle groups it
 // trains, not its Exercises, as a Split holds Categories; and buttons to move
-// it and to take it out. The row opens its muscle groups, to change. No place
-// number, as on S43: on a narrow phone it left a long name too little room.
-function SplitEntryRow({ split, entry, index }: RowProps) {
+// it and to take it out, without asking, as nothing is lost until Save. A
+// Category the lifter has opens its muscle groups, to change; a new one isn't
+// made until Save, so it has none to open. No place number, as on S43: on a
+// narrow phone it left a long name too little room.
+function SplitCategoryRow({ category, categories, index, isLast, onMove, onRemove }: RowProps) {
   const router = useRouter();
-  const { id, name, muscleGroups } = entry.category;
-  const isLast = index === split.entries.length - 1;
-
-  const moveTo = (toIndex: number) =>
-    runOrAlert("Couldn't move the category", () =>
-      tracker.moveCategoryInSplit(entry.id, toIndex),
-    );
-
-  const confirmRemove = async () => {
-    await confirmThenRun(
-      {
-        title: `Remove ${name} from ${split.name}?`,
-        message: 'The category itself stays, with its workouts.',
-        decline: 'Cancel',
-        accept: 'Remove',
-        destructive: true,
-      },
-      "Couldn't remove the category",
-      () => tracker.removeCategoryFromSplit(entry.id),
-    );
-  };
+  const groups =
+    'id' in category
+      ? (categories.find(({ id }) => id === category.id)?.muscleGroups ?? [])
+      : category.muscleGroups;
+  const open =
+    'id' in category
+      ? () =>
+          router.navigate({ pathname: '/categories/muscle-groups', params: { id: category.id } })
+      : undefined;
 
   return (
     <ListRow
-      title={name}
-      subtitle={muscleGroupsLine(muscleGroups)}
-      accessibilityHint="Opens its muscle groups"
-      onPress={() => router.navigate({ pathname: '/categories/muscle-groups', params: { id } })}
+      title={category.name}
+      subtitle={muscleGroupsLine(groups)}
+      accessibilityHint={open && 'Opens its muscle groups'}
+      onPress={open}
       trailing={
         <MoveAndRemoveButtons
-          name={name}
+          name={category.name}
           index={index}
           isLast={isLast}
-          onMove={moveTo}
-          onRemove={confirmRemove}
+          onMove={onMove}
+          onRemove={onRemove}
         />
       }
     />
   );
 }
+
+const styles = StyleSheet.create({
+  // Clear of the bar's edge, where an icon button would bring its own room.
+  save: {
+    marginRight: space.sm,
+  },
+});

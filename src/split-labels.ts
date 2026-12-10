@@ -3,8 +3,12 @@ import { lastDone } from '@/workout-labels';
 
 // "Push → Pull → Legs", under a Split's name.
 export function describeCategoryOrder({ entries }: Pick<Split, 'entries'>): string {
-  if (entries.length === 0) return 'No categories yet';
-  return inOrder(entries.map(({ category }) => category.name));
+  return categoryOrderLine(entries.map(({ category }) => category.name));
+}
+
+// The same of the Categories' names, for a Split being edited.
+export function categoryOrderLine(names: string[]): string {
+  return names.length === 0 ? 'No categories yet' : inOrder(names);
 }
 
 // The same, under a built-in Split's name in the list to pick from. None for

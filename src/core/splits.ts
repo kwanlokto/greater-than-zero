@@ -1,6 +1,6 @@
 // Splits: Categories done in turn, and the one next up.
 
-import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, notInArray, sql, type SQL } from 'drizzle-orm';
 
 import { moveInList, notDeleted, positionAfterLast, softDelete, stillThere } from './records';
 import type { BuiltInSplits } from './built-in-splits';
@@ -30,9 +30,18 @@ export type SplitEntry = {
 // brings (see StartsWith). startCategory starts it so.
 export type NextUp = CategoryExercises;
 
+// What Save on a Split's screen writes all at once: its name, whether it's
+// the active one, and its Categories in the order they come up, each one the
+// lifter has or a new one, made on saving.
+export type SplitChanges = {
+  name: string;
+  isActive: boolean;
+  categories: ({ id: string } | NewCategory)[];
+};
+
 // A Category comes up once in a Split, so next up knows where it's at.
-// addCategoryToSplit enforces it; screens use it to decide which Categories
-// to offer.
+// addCategoryToSplit and saveSplit enforce it; Add category (S34) offers
+// Categories by the Split's draft instead (see canAddToDraft).
 export function canAddToSplit(split: Pick<Split, 'entries'>, categoryId: string): boolean {
   return split.entries.every(({ category }) => category.id !== categoryId);
 }
@@ -290,6 +299,60 @@ export function createSplits({
         );
         if (result === 'no such row') throw new Error('No such Category in a Split');
         if (result === 'no such place') throw new Error('No such place in the Split');
+      });
+    },
+
+    // Writes the Split as it was edited (see SplitChanges): all of it, or,
+    // refused, none of it. The rules are those of the commands that change
+    // one part: a name no other Split has, each Category once, and only one
+    // Split active. A Category kept keeps its entry; one left out is removed.
+    async saveSplit(id: string, changes: SplitChanges): Promise<void> {
+      const name = requireSplitName(changes.name);
+      db.transaction(tx => {
+        const split = tx
+          .select({ isActive: splits.isActive })
+          .from(splits)
+          .where(stillThere(splits, id))
+          .get();
+        if (!split) throw new Error('No such Split');
+        refuseTaken(tx, name, id);
+        const { requireCategory, create } = categories;
+        const wanted = changes.categories.map(choice =>
+          'id' in choice ? requireCategory(tx, choice.id) : create(tx, choice),
+        );
+        const ids = wanted.map(category => category.id);
+        const twice = wanted.find((category, index) => ids.indexOf(category.id) !== index);
+        if (twice) throw new Error(`${twice.name} is in the Split twice`);
+
+        const inSplit = and(eq(splitEntries.splitId, id), notDeleted(splitEntries));
+        softDelete(tx, splitEntries, and(inSplit, notInArray(splitEntries.categoryId, ids)), now());
+        const kept = new Map(
+          tx
+            .select({
+              id: splitEntries.id,
+              categoryId: splitEntries.categoryId,
+              position: splitEntries.position,
+            })
+            .from(splitEntries)
+            .where(inSplit)
+            .all()
+            .map(entry => [entry.categoryId, entry]),
+        );
+        ids.forEach((categoryId, position) => {
+          const entry = kept.get(categoryId);
+          if (!entry) {
+            tx.insert(splitEntries).values({ splitId: id, categoryId, position }).run();
+          } else if (entry.position !== position) {
+            tx.update(splitEntries).set({ position }).where(eq(splitEntries.id, entry.id)).run();
+          }
+        });
+
+        // Only one is active, so switching this one on switches any other off.
+        if (changes.isActive && !split.isActive) switchOffActive(tx);
+        tx.update(splits)
+          .set({ name, isActive: changes.isActive })
+          .where(eq(splits.id, id))
+          .run();
       });
     },
 

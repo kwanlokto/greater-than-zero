@@ -1,4 +1,5 @@
 import type { NewCategory, Tracker } from '@/core/tracker';
+import { addNewCategoryToDraft } from '@/split-draft';
 
 // What Add does with a name typed on Category (S40) or Add category (S34):
 // the lifter's Category of that name, whatever its capitals, is taken by its
@@ -15,7 +16,8 @@ export async function categoryNamed(
 }
 
 // What New category was opened for: a Workout to put the new Category in,
-// or a Split to add it to. Create does that, then goes back past Category to
+// or a Split being edited to add it to, made when the Split is saved (see
+// SplitDraft). Create does that, then goes back past Category to
 // the Workout, or to Add category, open for more. Undefined when it was
 // opened for neither.
 export function newCategoryFor({ workoutId, splitId }: { workoutId?: string; splitId?: string }) {
@@ -29,7 +31,7 @@ export function newCategoryFor({ workoutId, splitId }: { workoutId?: string; spl
   if (splitId !== undefined) {
     return {
       create: (tracker: Tracker, wanted: NewCategory): Promise<unknown> =>
-        tracker.addCategoryToSplit(splitId, wanted),
+        addNewCategoryToDraft(tracker, splitId, wanted),
       screensBack: 1,
     };
   }

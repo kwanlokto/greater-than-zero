@@ -9,41 +9,32 @@ import { Input } from '@/components/input';
 import { ListGroup, ListRow } from '@/components/list-row';
 import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
-import { canAddToSplit } from '@/core/tracker';
 import { tracker } from '@/database';
 import { categoryNamed } from '@/new-category';
-import { describeCategoryOrder } from '@/split-labels';
 import { runOrAlert } from '@/run-or-alert';
+import { canAddToDraft, splitDrafts, withCategoryAdded, type DraftCategory } from '@/split-draft';
+import { categoryOrderLine } from '@/split-labels';
 import { space, textInset } from '@/theme';
+import { useSplitDraft } from '@/use-split-draft';
 import { useTrackerQuery } from '@/use-tracker-query';
 
-// Picks Categories to add to the end of a Split, in the order they're
-// tapped: ones it can still take, or new ones by name, so a Split can be laid
-// out before any of it is trained. A name the lifter has, whatever its
-// capitals, adds that one; another opens New category, for its muscle groups,
-// which comes back here. It stays open until Done, so a whole Split is one
-// visit.
+// Picks Categories to add to the end of the Split being edited, in the order
+// they're tapped: ones it can still take, or new ones by name, so a Split can
+// be laid out before any of it is trained. A name the lifter has, whatever
+// its capitals, adds that one; another opens New category, for its muscle
+// groups, which comes back here. It stays open until Done, so a whole Split
+// is one visit. What's added goes in the Split's draft, saved by Save on the
+// Split's screen.
 export default function ChooseSplitCategoryScreen() {
   const { splitId } = useLocalSearchParams<{ splitId: string }>();
   const router = useRouter();
-  // The Split as it stands, and the Categories it can still take. Each one
-  // added leaves the list.
-  const categories = useTrackerQuery(async () => {
-    // From the list, which holds each Split's Categories without reading
-    // what each starts with, as the Split's own screen does.
-    const [all, splits] = await Promise.all([tracker.getCategories(), tracker.getSplits()]);
-    const split = splits.find(({ id }) => id === splitId);
-    return {
-      added: split ? describeCategoryOrder(split) : undefined,
-      none: !split || split.entries.length === 0,
-      addable: split ? all.filter(({ id }) => canAddToSplit(split, id)) : [],
-    };
-  }, [splitId]);
+  const draft = useSplitDraft(splitId);
+  const all = useTrackerQuery(() => tracker.getCategories(), []);
   const [newName, setNewName] = useState('');
 
-  async function add(id: string) {
-    return runOrAlert("Couldn't add the category", () =>
-      tracker.addCategoryToSplit(splitId, { id }),
+  function add(category: DraftCategory) {
+    return runOrAlert("Couldn't add the category", async () =>
+      splitDrafts.change(splitId, editing => withCategoryAdded(editing, category)),
     );
   }
 
@@ -51,17 +42,31 @@ export default function ChooseSplitCategoryScreen() {
     const named = await categoryNamed(tracker, newName);
     if (!named) return;
     if ('make' in named) {
-      router.navigate({ pathname: '/categories/new', params: { name: named.make, splitId } });
-    } else if (!(await add(named.take))) {
+      // One already waiting in the draft to be made is added again by name.
+      const waiting = draft?.categories.find(
+        category => !('id' in category) && category.name.toLowerCase() === named.make.toLowerCase(),
+      );
+      if (waiting) {
+        if (!(await add(waiting))) return;
+      } else {
+        router.navigate({ pathname: '/categories/new', params: { name: named.make, splitId } });
+      }
+    } else {
+      const category = all?.find(({ id }) => id === named.take);
       // Refused, the name stays to fix.
-      return;
+      if (!category || !(await add({ id: category.id, name: category.name }))) return;
     }
     // Ready for the next name.
     setNewName('');
   }
 
-  if (!categories) return null;
-  const { added, none, addable } = categories;
+  // Nothing to add to once the Split's screen has gone.
+  if (!draft || !all) return null;
+  // What's in it so far, and the Categories it can still take. Each one
+  // added leaves the list.
+  const none = draft.categories.length === 0;
+  const added = categoryOrderLine(draft.categories.map(({ name }) => name));
+  const addable = all.filter(({ id, name }) => canAddToDraft(draft, { id, name }));
 
   return (
     <Screen>
@@ -123,7 +128,7 @@ export default function ChooseSplitCategoryScreen() {
               trailingIconTone="primary"
               // Guarded by the row, and by the core: a double tap adds it once.
               onPress={async () => {
-                await add(category.id);
+                await add({ id: category.id, name: category.name });
               }}
             />
           ))}

@@ -16,7 +16,8 @@ import { useTrackerQuery } from '@/use-tracker-query';
 // Workout) or Add category (for a Split), with the muscle groups it trains:
 // at least one. A built-in Category's name, typed or changed to, picks its
 // groups, until the lifter picks their own.
-// Create puts the Workout in it, or adds it to the Split.
+// Create puts the Workout in it, or adds it to the Split being edited, to be
+// made when the Split is saved.
 type Params = { name?: string; workoutId?: string; splitId?: string };
 
 export default function NewCategoryScreen() {

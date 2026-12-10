@@ -3,6 +3,7 @@ import { startWorkoutWith } from '@/core/test-helpers';
 import { createTracker } from '@/core/tracker';
 
 import { categoryNamed, newCategoryFor } from './new-category';
+import { draftOf, splitDrafts } from './split-draft';
 
 describe('A name typed to add a Category', () => {
   it('takes the Category the lifter has by it, whatever its capitals', async () => {
@@ -37,17 +38,22 @@ describe('New category', () => {
     expect(await tracker.getWorkout(workout.id)).toMatchObject({ categoryName: 'Pull' });
   });
 
-  it('adds the new Category to the Split it was opened for, back to Add category', async () => {
+  it("adds the new Category to the Split's draft it was opened for, back to Add category", async () => {
     const tracker = createTracker(createTestDatabase());
     const split = await tracker.createSplit('PPL');
+    const saved = await tracker.getSplit(split.id);
+    if (!saved) throw new Error('No such Split');
+    splitDrafts.open(split.id, draftOf(saved));
     const opened = newCategoryFor({ splitId: split.id });
 
     await opened?.create(tracker, { name: 'Legs', muscleGroups: ['quads'] });
 
     expect(opened?.screensBack).toBe(1);
-    expect((await tracker.getSplit(split.id))?.entries).toMatchObject([
-      { category: { name: 'Legs', muscleGroups: ['quads'] } },
+    expect(splitDrafts.get(split.id)?.categories).toEqual([
+      { name: 'Legs', muscleGroups: ['quads'] },
     ]);
+    expect((await tracker.getSplit(split.id))?.entries).toEqual([]);
+    splitDrafts.close(split.id);
   });
 
   it('is for nothing when opened for neither', () => {
