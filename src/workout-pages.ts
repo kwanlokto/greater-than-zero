@@ -28,17 +28,21 @@ export type WorkoutPages = {
   // next. Forward goes only as far as the latest Exercise, or the end once
   // it's reached.
   pages: WorkoutPage[];
-  // The page on screen; -1 in an empty Workout, which has none.
+  // The page the Workout is on; -1 in an empty Workout, which has none.
   shown: number;
   // Switch exercise, on the latest Exercise only while it's on screen.
   showsSwitch: boolean;
   // One step for each of the Workout's Exercises, in its order, and the line
-  // under them: "Exercise 3 of 6", or "All 6 exercises" at the end.
+  // under them: "Exercise 3 of 6", or "All 6 exercises" at the end. Like
+  // Switch exercise, they follow the page a swipe brings in.
   steps: Step[];
   stepLine: string;
 };
 
-export function workoutPages(workout: WorkoutToLog): WorkoutPages {
+// `swipedTo` is the key of the page a swipe has turned to, while the Workout
+// is still moving there: the stepper follows the swipe at once, rather than
+// a moment later, once the Workout has moved and been read again.
+export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutPages {
   const { entries, currentEntryId, latestEntryId, endReached } = workout;
   const latest = entries.findIndex(entry => entry.id === latestEntryId);
   const reached = endReached ? entries : entries.slice(0, latest + 1);
@@ -66,18 +70,22 @@ export function workoutPages(workout: WorkoutToLog): WorkoutPages {
   ];
   const current = entries.findIndex(entry => entry.id === currentEntryId);
   const shown = current !== -1 ? current : pages.length - 1;
+  // The Exercise on screen, as the stepper has it; -1 at the end.
+  const onScreen = pages.some(page => page.key === swipedTo)
+    ? entries.findIndex(entry => entry.id === swipedTo)
+    : current;
   const count = entries.length;
 
   return {
     pages,
     shown,
-    showsSwitch: current !== -1 && current === latest,
+    showsSwitch: onScreen !== -1 && onScreen === latest,
     steps: entries.map((entry, index) =>
-      index === current ? 'here' : entry.sets.length > 0 ? 'done' : 'to do',
+      index === onScreen ? 'here' : entry.sets.length > 0 ? 'done' : 'to do',
     ),
     stepLine:
-      current !== -1
-        ? `Exercise ${current + 1} of ${count}`
+      onScreen !== -1
+        ? `Exercise ${onScreen + 1} of ${count}`
         : count === 1
           ? '1 exercise'
           : `All ${count} exercises`,

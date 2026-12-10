@@ -1,5 +1,5 @@
 import { Stack, useIsFocused, useRouter } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { alertPrompter } from '@/alert-prompter';
@@ -39,6 +39,9 @@ export default function WorkoutScreen() {
   const workout = useWorkoutInProgress();
   const displayUnit = useTrackerQuery(() => tracker.getDisplayUnit(), []);
   const cancelMoveOn = useMoveOnByItself(workout ?? undefined);
+  // The page a swipe has turned to, from the page the Workout was on, until
+  // the Workout has moved: the stepper follows the swipe meanwhile.
+  const [swipe, setSwipe] = useState<{ to: string; from: string } | null>(null);
 
   if (workout === undefined || displayUnit === undefined) return null;
   if (workout === null) {
@@ -69,7 +72,9 @@ export default function WorkoutScreen() {
 
   // Nothing to record until a Set is logged, so the way out is discarding.
   const canFinish = canFinishWorkout(workout);
-  const { pages, shown, showsSwitch, steps, stepLine } = workoutPages(workout);
+  const { pages, shown, showsSwitch, steps, stepLine } = workoutPages(workout, swipe?.to);
+  // Once the Workout has moved, or moved elsewhere, the swipe is done with.
+  if (swipe && swipe.from !== pages[shown]?.key) setSwipe(null);
 
   // The chooser, to choose what to do next: the Workout's own Exercises still
   // to do, then the library. What's chosen comes in at the place reached.
@@ -98,9 +103,11 @@ export default function WorkoutScreen() {
 
   // A swipe makes its page's Exercise the current one, or reaches the end.
   const goTo = async (page: WorkoutPage) => {
+    setSwipe({ to: page.key, from: pages[shown].key });
     const moved = await runOrAlert("Couldn't move to that exercise", () =>
       page.kind === 'end' ? tracker.goToWorkoutEnd(workout.id) : tracker.goToExercise(page.key),
     );
+    if (moved === undefined) setSwipe(null);
     return moved !== undefined;
   };
 

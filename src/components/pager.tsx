@@ -22,16 +22,19 @@ type Props<P extends Page> = {
   // on screen is gone, and rightwards when it comes earlier.
   shownKey: string;
   renderPage: (page: P) => ReactNode;
-  // Moves the data to the page a swipe brought in. Resolves false when that
-  // was refused, and the pager slides back to the page the data still shows.
+  // Moves the data to the page a swipe is bringing in, the moment the finger
+  // lets go, so the data has moved by the time the page lands. Resolves false
+  // when that was refused, and the pager slides back to the page the data
+  // still shows.
   onSwipe: (page: P) => Promise<boolean>;
   // A swipe has begun.
   onSwipeStart?: () => void;
 };
 
-// A slide that's under way: the page coming in, and which way it comes.
+// A slide that's under way: the page coming in, which way it comes, and
+// whether a swipe brought it, its slide already under way on the UI thread.
 // 1 is forward: it comes in from the right as the page on screen leaves left.
-type Incoming = { key: string; dir: 1 | -1 };
+type Incoming = { key: string; dir: 1 | -1; swiped: boolean };
 
 // How far a finger moves sideways before the pages follow it, and up or down
 // before it's scrolling instead.
@@ -58,6 +61,10 @@ const slideTiming = {
 // so a slide can end, its new page taking the middle and its offset going
 // back to nothing, in one frame. React learns of it afterwards, and each slot
 // still holds the same page, so nothing is drawn afresh.
+//
+// A swipe that turns the page tells React as the finger lets go, not once
+// the page has landed: the data moves while the page slides, and the next
+// swipe can start as soon as it lands.
 export function Pager<P extends Page>({
   pages,
   shownKey,
@@ -78,6 +85,9 @@ export function Pager<P extends Page>({
   const [awaiting, setAwaiting] = useState<string | null>(null);
   const [displayed, setDisplayed] = useState(shownKey);
   const [incoming, setIncoming] = useState<Incoming | null>(null);
+  // As last drawn, for a slide's end, which comes from the UI thread.
+  const landing = useRef(incoming);
+  landing.current = incoming;
 
   // Each page as last seen, so one that's gone can still slide out.
   const seen = useRef(new Map<string, P>());
@@ -99,42 +109,44 @@ export function Pager<P extends Page>({
 
   // Once the data shows another page than the screen, slide to it.
   useEffect(() => {
-    if (incoming) return;
     if (awaiting !== null) {
-      // The swipe's move is on its way.
-      if (shownKey === awaiting) return;
-      setAwaiting(null);
+      // The swipe's move is on its way; once it's made, the data shows the
+      // page the swipe brought in, which needs no slide.
+      if (shownKey !== awaiting) setAwaiting(null);
       return;
     }
+    if (incoming) return;
     if (shownKey === displayed) return;
     const from = indexOf(displayed);
     const to = indexOf(shownKey);
-    setIncoming({ key: shownKey, dir: from === -1 || to > from ? 1 : -1 });
+    setIncoming({ key: shownKey, dir: from === -1 || to > from ? 1 : -1, swiped: false });
   });
 
-  // The page coming in is now in its slot, off screen: slide it in.
+  // The page coming in is now in its slot, off screen: slide it in. A swipe's
+  // page is already sliding.
   useEffect(() => {
-    if (!incoming) return;
-    const { key, dir } = incoming;
+    if (!incoming || incoming.swiped) return;
+    const { dir } = incoming;
     drag.value = withTiming(-dir * width.value, slideTiming, () => {
       center.value = (center.value + dir + 3) % 3;
       drag.value = 0;
-      scheduleOnRN(landed, key, dir);
+      scheduleOnRN(landed, dir);
     });
   }, [incoming]);
 
-  function landed(key: string, dir: 1 | -1) {
+  function landed(dir: 1 | -1) {
     setCenterSlot(slot => (slot + dir + 3) % 3);
-    setDisplayed(key);
+    const key = landing.current?.key;
+    if (key !== undefined) setDisplayed(key);
     setIncoming(null);
   }
 
-  function swiped(dir: 1 | -1) {
+  // A swipe has let go far enough to turn the page, which slides on to land.
+  function turning(dir: 1 | -1) {
     const { prev, next, shownKey } = neighbours.current;
     const page = dir === 1 ? next : prev;
-    setCenterSlot(slot => (slot + dir + 3) % 3);
     if (!page) return;
-    setDisplayed(page.key);
+    setIncoming({ key: page.key, dir, swiped: true });
     setAwaiting(shownKey);
     void onSwipe(page).then(moved => {
       if (!moved) setAwaiting(null);
@@ -173,11 +185,12 @@ export function Pager<P extends Page>({
         return;
       }
       settling.value = true;
+      scheduleOnRN(turning, dir);
       drag.value = withTiming(-dir * width.value, slideTiming, () => {
         center.value = (center.value + dir + 3) % 3;
         drag.value = 0;
         settling.value = false;
-        scheduleOnRN(swiped, dir);
+        scheduleOnRN(landed, dir);
       });
     });
 

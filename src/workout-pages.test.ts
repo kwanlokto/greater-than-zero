@@ -184,6 +184,53 @@ describe('The stepper', () => {
     });
   });
 
+  it('follows a swipe at once, before the Workout has moved', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench, dip } = await repeatOfPushDay(tracker);
+    await doAndMoveOn(tracker, bench.id);
+    const workout = await tracker.getWorkout(repeat.id);
+    if (!workout) throw new Error('No such Workout');
+
+    // On Dip, swiped back to Bench Press.
+    expect(workoutPages(workout, bench.id)).toMatchObject({
+      shown: 1,
+      steps: ['here', 'to do', 'to do'],
+      stepLine: 'Exercise 1 of 3',
+      showsSwitch: false,
+    });
+    // Swiped to the page already on screen: as without a swipe.
+    expect(workoutPages(workout, dip.id)).toMatchObject({
+      shown: 1,
+      steps: ['done', 'here', 'to do'],
+      stepLine: 'Exercise 2 of 3',
+      showsSwitch: true,
+    });
+  });
+
+  it('follows a swipe to the end and back from it', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench, dip, fly } = await repeatOfPushDay(tracker);
+    await doAndMoveOn(tracker, bench.id);
+    await doAndMoveOn(tracker, dip.id);
+    await doAndMoveOn(tracker, fly.id);
+    const atEnd = await tracker.getWorkout(repeat.id);
+    await tracker.goToExercise(fly.id);
+    const backOnFly = await tracker.getWorkout(repeat.id);
+    if (!atEnd || !backOnFly) throw new Error('No such Workout');
+
+    expect(workoutPages(atEnd, fly.id)).toMatchObject({
+      shown: 3,
+      steps: ['done', 'done', 'here'],
+      stepLine: 'Exercise 3 of 3',
+    });
+    expect(workoutPages(backOnFly, 'end')).toMatchObject({
+      shown: 2,
+      steps: ['done', 'done', 'done'],
+      stepLine: 'All 3 exercises',
+      showsSwitch: false,
+    });
+  });
+
   it('says one exercise at the end of a Workout of one', async () => {
     const tracker = createTracker(createTestDatabase());
     const workout = await tracker.startWorkout();
