@@ -8,6 +8,7 @@ import { IconButton } from '@/components/icon-button';
 import { NavBar } from '@/components/nav-bar';
 import { WorkoutBar } from '@/components/workout-bar';
 import { formatLocalDateWithWeekday } from '@/dates';
+import { showsWorkoutBar } from '@/today-lead';
 import { useAppTheme } from '@/theme';
 import { useToday } from '@/use-today';
 
@@ -19,13 +20,15 @@ function tabIcon(name: IconName) {
   );
 }
 
-// The Workout bar sits just above the tabs, so it shows on every tab.
+// The Workout bar sits just above the tabs, so it shows on every tab but
+// Today, where the In progress card leads instead.
 function TabBarWithWorkout(props: BottomTabBarProps) {
   const { colors } = useAppTheme();
+  const tab = props.state.routes[props.state.index].name;
 
   return (
     <View style={{ backgroundColor: colors.surface }}>
-      <WorkoutBar />
+      {showsWorkoutBar(tab) && <WorkoutBar />}
       <NavBar {...props} />
     </View>
   );

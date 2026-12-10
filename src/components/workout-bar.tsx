@@ -6,7 +6,8 @@ import { alpha, maxFontScale, radius, space, type, useAppTheme } from '@/theme';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 import { backfillTitle, loggedSetCount, workoutName } from '@/workout-labels';
 
-// Shown on every tab while a Workout is in progress; tapping it returns there.
+// Shown on the tabs but Today while a Workout is in progress (see
+// showsWorkoutBar); tapping it returns there.
 // It's the one bar in the accent itself, so it's never missed.
 export function WorkoutBar() {
   const router = useRouter();

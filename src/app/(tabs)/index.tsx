@@ -20,6 +20,7 @@ import { nextUpLine } from '@/split-labels';
 import { buttonHeight, space, type, useAppTheme } from '@/theme';
 import { useToday } from '@/use-today';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
+import { startDisabledHint, todayLead } from '@/today-lead';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 import { doneWorkoutSummary, workoutName } from '@/workout-labels';
 
@@ -80,104 +81,130 @@ export default function TodayScreen() {
   // navigate, not push, so a double tap opens the list once.
   const openRepeat = () => router.navigate('/workout/repeat');
 
-  if (!ready) return null;
+  if (!ready || workoutInProgress === undefined || !toRepeat || nextUp === undefined) {
+    return null;
+  }
+  const lead = todayLead({
+    inProgress: workoutInProgress,
+    doneToday,
+    startingAnother,
+    hasNextUp: nextUp !== null,
+  });
+  const inProgress = lead.show === 'in progress';
 
   return (
     <Screen onTab>
-      {/* Only one Workout can be in progress; while one is, the Workout bar
-          returns to it. Once one's finished today, it takes the Start
-          section's place, which "Start another" brings back. */}
-      {workoutInProgress === null && toRepeat && nextUp !== undefined && day &&
-        (doneToday && !startingAnother ? (
-          <Section
-            title="Today's workout"
-            action={{ label: 'Start another', onPress: () => setStartingAnother(true) }}
-          >
-            <DoneToday
-              workout={doneToday}
-              // navigate, not push, so a double tap opens it once.
-              onPress={() =>
-                router.navigate({ pathname: '/workout/[id]', params: { id: doneToday.id } })
-              }
-            />
-            {nextUp && (
-              <Note>Next up: {nextUp.name}</Note>
-            )}
-          </Section>
-        ) : (
-          <Section
-            title="Start a workout"
-            action={
-              // Next up comes from the active Split; point the way to one
-              // whenever there's nothing next up.
-              nextUp ? undefined : { label: 'Pick a split', onPress: pickSplit }
+      {/* Only one Workout can be in progress: while one is, its card leads,
+          and the ways to start another stay, disabled. Once one's finished
+          today, it takes the Start section's place, which "Start another"
+          brings back. */}
+      {lead.show === 'done' && doneToday ? (
+        <Section
+          title="Today's workout"
+          action={{ label: 'Start another', onPress: () => setStartingAnother(true) }}
+        >
+          <DoneToday
+            workout={doneToday}
+            // navigate, not push, so a double tap opens it once.
+            onPress={() =>
+              router.navigate({ pathname: '/workout/[id]', params: { id: doneToday.id } })
             }
-          >
-            {nextUp ? (
-              <>
-                <NextUp
-                  name={nextUp.name}
-                  detail={nextUpLine(nextUp.startsWith, today)}
-                  // Repeats its latest Workout, or starts one with the
-                  // Exercises set for it, or empty.
-                  // Guarded by the button: a double tap starts one Workout.
-                  onStart={() => start(nextUp.id)}
-                  // navigate, not push, so a double tap opens the list once.
-                  onChoose={() =>
-                    router.navigate({
-                      pathname: '/workout/repeat',
-                      params: { categoryId: nextUp.id },
-                    })
-                  }
-                />
-                {/* The other ways to start, small beside the one above, sharing
-                    the width under it. On a narrow phone the second goes
-                    under the first. */}
-                <ButtonGroup>
-                  {/* Nothing to repeat until a Workout has been finished. */}
-                  {toRepeat.length > 0 && (
-                    <Button
-                      variant="tonal"
-                      size="small"
-                      icon="repeat"
-                      label="Repeat a workout"
-                      onPress={openRepeat}
-                    />
-                  )}
-                  <Button
-                    variant="outlined"
-                    size="small"
-                    icon="add"
-                    label="Empty workout"
-                    accessibilityLabel="Start empty workout"
-                    onPress={() => start()}
-                  />
-                </ButtonGroup>
-              </>
-            ) : (
-              // With nothing next up, the ways to start are the section
-              // itself: the likelier one leads.
-              <View style={styles.ways}>
-                {toRepeat.length > 0 && (
-                  <Button
-                    size="large"
-                    icon="repeat"
-                    label="Repeat a workout"
-                    onPress={openRepeat}
-                  />
-                )}
+          />
+          {nextUp && <Note>Next up: {nextUp.name}</Note>}
+        </Section>
+      ) : (
+        <Section
+          title={inProgress ? "Today's workout" : 'Start a workout'}
+          action={
+            // Next up comes from the active Split; point the way to one
+            // whenever there's nothing next up.
+            lead.show === 'start' && lead.pickSplit
+              ? { label: 'Pick a split', onPress: pickSplit }
+              : undefined
+          }
+        >
+          {lead.show === 'in progress' ? (
+            <InProgress
+              title={lead.title}
+              sets={lead.sets}
+              // navigate, not push, so a double tap opens it once.
+              onPress={() => router.navigate('/workout')}
+            />
+          ) : (
+            nextUp && (
+              <NextUp
+                name={nextUp.name}
+                detail={nextUpLine(nextUp.startsWith, today)}
+                // Repeats its latest Workout, or starts one with the
+                // Exercises set for it, or empty.
+                // Guarded by the button: a double tap starts one Workout.
+                onStart={() => start(nextUp.id)}
+                // navigate, not push, so a double tap opens the list once.
+                onChoose={() =>
+                  router.navigate({
+                    pathname: '/workout/repeat',
+                    params: { categoryId: nextUp.id },
+                  })
+                }
+              />
+            )
+          )}
+          {nextUp ? (
+            // The other ways to start, small beside the card above, sharing
+            // the width under it. On a narrow phone the second goes under
+            // the first.
+            <ButtonGroup>
+              {/* Nothing to repeat until a Workout has been finished. */}
+              {toRepeat.length > 0 && (
                 <Button
-                  variant={toRepeat.length === 0 ? 'filled' : 'outlined'}
-                  size={toRepeat.length === 0 ? 'large' : 'medium'}
-                  icon="add"
-                  label="Empty workout"
-                  accessibilityLabel="Start empty workout"
-                  onPress={() => start()}
+                  variant="tonal"
+                  size="small"
+                  icon="repeat"
+                  label="Repeat a workout"
+                  disabled={inProgress}
+                  accessibilityHint={inProgress ? startDisabledHint : undefined}
+                  onPress={openRepeat}
                 />
-              </View>
-            )}
-          </Section>
-        ))}
+              )}
+              <Button
+                variant="outlined"
+                size="small"
+                icon="add"
+                label="Empty workout"
+                accessibilityLabel="Start empty workout"
+                disabled={inProgress}
+                accessibilityHint={inProgress ? startDisabledHint : undefined}
+                onPress={() => start()}
+              />
+            </ButtonGroup>
+          ) : (
+            // With nothing next up, the ways to start are the section
+            // itself: the likelier one leads.
+            <View style={styles.ways}>
+              {toRepeat.length > 0 && (
+                <Button
+                  size="large"
+                  icon="repeat"
+                  label="Repeat a workout"
+                  disabled={inProgress}
+                  accessibilityHint={inProgress ? startDisabledHint : undefined}
+                  onPress={openRepeat}
+                />
+              )}
+              <Button
+                variant={toRepeat.length === 0 ? 'filled' : 'outlined'}
+                size={toRepeat.length === 0 ? 'large' : 'medium'}
+                icon="add"
+                label="Empty workout"
+                accessibilityLabel="Start empty workout"
+                disabled={inProgress}
+                accessibilityHint={inProgress ? startDisabledHint : undefined}
+                onPress={() => start()}
+              />
+            </View>
+          )}
+        </Section>
+      )}
       {dailyTotals && (
         <Section
           title="Today's food"
@@ -274,6 +301,47 @@ function NextUp({ name, detail, onStart, onChoose }: NextUpProps) {
   );
 }
 
+// The Workout in progress, in Next up's place and colour, laid out like the
+// Done card. Tapping it returns to the Workout.
+type InProgressProps = {
+  // Its name, or its day when it's backfilled.
+  title: string;
+  // How many Sets are logged.
+  sets: string;
+  onPress: () => void;
+};
+
+function InProgress({ title, sets, onPress }: InProgressProps) {
+  const { colors } = useAppTheme();
+  const { content } = cardColors(colors, 'primary');
+
+  return (
+    <Card
+      tone="primary"
+      prominent
+      onPress={onPress}
+      accessibilityHint="Returns to the workout in progress"
+      style={styles.lead}
+    >
+      <View style={styles.leadText}>
+        <View style={styles.leadLabel}>
+          <Icon name="timer" size={18} color={content} />
+          <AppText variant="labelLarge" style={{ color: content }}>
+            In progress
+          </AppText>
+        </View>
+        <AppText variant="headlineSmall" numberOfLines={1} style={{ color: content }}>
+          {title}
+        </AppText>
+        <AppText variant="bodyMedium" numberOfLines={1} style={{ color: content }}>
+          {sets}
+        </AppText>
+      </View>
+      <Icon name="chevron_right" color={content} />
+    </Card>
+  );
+}
+
 // The Workout finished today, in the Start section's place, in the colour of
 // what's done. Tapping it opens the Workout, to correct a Set while it's fresh.
 function DoneToday({ workout, onPress }: { workout: Workout; onPress: () => void }) {
@@ -289,7 +357,7 @@ function DoneToday({ workout, onPress }: { workout: Workout; onPress: () => void
       style={styles.lead}
     >
       <View style={styles.leadText}>
-        <View style={styles.doneLabel}>
+        <View style={styles.leadLabel}>
           <Icon name="check_circle" filled size={18} color={content} />
           <AppText variant="labelLarge" style={{ color: content }}>
             Done
@@ -333,7 +401,8 @@ const styles = StyleSheet.create({
     marginRight: -space.lg,
     marginVertical: -(buttonHeight.small - type.bodyMedium.lineHeight) / 2,
   },
-  doneLabel: {
+  // The label line of a card that leads: an icon, then a word.
+  leadLabel: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
