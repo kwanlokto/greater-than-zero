@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -153,46 +153,63 @@ export function Pager<P extends Page>({
     });
   }
 
-  const canBack = prev !== undefined;
-  const canForward = next !== undefined;
-  const pan = Gesture.Pan()
-    .enabled(still)
-    .activeOffsetX([-swipeSlop, swipeSlop])
-    .failOffsetY([-scrollSlop, scrollSlop])
-    .onStart(() => {
-      if (onSwipeStart) scheduleOnRN(onSwipeStart);
-    })
-    .onUpdate(event => {
-      if (settling.value) return;
-      const x = event.translationX;
-      const blocked = x < 0 ? !canForward : !canBack;
-      drag.value = blocked ? x * edgeGive : x;
-    })
-    .onEnd((event, finished) => {
-      if (settling.value) return;
-      if (!finished) {
-        // Cut short, as when the pager stops taking swipes.
-        drag.value = withTiming(0, slideTiming);
-        return;
-      }
-      const x = event.translationX;
-      const dir = x < 0 ? 1 : -1;
-      const allowed = dir === 1 ? canForward : canBack;
-      const flung =
-        Math.abs(event.velocityX) > flingSpeed && Math.sign(event.velocityX) === Math.sign(x);
-      if (!allowed || (Math.abs(x) < width.value * turnShare && !flung)) {
-        drag.value = withTiming(0, slideTiming);
-        return;
-      }
-      settling.value = true;
-      scheduleOnRN(turning, dir);
-      drag.value = withTiming(-dir * width.value, slideTiming, () => {
-        center.value = (center.value + dir + 3) % 3;
-        drag.value = 0;
-        settling.value = false;
-        scheduleOnRN(landed, dir);
+  // Whether a swipe can start, and which ways it can go, where the gesture
+  // reads them on the UI thread. The gesture is made once and never switched
+  // off: it ignores what comes while the pager isn't still.
+  const ready = useSharedValue(still);
+  const canBack = useSharedValue(prev !== undefined);
+  const canForward = useSharedValue(next !== undefined);
+  useEffect(() => {
+    ready.value = still;
+    canBack.value = prev !== undefined;
+    canForward.value = next !== undefined;
+  });
+  // What the gesture calls back on the JS thread, as last drawn.
+  const calls = useRef({ turning, landed, onSwipeStart });
+  calls.current = { turning, landed, onSwipeStart };
+
+  const pan = useMemo(() => {
+    const turn = (dir: 1 | -1) => calls.current.turning(dir);
+    const land = (dir: 1 | -1) => calls.current.landed(dir);
+    const start = () => calls.current.onSwipeStart?.();
+    return Gesture.Pan()
+      .activeOffsetX([-swipeSlop, swipeSlop])
+      .failOffsetY([-scrollSlop, scrollSlop])
+      .onStart(() => {
+        if (ready.value) scheduleOnRN(start);
+      })
+      .onUpdate(event => {
+        if (!ready.value || settling.value) return;
+        const x = event.translationX;
+        const blocked = x < 0 ? !canForward.value : !canBack.value;
+        drag.value = blocked ? x * edgeGive : x;
+      })
+      .onEnd((event, finished) => {
+        if (!ready.value || settling.value) return;
+        if (!finished) {
+          // Cut short.
+          drag.value = withTiming(0, slideTiming);
+          return;
+        }
+        const x = event.translationX;
+        const dir = x < 0 ? 1 : -1;
+        const allowed = dir === 1 ? canForward.value : canBack.value;
+        const flung =
+          Math.abs(event.velocityX) > flingSpeed && Math.sign(event.velocityX) === Math.sign(x);
+        if (!allowed || (Math.abs(x) < width.value * turnShare && !flung)) {
+          drag.value = withTiming(0, slideTiming);
+          return;
+        }
+        settling.value = true;
+        scheduleOnRN(turn, dir);
+        drag.value = withTiming(-dir * width.value, slideTiming, () => {
+          center.value = (center.value + dir + 3) % 3;
+          drag.value = 0;
+          settling.value = false;
+          scheduleOnRN(land, dir);
+        });
       });
-    });
+  }, []);
 
   // The page in each slot, by where the slot stands from the middle.
   const pageFor = (role: number) =>
