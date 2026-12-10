@@ -1,25 +1,14 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
 
 import { alertPrompter } from '@/alert-prompter';
-import { AppText } from '@/components/app-text';
-import { EmptyState } from '@/components/empty-state';
 import { ExerciseBrowser, ExerciseRow } from '@/components/exercise-browser';
-import type { EntryToLog, Exercise, MuscleGroup } from '@/core/tracker';
+import type { Exercise, MuscleGroup } from '@/core/tracker';
 import { tracker } from '@/database';
-import {
-  categoryChoices,
-  choiceFor,
-  chooseExercise,
-  chooseFromWorkout,
-  chooserGroups,
-  type ChoiceParams,
-} from '@/exercise-choice';
-import { space } from '@/theme';
+import { choiceFor, chooseExercise, chooseFromWorkout, type ChoiceParams } from '@/exercise-choice';
+import type { ListFor } from '@/exercise-list';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
-import { stateTitles } from '@/workout-labels';
 
 export default function ChooseExerciseScreen() {
   const params = useLocalSearchParams<ChoiceParams>();
@@ -27,7 +16,7 @@ export default function ChooseExerciseScreen() {
   const router = useRouter();
   const workout = useWorkoutInProgress();
   // Choosing for a Category, it with the Exercises its next Workout starts
-  // with already, which are left out (see categoryChoices). Null when
+  // with already, which are left out (see exerciseList). Null when
   // choosing for a Workout, or once the Category is deleted.
   const { categoryId } = params;
   const category = useTrackerQuery(
@@ -59,41 +48,22 @@ export default function ChooseExerciseScreen() {
 
   const choose = (exercise: Exercise) =>
     pick(() => chooseExercise(tracker, alertPrompter, choice, exercise));
-  const chooseEntry = (entry: EntryToLog) =>
+  const chooseEntry = (entry: { id: string }) =>
     pick(() => chooseFromWorkout(tracker, alertPrompter, entry));
 
-  // Choosing what's next in the Workout in progress, its own Exercises come
-  // first (see chooserGroups).
-  const inWorkout =
-    params.nextIn !== undefined && workout?.id === params.nextIn ? workout.entries : [];
-  const arrangeNext = (found: Exercise[], searched: Exercise[]) => {
-    const { toDo, skipped, library } = chooserGroups(inWorkout, found, searched);
-    const above =
-      toDo.length + skipped.length === 0 ? null : (
-        <View>
-          <EntryGroup title={stateTitles['to do']} entries={toDo} onPress={chooseEntry} />
-          <EntryGroup title={stateTitles.skipped} entries={skipped} onPress={chooseEntry} />
-          {library.length > 0 && <GroupTitle title="All exercises" />}
-        </View>
-      );
-    return { above, library };
-  };
-
-  // Choosing for a Category, the Exercises it starts with already are left
-  // out, and named when they're all the search found (see categoryChoices).
-  const arrangeForCategory = (found: Exercise[]) => {
-    const inCategory = category?.startsWith.exercises ?? [];
-    const { library, alreadyThere } = categoryChoices(found, inCategory);
-    const above =
-      category && alreadyThere.length > 0 ? (
-        <EmptyState
-          icon="search"
-          title={`Already in ${category.name}`}
-          message={alreadyThere.map(({ name }) => name).join(', ')}
-        />
-      ) : null;
-    return { above, library };
-  };
+  // What the list holds besides the library (see exerciseList): choosing
+  // what's next, the Workout's own Exercises; choosing for a Category, those
+  // its next Workout starts with already, which are left out.
+  const listFor: ListFor<Exercise> =
+    categoryId !== undefined
+      ? {
+          kind: 'category',
+          name: category?.name ?? '',
+          exercises: category?.startsWith.exercises ?? [],
+        }
+      : params.nextIn !== undefined && workout?.id === params.nextIn
+        ? { kind: 'next', entries: workout.entries }
+        : { kind: 'library' };
 
   return (
     <>
@@ -113,55 +83,10 @@ export default function ChooseExerciseScreen() {
               params: { name, ...(muscleGroup && { muscleGroup }), ...choice.params },
             })
           }
-          arrange={
-            categoryId !== undefined
-              ? arrangeForCategory
-              : params.nextIn !== undefined
-                ? arrangeNext
-                : undefined
-          }
+          listFor={listFor}
+          onChooseEntry={chooseEntry}
         />
       )}
     </>
   );
 }
-
-type EntryGroupProps = {
-  title: string;
-  entries: EntryToLog[];
-  onPress: (entry: EntryToLog) => void;
-};
-
-// Some of the Workout's own Exercises, in its order, each done now when tapped.
-function EntryGroup({ title, entries, onPress }: EntryGroupProps) {
-  if (entries.length === 0) return null;
-  return (
-    <>
-      <GroupTitle title={title} />
-      {entries.map(entry => (
-        <ExerciseRow
-          key={entry.id}
-          exercise={entry.exercise}
-          icon="arrow_circle_right"
-          onPress={() => onPress(entry)}
-        />
-      ))}
-    </>
-  );
-}
-
-function GroupTitle({ title }: { title: string }) {
-  return (
-    <AppText accessibilityRole="header" variant="titleSmall" tone="muted" style={styles.title}>
-      {title}
-    </AppText>
-  );
-}
-
-const styles = StyleSheet.create({
-  title: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.md,
-    paddingBottom: space.xs,
-  },
-});

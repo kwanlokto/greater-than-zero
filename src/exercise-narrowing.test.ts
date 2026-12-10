@@ -3,7 +3,7 @@ import { muscleGroups } from '@/core/tracker';
 import {
   muscleGroupFrom,
   narrowingFor,
-  offersAllExercises,
+  narrowsByCategory,
   startingGroupFor,
 } from './exercise-narrowing';
 
@@ -84,37 +84,20 @@ describe('A new exercise made from Choose exercise', () => {
   });
 });
 
-describe("A list a Category narrowed that found nothing", () => {
-  const pull = narrowingFor({ name: 'Pull', muscleGroups: ['back', 'biceps'] });
-  const [pullChip, backChip, , everything] = pull.chips;
+describe("Whether the chip picked narrows the list to a Category's muscle groups", () => {
+  it("is so for the Category's chips, and not for All exercises", () => {
+    const pull = narrowingFor({ name: 'Pull', muscleGroups: ['back', 'biceps'] });
+    const [pullChip, backChip, , everything] = pull.chips;
 
-  it('offers all exercises when the library has some to find', () => {
-    expect(offersAllExercises({ narrowing: pull, chip: pullChip, listed: 0, inLibrary: 2 })).toBe(
-      true,
-    );
-    expect(offersAllExercises({ narrowing: pull, chip: backChip, listed: 0, inLibrary: 2 })).toBe(
-      true,
-    );
+    expect(narrowsByCategory(pull, pullChip)).toBe(true);
+    expect(narrowsByCategory(pull, backChip)).toBe(true);
+    expect(narrowsByCategory(pull, everything)).toBe(false);
   });
 
-  it("doesn't when it lists some, when the library has none either, or when it's every exercise", () => {
-    expect(offersAllExercises({ narrowing: pull, chip: pullChip, listed: 1, inLibrary: 3 })).toBe(
-      false,
-    );
-    expect(offersAllExercises({ narrowing: pull, chip: pullChip, listed: 0, inLibrary: 0 })).toBe(
-      false,
-    );
-    expect(
-      offersAllExercises({ narrowing: pull, chip: everything, listed: 0, inLibrary: 0 }),
-    ).toBe(false);
-  });
-
-  it("doesn't when no Category narrowed it, as the library's own chips never did", () => {
+  it("isn't when no Category narrowed it, as the library's own chips never did", () => {
     const none = narrowingFor(null);
     const [, chestChip] = none.chips;
 
-    expect(offersAllExercises({ narrowing: none, chip: chestChip, listed: 0, inLibrary: 2 })).toBe(
-      false,
-    );
+    expect(narrowsByCategory(none, chestChip)).toBe(false);
   });
 });

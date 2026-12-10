@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactElement } from 'react';
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 
+import { AppText } from '@/components/app-text';
 import { Chip } from '@/components/chip';
 import { EmptyState } from '@/components/empty-state';
 import { Fab, fabClearance } from '@/components/fab';
@@ -10,10 +11,12 @@ import { ListRow } from '@/components/list-row';
 import { useBottomInset } from '@/components/screen';
 import type { Category, Exercise, MuscleGroup } from '@/core/tracker';
 import { tracker } from '@/database';
-import { exerciseDetails, otherMatchesLine } from '@/exercise-labels';
-import { narrowingFor, offersAllExercises, startingGroupFor } from '@/exercise-narrowing';
+import { exerciseDetails, otherGroupsLine } from '@/exercise-labels';
+import { exerciseList, type ListedEntry, type ListFor } from '@/exercise-list';
+import { narrowingFor, narrowsByCategory, startingGroupFor } from '@/exercise-narrowing';
 import { space, useAppTheme } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
+import { stateTitles } from '@/workout-labels';
 
 type Props = {
   renderExercise: (exercise: Exercise) => ReactElement;
@@ -26,14 +29,11 @@ type Props = {
   // The Category whose muscle groups the list starts narrowed to (see
   // narrowingFor). Without one, every group, as the library has.
   narrowTo?: Pick<Category, 'name' | 'muscleGroups'> | null;
-  // Lays out what the search found: rows of its own above the library's, and
-  // the Exercises the library still lists. Without it, the library lists all.
-  // `searched` is what the search finds in every muscle group, for rows of
-  // its own that the chip picked mustn't hide.
-  arrange?: (
-    found: Exercise[],
-    searched: Exercise[],
-  ) => { above: ReactElement | null; library: Exercise[] };
+  // What the list holds besides the library (see exerciseList). Without it,
+  // the library alone.
+  listFor?: ListFor<Exercise>;
+  // One of the Workout's own Exercises tapped, to do it now.
+  onChooseEntry?: (entry: ListedEntry<Exercise>) => void;
 };
 
 // The Exercise library with a search bar and muscle-group chips, its rows
@@ -42,7 +42,8 @@ export function ExerciseBrowser({
   renderExercise,
   bottomSpace = 0,
   onNewExercise,
-  arrange,
+  listFor = { kind: 'library' },
+  onChooseEntry,
   narrowTo = null,
 }: Props) {
   const { colors } = useAppTheme();
@@ -57,26 +58,27 @@ export function ExerciseBrowser({
     [query, groups?.join()],
   );
   // What the search finds in every muscle group, when a Category's chip
-  // narrows it: the rows above the library's go by it, and when the chip's
-  // list is empty its Exercises are offered. With no Category, the chips
-  // narrow everything, as they always have.
-  const narrowedByCategory = narrowing.byCategory && groups !== undefined;
+  // narrows it: the Workout's own are listed by it, and what the chip leaves
+  // out is named. With no Category, the chips narrow everything, as they
+  // always have.
+  const narrowedByCategory = narrowsByCategory(narrowing, chip);
   const searchedEverywhere = useTrackerQuery(
     async () => (narrowedByCategory ? tracker.searchExercises({ query }) : null),
     [query, narrowedByCategory],
   );
-  const searched = searchedEverywhere ?? exercises ?? [];
   const typedName = query.trim();
   const newExercise =
     onNewExercise && (() => onNewExercise(typedName, startingGroupFor(chip)));
-  const { above, library } =
-    arrange && exercises
-      ? arrange(exercises, searched)
-      : { above: null, library: exercises ?? [] };
+  const list =
+    exercises &&
+    exerciseList({
+      found: exercises,
+      searched: searchedEverywhere ?? exercises,
+      typed: typedName !== '',
+      narrowedByCategory,
+      listFor,
+    });
   const allChip = narrowing.chips.find(({ muscleGroups }) => muscleGroups === undefined);
-  const offersAll =
-    allChip &&
-    offersAllExercises({ narrowing, chip, listed: library.length, inLibrary: searched.length });
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surface }]}>
@@ -109,32 +111,68 @@ export function ExerciseBrowser({
       </ScrollView>
       <FlatList
         style={styles.list}
-        data={library}
+        data={list?.library ?? []}
         keyExtractor={exercise => exercise.id}
-        ListHeaderComponent={above}
+        ListHeaderComponent={
+          list && (
+            <>
+              {list.doingNow && (
+                <>
+                  <GroupTitle title="Doing now" />
+                  <ListRow
+                    title={list.doingNow.name}
+                    subtitle={exerciseDetails(list.doingNow)}
+                    value={stateTitles.current}
+                    valueTone="primary"
+                  />
+                </>
+              )}
+              <EntryGroup
+                title={stateTitles['to do']}
+                entries={list.toDo}
+                onPress={onChooseEntry}
+              />
+              <EntryGroup
+                title={stateTitles.skipped}
+                entries={list.skipped}
+                onPress={onChooseEntry}
+              />
+              {list.alreadyIn && (
+                <EmptyState
+                  icon="search"
+                  title={`Already in ${list.alreadyIn.category}`}
+                  message={list.alreadyIn.exercises.map(({ name }) => name).join(', ')}
+                />
+              )}
+              {list.libraryTitled && <GroupTitle title="All exercises" />}
+            </>
+          )
+        }
+        // What the search finds only in the groups the chip leaves out: named,
+        // to show them all.
+        ListFooterComponent={
+          list && list.otherGroups.length > 0 && allChip ? (
+            <>
+              <GroupTitle title="In other muscle groups" />
+              <ListRow
+                title="Show all exercises"
+                subtitle={otherGroupsLine(list.otherGroups)}
+                trailingIcon="search"
+                trailingIconTone="primary"
+                onPress={() => setChipKey(allChip.key)}
+              />
+            </>
+          ) : null
+        }
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         renderItem={({ item }) => renderExercise(item)}
         contentContainerStyle={{
           paddingBottom: bottomInset + bottomSpace + (newExercise ? fabClearance : 0),
         }}
-        // Said only once the search is in, and nothing is listed at all.
+        // Said only once the search is in, and it found nothing anywhere.
         ListEmptyComponent={
-          exercises && !above && offersAll ? (
-            // The other muscle groups have some the chip's list hasn't:
-            // offered first, so the lifter doesn't make one they already
-            // have.
-            <EmptyState
-              icon="search"
-              title="No exercises match here."
-              message={otherMatchesLine(searched.length)}
-              action={{
-                label: 'Show all exercises',
-                icon: 'search',
-                onPress: () => setChipKey(allChip.key),
-              }}
-            />
-          ) : exercises && !above ? (
+          list?.nothingFound ? (
             <EmptyState
               icon="search"
               title="No exercises match."
@@ -152,6 +190,38 @@ export function ExerciseBrowser({
       />
       {newExercise && <Fab label="New exercise" onPress={newExercise} />}
     </View>
+  );
+}
+
+type EntryGroupProps = {
+  title: string;
+  entries: ListedEntry<Exercise>[];
+  onPress?: (entry: ListedEntry<Exercise>) => void;
+};
+
+// Some of the Workout's own Exercises, in its order, each done now when tapped.
+function EntryGroup({ title, entries, onPress }: EntryGroupProps) {
+  if (entries.length === 0) return null;
+  return (
+    <>
+      <GroupTitle title={title} />
+      {entries.map(entry => (
+        <ExerciseRow
+          key={entry.id}
+          exercise={entry.exercise}
+          icon="arrow_circle_right"
+          onPress={onPress && (() => onPress(entry))}
+        />
+      ))}
+    </>
+  );
+}
+
+function GroupTitle({ title }: { title: string }) {
+  return (
+    <AppText accessibilityRole="header" variant="titleSmall" tone="muted" style={styles.title}>
+      {title}
+    </AppText>
   );
 }
 
@@ -193,6 +263,11 @@ const styles = StyleSheet.create({
   },
   list: {
     flex: 1,
+  },
+  title: {
+    paddingHorizontal: space.lg,
+    paddingTop: space.md,
+    paddingBottom: space.xs,
   },
   // The chips bring their own room above and below.
   filters: {

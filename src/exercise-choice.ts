@@ -1,4 +1,4 @@
-import type { Exercise, ExerciseState, NewExercise, Tracker } from '@/core/tracker';
+import type { Exercise, NewExercise, Tracker } from '@/core/tracker';
 import { runOrTell, type Prompter } from '@/prompter';
 
 // What the chooser was opened for: the Workout in progress to choose what to
@@ -104,42 +104,6 @@ export async function chooseExercise(
 ): Promise<'placed' | 'refused'> {
   const placed = await runOrTell(prompter, choice.failure, () => choice.put(tracker, exercise));
   return placed ? 'placed' : 'refused';
-}
-
-// What the chooser lists when choosing what's next, from the Workout's
-// Exercises and what the library search found: the Workout's own still to do,
-// then those skipped, each in the Workout's order and as the search finds
-// them; then the rest of the library, so picking there adds another. The
-// current Exercise is in none of them, as it's being done; a done one stays in
-// the library, to do again. `searched` is what the search finds in every
-// muscle group: a Category narrows only the library, so the Workout's own
-// stay listed whatever they train.
-export function chooserGroups<
-  Entry extends { exercise: { id: string }; state: ExerciseState },
-  Found extends { id: string },
->(entries: Entry[], found: Found[], searched: { id: string }[] = found) {
-  const isFound = (entry: Entry) => searched.some(({ id }) => id === entry.exercise.id);
-  const toDo = entries.filter(entry => entry.state === 'to do' && isFound(entry));
-  const skipped = entries.filter(entry => entry.state === 'skipped' && isFound(entry));
-  const listed = entries
-    .filter(entry => entry.state !== 'done')
-    .map(entry => entry.exercise.id);
-  const library = found.filter(exercise => !listed.includes(exercise.id));
-  return { toDo, skipped, library };
-}
-
-// What the chooser lists when choosing for a Category, from what the library
-// search found: those its next Workout doesn't start with yet, as each is
-// there once. When the search found only ones it starts with, those are named
-// instead (alreadyThere), so the search isn't taken for a miss, with a new
-// Exercise of the same name offered.
-export function categoryChoices<Found extends { id: string }>(
-  found: Found[],
-  inCategory: { id: string }[],
-): { library: Found[]; alreadyThere: Found[] } {
-  const isThere = (exercise: Found) => inCategory.some(({ id }) => id === exercise.id);
-  const library = found.filter(exercise => !isThere(exercise));
-  return { library, alreadyThere: library.length === 0 ? found.filter(isThere) : [] };
 }
 
 // Choosing an Exercise already in a Workout in progress, still to do or

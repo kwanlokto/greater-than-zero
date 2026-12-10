@@ -23,8 +23,11 @@ export function exerciseDetails(exercise: Pick<Exercise, 'muscleGroup' | 'tracki
   return `${muscleGroupLabels[exercise.muscleGroup]} · ${trackingTypeLabels[exercise.trackingType]}`;
 }
 
-// Under a search that found nothing in the muscle groups a Category narrowed
-// Choose exercise to: how many it finds among the rest.
-export function otherMatchesLine(count: number): string {
-  return count === 1 ? '1 other exercise matches.' : `${count} other exercises match.`;
+// Under "Show all exercises" on Choose exercise: what the search finds in the
+// muscle groups the Category's chip leaves out, by name, the first three and
+// how many more.
+export function otherGroupsLine(exercises: Pick<Exercise, 'name'>[]): string {
+  const named = exercises.slice(0, 3).map(({ name }) => name);
+  const more = exercises.length - named.length;
+  return more > 0 ? `${named.join(', ')} and ${more} more` : named.join(', ');
 }
