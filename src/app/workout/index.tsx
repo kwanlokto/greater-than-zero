@@ -113,11 +113,12 @@ export default function WorkoutScreen() {
           headerTitle: () => (
             <WorkoutTitle workoutId={workout.id} title={inProgressTitle(workout)} />
           ),
-          // Hides the Workout without ending it; the Workout bar brings it back.
+          // Back like any other screen's bar, though it slid up: it leaves the
+          // Workout without ending it, and the Workout bar brings it back.
           headerLeft: () => (
             <IconButton
-              icon="keyboard_arrow_down"
-              label="Hide workout"
+              icon="arrow_back"
+              label="Back"
               onPress={() => router.back()}
             />
           ),
