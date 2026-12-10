@@ -3,7 +3,18 @@
 // a time, logging, correcting and deleting Sets, the rest between them,
 // finishing, and backfilling or correcting past ones.
 
-import { and, asc, between, desc, eq, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  between,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  notInArray,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 
 import type { Categories } from './categories';
 import * as currentExercise from './current-exercise';
@@ -490,10 +501,10 @@ export function createWorkouts({
   // What repeating a finished Workout starts with: its Exercises in its order,
   // each logged Set planned exactly as it was done, warm-ups and units
   // included. The numbers are that Workout's, not each Exercise's latest,
-  // except for an Exercise skipped in it altogether: that's planned from the
-  // most recent Workout it was done in, entry by entry, so skipping it once
-  // doesn't lose its numbers. One never done comes along with nothing
-  // planned. It stays in the Workout's Category.
+  // except for an Exercise with no Set in it, added from History since, as
+  // finishing leaves out those skipped: that's planned from the most recent
+  // Workout it was done in, entry by entry. One never done comes along with
+  // nothing planned. It stays in the Workout's Category.
   async function repeatPlanOf(workoutId: string) {
     const [source] = await reads.findWorkouts(and(eq(workouts.id, workoutId), finished()));
     if (!source) throw new Error('No such finished Workout');
@@ -529,7 +540,7 @@ export function createWorkouts({
   // StartsWith): a repeat of its latest finished Workout, when that's what it
   // starts from; otherwise the Exercises it starts with, in order, each
   // planned with the Sets of the last Workout it was done in, as a repeat
-  // plans an Exercise skipped in the Workout it repeats. One never done comes
+  // plans an Exercise with no Set in the Workout it repeats. One never done comes
   // with nothing planned.
   async function startingPlanOf(categoryId: string): Promise<WorkoutPlan> {
     const starting = startsWith(db, categoryId);
@@ -905,15 +916,27 @@ export function createWorkouts({
         if (!workout) throw new Error('That Workout is not in progress');
         if (!hasLoggedSet(tx, id))
           throw new Error('A Workout needs at least one Set to be finished');
-        // Only what was done is recorded.
+        // Only what was done is recorded: no planned Sets, and no Exercise
+        // with no Set logged, so History and the next repeat leave out what
+        // was skipped (ADR 0003's amendment).
         softDelete(
           tx,
           plannedSets,
           inArray(plannedSets.exerciseEntryId, entryIdsOf(tx, id)),
           finishedAt,
         );
+        const withASet = tx
+          .select({ id: sets.exerciseEntryId })
+          .from(sets)
+          .where(and(inArray(sets.exerciseEntryId, entryIdsOf(tx, id)), notDeleted(sets)));
+        softDelete(
+          tx,
+          exerciseEntries,
+          and(eq(exerciseEntries.workoutId, id), notInArray(exerciseEntries.id, withASet)),
+          finishedAt,
+        );
         // The rest and the current Exercise belong to the Workout in
-        // progress, so they end here too. Exercises with no Set stay in it.
+        // progress, so they end here too.
         saveStanding(tx, workout, currentExercise.finish(), { finishedAt, restEndsAt: null });
       });
     },

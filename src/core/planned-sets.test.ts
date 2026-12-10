@@ -261,7 +261,7 @@ describe('Skipping a planned Set', () => {
 });
 
 describe('Finishing a Workout with planned Sets', () => {
-  it('drops the ones never confirmed, keeping the logged ones', async () => {
+  it('drops the ones never confirmed, keeping the logged ones, and an Exercise with none logged', async () => {
     const tracker = createTracker(createTestDatabase());
     const workout = await repeatOfPushDay(tracker);
     const [bench] = await entriesOf(tracker, workout.id);
@@ -276,10 +276,7 @@ describe('Finishing a Workout with planned Sets', () => {
         entry.sets.length,
         entry.plannedSets.length,
       ]),
-    ).toEqual([
-      ['Bench Press', 1, 0],
-      ['Dip', 0, 0],
-    ]);
+    ).toEqual([['Bench Press', 1, 0]]);
   });
 
   it('needs a logged Set: planned ones alone are nothing done', async () => {

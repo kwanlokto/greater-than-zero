@@ -6,6 +6,7 @@ import {
   doCategoryWorkout,
   findBuiltInSplit,
   findExerciseByName,
+  logEachAndFinish,
   names,
   startNextUp,
   startsWithOf,
@@ -62,19 +63,15 @@ function anHourLater(clock: ReturnType<typeof clockAt>) {
   clock.setTime(new Date(clock.now().getTime() + 60 * 60 * 1000).toISOString());
 }
 
-// Logs a Set of the Workout's first Exercise and finishes it.
-async function logAndFinish(tracker: Tracker, workoutId: string) {
-  const workout = await tracker.getWorkout(workoutId);
-  await tracker.logSet(workout!.entries[0].id, { weight: 60, reps: 8 }, 'kg');
-  await tracker.finishWorkout(workoutId);
+// Logs a Set of each of the Workout's Exercises and finishes it.
+function logAndFinish(tracker: Tracker, workoutId: string) {
+  return logEachAndFinish(tracker, workoutId);
 }
 
-// Starts what's next up, logs a Set of its first Exercise and finishes it.
+// Starts what's next up, logs a Set of each of its Exercises and finishes it.
 async function doNextUp(tracker: Tracker, set = { weight: 60, reps: 8 }) {
   const started = await startNextUp(tracker);
-  const workout = await tracker.getWorkout(started.id);
-  await tracker.logSet(workout!.entries[0].id, set, 'kg');
-  await tracker.finishWorkout(started.id);
+  await logEachAndFinish(tracker, started.id, set);
   return started;
 }
 
@@ -113,9 +110,10 @@ describe("A Category's Exercises, as the lifter sets them", () => {
       names: ['Bench Press', 'Overhead Press', 'Incline Dumbbell Press', 'Triceps Pushdown'],
     });
     const started = await tracker.startCategory(push);
-    const [bench, ...others] = (await tracker.getWorkout(started.id))?.entries ?? [];
-    expect(weightsAndReps(bench.plannedSets)).toEqual([[80, 6]]);
-    expect(others.every(({ plannedSets }) => plannedSets.length === 0)).toBe(true);
+    const entries = (await tracker.getWorkout(started.id))?.entries ?? [];
+    expect(entries.map(({ plannedSets }) => weightsAndReps(plannedSets))).toEqual(
+      Array(4).fill([[80, 6]]),
+    );
   });
 
   it('go in the order the lifter moves them to', async () => {
@@ -408,13 +406,13 @@ describe("Starting a Category from its Exercises, as S43's Start does", () => {
       ...pushExercises,
       'Dip',
     ]);
-    // Only the first was logged before, and Dip never was.
+    // Dip was never logged before.
     expect(workout!.entries.map(({ plannedSets }) => weightsAndReps(plannedSets))).toEqual([
       [[70, 6]],
-      [],
-      [],
-      [],
-      [],
+      [[70, 6]],
+      [[70, 6]],
+      [[70, 6]],
+      [[70, 6]],
       [],
     ]);
   });

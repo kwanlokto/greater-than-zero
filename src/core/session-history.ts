@@ -250,7 +250,7 @@ export function createSessionHistory(
 
     // The Sets of each of these Exercises, warm-ups included, as logged in
     // the most recent finished Workout with one of them: what a repeat plans
-    // for an Exercise skipped in the Workout it repeats. An Exercise can be in
+    // for an Exercise with no Set in the Workout it repeats. An Exercise can be in
     // a Workout twice, so they come entry by entry, in the Workout's order.
     // One never done has none.
     async latestSetsOf(exerciseIds: string[]): Promise<Map<string, LoggedSet[][]>> {

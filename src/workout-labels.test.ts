@@ -14,7 +14,7 @@ import {
   backfillTitle,
   doneLabel,
   doneWorkoutSummary,
-  exercisesNotDone,
+  exercisesLeftOut,
   finishedWorkoutWhen,
   inProgressTitle,
   lastDone,
@@ -61,7 +61,7 @@ async function read(tracker: Tracker, id: string) {
 
 // Starts a Workout and adds each Exercise in turn, logging this many Sets of
 // it. One with no Set goes last: it's then current, and finishing the Workout
-// leaves it skipped.
+// leaves it out.
 async function startAndLog(
   tracker: Tracker,
   exercises: [name: string, sets: number][],
@@ -141,23 +141,23 @@ describe('Workout labels', () => {
     expect(loggedSetsOf((await tracker.getWorkout(workout.id))!)).toBe('3 sets logged');
   });
 
-  it("says how many Exercises finishing leaves not done, and nothing when they're all done", async () => {
+  it('says how many Exercises finishing leaves out, and nothing when they all have a Set', async () => {
     const tracker = createTracker(createTestDatabase());
     const done = await doWorkoutWithEach(tracker, ['Squat', 'Lunge', 'Leg Press']);
     const { id } = await tracker.startWorkout({ repeatOf: done.id });
     const [squat, lunge, legPress] = (await read(tracker, id)).entries;
-    const notDone = async () => exercisesNotDone(await read(tracker, id));
+    const leftOut = async () => exercisesLeftOut(await read(tracker, id));
     const set = { weight: 100, reps: 5 };
 
-    // The two still to do weren't done.
+    // The two still to do have no Set.
     await tracker.logSet(squat.id, set, 'kg');
-    expect(await notDone()).toBe("2 exercises weren't done.");
+    expect(await leftOut()).toBe('2 exercises with no sets will be left out.');
     await tracker.endExercise(squat.id);
     await tracker.logSet(lunge.id, set, 'kg');
-    expect(await notDone()).toBe("1 exercise wasn't done.");
+    expect(await leftOut()).toBe('1 exercise with no sets will be left out.');
     await tracker.endExercise(lunge.id);
     await tracker.logSet(legPress.id, set, 'kg');
-    expect(await notDone()).toBeUndefined();
+    expect(await leftOut()).toBeUndefined();
   });
 
   it("sums up a finished Workout for Today's card: when it took place, its Exercises and its Sets", async () => {
@@ -202,12 +202,12 @@ describe('Workout labels', () => {
       ['Bench Press', 1],
     ]);
     expect(doneWorkoutSummary(benchTwice)).toBe(`${times} · 1 exercise · 3 sets`);
-    // A skipped Exercise wasn't done.
+    // A skipped Exercise wasn't done, and finishing left it out.
     const dipSkipped = await done([
       ['Bench Press', 2],
       ['Dip', 0],
     ]);
-    expect(dipSkipped.entries.map(entry => entry.state)).toEqual(['done', 'skipped']);
+    expect(dipSkipped.entries.map(entry => entry.state)).toEqual(['done']);
     expect(doneWorkoutSummary(dipSkipped)).toBe(`${times} · 1 exercise · 2 sets`);
   });
 
@@ -236,14 +236,14 @@ describe('Workout labels', () => {
 
   it('says what stands in for the Sets of an Exercise with none logged', async () => {
     const tracker = createTracker(createTestDatabase());
-    // Squat was added and left, so it was skipped, and it has never been done.
     const before = await startAndLog(tracker, [
       ['Dip', 1],
       ['Bench Press', 3],
       ['Cable Fly', 2],
-      ['Squat', 0],
     ]);
     await tracker.finishWorkout(before.id);
+    // Squat, never done, is added in History afterwards, with no Set.
+    await tracker.addExerciseToWorkout(before.id, (await findExerciseByName(tracker, 'Squat')).id);
     const { id } = await tracker.startWorkout({ repeatOf: before.id });
 
     const [dip, bench, fly, squat] = (await read(tracker, id)).entries;
@@ -257,7 +257,7 @@ describe('Workout labels', () => {
     expect(unloggedLine(dip)).toBe('1 set planned');
     expect(unloggedLine(fly)).toBe('2 sets planned');
     expect(unloggedLine(squat)).toBe('No sets yet');
-    // In History, the Exercise left with no Set reads the same.
+    // In History, the Exercise added with no Set reads the same.
     const [, , , squatBefore] = (await read(tracker, before.id)).entries;
     expect(unloggedLine(squatBefore)).toBe('Skipped');
   });

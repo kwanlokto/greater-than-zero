@@ -4,6 +4,7 @@ import {
   doCategoryWorkout,
   findBuiltInSplit,
   addEach,
+  logEachAndFinish,
   names,
   startNextUp,
   weightsAndReps,
@@ -21,9 +22,8 @@ async function withPushPullLegs(tracker: Tracker = createTracker(createTestDatab
 // and finishes it.
 async function doNextUp(tracker: Tracker, exerciseNames = ['Bench Press']) {
   const workout = await startNextUp(tracker);
-  const entries = await addEach(tracker, workout.id, exerciseNames);
-  await tracker.logSet(entries[0].id, { weight: 80, reps: 6 }, 'kg');
-  await tracker.finishWorkout(workout.id);
+  await addEach(tracker, workout.id, exerciseNames);
+  await logEachAndFinish(tracker, workout.id, { weight: 80, reps: 6 });
   return workout;
 }
 

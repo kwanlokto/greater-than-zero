@@ -41,3 +41,15 @@ Consequences:
 - Alternating two Exercises Set by Set works by swiping between them once both are reached, though nothing pairs them as a superset.
 - With no Skip, a Workout in progress marks nothing skipped: an Exercise with no Set is to do. `is_skipped` is no longer written or read, and the column stays.
 - The Workout stores its latest Exercise in place of the one left. A Workout in progress at the update has its current Exercise as its latest, and one with none current opens on the end page.
+
+## Amendment: finishing leaves out Exercises with no Set (2026-12-10)
+
+The lifter asked that Exercises with no Set logged not be part of the Workout. Finishing a Workout now removes every Exercise with no Set, as removing one by hand does, and a migration removed those already in finished Workouts. This reverses the consequence above that a skipped Exercise stays in the Workout so the next repeat brings it: a repeat now brings only what was done, and an Exercise not reached once is added back from the library. Finish workout? says first how many will be left out.
+
+- **Keep them, but hide them from History.** Rejected: the repeat would still bring back what the lifter left out, which is what they didn't want.
+- **Also remove one added to a finished Workout from History while it has no Set.** Rejected: it would vanish before a Set could be logged for it. It stays until a Set is logged or it's removed, and a repeat plans it from the last Workout it was done in, as before.
+
+Consequences:
+
+- While a Workout is in progress nothing changes: an Exercise with no Set is to do, and can be done after all, until Finish.
+- "Skipped" shows in History only for an Exercise added there with no Set yet.

@@ -61,7 +61,7 @@ A screen opened for a record that's gone (a deleted Meal, Split, Category or Wor
 
 | ID | Dialog | Shown on | Choices |
 |---|---|---|---|
-| D01 | Finish workout? | S09, Finish, once a Set is logged | Finish: the Workout finishes and closes onto S05, or a backfilled one onto its S12. Cancel: stays. It says first how many Exercises weren't done, which stay in the Workout as skipped. |
+| D01 | Finish workout? | S09, Finish, once a Set is logged | Finish: the Workout finishes and closes onto S05, or a backfilled one onto its S12. Cancel: stays. It says first how many Exercises have no Set, which finishing leaves out of the Workout. |
 | D05 | Discard this workout? | S09, Discard | Discard: closes onto S05, or a backfilled one onto its S12. Keep it: stays. |
 | D06 | Exercise actions (bottom sheet) | S09, S11: an Exercise's ⋮ | Add note, or Edit note once it has one: S37, with the note's box focused. Progress: S22. Remove exercise: D07, or removed at once with no Sets. |
 | D07 | Remove *Exercise* and its *n* sets? | D06, Remove exercise | Remove or Cancel; stays. |
@@ -201,7 +201,7 @@ flowchart TD
   D08 -->|Delete| S12
 ```
 
-S11 also opens from S05's Done card, and a deleted Workout goes back to where it was opened: S12 or S05. S10 opened from S11 offers S36 as it does from S09, and S36 then returns to S11. D06 opens S37 and S22 from S11 as it does from S09, an Exercise's name opens S37 there too, and "back" from either returns to the Workout it was opened from. The "Ready to go heavier" chip only shows in a Workout in progress. An Exercise skipped in a Workout shows "Skipped" on S11 and on S12, and a Set forgotten can still be added to it there.
+S11 also opens from S05's Done card, and a deleted Workout goes back to where it was opened: S12 or S05. S10 opened from S11 offers S36 as it does from S09, and S36 then returns to S11. D06 opens S37 and S22 from S11 as it does from S09, an Exercise's name opens S37 there too, and "back" from either returns to the Workout it was opened from. The "Ready to go heavier" chip only shows in a Workout in progress. Finishing leaves out of a Workout every Exercise with no Set, so it shows on neither S11 nor S12. One added on S11 afterwards shows "Skipped" until a Set is logged for it, and stays until removed.
 
 ### Meals
 

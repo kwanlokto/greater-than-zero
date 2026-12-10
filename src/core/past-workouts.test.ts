@@ -53,16 +53,18 @@ describe('A finished Workout', () => {
 
   it('can lose Sets and Exercises while a Set remains', async () => {
     const tracker = createTracker(createTestDatabase());
-    const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Leg Press', 'Lunge']);
+    const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Leg Press']);
     await tracker.logSet(entries[0].id, { weight: 100, reps: 5 }, 'kg');
     await tracker.logSet(entries[0].id, { weight: 100, reps: 4 }, 'kg');
     await tracker.endExercise(entries[0].id);
     await tracker.logSet(entries[1].id, { weight: 180, reps: 10 }, 'kg');
     await tracker.finishWorkout(workout.id);
+    const lunge = await findExerciseByName(tracker, 'Lunge');
+    const addedSince = await tracker.addExerciseToWorkout(workout.id, lunge.id);
     const [, squatTypo] = await setsOf(tracker, workout.id);
 
     await tracker.deleteSet(squatTypo.id);
-    await tracker.removeExerciseFromWorkout(entries[2].id);
+    await tracker.removeExerciseFromWorkout(addedSince.id);
     await tracker.removeExerciseFromWorkout(entries[1].id);
 
     expect(await exerciseNamesOf(tracker, workout.id)).toEqual(['Squat']);
@@ -82,10 +84,12 @@ describe('A finished Workout', () => {
 
   it('keeps its last Sets when the Exercise holding them all would be removed', async () => {
     const tracker = createTracker(createTestDatabase());
-    const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Leg Press']);
+    const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat']);
     await tracker.logSet(entries[0].id, { weight: 100, reps: 5 }, 'kg');
     await tracker.logSet(entries[0].id, { weight: 100, reps: 5 }, 'kg');
     await tracker.finishWorkout(workout.id);
+    const legPress = await findExerciseByName(tracker, 'Leg Press');
+    await tracker.addExerciseToWorkout(workout.id, legPress.id);
 
     await expect(tracker.removeExerciseFromWorkout(entries[0].id)).rejects.toThrow(
       'A finished Workout keeps at least one Set: delete the Workout instead',

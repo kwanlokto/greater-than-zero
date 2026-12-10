@@ -1,5 +1,11 @@
 import { createTestDatabase } from './test-database';
-import { clockAt, doWorkoutWithEach, entriesOf, findExerciseByName } from './test-helpers';
+import {
+  clockAt,
+  doWorkoutWithEach,
+  entriesOf,
+  findExerciseByName,
+  logEachAndFinish,
+} from './test-helpers';
 import { createTracker, type Tracker } from './tracker';
 
 // Each Exercise's name and state, in the Workout's order.
@@ -386,8 +392,7 @@ describe('Doing another Exercise first', () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, fly } = await repeatOfPushDay(tracker);
     await tracker.doExerciseNow(fly.id);
-    await tracker.logSet(fly.id, { weight: 15, reps: 12 }, 'kg');
-    await tracker.finishWorkout(repeat.id);
+    await logEachAndFinish(tracker, repeat.id);
 
     const again = await tracker.startWorkout({ repeatOf: repeat.id });
 
@@ -529,7 +534,7 @@ describe('A done Exercise in a Workout in progress', () => {
 });
 
 describe('Finishing a Workout with Exercises not reached', () => {
-  it('ends with nothing current or latest, the Exercises with no Set skipped', async () => {
+  it('ends with nothing current or latest, leaving out the Exercises with no Set', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench } = await repeatOfPushDay(tracker);
     await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
@@ -538,8 +543,6 @@ describe('Finishing a Workout with Exercises not reached', () => {
 
     expect(await statesIn(tracker, repeat.id)).toEqual([
       ['Bench Press', 'done'],
-      ['Dip', 'skipped'],
-      ['Cable Fly', 'skipped'],
     ]);
     expect(await standingOf(tracker, repeat.id)).toEqual({
       current: null,
@@ -549,20 +552,22 @@ describe('Finishing a Workout with Exercises not reached', () => {
     });
   });
 
-  it('can still have a Set added to any Exercise from History', async () => {
+  it('keeps an Exercise added from History afterwards, which can take a Set', async () => {
     const tracker = createTracker(createTestDatabase());
-    const { repeat, bench, fly } = await repeatOfPushDay(tracker);
+    const { repeat, bench } = await repeatOfPushDay(tracker);
     await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
     await tracker.finishWorkout(repeat.id);
+    const dip = await findExerciseByName(tracker, 'Dip');
 
-    await tracker.logSet(fly.id, { weight: 15, reps: 12 }, 'kg');
-    await tracker.logSet(bench.id, { weight: 60, reps: 8 }, 'kg');
-
+    const added = await tracker.addExerciseToWorkout(repeat.id, dip.id);
     expect(await statesIn(tracker, repeat.id)).toEqual([
       ['Bench Press', 'done'],
       ['Dip', 'skipped'],
-      ['Cable Fly', 'done'],
     ]);
+    await tracker.logSet(added.id, { weight: null, reps: 12 }, 'kg');
+    await tracker.logSet(bench.id, { weight: 60, reps: 8 }, 'kg');
+
+    expect((await entriesOf(tracker, repeat.id)).map(entry => entry.sets.length)).toEqual([2, 1]);
   });
 });
 
@@ -602,8 +607,8 @@ describe('A Workout started empty, or on a past day', () => {
   });
 });
 
-describe('An Exercise left with no Set', () => {
-  it("isn't a session: Last time and the go-heavier hint look past it", async () => {
+describe('A skipped Exercise', () => {
+  it('is left out of the next repeat, and Last time and the go-heavier hint look past that day', async () => {
     const clock = clockAt('2026-11-02T18:00:00-05:00');
     const tracker = createTracker(createTestDatabase(), clock);
     // Dip's rep range is 8 to 12, and every working Set reached 12.
@@ -616,9 +621,13 @@ describe('An Exercise left with no Set', () => {
     clock.setTime('2026-11-16T18:00:00-05:00');
 
     const third = await tracker.startWorkout({ repeatOf: second.id });
+    expect(await statesIn(tracker, third.id)).toEqual([['Pull-up', 'current']]);
+    await tracker.addExerciseToWorkout(third.id, (await findExerciseByName(tracker, 'Dip')).id);
 
-    const [, dipNow] = await entriesOf(tracker, third.id);
-    expect(dipNow.lastTime?.localDate).toBe('2026-11-02');
-    expect(dipNow.readyToGoHeavier).toBe(true);
+    const dipNow = (await entriesOf(tracker, third.id)).find(
+      entry => entry.exercise.name === 'Dip',
+    );
+    expect(dipNow?.lastTime?.localDate).toBe('2026-11-02');
+    expect(dipNow?.readyToGoHeavier).toBe(true);
   });
 });

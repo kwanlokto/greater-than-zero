@@ -76,7 +76,7 @@ describe('Finishing a Workout', () => {
     expect(await tracker.getWorkoutInProgress()).toBeNull();
   });
 
-  it("says first how many Exercises weren't done, as they stay in it skipped", async () => {
+  it('says first how many Exercises have no Set, as they will be left out', async () => {
     const tracker = createTracker(createTestDatabase());
     const done = await doWorkoutWithEach(tracker, ['Squat', 'Lunge', 'Leg Press']);
     await tracker.startWorkout({ repeatOf: done.id });
@@ -89,12 +89,12 @@ describe('Finishing a Workout', () => {
     expect(asked).toEqual([
       expect.objectContaining({
         title: 'Finish workout?',
-        message: "2 exercises weren't done.",
+        message: '2 exercises with no sets will be left out.',
       }),
     ]);
   });
 
-  it("says so when one Exercise wasn't done", async () => {
+  it('says so when one Exercise has no Set', async () => {
     const tracker = createTracker(createTestDatabase());
     const done = await doWorkoutWithEach(tracker, ['Squat', 'Lunge']);
     await tracker.startWorkout({ repeatOf: done.id });
@@ -105,7 +105,10 @@ describe('Finishing a Workout', () => {
     await finishWorkout(tracker, prompter, await workoutInProgress(tracker), jest.fn());
 
     expect(asked).toEqual([
-      expect.objectContaining({ title: 'Finish workout?', message: "1 exercise wasn't done." }),
+      expect.objectContaining({
+        title: 'Finish workout?',
+        message: '1 exercise with no sets will be left out.',
+      }),
     ]);
   });
 

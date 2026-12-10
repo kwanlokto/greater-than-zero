@@ -119,6 +119,22 @@ export async function doWorkoutWithEach(
   return workout;
 }
 
+// Logs a Set of each Exercise in the Workout, in turn, and finishes it, so
+// finishing keeps them all.
+export async function logEachAndFinish(
+  tracker: Tracker,
+  workoutId: string,
+  set: SetValues = { weight: 60, reps: 8 },
+) {
+  const workout = await tracker.getWorkout(workoutId);
+  const entries = workout?.entries ?? [];
+  for (const [index, entry] of entries.entries()) {
+    await tracker.logSet(entry.id, set, 'kg');
+    if (index < entries.length - 1) await tracker.endExercise(entry.id);
+  }
+  await tracker.finishWorkout(workoutId);
+}
+
 export function weightsAndReps(loggedSets: { weight: number | null; reps: number }[]) {
   return loggedSets.map(set => [set.weight, set.reps]);
 }

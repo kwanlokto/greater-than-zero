@@ -86,7 +86,7 @@ describe("A Category's Workouts to choose from", () => {
     ]);
   });
 
-  it('count an Exercise skipped that day, and once when it was done twice', async () => {
+  it('leave out an Exercise skipped that day, and count one done twice once', async () => {
     const clock = clockAt('2026-11-02T18:00:00-05:00');
     const tracker = createTracker(createTestDatabase(), clock);
     const push = await createCategoryCalled(tracker, 'Push');
@@ -94,7 +94,7 @@ describe("A Category's Workouts to choose from", () => {
     clock.setTime('2026-11-04T18:00:00-05:00');
     await doWorkoutIn(tracker, push.id, ['Bench Press']);
     clock.setTime('2026-11-06T18:00:00-05:00');
-    // Dip skipped: it's still in the Workout, so it reads as the first one.
+    // Dip skipped: finishing left it out, so it reads as the one before.
     await doWorkoutIn(tracker, push.id, ['Bench Press', 'Dip'], { skipped: ['Dip'] });
     clock.setTime('2026-11-08T18:00:00-05:00');
     // Bench Press done twice reads as Bench Press once.
@@ -102,7 +102,7 @@ describe("A Category's Workouts to choose from", () => {
 
     expect(await listed(tracker, push.id)).toEqual([
       ['2026-11-08', ['Bench Press', 'Bench Press']],
-      ['2026-11-06', ['Bench Press', 'Dip']],
+      ['2026-11-02', ['Bench Press', 'Dip']],
     ]);
   });
 

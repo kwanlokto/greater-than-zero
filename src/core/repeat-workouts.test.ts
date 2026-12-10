@@ -96,7 +96,7 @@ describe('Repeating a Workout', () => {
     ]);
   });
 
-  it('brings along an Exercise nothing was logged for, with nothing planned', async () => {
+  it('leaves out an Exercise nothing was logged for, as finishing did', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workout, entries } = await startWorkoutWithEach(tracker, ['Bench Press', 'Dip']);
     await tracker.logSet(entries[0].id, { weight: 60, reps: 10 }, 'kg');
@@ -106,11 +106,12 @@ describe('Repeating a Workout', () => {
 
     expect(planOf(await tracker.getWorkout(repeat.id))).toEqual([
       ['Bench Press', [[60, 'kg', 10, false]]],
-      ['Dip', []],
     ]);
   });
 
-  it('plans a skipped Exercise from the last Workout it was done in, warm-ups included', async () => {
+  // An Exercise with no Set in a finished Workout is one added from History
+  // since, as finishing leaves out those with none.
+  it('plans an Exercise with no Set from the last Workout it was done in, warm-ups included', async () => {
     const clock = clockAt('2026-11-02T18:00:00-05:00');
     const tracker = createTracker(createTestDatabase(), clock);
     const { workout: first, entries } = await startWorkoutWithEach(tracker, ['Bench Press', 'Dip']);
@@ -127,6 +128,7 @@ describe('Repeating a Workout', () => {
     // Dip is reached but left with no Set.
     expect((await tracker.getWorkout(second.id))?.currentEntryId).toBe(dip.id);
     await tracker.finishWorkout(second.id);
+    await tracker.addExerciseToWorkout(second.id, dip.exercise.id);
     clock.setTime('2026-11-16T18:00:00-05:00');
 
     const third = await tracker.startWorkout({ repeatOf: second.id });
@@ -150,9 +152,8 @@ describe('Repeating a Workout', () => {
     const main = await tracker.addExerciseToWorkout(done.id, bench.id);
     await tracker.logSet(main.id, { weight: 100, reps: 5 }, 'kg');
     await tracker.endExercise(main.id);
-    // Added, then left with no Set.
-    await tracker.addExerciseToWorkout(done.id, bench.id);
     await tracker.finishWorkout(done.id);
+    await tracker.addExerciseToWorkout(done.id, bench.id);
 
     const repeat = await tracker.startWorkout({ repeatOf: done.id });
 
@@ -162,7 +163,7 @@ describe('Repeating a Workout', () => {
     ]);
   });
 
-  it('plans each entry of a skipped Exercise from its own place in the last Workout', async () => {
+  it('plans each entry of an Exercise with no Set from its own place in the last Workout', async () => {
     const clock = clockAt('2026-11-02T18:00:00-05:00');
     const tracker = createTracker(createTestDatabase(), clock);
     const [bench, dip] = await Promise.all(
@@ -175,11 +176,12 @@ describe('Repeating a Workout', () => {
     await tracker.logSet(finisher.id, { weight: 60, reps: 12 }, 'kg');
     await tracker.finishWorkout(first.id);
     clock.setTime('2026-11-09T18:00:00-05:00');
-    const second = await tracker.startWorkout({ repeatOf: first.id });
-    // Dips are done first, and neither Bench Press entry after them.
+    const second = await tracker.startWorkout();
     const dips = await tracker.addExerciseToWorkout(second.id, dip.id);
     await tracker.logSet(dips.id, { weight: null, reps: 10 }, 'kg');
     await tracker.finishWorkout(second.id);
+    await tracker.addExerciseToWorkout(second.id, bench.id);
+    await tracker.addExerciseToWorkout(second.id, bench.id);
     clock.setTime('2026-11-16T18:00:00-05:00');
 
     const third = await tracker.startWorkout({ repeatOf: second.id });

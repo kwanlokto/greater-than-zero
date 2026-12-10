@@ -84,13 +84,15 @@ export function loggedSetsOf(workout: Pick<Workout, 'entries'>): string {
   return loggedSetCount(workout.entries.reduce((count, entry) => count + entry.sets.length, 0));
 }
 
-// What finishing a Workout leaves undone, for the lifter to hear first: the
-// Exercises with no Set logged, which stay in it, skipped, for its next
-// repeat. Undefined when every one has a Set.
-export function exercisesNotDone(workout: Pick<Workout, 'entries'>): string | undefined {
-  const notDone = workout.entries.filter(entry => endsAs(entry) === 'skipped').length;
-  if (notDone === 0) return undefined;
-  return notDone === 1 ? "1 exercise wasn't done." : `${notDone} exercises weren't done.`;
+// What finishing a Workout leaves out, for the lifter to hear first: the
+// Exercises with no Set logged, which aren't kept in it. Undefined when every
+// one has a Set.
+export function exercisesLeftOut(workout: Pick<Workout, 'entries'>): string | undefined {
+  const leftOut = workout.entries.filter(entry => endsAs(entry) === 'skipped').length;
+  if (leftOut === 0) return undefined;
+  return leftOut === 1
+    ? '1 exercise with no sets will be left out.'
+    : `${leftOut} exercises with no sets will be left out.`;
 }
 
 // The button that moves on from the latest Exercise, naming the Exercise it

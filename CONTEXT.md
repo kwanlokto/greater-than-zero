@@ -29,7 +29,7 @@ The Exercises a Category's next Workout begins with when it isn't a repeat: the 
 _Avoid_: Template, plan, default exercises
 
 **Repeat**:
-To start a Workout from a finished one. The new Workout is an editable copy that keeps the Category and brings that day's Sets along as planned Sets, and for an Exercise skipped that day, the Sets of the last Workout it was done in.
+To start a Workout from a finished one. The new Workout is an editable copy that keeps the Category and brings that day's Sets along as planned Sets, and for an Exercise added to it since with no Set, the Sets of the last Workout it was done in. An Exercise with no Set that day was left out, so isn't in it to bring.
 _Avoid_: Copy, clone, template
 
 **Planned set**:
@@ -60,7 +60,7 @@ The furthest Exercise the lifter has reached in a Workout in progress, and the o
 _Avoid_: Last exercise (that's the last in the Workout's order), Exercise left, closed (both gone with #78)
 
 **To do, done, skipped**:
-Where the Exercises of a Workout in progress stand besides the current one: to do with no Set, done with Sets. A finished Workout's Exercises are done, or skipped with none.
+Where the Exercises of a Workout in progress stand besides the current one: to do with no Set, done with Sets. Finishing leaves out every Exercise with no Set, so a finished Workout's Exercises are done, but for one added to it from History that has none yet, which is skipped.
 
 **Meal**:
 Something eaten at one time, made of Food items. It counts once it has a Food item: until then it's listed on its day, adds nothing to the day's totals and isn't offered to copy.

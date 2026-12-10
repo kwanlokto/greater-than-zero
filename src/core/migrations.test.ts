@@ -615,4 +615,38 @@ describe('Migrations', () => {
       });
     });
   });
+
+  it('leave out of finished Workouts the Exercises with no Set, keeping those of one in progress', async () => {
+    const db = createTestDatabaseBefore('0037_leave_out_exercises_with_no_sets');
+    addBenchWorkout(db);
+    // Dip skipped, a planned Set left under it; Squat's only Set deleted.
+    db.run(sql`INSERT INTO exercise_entries (id, workout_id, exercise_id, position)
+               SELECT 'entry-2', 'workout-1', id, 1 FROM exercises WHERE name = 'Dip'`);
+    db.run(sql`INSERT INTO planned_sets (id, exercise_entry_id, position, weight_unit, reps)
+               VALUES ('planned-1', 'entry-2', 0, 'kg', 12)`);
+    db.run(sql`INSERT INTO exercise_entries (id, workout_id, exercise_id, position)
+               SELECT 'entry-3', 'workout-1', id, 2 FROM exercises WHERE name = 'Squat'`);
+    db.run(sql`INSERT INTO sets (id, exercise_entry_id, position, weight, weight_unit, reps,
+                                 logged_at, deleted_at)
+               VALUES ('set-3', 'entry-3', 0, 100, 'kg', 5, 1790637000000, 1790638000000)`);
+    // A Workout in progress, nothing logged yet.
+    db.run(sql`INSERT INTO workouts (id, local_date, started_at)
+               VALUES ('workout-2', '2026-09-30', 1790809200000)`);
+    db.run(sql`INSERT INTO exercise_entries (id, workout_id, exercise_id, position)
+               SELECT 'entry-4', 'workout-2', id, 0 FROM exercises WHERE name = 'Lunge'`);
+
+    migrateToLatest(db);
+
+    const tracker = createTracker(db);
+    type Read = { entries: { exercise: { name: string } }[] } | null | undefined;
+    const exercisesIn = (workout: Read) => workout?.entries.map(({ exercise }) => exercise.name);
+    expect(exercisesIn(await tracker.getWorkout('workout-1'))).toEqual(['Bench Press']);
+    expect((await tracker.getWorkout('workout-1'))?.entries[0].sets).toHaveLength(2);
+    expect(exercisesIn(await tracker.getWorkoutInProgress())).toEqual(['Lunge']);
+    expect(db.all(sql`SELECT id FROM planned_sets WHERE deleted_at IS NULL`)).toEqual([]);
+    expect(
+      db.all(sql`SELECT id FROM exercise_entries
+                 WHERE deleted_at IS NOT NULL AND updated_at = deleted_at ORDER BY id`),
+    ).toEqual([{ id: 'entry-2' }, { id: 'entry-3' }]);
+  });
 });

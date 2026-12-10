@@ -27,8 +27,11 @@ describe("The actions an Exercise's sheet offers", () => {
     const [benchNow] = await entriesOf(tracker, workout.id);
     expect(actionsFor(benchNow)).toEqual(offered);
     await tracker.finishWorkout(workout.id);
+    // Finishing leaves out an Exercise with no Set; one added from History
+    // afterwards is skipped until it has one.
+    const added = await tracker.addExerciseToWorkout(workout.id, dip.exercise.id);
     const [, dipSkipped] = await entriesOf(tracker, workout.id);
-    expect(dipSkipped).toMatchObject({ id: dip.id, state: 'skipped' });
+    expect(dipSkipped).toMatchObject({ id: added.id, state: 'skipped' });
     expect(actionsFor(dipSkipped)).toEqual(offered);
   });
 
