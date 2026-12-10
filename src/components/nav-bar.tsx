@@ -43,8 +43,17 @@ export function NavBar({ state, descriptors, navigation, insets }: BottomTabBarP
             android_ripple={{ color: alpha(colors.onSurface, 0.12), borderless: true, radius: 40 }}
             style={styles.tab}
           >
+            {/* A view of its own from the first render, see-through until
+                its tab is open: Android builds a view that only starts
+                drawing on a later render from that render's changes alone,
+                so a tab opened after the bar was up got the pill's colour
+                without its rounded corners (as the calendar's days did). */}
             <View
-              style={[styles.pill, focused && { backgroundColor: colors.secondaryContainer }]}
+              collapsable={false}
+              style={[
+                styles.pill,
+                { backgroundColor: focused ? colors.secondaryContainer : 'transparent' },
+              ]}
             >
               {options.tabBarIcon?.({ focused, color, size: 24 })}
             </View>
