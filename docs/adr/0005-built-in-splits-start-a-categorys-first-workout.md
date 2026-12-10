@@ -67,7 +67,7 @@ The five Exercises were Notch's choice, not the lifter's, and they were what a S
 
 ## Amendment: built-in Categories carry Muscle groups (2026-12-08)
 
-A Category trains one or more Muscle groups, and choosing an Exercise for it, or for a Workout in it, starts narrowed to them (#74). The catalogue gives each built-in Category its groups, in a table of its own with fixed IDs like the rest, and using a built-in Split makes each Category it doesn't find by name with them. A Category the lifter has by that name keeps its own groups, and S42's preview shows those.
+A Category trains one or more Muscle groups, and choosing an Exercise for it, or for a Workout in it, starts narrowed to them (#74). The catalogue gives each built-in Category its groups, in a table of its own with fixed IDs like the rest, and using a built-in Split makes each Category it doesn't find by name with them. A Category the lifter has by that name keeps its own groups, and its name as they wrote it, and S42's preview shows it so: one rule decides each Category for both the preview and "Use this split", so the preview can't show "Pull" for a Category that stays "PULL".
 
 - S33's row opens again, on the Category's Muscle groups (S45), not its Exercises. This reverses "the row opens nothing" above. S43 is still reached only through Choose.
 - Migration 0033 gives the Categories already made their groups: a built-in name, whatever its capitals, gets the catalogue's; any other gets those of the Exercises in its finished Workouts and the ones the lifter set; one with neither gets all ten. Older Backup files get them the same way.

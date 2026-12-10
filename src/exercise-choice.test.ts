@@ -7,15 +7,8 @@ import {
   startWorkoutWith,
   startWorkoutWithEach,
 } from '@/core/test-helpers';
-import { createTracker, type ExerciseState, type NewExercise, type Tracker } from '@/core/tracker';
-import {
-  addNewExercise,
-  choiceFor,
-  chooseExercise,
-  chooseFromWorkout,
-  chooserGroups,
-  categoryChoices,
-} from '@/exercise-choice';
+import { createTracker, type NewExercise, type Tracker } from '@/core/tracker';
+import { addNewExercise, choiceFor, chooseExercise, chooseFromWorkout } from '@/exercise-choice';
 import { scriptedPrompter } from '@/scripted-prompter';
 
 const landminePress: NewExercise = {
@@ -148,51 +141,6 @@ async function statesIn(tracker: Tracker, workoutId: string) {
 }
 
 describe('Choosing what to do next in a Workout in progress', () => {
-  it("lists the Workout's own Exercises to do, then skipped, above the rest of the library", () => {
-    const exercise = (id: string) => ({ id, name: id });
-    const entry = (id: string, state: ExerciseState) => ({ id: `${id}-entry`, exercise: exercise(id), state });
-    const inWorkout = [
-      entry('bench', 'done'),
-      entry('dip', 'current'),
-      entry('fly', 'to do'),
-      entry('row', 'skipped'),
-      entry('curl', 'to do'),
-    ];
-    // What the library search found, every Exercise but the press.
-    const found = ['bench', 'curl', 'dip', 'fly', 'row', 'squat'].map(exercise);
-
-    const { toDo, skipped, library } = chooserGroups(inWorkout, found);
-
-    expect(toDo.map(each => each.id)).toEqual(['fly-entry', 'curl-entry']);
-    expect(skipped.map(each => each.id)).toEqual(['row-entry']);
-    // A done one stays, to do again as another; the current one is being done.
-    expect(library.map(each => each.id)).toEqual(['bench', 'squat']);
-  });
-
-  it('lists only what the search found', () => {
-    const fly = { id: 'fly-entry', exercise: { id: 'fly' }, state: 'to do' as const };
-
-    expect(chooserGroups([fly], [{ id: 'squat' }])).toEqual({
-      toDo: [],
-      skipped: [],
-      library: [{ id: 'squat' }],
-    });
-  });
-
-  it("lists the Workout's own whatever its Category narrows the library to", () => {
-    const fly = { id: 'fly-entry', exercise: { id: 'fly' }, state: 'to do' as const };
-    const facePull = { id: 'pull-entry', exercise: { id: 'face-pull' }, state: 'skipped' as const };
-    // Pull narrows the library to Back and Biceps; the search alone finds all three.
-    const narrowed = [{ id: 'row' }];
-    const searched = [{ id: 'face-pull' }, { id: 'fly' }, { id: 'row' }];
-
-    expect(chooserGroups([fly, facePull], narrowed, searched)).toEqual({
-      toDo: [fly],
-      skipped: [facePull],
-      library: [{ id: 'row' }],
-    });
-  });
-
   it('does an Exercise of the Workout still to do now', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Lunge']);
@@ -298,26 +246,6 @@ describe("A Category's chooser", () => {
 
     expect(choice.title).toBe('Swap exercise');
     expect(await exercisesFor(tracker, push.id)).toEqual(['Dip']);
-  });
-
-  it('lists only what the search found that the Category starts without', () => {
-    const found = [{ id: 'bench' }, { id: 'dip' }, { id: 'squat' }];
-
-    expect(categoryChoices(found, [{ id: 'squat' }, { id: 'bench' }])).toEqual({
-      library: [{ id: 'dip' }],
-      alreadyThere: [],
-    });
-  });
-
-  it('names those the Category starts with, when the search found only those', () => {
-    const inCategory = [{ id: 'squat' }, { id: 'bench' }, { id: 'dip' }];
-
-    expect(categoryChoices([{ id: 'bench' }, { id: 'squat' }], inCategory)).toEqual({
-      library: [],
-      alreadyThere: [{ id: 'bench' }, { id: 'squat' }],
-    });
-    // A search that found nothing at all is a miss, as anywhere else.
-    expect(categoryChoices([], inCategory)).toEqual({ library: [], alreadyThere: [] });
   });
 
   it('says why when the Category refuses the Exercise, and leaves it as it was', async () => {

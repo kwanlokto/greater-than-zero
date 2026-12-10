@@ -59,19 +59,9 @@ export function muscleGroupFrom(value: string | undefined): MuscleGroup | undefi
   return muscleGroups.find(group => group === value);
 }
 
-// Whether a list a Category narrowed, finding nothing, offers every Exercise
-// instead: only when the whole library has some to find, so the lifter
-// doesn't make an Exercise they already have.
-export function offersAllExercises({
-  narrowing,
-  chip,
-  listed,
-  inLibrary,
-}: {
-  narrowing: Narrowing;
-  chip: NarrowingChip;
-  listed: number;
-  inLibrary: number;
-}): boolean {
-  return narrowing.byCategory && chip.muscleGroups !== undefined && listed === 0 && inLibrary > 0;
+// Whether the chip picked narrows the list to a Category's muscle groups, so
+// it leaves out some of what a search finds: not All exercises, and not the
+// library's own chips with no Category.
+export function narrowsByCategory(narrowing: Narrowing, chip: NarrowingChip): boolean {
+  return narrowing.byCategory && chip.muscleGroups !== undefined;
 }

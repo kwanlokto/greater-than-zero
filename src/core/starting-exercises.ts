@@ -11,7 +11,7 @@ import { moveInList, notDeleted, positionAfterLast, softDelete, stillThere } fro
 import { categories, categoryExercises, exerciseEntries, exercises } from './schema';
 import { latestFinishedWorkoutIn } from './session-history';
 import type { TrackerDatabase } from './tracker';
-import type { NewWorkout, Workout } from './workouts';
+import type { Workout } from './workouts';
 
 // What starting a Category brings, and where that comes from: the newer of
 // the Exercises the lifter set for it and its latest finished Workout.
@@ -32,8 +32,8 @@ export type StartsWith =
   | { from: 'nothing'; exercises: Exercise[] };
 
 // A Category with what its next Workout starts with, as the lifter edits it
-// and Next up shows it, and what to start it with (see readyToStart).
-export type CategoryExercises = Category & { startsWith: StartsWith; start: NewWorkout };
+// and Next up shows it. startCategory starts it so.
+export type CategoryExercises = Category & { startsWith: StartsWith };
 
 // Each Exercise once, where it first comes.
 function eachOnce(found: Exercise[]): Exercise[] {
@@ -77,9 +77,10 @@ function editIsNewest(q: TrackerDatabase, categoryId: string): boolean {
   return latestFinishedWorkoutIn(q, categoryId, editPlace) === undefined;
 }
 
-// What starting the Category brings (see StartsWith). Synchronous, so it can
-// run inside a transaction.
-function startsWith(q: TrackerDatabase, categoryId: string): StartsWith {
+// What starting the Category brings (see StartsWith): Next up, S43 and
+// startCategory all ask here, so they agree. Synchronous, so it can run inside
+// a transaction.
+export function startsWith(q: TrackerDatabase, categoryId: string): StartsWith {
   if (editIsNewest(q, categoryId)) {
     return { from: 'edit', exercises: eachOnce(editedExercises(q, categoryId)) };
   }
@@ -94,29 +95,9 @@ function startsWith(q: TrackerDatabase, categoryId: string): StartsWith {
   return { from: 'nothing', exercises: [] };
 }
 
-// The Category with what its next Workout starts with, and what to start it
-// with (see startWorkout): a repeat of its latest finished Workout, or a
-// Workout in it with the Exercises it starts with, if any. Next up and S43's
-// Start both start it this way, so they can't disagree.
-export function readyToStart(q: TrackerDatabase, category: Category): CategoryExercises {
-  const starting = startsWith(q, category.id);
-  return {
-    ...category,
-    startsWith: starting,
-    start:
-      starting.from === 'latest workout'
-        ? { repeatOf: starting.workout.id }
-        : { categoryId: category.id },
-  };
-}
-
-// What a Workout started today in the Category begins with when it isn't a
-// repeat: the Exercises set for it, in order. None when it starts from its
-// latest finished Workout, which starting it repeats instead, or starts
-// empty.
-export function exercisesToStartWith(q: TrackerDatabase, categoryId: string): Exercise[] {
-  const starting = startsWith(q, categoryId);
-  return starting.from === 'latest workout' ? [] : starting.exercises;
+// The Category with what its next Workout starts with.
+export function withStartsWith(q: TrackerDatabase, category: Category): CategoryExercises {
+  return { ...category, startsWith: startsWith(q, category.id) };
 }
 
 type StartingExerciseDependencies = {
@@ -192,11 +173,11 @@ export function createStartingExercises({
   }
 
   const commands = {
-    // The Category with what its next Workout starts with now, to edit, and
-    // what to start it with. Undefined once it's deleted.
+    // The Category with what its next Workout starts with now, to edit.
+    // Undefined once it's deleted.
     async getCategoryExercises(categoryId: string): Promise<CategoryExercises | undefined> {
       const category = findCategory(db, categoryId);
-      return category && readyToStart(db, category);
+      return category && withStartsWith(db, category);
     },
 
     // Adds the Exercise after the others the Category's next Workout starts

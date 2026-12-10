@@ -7,7 +7,7 @@ import type { BuiltInSplits } from './built-in-splits';
 import { inLibraryOrder, type Categories, type Category, type NewCategory } from './categories';
 import { categoryMuscleGroups, splitEntries, splits } from './schema';
 import type { SessionHistory } from './session-history';
-import { readyToStart, type CategoryExercises } from './starting-exercises';
+import { withStartsWith, type CategoryExercises } from './starting-exercises';
 import type { TrackerDatabase } from './tracker';
 
 // Categories done in turn, e.g. Push → Pull → Legs. The active one decides
@@ -27,8 +27,7 @@ export type SplitEntry = {
 };
 
 // The Category to do next from the active Split, with what starting it
-// brings and takes (see readyToStart), so a screen starts it without working
-// that out.
+// brings (see StartsWith). startCategory starts it so.
 export type NextUp = CategoryExercises;
 
 // A Category comes up once in a Split, so next up knows where it's at.
@@ -82,7 +81,7 @@ type SplitDependencies = {
   db: TrackerDatabase;
   now: () => Date;
   history: Pick<SessionHistory, 'lastDoneAmong'>;
-  categories: Pick<Categories, 'requireCategory' | 'create' | 'findOrCreate'>;
+  categories: Pick<Categories, 'requireCategory' | 'create'>;
   builtInSplits: Pick<BuiltInSplits, 'requireBuiltInSplit'>;
 };
 
@@ -139,14 +138,15 @@ export function createSplits({
   // whenever it was done and whichever Split was active then. The first one
   // when none of them has been done. Null with no active Split, or an empty
   // one. Starting it repeats its latest finished Workout, or starts one in it
-  // with the Exercises set for it, if they're newer, or empty (see StartsWith).
+  // with the Exercises set for it, if they're newer, or empty (see
+  // StartsWith and startCategory).
   async function findNextUp(): Promise<NextUp | null> {
     const [active] = await findSplits(activeSplit());
     if (!active || active.entries.length === 0) return null;
     const lastDone = await history.lastDoneAmong(active.entries.map(({ category }) => category.id));
     // -1 when none has been done, so the first one.
     const lastIndex = active.entries.findIndex(({ category }) => category.id === lastDone);
-    return readyToStart(db, active.entries[(lastIndex + 1) % active.entries.length].category);
+    return withStartsWith(db, active.entries[(lastIndex + 1) % active.entries.length].category);
   }
 
   const commands = {
@@ -194,11 +194,10 @@ export function createSplits({
           .values({ name: builtIn.name, isActive: true })
           .returning({ id: splits.id })
           .get();
-        builtIn.categories.forEach((builtInCategory, position) => {
-          const category = categories.findOrCreate(tx, builtInCategory);
-          tx.insert(splitEntries)
-            .values({ splitId: split.id, categoryId: category.id, position })
-            .run();
+        // Each as the preview showed it (see BuiltInCategory).
+        builtIn.categories.forEach((category, position) => {
+          const categoryId = category.theirs ?? categories.create(tx, category).id;
+          tx.insert(splitEntries).values({ splitId: split.id, categoryId, position }).run();
         });
         return split;
       });

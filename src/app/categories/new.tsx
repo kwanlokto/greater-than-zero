@@ -14,7 +14,8 @@ import { useTrackerQuery } from '@/use-tracker-query';
 
 // A Category by a name the lifter doesn't have yet, typed on Category (for a
 // Workout) or Add category (for a Split), with the muscle groups it trains:
-// at least one. A built-in Category's name starts with its groups picked.
+// at least one. A built-in Category's name, typed or changed to, picks its
+// groups, until the lifter picks their own.
 // Create puts the Workout in it, or adds it to the Split.
 type Params = { name?: string; workoutId?: string; splitId?: string };
 
@@ -23,9 +24,11 @@ export default function NewCategoryScreen() {
   const opened = newCategoryFor(openedFor);
   const router = useRouter();
   const [name, setName] = useState(typed);
-  // The groups of the built-in Category of the name typed, none for another.
-  const builtIn = useTrackerQuery(() => tracker.getBuiltInMuscleGroups(typed), [typed]);
-  // Undefined until the lifter picks, so the built-in ones show until then.
+  // The groups of the built-in Category of the name in the box, none for
+  // another: they follow the name as it's changed.
+  const builtIn = useTrackerQuery(() => tracker.getBuiltInMuscleGroups(name), [name]);
+  // Undefined until the lifter picks, so the built-in ones show until then;
+  // once picked, the lifter's stay whatever the name becomes.
   const [picked, setPicked] = useState<MuscleGroup[]>();
   // One tap makes one Category, even if the lifter taps again while leaving.
   const creating = useRef(false);

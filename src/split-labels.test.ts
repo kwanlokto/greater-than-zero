@@ -85,9 +85,9 @@ describe('A built-in Split in the list to pick from', () => {
         id: 'ppl',
         name: 'Push / Pull / Legs',
         categories: [
-          { id: 'push', name: 'Push', muscleGroups: ['chest', 'shoulders', 'triceps'] },
-          { id: 'pull', name: 'Pull', muscleGroups: ['back', 'biceps'] },
-          { id: 'legs', name: 'Legs', muscleGroups: ['quads', 'hamstrings', 'glutes', 'calves', 'core'] },
+          { id: 'push', name: 'Push' },
+          { id: 'pull', name: 'Pull' },
+          { id: 'legs', name: 'Legs' },
         ],
       }),
     ).toBe('Push\u00a0→ Pull\u00a0→ Legs');
@@ -100,8 +100,8 @@ describe('A built-in Split in the list to pick from', () => {
         id: 'push-pull',
         name: 'Push / Pull',
         categories: [
-          { id: 'push', name: 'Push & Quads', muscleGroups: ['chest', 'quads'] },
-          { id: 'pull', name: 'Pull & Hamstrings', muscleGroups: ['back', 'hamstrings'] },
+          { id: 'push', name: 'Push & Quads' },
+          { id: 'pull', name: 'Pull & Hamstrings' },
         ],
       }),
     ).toBe('Push\u00a0& Quads\u00a0→ Pull\u00a0& Hamstrings');
@@ -112,7 +112,7 @@ describe('A built-in Split in the list to pick from', () => {
       describeBuiltInOrder({
         id: 'full-body',
         name: 'Full Body',
-        categories: [{ id: 'full-body', name: 'Full Body', muscleGroups: ['chest'] }],
+        categories: [{ id: 'full-body', name: 'Full Body' }],
       }),
     ).toBeUndefined();
   });

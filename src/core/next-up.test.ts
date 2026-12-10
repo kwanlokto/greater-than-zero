@@ -6,6 +6,8 @@ import {
   deleteCategoryAsOlderAppsDid,
   doCategoryWorkout,
   doWorkout,
+  startNextUp,
+  startTestWorkout,
   startWorkoutWith,
 } from './test-helpers';
 import { createTracker, type Tracker } from './tracker';
@@ -211,11 +213,11 @@ describe('Next up', () => {
     await tracker.setActiveSplit(split.id);
     await doCategoryWorkout(tracker, push.id);
     const { workout: deleted } = await doCategoryWorkout(tracker, pull.id);
-    const discarded = await tracker.startWorkout({ categoryId: pull.id });
+    const discarded = await startTestWorkout(tracker, { categoryId: pull.id });
     await tracker.discardWorkout(discarded.id);
 
     await tracker.deleteWorkout(deleted.id);
-    await tracker.startWorkout({ categoryId: legs.id });
+    await startTestWorkout(tracker, { categoryId: legs.id });
 
     expect(await nextUpName(tracker)).toBe('Pull');
   });
@@ -304,9 +306,8 @@ describe('Next up', () => {
       id: pull.id,
       name: 'Pull',
       startsWith: { from: 'latest workout', workout: { id: latestPull.id, localDate: '2026-09-28' } },
-      start: { repeatOf: latestPull.id },
     });
-    const started = await tracker.startWorkout(nextUp?.start);
+    const started = await startNextUp(tracker);
     const workout = await tracker.getWorkout(started.id);
     expect(workout?.categoryName).toBe('Pull');
     expect(workout?.entries[0].plannedSets).toHaveLength(1);
@@ -320,7 +321,7 @@ describe('Next up', () => {
     } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull']);
     await tracker.setActiveSplit(split.id);
     // A discarded Workout in it was never finished.
-    const discarded = await tracker.startWorkout({ categoryId: push.id });
+    const discarded = await startTestWorkout(tracker, { categoryId: push.id });
     await tracker.discardWorkout(discarded.id);
 
     const nextUp = await tracker.getNextUp();
@@ -328,9 +329,8 @@ describe('Next up', () => {
     expect(nextUp).toMatchObject({
       id: push.id,
       startsWith: { from: 'nothing', exercises: [] },
-      start: { categoryId: push.id },
     });
-    const started = await tracker.startWorkout(nextUp?.start);
+    const started = await startNextUp(tracker);
     expect(await tracker.getWorkout(started.id)).toMatchObject({
       categoryName: 'Push',
       entries: [],

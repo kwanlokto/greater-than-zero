@@ -4,8 +4,10 @@ import {
   createCategoryCalled,
   doWorkoutWithEach,
   findExerciseByName,
+  startTestWorkout,
+  type TestStart,
 } from '@/core/test-helpers';
-import { createTracker, type NewWorkout, type Tracker, type Workout } from '@/core/tracker';
+import { createTracker, type Tracker, type Workout } from '@/core/tracker';
 import { formatTimeOfDay } from '@/dates';
 
 import {
@@ -63,9 +65,9 @@ async function read(tracker: Tracker, id: string) {
 async function startAndLog(
   tracker: Tracker,
   exercises: [name: string, sets: number][],
-  start?: NewWorkout,
+  start?: TestStart,
 ) {
-  const workout = await tracker.startWorkout(start);
+  const workout = await startTestWorkout(tracker, start);
   for (const [name, sets] of exercises) {
     const exercise = await findExerciseByName(tracker, name);
     const entry = await tracker.addExerciseToWorkout(workout.id, exercise.id);
@@ -152,7 +154,7 @@ describe('Workout labels', () => {
     const clock = clockAt('2026-09-12T18:00:00');
     const tracker = createTracker(createTestDatabase(), clock);
     // Done from 6:00 PM to 7:05 PM, with this many Sets of each Exercise.
-    const done = async (exercises: [name: string, sets: number][], start?: NewWorkout) => {
+    const done = async (exercises: [name: string, sets: number][], start?: TestStart) => {
       clock.setTime('2026-09-12T18:00:00');
       const { id } = await startAndLog(tracker, exercises, start);
       clock.setTime('2026-09-12T19:05:00');

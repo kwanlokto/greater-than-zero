@@ -3,11 +3,12 @@ import {
   createCategoryCalled,
   doCategoryWorkout,
   findBuiltInSplit,
+  addEach,
   names,
-  startWorkoutWithEach,
+  startNextUp,
   weightsAndReps,
 } from './test-helpers';
-import { createTracker, type NewWorkout, type Tracker } from './tracker';
+import { createTracker, type Tracker } from './tracker';
 
 // A tracker with Push / Pull / Legs picked from the built-in Splits.
 async function withPushPullLegs(tracker: Tracker = createTracker(createTestDatabase())) {
@@ -19,16 +20,16 @@ async function withPushPullLegs(tracker: Tracker = createTracker(createTestDatab
 // Starts what's next up, adds these Exercises to it, logs a Set of the first
 // and finishes it.
 async function doNextUp(tracker: Tracker, exerciseNames = ['Bench Press']) {
-  const start = (await tracker.getNextUp())?.start;
-  const { workout, entries } = await startWorkoutWithEach(tracker, exerciseNames, start);
+  const workout = await startNextUp(tracker);
+  const entries = await addEach(tracker, workout.id, exerciseNames);
   await tracker.logSet(entries[0].id, { weight: 80, reps: 6 }, 'kg');
   await tracker.finishWorkout(workout.id);
   return workout;
 }
 
-// The Exercises a Workout started this way begins with, by name.
-async function startedIn(tracker: Tracker, start: NewWorkout | undefined) {
-  const started = await tracker.startWorkout(start);
+// The Exercises the Category's next Workout begins with, by name.
+async function startedIn(tracker: Tracker, categoryId: string) {
+  const started = await tracker.startCategory(categoryId);
   const entries = (await tracker.getWorkout(started.id))?.entries ?? [];
   return names(entries.map(({ exercise }) => exercise));
 }
@@ -40,7 +41,7 @@ describe('A Category from a built-in Split', () => {
     const nextUp = await tracker.getNextUp();
 
     expect(nextUp).toMatchObject({ name: 'Push', startsWith: { from: 'nothing', exercises: [] } });
-    const started = await tracker.startWorkout(nextUp?.start);
+    const started = await startNextUp(tracker);
     const workout = await tracker.getWorkout(started.id);
     expect(workout?.categoryName).toBe('Push');
     expect(workout?.entries).toEqual([]);
@@ -57,9 +58,8 @@ describe('A Category from a built-in Split', () => {
     expect(nextUp).toMatchObject({
       name: 'Push',
       startsWith: { from: 'latest workout', workout: { id: first.id } },
-      start: { repeatOf: first.id },
     });
-    const repeat = await tracker.startWorkout(nextUp?.start);
+    const repeat = await startNextUp(tracker);
     const [bench, dip] = (await tracker.getWorkout(repeat.id))?.entries ?? [];
     expect(names([bench.exercise, dip.exercise])).toEqual(['Bench Press', 'Dip']);
     expect(weightsAndReps(bench.plannedSets)).toEqual([[80, 6]]);
@@ -67,7 +67,7 @@ describe('A Category from a built-in Split', () => {
 
   it('starts empty again after its only Workout is discarded, or finished then deleted', async () => {
     const { tracker } = await withPushPullLegs();
-    const discarded = await tracker.startWorkout((await tracker.getNextUp())?.start);
+    const discarded = await startNextUp(tracker);
     await tracker.discardWorkout(discarded.id);
     expect((await tracker.getNextUp())?.startsWith).toEqual({ from: 'nothing', exercises: [] });
     const finished = await doNextUp(tracker);
@@ -76,7 +76,7 @@ describe('A Category from a built-in Split', () => {
     const nextUp = await tracker.getNextUp();
 
     expect(nextUp).toMatchObject({ name: 'Push', startsWith: { from: 'nothing', exercises: [] } });
-    expect(await startedIn(tracker, nextUp?.start)).toEqual([]);
+    expect(await startedIn(tracker, nextUp!.id)).toEqual([]);
   });
 
   it('repeats its latest Workout when the Category was done before the Split was picked', async () => {
@@ -92,8 +92,7 @@ describe('A Category from a built-in Split', () => {
     expect(nextUp).toMatchObject({
       name: 'Pull',
       startsWith: { from: 'latest workout', workout: { id: latestPull.id } },
-      start: { repeatOf: latestPull.id },
     });
-    expect(await startedIn(tracker, nextUp?.start)).toEqual(['Bench Press']);
+    expect(await startedIn(tracker, nextUp!.id)).toEqual(['Bench Press']);
   });
 });

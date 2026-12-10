@@ -4,6 +4,7 @@ import {
   createCategoryCalled,
   doCategoryWorkout,
   doWorkoutWithEach as doWorkoutOf,
+  startTestWorkout,
   startWorkoutWithEach,
 } from './test-helpers';
 import { createTracker, type Tracker } from './tracker';
@@ -214,7 +215,7 @@ describe('The earlier Workouts to repeat', () => {
     await doCategoryWorkout(tracker, push.id);
     await tracker.deleteWorkout(deleted.id);
     clock.setTime('2026-11-07T18:00:00-05:00');
-    await tracker.startWorkout({ categoryId: push.id });
+    await startTestWorkout(tracker, { categoryId: push.id });
 
     expect(await earlierOf(tracker)).toEqual([['Push', '2026-11-04']]);
   });

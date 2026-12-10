@@ -34,7 +34,11 @@ export {
   type BodyWeightTrend,
   type WeighIn,
 } from './body-weight';
-export { type BuiltInCategory, type BuiltInSplit } from './built-in-splits';
+export {
+  type BuiltInCategory,
+  type BuiltInSplit,
+  type BuiltInSplitToPick,
+} from './built-in-splits';
 export {
   inLibraryOrder,
   type Category,

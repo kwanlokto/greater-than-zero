@@ -48,11 +48,11 @@ export default function CategoryExercisesScreen() {
   const add = () =>
     router.navigate({ pathname: '/workout/choose-exercise', params: { categoryId: id } });
 
-  // As Next up's Start would (see readyToStart). Guarded by the button: a double
+  // As Next up's Start would (see StartsWith). Guarded by the button: a double
   // tap starts one Workout.
   const start = async () => {
     const started = await runOrAlert("Couldn't start the workout", () =>
-      tracker.startWorkout(category.start),
+      tracker.startCategory(id),
     );
     if (!started) return;
     // The new Workout sits on Today: this screen and the list under it close

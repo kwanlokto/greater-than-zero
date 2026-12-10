@@ -275,17 +275,13 @@ describe('Repeating a Workout', () => {
     );
   });
 
-  it('is refused onto a past date, or together with a Category', async () => {
+  it('is refused onto a past date', async () => {
     const clock = clockAt('2026-11-16T18:00:00-05:00');
     const tracker = createTracker(createTestDatabase(), clock);
     const done = await pushDay(tracker);
-    const push = await createCategoryCalled(tracker, 'Push');
 
     await expect(
       tracker.startWorkout({ repeatOf: done.id, localDate: '2026-11-10' }),
-    ).rejects.toThrow('A Workout is repeated onto today, on its own');
-    await expect(
-      tracker.startWorkout({ repeatOf: done.id, categoryId: push.id }),
     ).rejects.toThrow('A Workout is repeated onto today, on its own');
   });
 

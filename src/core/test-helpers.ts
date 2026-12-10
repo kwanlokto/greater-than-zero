@@ -33,19 +33,26 @@ export async function findExerciseByName(tracker: Tracker, name: string) {
 export async function startWorkoutWithEach(
   tracker: Tracker,
   exerciseNames: string[],
-  start?: NewWorkout,
+  start?: TestStart,
 ) {
-  const workout = await tracker.startWorkout(start);
+  const workout = await startTestWorkout(tracker, start);
+  return { workout, entries: await addEach(tracker, workout.id, exerciseNames) };
+}
+
+// Adds these Exercises to a Workout with none current, in order, the first
+// current. They're added last first: an Exercise added while the current one
+// has no Set goes before it.
+export async function addEach(tracker: Tracker, workoutId: string, exerciseNames: string[]) {
   const entries = [];
   for (const name of [...exerciseNames].reverse()) {
     const exercise = await findExerciseByName(tracker, name);
-    entries.unshift(await tracker.addExerciseToWorkout(workout.id, exercise.id));
+    entries.unshift(await tracker.addExerciseToWorkout(workoutId, exercise.id));
   }
-  return { workout, entries };
+  return entries;
 }
 
 // Starts a Workout with one Exercise in it.
-export async function startWorkoutWith(tracker: Tracker, exerciseName: string, start?: NewWorkout) {
+export async function startWorkoutWith(tracker: Tracker, exerciseName: string, start?: TestStart) {
   const { workout, entries } = await startWorkoutWithEach(tracker, [exerciseName], start);
   return { workout, entry: entries[0] };
 }
@@ -141,9 +148,28 @@ export async function createSplitWith(tracker: Tracker, name: string, categoryNa
   return { split, categories, entries };
 }
 
-// Starts a Workout in the Category, logs a Set of Bench Press and finishes it.
+// Starts what's next up, as Today's Start does.
+export async function startNextUp(tracker: Tracker) {
+  const nextUp = await tracker.getNextUp();
+  if (!nextUp) throw new Error('Nothing is next up');
+  return tracker.startCategory(nextUp.id);
+}
+
+// How a test starts a Workout: as startWorkout does, then in the Category
+// given, if any, as picking its Category on the Workout screen puts it there.
+// startCategory starts a Category's Workout as the app does.
+export type TestStart = NewWorkout & { categoryId?: string };
+
+export async function startTestWorkout(tracker: Tracker, { categoryId, ...start }: TestStart = {}) {
+  const workout = await tracker.startWorkout(start);
+  if (categoryId !== undefined) await tracker.setWorkoutCategory(workout.id, { id: categoryId });
+  return workout;
+}
+
+// Starts an empty Workout in the Category, logs a Set of Bench Press and
+// finishes it.
 export async function doCategoryWorkout(tracker: Tracker, categoryId: string, start?: NewWorkout) {
-  const workout = await tracker.startWorkout({ ...start, categoryId });
+  const workout = await startTestWorkout(tracker, { ...start, categoryId });
   const bench = await findExerciseByName(tracker, 'Bench Press');
   const entry = await tracker.addExerciseToWorkout(workout.id, bench.id);
   await tracker.logSet(entry.id, { weight: 60, reps: 10 }, 'kg');
