@@ -253,6 +253,13 @@
       "when": 1796825607453,
       "tag": "0035_more_built_in_splits",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1796934704917,
+      "tag": "0036_latest_exercise",
+      "breakpoints": true
     }
   ]
 }

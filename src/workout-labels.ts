@@ -2,7 +2,6 @@ import {
   dayNumberOf,
   endsAs,
   type ExerciseEntry,
-  type ExerciseState,
   type Workout,
   type WorkoutSet,
 } from '@/core/tracker';
@@ -85,14 +84,6 @@ export function loggedSetsOf(workout: Pick<Workout, 'entries'>): string {
   return loggedSetCount(workout.entries.reduce((count, entry) => count + entry.sets.length, 0));
 }
 
-// What each part of a Workout in progress is headed, where they're listed.
-export const stateTitles: Record<ExerciseState, string> = {
-  done: 'Done',
-  current: 'Current',
-  'to do': 'To do',
-  skipped: 'Skipped',
-};
-
 // What finishing a Workout leaves undone, for the lifter to hear first: the
 // Exercises with no Set logged, which stay in it, skipped, for its next
 // repeat. Undefined when every one has a Set.
@@ -102,35 +93,10 @@ export function exercisesNotDone(workout: Pick<Workout, 'entries'>): string | un
   return notDone === 1 ? "1 exercise wasn't done." : `${notDone} exercises weren't done.`;
 }
 
-// The button that ends the current Exercise for today: "Skip" before a Set is
-// logged for it and "Done" after, naming the Exercise it goes to, e.g.
-// "Done · next: Cable Fly", unless none is left to do.
-export function moveOnLabel(
-  current: Pick<ExerciseEntry, 'sets'>,
-  next: Pick<ExerciseEntry, 'exercise'> | undefined,
-): string {
-  const end = endsAs(current) === 'done' ? 'Done' : 'Skip';
-  return next ? `${end} · next: ${next.exercise.name}` : end;
-}
-
-// The button that opens the chooser instead: before a Set, to do another
-// Exercise first and come back to this one; after, to choose what's next.
-export function otherExerciseLabel(current: Pick<ExerciseEntry, 'sets'>): string {
-  return endsAs(current) === 'done' ? 'Choose another' : 'Do another first';
-}
-
-// How far along a Workout in progress is, at the top of its screen: "1 done ·
-// 3 to do", the current Exercise counting as to do until the lifter moves on,
-// then "· 1 skipped" when any are.
-export function workoutProgress(workout: Pick<Workout, 'entries'>): string {
-  const count = (...states: ExerciseState[]) =>
-    workout.entries.filter(entry => states.includes(entry.state)).length;
-  const skipped = count('skipped');
-  return [
-    `${count('done')} done`,
-    `${count('to do', 'current')} to do`,
-    ...(skipped > 0 ? [`${skipped} skipped`] : []),
-  ].join(' · ');
+// The button that moves on from the latest Exercise, naming the Exercise it
+// goes to, e.g. "Done · next: Cable Fly", or just "Done" from the last.
+export function doneLabel(next: Pick<ExerciseEntry, 'exercise'> | undefined): string {
+  return next ? `Done · next: ${next.exercise.name}` : 'Done';
 }
 
 // What stands in for the Sets of an Exercise with none logged: "Skipped", or

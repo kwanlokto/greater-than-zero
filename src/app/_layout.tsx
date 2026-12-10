@@ -7,6 +7,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppBar } from '@/components/app-bar';
 import { AppText } from '@/components/app-text';
@@ -71,84 +72,83 @@ export default function RootLayout() {
   if (!ready) return null;
 
   return (
-    <ThemeProvider value={navigationThemeFor(dark)}>
-      <FinishOnboardingContext value={finishOnboarding}>
-        <Stack
-          screenOptions={{
-            // Every screen's bar is the app's own, flat on the screen's surface.
-            header: props => <StackAppBar {...props} />,
-            contentStyle: { backgroundColor: colors.surface },
-          }}
-        >
-          <Stack.Protected guard={onboarded}>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="settings" options={{ title: 'Settings' }} />
-            <Stack.Screen name="macro-targets" options={{ title: 'Macro targets' }} />
-            <Stack.Screen name="exercises/index" options={{ title: 'Exercise library' }} />
-            <Stack.Screen name="exercises/new" options={{ title: 'New exercise' }} />
-            {/* A screen named after what it opens, here and below, has a blank
-                title until that's loaded, so no stand-in word shows first. */}
-            <Stack.Screen name="exercises/[id]" options={{ title: '' }} />
-            <Stack.Screen name="categories/[id]" options={{ title: '' }} />
-            <Stack.Screen name="categories/new" options={{ title: 'New category' }} />
-            <Stack.Screen name="categories/muscle-groups" options={{ title: '' }} />
-            <Stack.Screen name="splits/index" options={{ title: 'Splits' }} />
-            <Stack.Screen name="splits/new" options={{ title: 'New split' }} />
-            <Stack.Screen name="splits/built-in" options={{ title: 'Built-in split' }} />
-            <Stack.Screen name="splits/[id]" options={{ title: '' }} />
-            <Stack.Screen
-              name="splits/choose-category"
-              options={{ title: 'Add category', presentation: 'modal' }}
-            />
-            <Stack.Screen name="day/[date]" options={{ title: 'Day' }} />
-            <Stack.Screen name="progress/all" options={{ title: 'Exercises' }} />
-            <Stack.Screen name="progress/[exerciseId]" options={{ title: '' }} />
-            <Stack.Screen name="weigh-ins" options={{ title: 'Weigh-ins' }} />
-            <Stack.Screen name="meals/[id]" options={{ title: '' }} />
-            <Stack.Screen name="meals/food-item" options={{ title: '' }} />
-            <Stack.Screen
-              name="meals/choose-food"
-              options={{ title: 'Add food', presentation: 'modal' }}
-            />
-            <Stack.Screen name="meals/portion" options={{ title: '' }} />
-            <Stack.Screen
-              name="meals/choose-past-meal"
-              options={{ title: 'Copy a past meal', presentation: 'modal' }}
-            />
-            <Stack.Screen name="saved-foods/index" options={{ title: 'Saved foods' }} />
-            <Stack.Screen name="saved-foods/new" options={{ title: 'New saved food' }} />
-            <Stack.Screen name="saved-foods/[id]" options={{ title: '' }} />
-            {/* The Workout takes over the screen, covering the tabs. */}
-            <Stack.Screen
-              name="workout/index"
-              options={{ title: 'Workout', presentation: 'fullScreenModal' }}
-            />
-            <Stack.Screen name="workout/choose-exercise" options={{ presentation: 'modal' }} />
-            <Stack.Screen
-              name="workout/overview"
-              options={{ title: 'Workout overview', presentation: 'modal' }}
-            />
-            {/* A finished Workout, opened from History to edit. */}
-            <Stack.Screen name="workout/[id]" options={{ title: '' }} />
-            <Stack.Screen
-              name="workout/category"
-              options={{ title: 'Category', presentation: 'modal' }}
-            />
-            <Stack.Screen
-              name="workout/repeat"
-              options={{ title: 'Repeat a workout', presentation: 'modal' }}
-            />
-          </Stack.Protected>
-          <Stack.Protected guard={!onboarded}>
-            <Stack.Screen name="onboarding" options={{ headerShown: false }} />
-          </Stack.Protected>
-        </Stack>
-        {onboarded && <RestNotificationSync />}
-        {/* Over every screen, so a question or a refusal shows wherever it's raised. */}
-        <DialogHost />
-      </FinishOnboardingContext>
-      <StatusBar style="auto" />
-    </ThemeProvider>
+    // Swipes, such as between a Workout's Exercises, are recognised under it.
+    <GestureHandlerRootView style={styles.root}>
+      <ThemeProvider value={navigationThemeFor(dark)}>
+        <FinishOnboardingContext value={finishOnboarding}>
+          <Stack
+            screenOptions={{
+              // Every screen's bar is the app's own, flat on the screen's surface.
+              header: props => <StackAppBar {...props} />,
+              contentStyle: { backgroundColor: colors.surface },
+            }}
+          >
+            <Stack.Protected guard={onboarded}>
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+              <Stack.Screen name="macro-targets" options={{ title: 'Macro targets' }} />
+              <Stack.Screen name="exercises/index" options={{ title: 'Exercise library' }} />
+              <Stack.Screen name="exercises/new" options={{ title: 'New exercise' }} />
+              {/* A screen named after what it opens, here and below, has a blank
+                  title until that's loaded, so no stand-in word shows first. */}
+              <Stack.Screen name="exercises/[id]" options={{ title: '' }} />
+              <Stack.Screen name="categories/[id]" options={{ title: '' }} />
+              <Stack.Screen name="categories/new" options={{ title: 'New category' }} />
+              <Stack.Screen name="categories/muscle-groups" options={{ title: '' }} />
+              <Stack.Screen name="splits/index" options={{ title: 'Splits' }} />
+              <Stack.Screen name="splits/new" options={{ title: 'New split' }} />
+              <Stack.Screen name="splits/built-in" options={{ title: 'Built-in split' }} />
+              <Stack.Screen name="splits/[id]" options={{ title: '' }} />
+              <Stack.Screen
+                name="splits/choose-category"
+                options={{ title: 'Add category', presentation: 'modal' }}
+              />
+              <Stack.Screen name="day/[date]" options={{ title: 'Day' }} />
+              <Stack.Screen name="progress/all" options={{ title: 'Exercises' }} />
+              <Stack.Screen name="progress/[exerciseId]" options={{ title: '' }} />
+              <Stack.Screen name="weigh-ins" options={{ title: 'Weigh-ins' }} />
+              <Stack.Screen name="meals/[id]" options={{ title: '' }} />
+              <Stack.Screen name="meals/food-item" options={{ title: '' }} />
+              <Stack.Screen
+                name="meals/choose-food"
+                options={{ title: 'Add food', presentation: 'modal' }}
+              />
+              <Stack.Screen name="meals/portion" options={{ title: '' }} />
+              <Stack.Screen
+                name="meals/choose-past-meal"
+                options={{ title: 'Copy a past meal', presentation: 'modal' }}
+              />
+              <Stack.Screen name="saved-foods/index" options={{ title: 'Saved foods' }} />
+              <Stack.Screen name="saved-foods/new" options={{ title: 'New saved food' }} />
+              <Stack.Screen name="saved-foods/[id]" options={{ title: '' }} />
+              {/* The Workout takes over the screen, covering the tabs. */}
+              <Stack.Screen
+                name="workout/index"
+                options={{ title: 'Workout', presentation: 'fullScreenModal' }}
+              />
+              <Stack.Screen name="workout/choose-exercise" options={{ presentation: 'modal' }} />
+              {/* A finished Workout, opened from History to edit. */}
+              <Stack.Screen name="workout/[id]" options={{ title: '' }} />
+              <Stack.Screen
+                name="workout/category"
+                options={{ title: 'Category', presentation: 'modal' }}
+              />
+              <Stack.Screen
+                name="workout/repeat"
+                options={{ title: 'Repeat a workout', presentation: 'modal' }}
+              />
+            </Stack.Protected>
+            <Stack.Protected guard={!onboarded}>
+              <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+            </Stack.Protected>
+          </Stack>
+          {onboarded && <RestNotificationSync />}
+          {/* Over every screen, so a question or a refusal shows wherever it's raised. */}
+          <DialogHost />
+        </FinishOnboardingContext>
+        <StatusBar style="auto" />
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -206,6 +206,9 @@ function CantOpenData({ why }: { why: string }) {
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   error: {
     flex: 1,
     justifyContent: 'center',

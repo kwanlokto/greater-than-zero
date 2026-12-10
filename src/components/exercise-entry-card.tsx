@@ -30,53 +30,39 @@ import { newSetBadge, nextSetOf } from '@/next-set';
 import { runOrAlert } from '@/run-or-alert';
 import { unbroken } from '@/text';
 import { minTouch, radius, ripple, space, type, useAppTheme } from '@/theme';
-import { loggedSetCount, setCount, setLabels, unloggedLine } from '@/workout-labels';
+import { loggedSetCount, setLabels, unloggedLine } from '@/workout-labels';
 
-// What a card offers goes by where its Exercise stands, and by whether it's in
-// the Workout overview:
-// - The current Exercise, outside the overview, is being logged, one Set at a
-//   time: it shows only its Next set (see next-set.ts), the first planned one
-//   or with none planned a new one, and of last time only the Set that one
-//   matches. Its logged Sets wait behind their count.
-// - Any other Exercise outside the overview is a finished Workout's, opened
-//   from History. It's mostly read there, so the row for another Set waits
-//   behind a button.
-// - In the overview of a Workout in progress, an Exercise is there for
-//   looking and correcting. Its Set count opens to its Sets, which can be
-//   corrected or deleted, and nothing is logged or swapped, so nothing there
-//   changes what comes next.
+// What a card offers goes by where its Exercise stands:
+// - The current Exercise is being logged, one Set at a time: it shows only its
+//   Next set (see next-set.ts), the first planned one or with none planned a
+//   new one, and of last time only the Set that one matches. Its logged Sets
+//   wait behind their count, which opens to them for correcting.
+// - Any other Exercise is a finished Workout's, opened from History. It's
+//   mostly read there, so the row for another Set waits behind a button.
 // Unless it's being logged, an Exercise with no Set says why: skipped, or
 // planned.
-// Telling the first two apart by the Exercise's state rests on where cards are
-// shown: the Workout screen (S09) shows only the current Exercise, and a past
+// Telling the two apart by the Exercise's state rests on where cards are
+// shown: every page of the Workout screen (S09) is drawn as the current
+// Exercise, which it is once it's on screen (see workoutPages), and a past
 // Workout's screen (S11) opens only for finished Workouts, which have none.
 type Props = {
   entry: EntryToLog;
   displayUnit: WeightUnit;
-  inOverview?: boolean;
 };
-
-// The key to give each card. Swapping the Exercise starts its card afresh, so
-// the boxes of its planned Sets don't keep numbers meant for the Exercise
-// swapped out.
-export function entryCardKey(entry: Pick<EntryToLog, 'id' | 'exercise'>): string {
-  return `${entry.id}:${entry.exercise.id}`;
-}
 
 // One Exercise in a Workout: its Sets, each open to correction, its next Set
 // while it's being logged, and a row to log another one.
-export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Props) {
+export function ExerciseEntryCard({ entry, displayUnit }: Props) {
   const router = useRouter();
   const { colors } = useAppTheme();
   const { trackingType } = entry.exercise;
   // See Props for what this goes by.
-  const logging = !inOverview && entry.state === 'current';
+  const logging = entry.state === 'current';
   const [editingSetId, setEditingSetId] = useState<string>();
   const [menuOpen, setMenuOpen] = useState(false);
-  // In the overview, and while the Exercise is being logged, its Sets show
-  // once the lifter opens them. Each Exercise that comes up starts afresh
-  // (see entryCardKey), so they're folded then.
-  const folded = inOverview || logging;
+  // While the Exercise is being logged, its Sets show once the lifter opens
+  // them, and are folded each time its card is drawn afresh.
+  const folded = logging;
   const [showingSets, setShowingSets] = useState(false);
   const setsShown = entry.sets.length > 0 && (!folded || showingSets);
   // In a finished Workout the row for another Set waits behind a button, so a
@@ -94,10 +80,9 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
   const nextSet = logging ? nextSetOf(entry, next) : undefined;
   // With nothing planned, the row for a new Set is the Next set: once every
   // planned Set is done, it's there for a Set more, under a line saying so.
-  // While Sets are planned there's none: they're logged one at a time. The
-  // overview logs nothing.
+  // While Sets are planned there's none: they're logged one at a time.
   const newNext = nextSet && !nextSet.planned ? nextSet : undefined;
-  const showsNewRow = newNext !== undefined || (!logging && !inOverview);
+  const showsNewRow = newNext !== undefined || !logging;
   const addRowFolded = !logging && !addingAnother;
   // Once the plan is done, the row for a Set more starts at the last working
   // Set's weight, in its unit (see NextSet.startsFrom).
@@ -132,12 +117,9 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
     }
   }
 
-  // navigate, not push, so a double tap opens the chooser once.
-  const swap = () =>
-    router.navigate({ pathname: '/workout/choose-exercise', params: { swapEntryId: entry.id } });
-
   // The Exercise's own screens, a tap from its card: where its rest length and
   // rep range are kept, and how it has progressed. Back returns here.
+  // navigate, not push, so a double tap opens one.
   const openSettings = () =>
     router.navigate({ pathname: '/exercises/[id]', params: { id: entry.exercise.id } });
   // The same screen, with its note's box focused to type in.
@@ -155,10 +137,8 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
   // The ⋯ sheet. Which actions it offers, and removing the Exercise, are
   // decided in exercise-actions.ts; how each looks and where it goes is here.
   const sheet: Record<ExerciseAction, Omit<SheetAction, 'label'>> = {
-    'Swap exercise': { icon: 'swap_horiz', onPress: swap },
     'Add note': { icon: 'edit_note', onPress: openNote },
     'Edit note': { icon: 'edit_note', onPress: openNote },
-    'Rest and rep range': { icon: 'timer', onPress: openSettings },
     Progress: { icon: 'monitoring', onPress: openProgress },
     'Remove exercise': {
       icon: 'delete',
@@ -166,7 +146,7 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
       onPress: () => void removeExercise(tracker, alertPrompter, entry),
     },
   };
-  const actions: SheetAction[] = actionsFor(entry, { inOverview }).map(label => ({
+  const actions: SheetAction[] = actionsFor(entry).map(label => ({
     label,
     ...sheet[label],
   }));
@@ -174,9 +154,20 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
   return (
     <Card prominent={logging} style={styles.card}>
       <View style={styles.header}>
-        <AppText variant="titleLarge" style={styles.name}>
-          {entry.exercise.name}
-        </AppText>
+        {/* Opens the Exercise, where its rest length and rep range are kept,
+            as the Workout's title opens its Category. */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint="Opens this exercise's rest length and rep range"
+          onPress={openSettings}
+          android_ripple={ripple(colors.onSurface)}
+          style={styles.name}
+        >
+          <AppText variant="titleLarge" style={styles.nameText}>
+            {entry.exercise.name}
+          </AppText>
+          <Icon name="tune" size={20} color={colors.primary} />
+        </Pressable>
         <IconButton
           icon="more_vert"
           label={`More for ${entry.exercise.name}`}
@@ -186,8 +177,8 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
         />
       </View>
       {logging && entry.exercise.note !== null && <NoteLine note={entry.exercise.note} />}
-      {!inOverview && <LastTimeLine entry={entry} sets={lastTimeShown} oneLine={logging} />}
-      {!inOverview && <ReadyToGoHeavierLine entry={entry} onPress={openSettings} />}
+      <LastTimeLine entry={entry} sets={lastTimeShown} oneLine={logging} />
+      <ReadyToGoHeavierLine entry={entry} onPress={openSettings} />
       {!logging && entry.sets.length === 0 && (
         <AppText variant="bodyMedium" tone="muted">
           {unloggedLine(entry)}
@@ -203,7 +194,7 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
           style={styles.setCount}
         >
           <AppText variant="labelLarge" tone="muted">
-            {inOverview ? setCount(entry.sets.length) : loggedSetCount(entry.sets.length)}
+            {loggedSetCount(entry.sets.length)}
           </AppText>
           <Icon
             name={showingSets ? 'keyboard_arrow_up' : 'keyboard_arrow_down'}
@@ -681,8 +672,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
   },
+  // Its own width, up to what the ⋯ button leaves, so its ripple fits it.
   name: {
-    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    flexShrink: 1,
+    marginRight: 'auto',
+    minHeight: minTouch,
+    marginVertical: -space.sm,
+    ...rippleRoom,
+  },
+  nameText: {
+    flexShrink: 1,
   },
   setCount: {
     flexDirection: 'row',

@@ -4,8 +4,6 @@ import { createTracker, type Tracker } from '@/core/tracker';
 import { actionsFor, removeExercise } from '@/exercise-actions';
 import { scriptedPrompter } from '@/scripted-prompter';
 
-const withoutSwap = ['Add note', 'Rest and rep range', 'Progress', 'Remove exercise'];
-
 // The names of a Workout's Exercises, in order.
 async function exercisesIn(tracker: Tracker, workoutId: string) {
   return names((await entriesOf(tracker, workoutId)).map(entry => entry.exercise));
@@ -19,36 +17,19 @@ async function benchAndDip(tracker: Tracker) {
 }
 
 describe("The actions an Exercise's sheet offers", () => {
-  it('start with Swap until a Set is logged for the Exercise', async () => {
+  it('are its note, Progress and Remove, Set or no Set, in progress or finished', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workout, bench, dip } = await benchAndDip(tracker);
+    const offered = ['Add note', 'Progress', 'Remove exercise'];
 
-    expect(actionsFor(bench, { inOverview: false })).toEqual(['Swap exercise', ...withoutSwap]);
-
+    expect(actionsFor(bench)).toEqual(offered);
     await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
     const [benchNow] = await entriesOf(tracker, workout.id);
-    expect(actionsFor(benchNow, { inOverview: false })).toEqual(withoutSwap);
-    // An Exercise left with no Set can still be swapped once the Workout is
-    // finished.
+    expect(actionsFor(benchNow)).toEqual(offered);
     await tracker.finishWorkout(workout.id);
     const [, dipSkipped] = await entriesOf(tracker, workout.id);
     expect(dipSkipped).toMatchObject({ id: dip.id, state: 'skipped' });
-    expect(actionsFor(dipSkipped, { inOverview: false })).toEqual([
-      'Swap exercise',
-      ...withoutSwap,
-    ]);
-  });
-
-  it('never include Swap in the Workout overview, Set or no Set', async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { workout, bench, dip } = await benchAndDip(tracker);
-
-    expect(actionsFor(bench, { inOverview: true })).toEqual(withoutSwap);
-    expect(actionsFor(dip, { inOverview: true })).toEqual(withoutSwap);
-
-    await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
-    const [benchNow] = await entriesOf(tracker, workout.id);
-    expect(actionsFor(benchNow, { inOverview: true })).toEqual(withoutSwap);
+    expect(actionsFor(dipSkipped)).toEqual(offered);
   });
 
   it('offer to edit the note in place of adding one once the Exercise has a note', async () => {
@@ -58,25 +39,13 @@ describe("The actions an Exercise's sheet offers", () => {
     await tracker.setExerciseNote(bench.exercise.id, 'Shoulder blades back');
     const [benchNow, dip] = await entriesOf(tracker, workout.id);
 
-    expect(actionsFor(benchNow, { inOverview: false })).toEqual([
-      'Swap exercise',
-      'Edit note',
-      'Rest and rep range',
-      'Progress',
-      'Remove exercise',
-    ]);
-    expect(actionsFor(benchNow, { inOverview: true })).toEqual([
-      'Edit note',
-      'Rest and rep range',
-      'Progress',
-      'Remove exercise',
-    ]);
+    expect(actionsFor(benchNow)).toEqual(['Edit note', 'Progress', 'Remove exercise']);
     // Only the Exercise with the note.
-    expect(actionsFor(dip, { inOverview: true })).toEqual(withoutSwap);
+    expect(actionsFor(dip)).toEqual(['Add note', 'Progress', 'Remove exercise']);
 
     await tracker.setExerciseNote(bench.exercise.id, '');
     const [benchEmptied] = await entriesOf(tracker, workout.id);
-    expect(actionsFor(benchEmptied, { inOverview: true })).toEqual(withoutSwap);
+    expect(actionsFor(benchEmptied)).toEqual(['Add note', 'Progress', 'Remove exercise']);
   });
 });
 

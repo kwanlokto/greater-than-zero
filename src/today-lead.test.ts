@@ -16,7 +16,8 @@ function workoutWith(changes: Partial<Workout>): Workout {
     entries: [],
     currentEntryId: null,
     nextEntryId: null,
-    backToEntryId: null,
+    latestEntryId: null,
+    endReached: false,
     ...changes,
   };
 }

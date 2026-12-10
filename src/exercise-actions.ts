@@ -1,29 +1,18 @@
-import { canSwapExercise, type ExerciseEntry, type Tracker } from '@/core/tracker';
+import type { ExerciseEntry, Tracker } from '@/core/tracker';
 import { confirmAndRun, runOrTell, type Prompter } from '@/prompter';
 import { setCount } from '@/workout-labels';
 
 // What an Exercise's ⋯ sheet can offer, by the name each goes by there. The
 // Exercise's card gives each its icon, and where it goes.
-export type ExerciseAction =
-  | 'Swap exercise'
-  | 'Add note'
-  | 'Edit note'
-  | 'Rest and rep range'
-  | 'Progress'
-  | 'Remove exercise';
+export type ExerciseAction = 'Add note' | 'Edit note' | 'Progress' | 'Remove exercise';
 
-// The actions the sheet offers for an Exercise in a Workout, in order. Swap
-// comes first, and only before a Set is logged for the Exercise, as Sets
-// belong to the Exercise they were done on. It's never offered in the Workout
-// overview, where nothing changes what comes next. The Exercise's note comes
-// next: "Edit note" once it has one, so the sheet says whether it has.
-export function actionsFor(
-  entry: Pick<ExerciseEntry, 'sets' | 'exercise'>,
-  { inOverview }: { inOverview: boolean },
-): ExerciseAction[] {
-  const swap: ExerciseAction[] = canSwapExercise(entry) && !inOverview ? ['Swap exercise'] : [];
+// The actions the sheet offers for an Exercise in a Workout, in order, the
+// same in a Workout in progress and a finished one. The Exercise's note comes
+// first: "Edit note" once it has one, so the sheet says whether it has. Its
+// rest length and rep range are a tap on its name instead (#78).
+export function actionsFor(entry: Pick<ExerciseEntry, 'exercise'>): ExerciseAction[] {
   const note: ExerciseAction = entry.exercise.note === null ? 'Add note' : 'Edit note';
-  return [...swap, note, 'Rest and rep range', 'Progress', 'Remove exercise'];
+  return [note, 'Progress', 'Remove exercise'];
 }
 
 // Removing an Exercise from its Workout, from the sheet. One with no Set goes

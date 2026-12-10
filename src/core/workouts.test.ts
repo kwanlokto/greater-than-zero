@@ -29,8 +29,9 @@ describe('Workouts', () => {
       categoryName: null,
       entries: [],
       currentEntryId: null,
+      latestEntryId: null,
+      endReached: false,
       nextEntryId: null,
-      backToEntryId: null,
     });
   });
 
@@ -521,48 +522,6 @@ describe('Exercises in a Workout', () => {
     );
   });
 
-  it('can be swapped for another Exercise in the same place', async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { workout, entries } = await startWorkoutWithEach(tracker, [
-      'Squat',
-      'Bench Press',
-      'Barbell Row',
-    ]);
-    const dumbbellBench = await findExerciseByName(tracker, 'Dumbbell Bench Press');
-
-    await tracker.swapExercise(entries[1].id, dumbbellBench.id);
-
-    expect(await exerciseNamesOf(tracker, workout.id)).toEqual([
-      'Squat',
-      'Dumbbell Bench Press',
-      'Barbell Row',
-    ]);
-  });
-
-  it("can't be swapped once a Set is logged for them", async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { workout, entry } = await startWorkoutWith(tracker, 'Bench Press');
-    await tracker.logSet(entry.id, { weight: 60, reps: 8 }, 'kg');
-    const dumbbellBench = await findExerciseByName(tracker, 'Dumbbell Bench Press');
-
-    await expect(tracker.swapExercise(entry.id, dumbbellBench.id)).rejects.toThrow(
-      "An Exercise with logged Sets can't be swapped",
-    );
-    expect(await exerciseNamesOf(tracker, workout.id)).toEqual(['Bench Press']);
-  });
-
-  it('can be swapped again once their Sets are all deleted', async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { workout, entry } = await startWorkoutWith(tracker, 'Bench Press');
-    await tracker.logSet(entry.id, { weight: 60, reps: 8 }, 'kg');
-    const [mistake] = await setsOf(tracker, workout.id);
-    await tracker.deleteSet(mistake.id);
-    const dumbbellBench = await findExerciseByName(tracker, 'Dumbbell Bench Press');
-
-    await tracker.swapExercise(entry.id, dumbbellBench.id);
-
-    expect(await exerciseNamesOf(tracker, workout.id)).toEqual(['Dumbbell Bench Press']);
-  });
 });
 
 describe('Discarded Workouts', () => {

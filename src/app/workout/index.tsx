@@ -1,38 +1,44 @@
-import { Stack, useRouter } from 'expo-router';
-import { useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Stack, useIsFocused, useRouter } from 'expo-router';
+import { useEffect, useRef } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { alertPrompter } from '@/alert-prompter';
 import { Button } from '@/components/button';
-import { AssistChip } from '@/components/chip';
 import { EmptyState } from '@/components/empty-state';
-import { ExerciseEntryCard, entryCardKey } from '@/components/exercise-entry-card';
+import { ExerciseEntryCard } from '@/components/exercise-entry-card';
 import { IconButton } from '@/components/icon-button';
+import { Pager } from '@/components/pager';
 import { RestTimer } from '@/components/rest-timer';
-import { Screen } from '@/components/screen';
+import { Screen, ScreenPage } from '@/components/screen';
+import { WorkoutStepper } from '@/components/workout-stepper';
 import { WorkoutTitle } from '@/components/workout-title';
-import { canFinishWorkout, endsAs, type EntryToLog } from '@/core/tracker';
+import { canFinishWorkout, type WorkoutToLog } from '@/core/tracker';
 import { tracker } from '@/database';
 import { discardWorkout, finishWorkout, type Landing } from '@/leave-workout';
-import { nextSetOf } from '@/next-set';
 import { runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
-import { buttonHeight, space } from '@/theme';
+import { space } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
+import { inProgressTitle } from '@/workout-labels';
 import {
-  inProgressTitle,
-  moveOnLabel,
-  otherExerciseLabel,
-  workoutProgress,
-} from '@/workout-labels';
+  moveOnDelayMs,
+  movesOnByItself,
+  planWatchOf,
+  workoutPages,
+  type DoneButton,
+  type WorkoutPage,
+} from '@/workout-pages';
 
-// The Workout in progress, one Exercise at a time: the current one, and the
-// ways on from it.
+// The Workout in progress, one Exercise at a time, as pages the lifter swipes
+// between: each Exercise they've reached, then the end once it's reached.
+// What each page is, and where a swipe can go, is worked out in
+// workout-pages.ts.
 export default function WorkoutScreen() {
   const router = useRouter();
   const workout = useWorkoutInProgress();
   const displayUnit = useTrackerQuery(() => tracker.getDisplayUnit(), []);
+  const cancelMoveOn = useMoveOnByItself(workout ?? undefined);
 
   if (workout === undefined || displayUnit === undefined) return null;
   if (workout === null) {
@@ -63,14 +69,40 @@ export default function WorkoutScreen() {
 
   // Nothing to record until a Set is logged, so the way out is discarding.
   const canFinish = canFinishWorkout(workout);
+  const { pages, shown, showsSwitch, steps, stepLine } = workoutPages(workout);
 
-  const entry = (id: string | null) => workout.entries.find(each => each.id === id);
-  const current = entry(workout.currentEntryId);
-  const backTo = entry(workout.backToEntryId);
   // The chooser, to choose what to do next: the Workout's own Exercises still
-  // to do and skipped, then the library.
+  // to do, then the library. What's chosen comes in at the place reached.
+  // navigate, not push, so a double tap opens it once.
   const chooseNext = () =>
-    router.push({ pathname: '/workout/choose-exercise', params: { nextIn: workout.id } });
+    router.navigate({ pathname: '/workout/choose-exercise', params: { nextIn: workout.id } });
+
+  // Once a Set is logged, Discard leaves the bar for the foot of each page.
+  const discard = canFinish && (
+    <Button variant="text" destructive label="Discard workout" onPress={confirmDiscard} />
+  );
+
+  const renderPage = (page: WorkoutPage) =>
+    page.kind === 'end' ? (
+      <ScreenPage>
+        <EndPage canFinish={canFinish} onFinish={confirmFinish} onAdd={chooseNext} />
+        {discard}
+      </ScreenPage>
+    ) : (
+      <ScreenPage>
+        <ExerciseEntryCard entry={page.entry} displayUnit={displayUnit} />
+        {page.done && <Done entryId={page.entry.id} done={page.done} />}
+        {discard}
+      </ScreenPage>
+    );
+
+  // A swipe makes its page's Exercise the current one, or reaches the end.
+  const goTo = async (page: WorkoutPage) => {
+    const moved = await runOrAlert("Couldn't move to that exercise", () =>
+      page.kind === 'end' ? tracker.goToWorkoutEnd(workout.id) : tracker.goToExercise(page.key),
+    );
+    return moved !== undefined;
+  };
 
   return (
     <>
@@ -79,10 +111,7 @@ export default function WorkoutScreen() {
           title: inProgressTitle(workout),
           // Tapping the title chooses the Workout's Category.
           headerTitle: () => (
-            <WorkoutTitle
-              workoutId={workout.id}
-              title={inProgressTitle(workout)}
-            />
+            <WorkoutTitle workoutId={workout.id} title={inProgressTitle(workout)} />
           ),
           // Hides the Workout without ending it; the Workout bar brings it back.
           headerLeft: () => (
@@ -118,167 +147,127 @@ export default function WorkoutScreen() {
             ),
         }}
       />
-      <Screen
-        // The rest countdown stays in view, in the panel at the foot of the screen.
-        footer={
-          workout.restEndsAt ? (
-            <RestTimer workoutId={workout.id} restEndsAt={workout.restEndsAt} />
-          ) : undefined
-        }
-      >
-        {/* "Back to …" shares the progress chip's row, as tall with it as
-            without, so its coming and going moves nothing. */}
-        {workout.entries.length > 0 && (
-          <View style={styles.topRow}>
-            <ProgressLine
-              progress={workoutProgress(workout)}
-              besideBackTo={backTo !== undefined}
-              onPress={() => router.push('/workout/overview')}
-            />
-            {backTo && <BackTo key={backTo.id} entry={backTo} />}
-          </View>
-        )}
-        {current ? (
-          <>
-            <ExerciseEntryCard
-              key={entryCardKey(current)}
-              entry={current}
-              displayUnit={displayUnit}
-            />
-            <MoveOn
-              key={current.id}
-              current={current}
-              next={entry(workout.nextEntryId)}
-              onChooseAnother={chooseNext}
-            />
-          </>
-        ) : workout.entries.length === 0 ? (
-          <>
-            <EmptyState
-              icon="fitness_center"
-              title="No exercises yet"
-              message="Add an exercise to start logging sets."
-            />
-            <Button size="large" icon="add" label="Add exercise" onPress={chooseNext} />
-          </>
-        ) : (
-          <NothingCurrent
-            somethingToDo={workout.nextEntryId !== null}
-            canFinish={canFinish}
-            onFinish={confirmFinish}
-            onChoose={chooseNext}
+      {shown === -1 ? (
+        <Screen>
+          <EmptyState
+            icon="fitness_center"
+            title="No exercises yet"
+            message="Add an exercise to start logging sets."
           />
-        )}
-        {/* Until a Set is logged, the bar's own button is Discard. */}
-        {canFinish && (
-          <Button variant="text" destructive label="Discard workout" onPress={confirmDiscard} />
-        )}
-      </Screen>
+          <Button size="large" icon="add" label="Add exercise" onPress={chooseNext} />
+        </Screen>
+      ) : (
+        <Screen
+          paged
+          top={
+            <WorkoutStepper
+              steps={steps}
+              line={stepLine}
+              action={
+                showsSwitch && (
+                  // Puts the latest Exercise off for another, or chooses
+                  // what's next.
+                  <Button
+                    variant="tonal"
+                    size="small"
+                    icon="swap_horiz"
+                    label="Switch exercise"
+                    onPress={chooseNext}
+                  />
+                )
+              }
+            />
+          }
+          // The rest countdown stays in view, in the panel at the foot of the
+          // screen, and keeps counting as the pages turn.
+          footer={
+            workout.restEndsAt ? (
+              <RestTimer workoutId={workout.id} restEndsAt={workout.restEndsAt} />
+            ) : undefined
+          }
+        >
+          <Pager
+            pages={pages}
+            shownKey={pages[shown].key}
+            renderPage={renderPage}
+            onSwipe={goTo}
+            onSwipeStart={cancelMoveOn}
+          />
+        </Screen>
+      )}
     </>
   );
 }
 
-type ProgressLineProps = {
-  progress: string;
-  // Whether "Back to …" is in the row with it.
-  besideBackTo: boolean;
-  onPress: () => void;
-};
+// Moves on from the latest Exercise by itself, a moment after its plan
+// becomes done (see movesOnByItself), as Done would. A swipe, or the screen
+// going out of sight, calls it off. Gives what calls it off.
+function useMoveOnByItself(workout: WorkoutToLog | undefined): () => void {
+  const focused = useIsFocused();
+  const watch = workout ? planWatchOf(workout) : null;
+  const before = useRef(watch);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-// How far along the Workout is, e.g. "1 done · 3 to do", as a chip. Opens the
-// overview of every Exercise in it.
-function ProgressLine({ progress, besideBackTo, onPress }: ProgressLineProps) {
-  return (
-    <AssistChip
-      label={progress}
-      icon="checklist"
-      accessibilityLabel={`${progress}. Show every exercise`}
-      onPress={onPress}
-      style={besideBackTo && styles.progressBeside}
-    />
-  );
+  const cancel = () => {
+    clearTimeout(timer.current);
+    timer.current = undefined;
+  };
+
+  useEffect(() => {
+    const was = before.current;
+    before.current = watch;
+    if (!focused || !watch || !movesOnByItself(was, watch)) return;
+    const { entryId } = watch;
+    timer.current = setTimeout(() => {
+      timer.current = undefined;
+      void runOrAlert("Couldn't move on", () => tracker.endExercise(entryId));
+    }, moveOnDelayMs);
+    return cancel;
+  }, [watch?.entryId, watch?.planDone, focused]);
+
+  return cancel;
 }
 
-type MoveOnProps = {
-  current: EntryToLog;
-  next: EntryToLog | undefined;
-  onChooseAnother: () => void;
-};
+type DoneProps = { entryId: string; done: DoneButton };
 
-// The ways on from the current Exercise: ending it for today, which goes to
-// the next one to do, or choosing another. Made afresh for each Exercise, so a
-// second tap before the next one shows can't end that one too.
-function MoveOn({ current, next, onChooseAnother }: MoveOnProps) {
+// Done, under the latest Exercise: the way past it, once it has a Set. Made
+// afresh for each Exercise, so a second tap before the next one shows can't
+// end that one too.
+function Done({ entryId, done }: DoneProps) {
   const moving = useRef(false);
-  // Ending it is Done once it has a Set, and Skip before.
-  const done = endsAs(current) === 'done';
-  // Once another Set would be a Set more, ending it is the thing to do.
-  const setMore = nextSetOf(current)?.isSetMore ?? false;
 
   async function moveOn() {
     if (moving.current) return;
     moving.current = true;
-    const moved = await runOrAlert("Couldn't move on", () => tracker.endExercise(current.id));
+    const moved = await runOrAlert("Couldn't move on", () => tracker.endExercise(entryId));
     if (!moved) moving.current = false;
   }
 
   return (
-    <View style={styles.moveOn}>
-      <Button
-        size="large"
-        variant={setMore ? 'filled' : 'outlined'}
-        icon={done ? 'check' : 'skip_next'}
-        label={moveOnLabel(current, next)}
-        onPress={moveOn}
-      />
-      <Button
-        variant="text"
-        icon="list"
-        label={otherExerciseLabel(current)}
-        onPress={onChooseAnother}
-      />
-    </View>
-  );
-}
-
-// Reopens the Exercise just left, until a Set is logged for the current one.
-function BackTo({ entry }: { entry: EntryToLog }) {
-  const going = useRef(false);
-
-  async function goBack() {
-    if (going.current) return;
-    going.current = true;
-    const back = await runOrAlert("Couldn't go back", () => tracker.goBackToExercise(entry.id));
-    if (!back) going.current = false;
-  }
-
-  return (
     <Button
-      variant="text"
-      size="small"
-      icon="undo"
-      label={`Back to ${entry.exercise.name}`}
-      onPress={goBack}
-      style={styles.backTo}
+      size="large"
+      variant={done.filled ? 'filled' : 'outlined'}
+      icon="check"
+      label={done.label}
+      disabled={!done.enabled}
+      onPress={moveOn}
     />
   );
 }
 
-type NothingCurrentProps = {
-  // An Exercise is to do again, its Sets having all been deleted.
-  somethingToDo: boolean;
+type EndPageProps = {
   canFinish: boolean;
   onFinish: () => void;
-  onChoose: () => void;
+  onAdd: () => void;
 };
 
-// No Exercise is current: every one is done or skipped.
-function NothingCurrent({ somethingToDo, canFinish, onFinish, onChoose }: NothingCurrentProps) {
+// Past the last Exercise: finishing, or adding another.
+function EndPage({ canFinish, onFinish, onAdd }: EndPageProps) {
   return (
     <>
       <EmptyState
         icon="done_all"
-        title={somethingToDo ? 'Choose what to do next' : "That's every exercise"}
+        title="That's every exercise"
         message={
           canFinish
             ? 'Finish the workout, or add another exercise.'
@@ -290,8 +279,8 @@ function NothingCurrent({ somethingToDo, canFinish, onFinish, onChoose }: Nothin
         variant={canFinish ? 'outlined' : 'filled'}
         size="large"
         icon="add"
-        label={somethingToDo ? 'Choose an exercise' : 'Add another exercise'}
-        onPress={onChoose}
+        label="Add exercise"
+        onPress={onAdd}
       />
     </>
   );
@@ -301,28 +290,5 @@ const styles = StyleSheet.create({
   // Clear of the bar's edge, where an icon button would bring its own room.
   exit: {
     marginRight: space.sm,
-  },
-  // Leaves "Back to …" the rest of the row: a count longer than this, with
-  // Exercises skipped as well, is cut short while the two share it.
-  progressBeside: {
-    maxWidth: '60%',
-  },
-  moveOn: {
-    gap: space.sm,
-  },
-  // As tall as "Back to …", whether or not it's there.
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space.sm,
-    minHeight: buttonHeight.small,
-  },
-  // At the row's far end, its label ending at the cards' edge. It has what
-  // the chip leaves of the row, and a name too long for that is cut short.
-  // Nothing wraps, so the row is never taller.
-  backTo: {
-    flexShrink: 1,
-    marginRight: -space.lg,
   },
 });

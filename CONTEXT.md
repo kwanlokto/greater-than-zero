@@ -48,23 +48,19 @@ _Avoid_: Cue, tip, instructions; notes on a Workout's Exercise (those were remov
 One Exercise as done in one Workout, holding the Sets logged for it. "Entry" on its own always means this.
 
 **The Workout's order**:
-The order of a Workout's Exercises, which a repeat follows. Doing them in another order on the day leaves it as it was.
+The order of a Workout's Exercises, which a repeat follows. It becomes the order they were done in: an Exercise done ahead of its place, or added, moves to the place the lifter has reached.
 _Avoid_: Routine (that's a Category)
 
 **Current Exercise**:
-The one Exercise of a Workout in progress on its screen, and the only one a Set can be logged for. Ending it for today, Skip before a Set or Done after, makes the next one still to do current. Logging or skipping its last planned Set leaves it current, for a Set more.
+The one Exercise of a Workout in progress on its screen, and the only one a Set can be logged for. The lifter makes any Exercise up to the Latest Exercise current by swiping to it. Past the last one, at the end, none is current.
 _Avoid_: Active exercise, next up (that's a Category)
 
+**Latest Exercise**:
+The furthest Exercise the lifter has reached in a Workout in progress, and the only one with Done. Done, once it has a Set, makes the next Exercise still to do both current and latest, or with none reaches the end. So does logging or skipping its last planned Set, a moment later, once a Set from the plan is logged. Swiping forward goes no further than it, or than the end once that's reached.
+_Avoid_: Last exercise (that's the last in the Workout's order), Exercise left, closed (both gone with #78)
+
 **To do, done, skipped**:
-Where the other Exercises of a Workout in progress stand: to do with no Set yet, done once it has Sets and the lifter has moved on, skipped when ended for today with none, though it stays in the Workout. A finished Workout's Exercises are done or skipped.
-
-**Closed**:
-A done Exercise that takes no more Sets in its Workout, once a Set is logged for one after it. Until then the lifter can go back to it.
-_Avoid_: Locked, finished (that's a Workout)
-
-**Exercise left**:
-The Exercise the lifter can go back to from the current one: the one they just left, or a done one left before it while those left since have no Set. A Workout in progress has at most one, and none once a Set is logged for the current Exercise, which is what closes a done one.
-_Avoid_: Previous exercise, came from; "left" for Exercises still to do (they're to do)
+Where the Exercises of a Workout in progress stand besides the current one: to do with no Set, done with Sets. A finished Workout's Exercises are done, or skipped with none.
 
 **Meal**:
 Something eaten at one time, made of Food items. It counts once it has a Food item: until then it's listed on its day, adds nothing to the day's totals and isn't offered to copy.

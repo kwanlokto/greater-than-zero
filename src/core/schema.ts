@@ -224,11 +224,10 @@ export const workouts = sqliteTable(
     // While it's in progress, the Exercise entry on screen: the only one a Set
     // can be logged for. Empty with none, and once it's finished.
     currentEntryId: text('current_entry_id').references((): AnySQLiteColumn => exerciseEntries.id),
-    // The entry the lifter left for the current one, which they can go back to
-    // until a Set is logged for the current one. Empty with none.
-    cameFromEntryId: text('came_from_entry_id').references(
-      (): AnySQLiteColumn => exerciseEntries.id,
-    ),
+    // While it's in progress, the latest Exercise entry: the furthest the
+    // lifter has reached, up to which they move freely. Empty once they've
+    // reached the end, past the last Exercise, and in an empty Workout.
+    latestEntryId: text('latest_entry_id').references((): AnySQLiteColumn => exerciseEntries.id),
   },
   table => [
     index('workouts_local_date').on(table.localDate),
@@ -247,10 +246,12 @@ export const exerciseEntries = sqliteTable(
     exerciseId: text('exercise_id')
       .notNull()
       .references(() => exercises.id),
-    // Its place in the Workout's order, which a repeat follows, whatever
-    // order the Exercises were done in.
+    // Its place in the Workout's order, which a repeat follows. Doing an
+    // Exercise out of order moves it, so it's the order they were done in.
     position: integer('position').notNull(),
-    // Ended for today with no Set logged, while the Workout was in progress.
+    // Once marked when an Exercise was ended with no Set logged. Nothing
+    // writes or reads it since there's no skipping one (#78); it stays, as
+    // dropping it would rebuild the table.
     isSkipped: integer('is_skipped', { mode: 'boolean' }).notNull().default(false),
   },
   table => [

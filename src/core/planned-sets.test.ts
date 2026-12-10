@@ -197,7 +197,7 @@ describe('Skipping a planned Set', () => {
     expect((await tracker.getWorkout(workout.id))?.restEndsAt).toBeNull();
   });
 
-  it('leaves the Exercise current when the last one is skipped, for Done or Skip to end', async () => {
+  it('leaves the Exercise current when the last one is skipped, with nothing logged to move on with', async () => {
     const tracker = createTracker(createTestDatabase());
     const workout = await repeatOfPushDay(tracker);
     const [{ id, plannedSets }] = await entriesOf(tracker, workout.id);
@@ -208,9 +208,11 @@ describe('Skipping a planned Set', () => {
       ['Bench Press', 'current'],
       ['Dip', 'to do'],
     ]);
+    await expect(tracker.endExercise(id)).rejects.toThrow('Log a set before moving on');
+    await tracker.logSet(id, { weight: 60, reps: 8 }, 'kg');
     await tracker.endExercise(id);
     expect(await statesIn(tracker, workout.id)).toEqual([
-      ['Bench Press', 'skipped'],
+      ['Bench Press', 'done'],
       ['Dip', 'current'],
     ]);
   });
@@ -255,45 +257,6 @@ describe('Skipping a planned Set', () => {
       [60, 8],
       [60, 8],
     ]);
-  });
-});
-
-describe('Swapping an Exercise with planned Sets', () => {
-  it('keeps the planned Sets and their reps, but not the weight', async () => {
-    const tracker = createTracker(createTestDatabase());
-    await tracker.setDisplayUnit('kg');
-    const workout = await repeatOfPushDay(tracker, 'lb');
-    const [entry] = await entriesOf(tracker, workout.id);
-    const incline = await findExerciseByName(tracker, 'Incline Bench Press');
-
-    await tracker.swapExercise(entry.id, incline.id);
-
-    // The weight was what Bench Press was done at, so it's typed afresh, in
-    // the display unit.
-    const [swapped] = await entriesOf(tracker, workout.id);
-    expect(swapped.exercise.name).toBe('Incline Bench Press');
-    expect(swapped.plannedSets.map(set => [set.weight, set.weightUnit, set.reps])).toEqual([
-      [null, 'kg', 8],
-      [null, 'kg', 8],
-      [null, 'kg', 8],
-    ]);
-  });
-
-  it('logs a kept planned Set to the Exercise swapped in, in the display unit', async () => {
-    const tracker = createTracker(createTestDatabase());
-    await tracker.setDisplayUnit('kg');
-    const workout = await repeatOfPushDay(tracker, 'lb');
-    const [entry] = await entriesOf(tracker, workout.id);
-    const incline = await findExerciseByName(tracker, 'Incline Bench Press');
-    await tracker.swapExercise(entry.id, incline.id);
-    const [swapped] = await entriesOf(tracker, workout.id);
-
-    await tracker.confirmPlannedSet(swapped.plannedSets[0].id, { weight: 30, reps: 9 });
-
-    const [logged] = await entriesOf(tracker, workout.id);
-    expect(logged.exercise.name).toBe('Incline Bench Press');
-    expect(logged.sets.map(set => [set.weight, set.weightUnit, set.reps])).toEqual([[30, 'kg', 9]]);
-    expect(logged.plannedSets).toHaveLength(2);
   });
 });
 

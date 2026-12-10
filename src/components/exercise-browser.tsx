@@ -16,7 +16,6 @@ import { exerciseList, type ListedEntry, type ListFor } from '@/exercise-list';
 import { narrowingFor, narrowsByCategory, startingGroupFor } from '@/exercise-narrowing';
 import { space, useAppTheme } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
-import { stateTitles } from '@/workout-labels';
 
 type Props = {
   renderExercise: (exercise: Exercise) => ReactElement;
@@ -122,21 +121,12 @@ export function ExerciseBrowser({
                   <ListRow
                     title={list.doingNow.name}
                     subtitle={exerciseDetails(list.doingNow)}
-                    value={stateTitles.current}
+                    value="Current"
                     valueTone="primary"
                   />
                 </>
               )}
-              <EntryGroup
-                title={stateTitles['to do']}
-                entries={list.toDo}
-                onPress={onChooseEntry}
-              />
-              <EntryGroup
-                title={stateTitles.skipped}
-                entries={list.skipped}
-                onPress={onChooseEntry}
-              />
+              <EntryGroup title="To do" entries={list.toDo} onPress={onChooseEntry} />
               {list.alreadyIn && (
                 <EmptyState
                   icon="search"

@@ -3,7 +3,7 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
-import { ExerciseEntryCard, entryCardKey } from '@/components/exercise-entry-card';
+import { ExerciseEntryCard } from '@/components/exercise-entry-card';
 import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { WorkoutTitle } from '@/components/workout-title';
@@ -97,7 +97,7 @@ export default function PastWorkoutScreen() {
         </Card>
       )}
       {workout.entries.map(entry => (
-        <ExerciseEntryCard key={entryCardKey(entry)} entry={entry} displayUnit={displayUnit} />
+        <ExerciseEntryCard key={entry.id} entry={entry} displayUnit={displayUnit} />
       ))}
       <Button
         variant="outlined"

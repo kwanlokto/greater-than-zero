@@ -115,7 +115,6 @@ export { describeLoad, describeSet, formatWeight, type Weight } from './weights'
 export {
   canAddWorkoutOn,
   canFinishWorkout,
-  canSwapExercise,
   problemWithSet,
   restSecondsLeft,
   type EntryToLog,
@@ -178,7 +177,6 @@ export function createTracker(
     db,
     now,
     history,
-    getDisplayUnit,
     getFallbackRestSeconds: settings.getFallbackRestSeconds,
     categories: categoryArea,
     reads,

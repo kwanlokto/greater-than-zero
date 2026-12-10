@@ -32,19 +32,17 @@ describe('Choosing what to do next in a Workout in progress', () => {
       entry('bench', 'done'),
       entry('dip', 'current'),
       entry('fly', 'to do'),
-      entry('row', 'skipped'),
       entry('curl', 'to do'),
     ],
   };
 
-  it("lists the Workout's own Exercises to do, then skipped, above the rest of the library", () => {
+  it("lists the Workout's own Exercises to do above the rest of the library", () => {
     const found = ['bench', 'curl', 'dip', 'fly', 'row', 'squat'];
     const list = listOf(inWorkout, found, { typed: false });
 
     expect(ids(list.toDo)).toEqual(['fly-entry', 'curl-entry']);
-    expect(ids(list.skipped)).toEqual(['row-entry']);
     // A done one stays, to do again as another; the current one is being done.
-    expect(ids(list.library)).toEqual(['bench', 'squat']);
+    expect(ids(list.library)).toEqual(['bench', 'row', 'squat']);
     expect(list.libraryTitled).toBe(true);
     // Not said with nothing typed: it would always be at the top.
     expect(list.doingNow).toBeNull();
@@ -53,7 +51,7 @@ describe('Choosing what to do next in a Workout in progress', () => {
   it('lists only what the search found', () => {
     const list = listOf(inWorkout, ['squat']);
 
-    expect(list).toMatchObject({ toDo: [], skipped: [], doingNow: null, libraryTitled: false });
+    expect(list).toMatchObject({ toDo: [], doingNow: null, libraryTitled: false });
     expect(ids(list.library)).toEqual(['squat']);
   });
 
@@ -61,12 +59,11 @@ describe('Choosing what to do next in a Workout in progress', () => {
     // Pull narrows the library to Back and Biceps; the search alone finds all three.
     const own = {
       kind: 'next' as const,
-      entries: [entry('fly', 'to do'), entry('face-pull', 'skipped')],
+      entries: [entry('fly', 'to do'), entry('face-pull', 'to do')],
     };
     const list = listOf(own, ['row'], { searched: ['face-pull', 'fly', 'row'] });
 
-    expect(ids(list.toDo)).toEqual(['fly-entry']);
-    expect(ids(list.skipped)).toEqual(['face-pull-entry']);
+    expect(ids(list.toDo)).toEqual(['fly-entry', 'face-pull-entry']);
     expect(ids(list.library)).toEqual(['row']);
     expect(list.otherGroups).toEqual([]);
   });

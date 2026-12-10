@@ -29,9 +29,8 @@ export type ExerciseList<Exercise extends Listable> = {
   // The Exercise being done, when the search typed finds it: it can't be
   // chosen, so it's said rather than left out.
   doingNow: Exercise | null;
-  // The Workout's own still to do, then those skipped, each in its order.
+  // The Workout's own still to do, in its order.
   toDo: ListedEntry<Exercise>[];
-  skipped: ListedEntry<Exercise>[];
   // The Category's own the search found, named when they're all it found
   // under the chip picked.
   alreadyIn: { category: string; exercises: Exercise[] } | null;
@@ -79,7 +78,6 @@ export function exerciseList<Exercise extends Listable>({
   const current = entries.find(({ state }) => state === 'current')?.exercise;
   const doingNow = typed && current && isSearched(current) ? current : null;
   const toDo = entries.filter(entry => entry.state === 'to do' && isSearched(entry.exercise));
-  const skipped = entries.filter(entry => entry.state === 'skipped' && isSearched(entry.exercise));
   const library = found.filter(exercise => !isOwn(exercise));
   const ownFound = found.filter(isOwn);
   const alreadyIn =
@@ -90,12 +88,11 @@ export function exerciseList<Exercise extends Listable>({
     typed && narrowedByCategory
       ? searched.filter(exercise => !isOwn(exercise) && !isFound(exercise))
       : [];
-  const above = doingNow !== null || toDo.length + skipped.length > 0;
+  const above = doingNow !== null || toDo.length > 0;
 
   return {
     doingNow,
     toDo,
-    skipped,
     alreadyIn,
     library,
     libraryTitled: above && library.length > 0,

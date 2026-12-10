@@ -37,6 +37,15 @@ export const radius = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, full: 999
 // The smallest a control's touch area may be, in each direction.
 export const minTouch = 48;
 
+// Material's standard motion, for a change on screen such as a page sliding
+// in: how long it takes, and its easing curve as a cubic Bézier's two
+// control points, quick to start and gentle to settle.
+export const motion = { duration: 300, easing: [0.2, 0, 0, 1] } as const;
+
+// How thick a progress bar is drawn, as Material's linear progress indicator
+// is: the Workout's stepper.
+export const progressThickness = 4;
+
 // A control while its work runs: faded, rather than greyed as a disabled one
 // is, since it's about to answer.
 export const busyOpacity = 0.6;

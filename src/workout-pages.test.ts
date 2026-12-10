@@ -1,0 +1,286 @@
+import { createTestDatabase } from '@/core/test-database';
+import { doWorkoutWithEach, entriesOf, findExerciseByName } from '@/core/test-helpers';
+import { createTracker, type Tracker } from '@/core/tracker';
+import { movesOnByItself, planWatchOf, workoutPages } from '@/workout-pages';
+
+// The Workout's pages as its screen reads them.
+async function pagesOf(tracker: Tracker, workoutId: string) {
+  const workout = await tracker.getWorkout(workoutId);
+  if (!workout) throw new Error('No such Workout');
+  return workoutPages(workout);
+}
+
+// What each page is, by its Exercise's name, or "end".
+function pageNames(pages: ReturnType<typeof workoutPages>) {
+  return pages.pages.map(page => (page.kind === 'end' ? 'end' : page.entry.exercise.name));
+}
+
+// Each Exercise page's Done, by its Exercise's name.
+function doneOn(pages: ReturnType<typeof workoutPages>) {
+  return Object.fromEntries(
+    pages.pages.flatMap(page =>
+      page.kind === 'exercise' ? [[page.entry.exercise.name, page.done]] : [],
+    ),
+  );
+}
+
+// A Workout in progress repeating Bench Press, Dip and Cable Fly, a Set of
+// each planned.
+async function repeatOfPushDay(tracker: Tracker) {
+  const done = await doWorkoutWithEach(tracker, ['Bench Press', 'Dip', 'Cable Fly']);
+  const repeat = await tracker.startWorkout({ repeatOf: done.id });
+  const [bench, dip, fly] = await entriesOf(tracker, repeat.id);
+  return { repeat, bench, dip, fly };
+}
+
+async function doAndMoveOn(tracker: Tracker, entryId: string) {
+  await tracker.logSet(entryId, { weight: 20, reps: 10 }, 'kg');
+  await tracker.endExercise(entryId);
+}
+
+describe("A Workout's pages", () => {
+  it('are the Exercises reached, up to the latest, which is on screen', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench } = await repeatOfPushDay(tracker);
+
+    const first = await pagesOf(tracker, repeat.id);
+    expect(pageNames(first)).toEqual(['Bench Press']);
+    expect(first.shown).toBe(0);
+
+    await doAndMoveOn(tracker, bench.id);
+    const second = await pagesOf(tracker, repeat.id);
+    expect(pageNames(second)).toEqual(['Bench Press', 'Dip']);
+    expect(second.shown).toBe(1);
+  });
+
+  it('go forward from an earlier Exercise as far as the latest', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench } = await repeatOfPushDay(tracker);
+    await doAndMoveOn(tracker, bench.id);
+
+    await tracker.goToExercise(bench.id);
+
+    const back = await pagesOf(tracker, repeat.id);
+    expect(pageNames(back)).toEqual(['Bench Press', 'Dip']);
+    expect(back.shown).toBe(0);
+  });
+
+  it('draw each Exercise as the current one, as it is once on screen', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench } = await repeatOfPushDay(tracker);
+    await doAndMoveOn(tracker, bench.id);
+
+    const { pages } = await pagesOf(tracker, repeat.id);
+    expect(pages.map(page => page.kind === 'exercise' && page.entry.state)).toEqual([
+      'current',
+      'current',
+    ]);
+  });
+
+  it('end with the end once it is reached, shown after Done on the last', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench, dip, fly } = await repeatOfPushDay(tracker);
+    for (const entry of [bench, dip, fly]) await doAndMoveOn(tracker, entry.id);
+
+    const atEnd = await pagesOf(tracker, repeat.id);
+    expect(pageNames(atEnd)).toEqual(['Bench Press', 'Dip', 'Cable Fly', 'end']);
+    expect(atEnd).toMatchObject({
+      shown: 3,
+      showsSwitch: false,
+      steps: ['done', 'done', 'done'],
+      stepLine: 'All 3 exercises',
+    });
+
+    await tracker.goToExercise(fly.id);
+    expect(await pagesOf(tracker, repeat.id)).toMatchObject({ shown: 2 });
+  });
+
+  it('are none in a Workout with no Exercises', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await tracker.startWorkout();
+
+    expect(await pagesOf(tracker, workout.id)).toMatchObject({
+      pages: [],
+      shown: -1,
+      showsSwitch: false,
+      steps: [],
+    });
+  });
+});
+
+describe('Done and Switch exercise', () => {
+  it('show on the latest Exercise, Done pressable once it has a Set', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench } = await repeatOfPushDay(tracker);
+
+    const before = await pagesOf(tracker, repeat.id);
+    expect(doneOn(before)).toEqual({
+      'Bench Press': { label: 'Done · next: Dip', enabled: false, filled: false },
+    });
+    expect(before.showsSwitch).toBe(true);
+
+    await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
+    expect(doneOn(await pagesOf(tracker, repeat.id))['Bench Press']).toMatchObject({
+      enabled: true,
+    });
+  });
+
+  it('fill Done once another Set would be a Set more', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench } = await repeatOfPushDay(tracker);
+
+    await tracker.confirmPlannedSet(bench.plannedSets[0].id, { weight: 60, reps: 10 });
+
+    expect(doneOn(await pagesOf(tracker, repeat.id))['Bench Press']).toMatchObject({
+      filled: true,
+    });
+  });
+
+  it('keep Done on the latest page, and Switch exercise off, while an earlier one shows', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench } = await repeatOfPushDay(tracker);
+    await doAndMoveOn(tracker, bench.id);
+
+    await tracker.goToExercise(bench.id);
+
+    const back = await pagesOf(tracker, repeat.id);
+    expect(doneOn(back)).toEqual({
+      'Bench Press': null,
+      Dip: { label: 'Done · next: Cable Fly', enabled: false, filled: false },
+    });
+    expect(back.showsSwitch).toBe(false);
+  });
+
+  it('name no next Exercise on the last', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench, dip } = await repeatOfPushDay(tracker);
+    await doAndMoveOn(tracker, bench.id);
+    await doAndMoveOn(tracker, dip.id);
+
+    expect(doneOn(await pagesOf(tracker, repeat.id))['Cable Fly']?.label).toBe('Done');
+  });
+});
+
+describe('The stepper', () => {
+  it('marks each Exercise done, here or to do, and counts where the lifter is', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench } = await repeatOfPushDay(tracker);
+
+    expect(await pagesOf(tracker, repeat.id)).toMatchObject({
+      steps: ['here', 'to do', 'to do'],
+      stepLine: 'Exercise 1 of 3',
+    });
+
+    await doAndMoveOn(tracker, bench.id);
+    expect(await pagesOf(tracker, repeat.id)).toMatchObject({
+      steps: ['done', 'here', 'to do'],
+      stepLine: 'Exercise 2 of 3',
+    });
+
+    await tracker.goToExercise(bench.id);
+    expect(await pagesOf(tracker, repeat.id)).toMatchObject({
+      steps: ['here', 'to do', 'to do'],
+      stepLine: 'Exercise 1 of 3',
+    });
+  });
+
+  it('says one exercise at the end of a Workout of one', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await tracker.startWorkout();
+    const squat = await findExerciseByName(tracker, 'Squat');
+    const entry = await tracker.addExerciseToWorkout(workout.id, squat.id);
+    await doAndMoveOn(tracker, entry.id);
+
+    expect((await pagesOf(tracker, workout.id)).stepLine).toBe('1 exercise');
+  });
+});
+
+describe('Moving on by itself', () => {
+  // What the screen watches, before and after `change`.
+  async function watchAcross(tracker: Tracker, workoutId: string, change: () => Promise<unknown>) {
+    const before = planWatchOf((await tracker.getWorkout(workoutId))!);
+    await change();
+    const after = planWatchOf((await tracker.getWorkout(workoutId))!);
+    return movesOnByItself(before, after);
+  }
+
+  it('happens as the last planned Set of the latest Exercise is logged', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench } = await repeatOfPushDay(tracker);
+
+    expect(
+      await watchAcross(tracker, repeat.id, () =>
+        tracker.confirmPlannedSet(bench.plannedSets[0].id, { weight: 60, reps: 10 }),
+      ),
+    ).toBe(true);
+  });
+
+  it('happens as the last planned Set is skipped, once one from the plan is logged', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const done = await doWorkoutWithEach(tracker, ['Bench Press', 'Dip'], { weight: 60, reps: 10 });
+    // Two Sets planned for Bench Press this time.
+    const twoSets = await tracker.startWorkout({ repeatOf: done.id });
+    const [first] = await entriesOf(tracker, twoSets.id);
+    await tracker.confirmPlannedSet(first.plannedSets[0].id, { weight: 60, reps: 10 });
+    await tracker.logSet(first.id, { weight: 60, reps: 8 }, 'kg');
+    await tracker.finishWorkout(twoSets.id);
+    const repeat = await tracker.startWorkout({ repeatOf: twoSets.id });
+    const [bench] = await entriesOf(tracker, repeat.id);
+    await tracker.confirmPlannedSet(bench.plannedSets[0].id, { weight: 60, reps: 10 });
+
+    expect(
+      await watchAcross(tracker, repeat.id, () => tracker.skipPlannedSet(bench.plannedSets[1].id)),
+    ).toBe(true);
+  });
+
+  it("doesn't happen when every planned Set is skipped with none logged", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench } = await repeatOfPushDay(tracker);
+
+    expect(
+      await watchAcross(tracker, repeat.id, () => tracker.skipPlannedSet(bench.plannedSets[0].id)),
+    ).toBe(false);
+  });
+
+  it("doesn't happen for a Set more, nor for an Exercise with nothing planned", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench } = await repeatOfPushDay(tracker);
+    await tracker.confirmPlannedSet(bench.plannedSets[0].id, { weight: 60, reps: 10 });
+
+    expect(
+      await watchAcross(tracker, repeat.id, () =>
+        tracker.logSet(bench.id, { weight: 60, reps: 8 }, 'kg'),
+      ),
+    ).toBe(false);
+
+    const squat = await findExerciseByName(tracker, 'Squat');
+    const added = await tracker.addExerciseToWorkout(repeat.id, squat.id);
+    expect(
+      await watchAcross(tracker, repeat.id, () =>
+        tracker.logSet(added.id, { weight: 100, reps: 5 }, 'kg'),
+      ),
+    ).toBe(false);
+  });
+
+  it("doesn't happen on an earlier Exercise gone back to", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const done = await doWorkoutWithEach(tracker, ['Bench Press', 'Dip'], { weight: 60, reps: 10 });
+    const twoSets = await tracker.startWorkout({ repeatOf: done.id });
+    const [first] = await entriesOf(tracker, twoSets.id);
+    await tracker.confirmPlannedSet(first.plannedSets[0].id, { weight: 60, reps: 10 });
+    await tracker.logSet(first.id, { weight: 60, reps: 8 }, 'kg');
+    await tracker.finishWorkout(twoSets.id);
+    const repeat = await tracker.startWorkout({ repeatOf: twoSets.id });
+    const [bench] = await entriesOf(tracker, repeat.id);
+    // One of two planned Sets logged, then on to Dip and back.
+    await tracker.confirmPlannedSet(bench.plannedSets[0].id, { weight: 60, reps: 10 });
+    await tracker.endExercise(bench.id);
+    await tracker.goToExercise(bench.id);
+
+    expect(
+      await watchAcross(tracker, repeat.id, () =>
+        tracker.confirmPlannedSet(bench.plannedSets[1].id, { weight: 60, reps: 8 }),
+      ),
+    ).toBe(false);
+  });
+});

@@ -2,14 +2,13 @@ import type { Exercise, NewExercise, Tracker } from '@/core/tracker';
 import { runOrTell, type Prompter } from '@/prompter';
 
 // What the chooser was opened for: the Workout in progress to choose what to
-// do next in (nextIn), a finished Workout to add an Exercise to (workoutId),
-// or the Exercise entry to swap one into (swapEntryId); or the Category whose
+// do next in (nextIn), or a finished Workout to add an Exercise to
+// (workoutId); or the Category whose
 // next Workout to start with another Exercise (categoryId), or with one in
 // place of the Exercise there (categoryId and swapExerciseId).
 export type ChoiceParams = {
   nextIn?: string;
   workoutId?: string;
-  swapEntryId?: string;
   categoryId?: string;
   swapExerciseId?: string;
 };
@@ -25,7 +24,6 @@ type Chosen = Pick<Exercise, 'id'>;
 export function choiceFor({
   nextIn,
   workoutId,
-  swapEntryId,
   categoryId,
   swapExerciseId,
 }: ChoiceParams) {
@@ -51,22 +49,10 @@ export function choiceFor({
         tracker.addExerciseToCategory(categoryId, exercise.id),
     } as const;
   }
-  if (swapEntryId) {
-    return {
-      title: 'Swap exercise',
-      icon: 'swap_horiz',
-      failure: "Couldn't swap the exercise",
-      params: { swapEntryId },
-      choosingFor: { exerciseEntryId: swapEntryId },
-      // Adding and swapping return different things; only whether it ran
-      // matters.
-      put: (tracker: Tracker, exercise: Chosen): Promise<unknown> =>
-        tracker.swapExercise(swapEntryId, exercise.id),
-    } as const;
-  }
   if (nextIn) {
-    // The Workout's own Exercises still to do, and skipped, come first (see
-    // chooseFromWorkout). One from the library is added, and done now.
+    // The Workout's own Exercises still to do come first (see
+    // chooseFromWorkout). One from the library is added at the place
+    // reached, and done now.
     return {
       title: 'Choose exercise',
       icon: 'add_circle',
@@ -94,7 +80,7 @@ export function choiceFor({
 export type Choice = NonNullable<ReturnType<typeof choiceFor>>;
 
 // Choosing an Exercise in the chooser: it's added to the Workout or the
-// Category, or swapped in, as the chooser was opened for. Says whether it's
+// Category, or swapped into the Category, as the chooser was opened for. Says whether it's
 // there now. A refusal is told, and the chooser stays open to pick another.
 export async function chooseExercise(
   tracker: Tracker,
@@ -106,9 +92,9 @@ export async function chooseExercise(
   return placed ? 'placed' : 'refused';
 }
 
-// Choosing an Exercise already in a Workout in progress, still to do or
-// skipped: it's done now. A refusal is told, and the chooser stays open to pick
-// another.
+// Choosing an Exercise already in a Workout in progress and still to do: it's
+// brought to the place reached and done now. A refusal is told, and the
+// chooser stays open to pick another.
 export async function chooseFromWorkout(
   tracker: Tracker,
   prompter: Prompter,

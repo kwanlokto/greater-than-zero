@@ -124,7 +124,8 @@ describe('Repeating a Workout', () => {
     const [bench, dip] = await entriesOf(tracker, second.id);
     await tracker.confirmPlannedSet(bench.plannedSets[0].id, { weight: 62.5, reps: 10 });
     await tracker.endExercise(bench.id);
-    await tracker.endExercise(dip.id);
+    // Dip is reached but left with no Set.
+    expect((await tracker.getWorkout(second.id))?.currentEntryId).toBe(dip.id);
     await tracker.finishWorkout(second.id);
     clock.setTime('2026-11-16T18:00:00-05:00');
 
@@ -149,8 +150,8 @@ describe('Repeating a Workout', () => {
     const main = await tracker.addExerciseToWorkout(done.id, bench.id);
     await tracker.logSet(main.id, { weight: 100, reps: 5 }, 'kg');
     await tracker.endExercise(main.id);
-    const finisher = await tracker.addExerciseToWorkout(done.id, bench.id);
-    await tracker.endExercise(finisher.id);
+    // Added, then left with no Set.
+    await tracker.addExerciseToWorkout(done.id, bench.id);
     await tracker.finishWorkout(done.id);
 
     const repeat = await tracker.startWorkout({ repeatOf: done.id });
@@ -175,9 +176,7 @@ describe('Repeating a Workout', () => {
     await tracker.finishWorkout(first.id);
     clock.setTime('2026-11-09T18:00:00-05:00');
     const second = await tracker.startWorkout({ repeatOf: first.id });
-    const [mainAgain, finisherAgain] = await entriesOf(tracker, second.id);
-    await tracker.endExercise(mainAgain.id);
-    await tracker.endExercise(finisherAgain.id);
+    // Dips are done first, and neither Bench Press entry after them.
     const dips = await tracker.addExerciseToWorkout(second.id, dip.id);
     await tracker.logSet(dips.id, { weight: null, reps: 10 }, 'kg');
     await tracker.finishWorkout(second.id);
@@ -186,9 +185,9 @@ describe('Repeating a Workout', () => {
     const third = await tracker.startWorkout({ repeatOf: second.id });
 
     expect(planOf(await tracker.getWorkout(third.id))).toEqual([
+      ['Dip', [[null, 'kg', 10, false]]],
       ['Bench Press', [[100, 'kg', 5, false]]],
       ['Bench Press', [[60, 'kg', 12, false]]],
-      ['Dip', [[null, 'kg', 10, false]]],
     ]);
   });
 
@@ -303,19 +302,6 @@ describe('Repeating a Workout', () => {
     });
     await tracker.finishWorkout(repeat.id);
     expect((await tracker.getNextUp())?.name).toBe('Pull');
-  });
-
-  it('stays in that Category even when its Exercises are swapped on the day', async () => {
-    const tracker = createTracker(createTestDatabase());
-    const push = await createCategoryCalled(tracker, 'Push');
-    const { workout: done } = await doCategoryWorkout(tracker, push.id);
-
-    const repeat = await tracker.startWorkout({ repeatOf: done.id });
-    const [bench] = await entriesOf(tracker, repeat.id);
-    const dip = await findExerciseByName(tracker, 'Dip');
-    await tracker.swapExercise(bench.id, dip.id);
-
-    expect(await tracker.getWorkout(repeat.id)).toMatchObject({ categoryName: 'Push' });
   });
 
   it('is in no Category when the Workout it repeats has none', async () => {

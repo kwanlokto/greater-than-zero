@@ -26,3 +26,18 @@ Consequences:
 
 - Every Exercise ends with a tap on Done (or Skip), as it did before #63.
 - "Back to …" goes back to being for undoing a move the lifter made.
+
+## Amendment: swiping between the Exercises reached (#78, 2026-12-10)
+
+The Exercises of a Workout in progress are now pages the lifter swipes between. Any Exercise up to the latest one reached can be made current again, to log a Set or correct one there, so none is closed. Only the latest has Done, which takes a Set first and is the one way past it. Skip and "Back to …" go, and so does the Workout overview, which was there to see and correct the other Exercises. A stepper at the top shows how far in the lifter is.
+
+- **The Workout's order follows what was done.** An Exercise done ahead of its place, or added, moves to the place reached, so the pages run in the order the lifter did them and the next repeat follows the day. This reverses the third option above, which the lifter accepted.
+- **The plan becoming done moves on again**, about a second after the latest Exercise's last planned Set is logged or skipped, once a Set from the plan is logged. This reverses the amendment above. A Set more is a swipe back away, and the move is called off by a swipe during that second. Nothing moves on by itself for an Exercise with nothing planned, for a Set more, or on an earlier Exercise swiped back to.
+- **Buttons to go forward and back**, or TalkBack's previous and next actions. Rejected by the lifter: Done is the only button forward, and a swipe the way back.
+- **Swiping forward onto Exercises not reached yet.** Rejected by the lifter: every Exercise passed has a Set.
+
+Consequences:
+
+- Alternating two Exercises Set by Set works by swiping between them once both are reached, though nothing pairs them as a superset.
+- With no Skip, a Workout in progress marks nothing skipped: an Exercise with no Set is to do. `is_skipped` is no longer written or read, and the column stays.
+- The Workout stores its latest Exercise in place of the one left. A Workout in progress at the update has its current Exercise as its latest, and one with none current opens on the end page.

@@ -192,18 +192,6 @@ describe('The plan running out', () => {
     expect((await nextOf(tracker, workoutId, bench.id))?.planDone).toBe(false);
   });
 
-  it("isn't done for an Exercise swapped in after the plan was skipped", async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { workoutId, bench } = await repeatOfBenchDay(tracker);
-    for (const planned of bench.plannedSets) await tracker.skipPlannedSet(planned.id);
-    const squat = await findExerciseByName(tracker, 'Squat');
-    await tracker.swapExercise(bench.id, squat.id);
-
-    await tracker.logSet(bench.id, { weight: 100, reps: 5 }, 'kg');
-
-    expect((await nextOf(tracker, workoutId, bench.id))?.planDone).toBe(false);
-  });
-
   it('is never done for an Exercise that had nothing planned', async () => {
     const tracker = createTracker(createTestDatabase());
     const {

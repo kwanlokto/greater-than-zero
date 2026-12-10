@@ -12,6 +12,7 @@ import { formatTimeOfDay } from '@/dates';
 
 import {
   backfillTitle,
+  doneLabel,
   doneWorkoutSummary,
   exercisesNotDone,
   finishedWorkoutWhen,
@@ -19,15 +20,11 @@ import {
   lastDone,
   loggedSetCount,
   loggedSetsOf,
-  moveOnLabel,
-  otherExerciseLabel,
   setCount,
   setLabels,
-  stateTitles,
   unloggedLine,
   workoutExercises,
   workoutName,
-  workoutProgress,
 } from './workout-labels';
 
 // A Workout for the labels that go only by its dates, its Category or its
@@ -46,8 +43,9 @@ function workoutWith(changes: Partial<Workout>): Workout {
     categoryName: null,
     entries: [],
     currentEntryId: null,
+    latestEntryId: null,
+    endReached: false,
     nextEntryId: null,
-    backToEntryId: null,
     ...changes,
   };
 }
@@ -151,15 +149,14 @@ describe('Workout labels', () => {
     const notDone = async () => exercisesNotDone(await read(tracker, id));
     const set = { weight: 100, reps: 5 };
 
-    // One skipped and one still to do: neither was done.
+    // The two still to do weren't done.
+    await tracker.logSet(squat.id, set, 'kg');
+    expect(await notDone()).toBe("2 exercises weren't done.");
     await tracker.endExercise(squat.id);
     await tracker.logSet(lunge.id, set, 'kg');
-    expect(await notDone()).toBe("2 exercises weren't done.");
+    expect(await notDone()).toBe("1 exercise wasn't done.");
     await tracker.endExercise(lunge.id);
     await tracker.logSet(legPress.id, set, 'kg');
-    expect(await notDone()).toBe("1 exercise wasn't done.");
-    await tracker.doExerciseNow(squat.id);
-    await tracker.logSet(squat.id, set, 'kg');
     expect(await notDone()).toBeUndefined();
   });
 
@@ -214,57 +211,27 @@ describe('Workout labels', () => {
     expect(doneWorkoutSummary(dipSkipped)).toBe(`${times} · 1 exercise · 2 sets`);
   });
 
-  it('names the way on from the current Exercise: Skip before a Set, Done after, then the next', async () => {
+  it('names the Exercise Done goes to, and none from the last', async () => {
     const tracker = createTracker(createTestDatabase());
     const done = await doWorkoutWithEach(tracker, ['Bench Press', 'Cable Fly']);
     const { id } = await tracker.startWorkout({ repeatOf: done.id });
     const [bench, fly] = (await read(tracker, id)).entries;
-    // Both buttons' labels, from the Workout as its screen reads it.
-    const waysOn = async () => {
+    // Done's label, from the Workout as its screen reads it.
+    const label = async () => {
       const workout = await read(tracker, id);
-      const entry = (entryId: string | null) => workout.entries.find(each => each.id === entryId);
-      const current = entry(workout.currentEntryId)!;
-      return [moveOnLabel(current, entry(workout.nextEntryId)), otherExerciseLabel(current)];
+      return doneLabel(workout.entries.find(entry => entry.id === workout.nextEntryId));
     };
 
-    expect(await waysOn()).toEqual(['Skip · next: Cable Fly', 'Do another first']);
+    expect(await label()).toBe('Done · next: Cable Fly');
     await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
-    expect(await waysOn()).toEqual(['Done · next: Cable Fly', 'Choose another']);
-    // On the last Exercise there's no next one to name.
     await tracker.endExercise(bench.id);
-    expect(await waysOn()).toEqual(['Skip', 'Do another first']);
-    await tracker.logSet(fly.id, { weight: 15, reps: 12 }, 'kg');
-    expect(await waysOn()).toEqual(['Done', 'Choose another']);
+    expect(await label()).toBe('Done');
+    expect((await read(tracker, id)).currentEntryId).toBe(fly.id);
   });
 
-  it('counts what is done and to do in a Workout in progress, the current one to do', async () => {
-    const tracker = createTracker(createTestDatabase());
-    const done = await doWorkoutWithEach(tracker, ['Bench Press', 'Dip', 'Cable Fly']);
-    const { id } = await tracker.startWorkout({ repeatOf: done.id });
-    const [bench, dip, fly] = (await read(tracker, id)).entries;
-    const progress = async () => workoutProgress(await read(tracker, id));
-
-    expect(await progress()).toBe('0 done · 3 to do');
-    // With a Set it's still the current one, to do until the lifter moves on.
-    await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
-    expect(await progress()).toBe('0 done · 3 to do');
-    await tracker.endExercise(bench.id);
-    expect(await progress()).toBe('1 done · 2 to do');
-    await tracker.endExercise(dip.id);
-    expect(await progress()).toBe('1 done · 1 to do · 1 skipped');
-    await tracker.endExercise(fly.id);
-    expect(await progress()).toBe('1 done · 0 to do · 2 skipped');
-  });
-
-  it("counts an Exercise's Sets, warm-ups among them, and titles each state", () => {
+  it("counts an Exercise's Sets, warm-ups among them", () => {
     expect(setCount(1)).toBe('1 set');
     expect(setCount(4)).toBe('4 sets');
-    expect(stateTitles).toEqual({
-      done: 'Done',
-      current: 'Current',
-      'to do': 'To do',
-      skipped: 'Skipped',
-    });
   });
 
   it('says what stands in for the Sets of an Exercise with none logged', async () => {
@@ -278,22 +245,18 @@ describe('Workout labels', () => {
     ]);
     await tracker.finishWorkout(before.id);
     const { id } = await tracker.startWorkout({ repeatOf: before.id });
-    // Doing Cable Fly first, then skipping it, goes back to Dip.
-    const flyId = (await read(tracker, id)).entries[2].id;
-    await tracker.doExerciseNow(flyId);
-    await tracker.endExercise(flyId);
 
     const [dip, bench, fly, squat] = (await read(tracker, id)).entries;
     expect([dip, bench, fly, squat].map(entry => entry.state)).toEqual([
       'current',
       'to do',
-      'skipped',
+      'to do',
       'to do',
     ]);
     expect(unloggedLine(bench)).toBe('3 sets planned');
     expect(unloggedLine(dip)).toBe('1 set planned');
+    expect(unloggedLine(fly)).toBe('2 sets planned');
     expect(unloggedLine(squat)).toBe('No sets yet');
-    expect(unloggedLine(fly)).toBe('Skipped');
     // In History, the Exercise left with no Set reads the same.
     const [, , , squatBefore] = (await read(tracker, before.id)).entries;
     expect(unloggedLine(squatBefore)).toBe('Skipped');

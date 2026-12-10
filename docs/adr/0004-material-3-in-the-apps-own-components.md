@@ -30,3 +30,9 @@ Three passes over every screen, on 2026-12-05, found the screens had drifted apa
 - Nothing above what the lifter is pressing comes or goes as they use it. A line that can come and go keeps its place instead: the logged-Sets count reads "No sets logged yet" before the first, a refused number is laid over its row's heading, and "Back to …" shares a row that's as tall without it (`buttonHeight`). A line whose length changes from Set to Set, or under a finger, is kept to one line. The calendar keeps room for six weeks.
 - Why what's typed is refused is said by `ProblemLine`: in the help line of the box it's about (`Input`'s `error`, which also turns the box's outline to the warning colour) when the form has one box, and under the form's buttons when it has several.
 - What the lifter asks to open, such as a fold, an editor or "Add a set", may push what's under it down. So may the end of the plan, when the next planned Set gives way to "All planned sets done" and the row for a Set more.
+
+## Amendment: the Workout's stepper (2026-12-10)
+
+- The Workout screen's stepper (#78) is drawn as Material's linear progress indicator, `progressThickness` thick, in one segment for each Exercise, `space.xs` apart. A segment still to do takes `outlineVariant`, not the indicator's `secondaryContainer` track: the bar shows three states, and green, the accent and a blue track would read as two.
+- "Back to …" is gone with #78. The row it shared now holds the stepper's line, as tall with Switch exercise as without.
+- Pages slide with Material's standard motion, `motion` in `theme.ts`.

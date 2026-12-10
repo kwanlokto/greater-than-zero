@@ -8,6 +8,20 @@ async function statesIn(tracker: Tracker, workoutId: string) {
   return workout?.entries.map(entry => [entry.exercise.name, entry.state]);
 }
 
+// Where the Workout stands, by the names of its current and latest
+// Exercises, null with none, and whether its end is reached.
+async function standingOf(tracker: Tracker, workoutId: string) {
+  const workout = await tracker.getWorkout(workoutId);
+  const nameOf = (id: string | null | undefined) =>
+    workout?.entries.find(entry => entry.id === id)?.exercise.name ?? null;
+  return {
+    current: nameOf(workout?.currentEntryId),
+    latest: nameOf(workout?.latestEntryId),
+    endReached: workout?.endReached,
+    next: nameOf(workout?.nextEntryId),
+  };
+}
+
 // A Workout in progress repeating Bench Press, Dip and Cable Fly, a Set of
 // each planned.
 async function repeatOfPushDay(tracker: Tracker) {
@@ -17,8 +31,14 @@ async function repeatOfPushDay(tracker: Tracker) {
   return { repeat, bench, dip, fly };
 }
 
+// Logs a Set for the Exercise, then Done on it.
+async function doAndMoveOn(tracker: Tracker, entryId: string) {
+  await tracker.logSet(entryId, { weight: 20, reps: 10 }, 'kg');
+  await tracker.endExercise(entryId);
+}
+
 describe('A repeated Workout', () => {
-  it('opens on its first Exercise, the rest to do', async () => {
+  it('opens on its first Exercise, the latest, the rest to do', async () => {
     const tracker = createTracker(createTestDatabase());
 
     const { repeat } = await repeatOfPushDay(tracker);
@@ -28,72 +48,179 @@ describe('A repeated Workout', () => {
       ['Dip', 'to do'],
       ['Cable Fly', 'to do'],
     ]);
+    expect(await standingOf(tracker, repeat.id)).toEqual({
+      current: 'Bench Press',
+      latest: 'Bench Press',
+      endReached: false,
+      next: 'Dip',
+    });
   });
 });
 
-describe('Ending the current Exercise for today', () => {
-  it('skips it when it has no Set, and the next one becomes current', async () => {
+describe('Done on the latest Exercise', () => {
+  it('moves on to the next one, which is current and the latest', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench } = await repeatOfPushDay(tracker);
 
-    await tracker.endExercise(bench.id);
-
-    expect(await statesIn(tracker, repeat.id)).toEqual([
-      ['Bench Press', 'skipped'],
-      ['Dip', 'current'],
-      ['Cable Fly', 'to do'],
-    ]);
-  });
-
-  it('leaves it done when it has Sets', async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { repeat, bench } = await repeatOfPushDay(tracker);
-    await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
-
-    await tracker.endExercise(bench.id);
+    await doAndMoveOn(tracker, bench.id);
 
     expect(await statesIn(tracker, repeat.id)).toEqual([
       ['Bench Press', 'done'],
       ['Dip', 'current'],
       ['Cable Fly', 'to do'],
     ]);
+    expect(await standingOf(tracker, repeat.id)).toMatchObject({
+      current: 'Dip',
+      latest: 'Dip',
+      next: 'Cable Fly',
+    });
   });
 
-  it('leaves none current once none is left to do', async () => {
+  it('is refused with no Set logged: an Exercise is put off or removed instead', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench } = await repeatOfPushDay(tracker);
+
+    await expect(tracker.endExercise(bench.id)).rejects.toThrow('Log a set before moving on');
+
+    expect(await standingOf(tracker, repeat.id)).toMatchObject({
+      current: 'Bench Press',
+      latest: 'Bench Press',
+    });
+  });
+
+  it('is refused with every planned Set skipped and none logged', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { bench } = await repeatOfPushDay(tracker);
+
+    await tracker.skipPlannedSet(bench.plannedSets[0].id);
+
+    await expect(tracker.endExercise(bench.id)).rejects.toThrow('Log a set before moving on');
+  });
+
+  it('reaches the end from the last Exercise, with none current and none latest', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench, dip, fly } = await repeatOfPushDay(tracker);
-    await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
-    await tracker.endExercise(bench.id);
-    await tracker.endExercise(dip.id);
+    for (const entry of [bench, dip, fly]) await doAndMoveOn(tracker, entry.id);
 
-    await tracker.endExercise(fly.id);
-
+    expect(await standingOf(tracker, repeat.id)).toEqual({
+      current: null,
+      latest: null,
+      endReached: true,
+      next: null,
+    });
     expect(await statesIn(tracker, repeat.id)).toEqual([
       ['Bench Press', 'done'],
-      ['Dip', 'skipped'],
-      ['Cable Fly', 'skipped'],
+      ['Dip', 'done'],
+      ['Cable Fly', 'done'],
     ]);
-    expect(await tracker.getWorkout(repeat.id)).toMatchObject({
-      currentEntryId: null,
-      nextEntryId: null,
-    });
   });
 
   it('is refused for any Exercise but the current one, so a double tap ends one', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench, dip } = await repeatOfPushDay(tracker);
+    await doAndMoveOn(tracker, bench.id);
 
-    await tracker.endExercise(bench.id);
     await expect(tracker.endExercise(bench.id)).rejects.toThrow(
       "That Exercise isn't the current one",
     );
-    await expect(tracker.endExercise(dip.id)).resolves.toBeUndefined();
+    await expect(tracker.endExercise(dip.id)).rejects.toThrow('Log a set before moving on');
+    expect(await standingOf(tracker, repeat.id)).toMatchObject({ current: 'Dip', latest: 'Dip' });
+  });
+
+  it('is refused on an earlier Exercise gone back to, which moves on only by a swipe', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench } = await repeatOfPushDay(tracker);
+    await doAndMoveOn(tracker, bench.id);
+    await tracker.goToExercise(bench.id);
+
+    await expect(tracker.endExercise(bench.id)).rejects.toThrow(
+      'Only the latest exercise moves on with Done',
+    );
+    expect(await standingOf(tracker, repeat.id)).toMatchObject({
+      current: 'Bench Press',
+      latest: 'Dip',
+    });
+  });
+});
+
+describe('Going to an Exercise already reached', () => {
+  it('makes an earlier one current again, to log more Sets or correct them', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench, dip } = await repeatOfPushDay(tracker);
+    await doAndMoveOn(tracker, bench.id);
+    await tracker.logSet(dip.id, { weight: null, reps: 12 }, 'kg');
+
+    await tracker.goToExercise(bench.id);
+    await tracker.logSet(bench.id, { weight: 60, reps: 8 }, 'kg');
 
     expect(await statesIn(tracker, repeat.id)).toEqual([
-      ['Bench Press', 'skipped'],
-      ['Dip', 'skipped'],
-      ['Cable Fly', 'current'],
+      ['Bench Press', 'current'],
+      ['Dip', 'done'],
+      ['Cable Fly', 'to do'],
     ]);
+    expect((await entriesOf(tracker, repeat.id)).map(entry => entry.sets.length)).toEqual([
+      2, 1, 0,
+    ]);
+    expect(await standingOf(tracker, repeat.id)).toMatchObject({ latest: 'Dip', next: 'Cable Fly' });
+  });
+
+  it('goes forward again as far as the latest', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench, dip } = await repeatOfPushDay(tracker);
+    await doAndMoveOn(tracker, bench.id);
+    await tracker.goToExercise(bench.id);
+
+    await tracker.goToExercise(dip.id);
+
+    expect(await standingOf(tracker, repeat.id)).toMatchObject({ current: 'Dip', latest: 'Dip' });
+  });
+
+  it('is refused for one past the latest', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, dip, fly } = await repeatOfPushDay(tracker);
+
+    await expect(tracker.goToExercise(dip.id)).rejects.toThrow(
+      "That Exercise hasn't been reached yet",
+    );
+    await expect(tracker.goToExercise(fly.id)).rejects.toThrow(
+      "That Exercise hasn't been reached yet",
+    );
+    expect(await standingOf(tracker, repeat.id)).toMatchObject({ current: 'Bench Press' });
+  });
+
+  it('goes back from the end to the last Exercise, and to the end again', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench, dip, fly } = await repeatOfPushDay(tracker);
+    for (const entry of [bench, dip, fly]) await doAndMoveOn(tracker, entry.id);
+
+    await tracker.goToExercise(fly.id);
+    expect(await standingOf(tracker, repeat.id)).toMatchObject({
+      current: 'Cable Fly',
+      endReached: true,
+    });
+
+    await tracker.goToWorkoutEnd(repeat.id);
+    expect(await standingOf(tracker, repeat.id)).toMatchObject({ current: null, endReached: true });
+  });
+
+  it("won't go to the end before it's reached", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat } = await repeatOfPushDay(tracker);
+
+    await expect(tracker.goToWorkoutEnd(repeat.id)).rejects.toThrow(
+      "The end of the workout hasn't been reached yet",
+    );
+  });
+
+  it('is refused for an Exercise in no Workout in progress', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench } = await repeatOfPushDay(tracker);
+    await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
+    await tracker.finishWorkout(repeat.id);
+
+    await expect(tracker.goToExercise(bench.id)).rejects.toThrow(
+      'No such Exercise in a Workout in progress',
+    );
   });
 });
 
@@ -117,37 +244,24 @@ describe('Logging a Set in a Workout in progress', () => {
     expect(dipNow.plannedSets).toHaveLength(1);
   });
 
-  it('is refused for one done or skipped, once a Set is logged for the current one', async () => {
+  it('is refused for a done one until the lifter goes back to it', async () => {
     const tracker = createTracker(createTestDatabase());
-    const { repeat, bench, dip, fly } = await repeatOfPushDay(tracker);
-    await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
-    await tracker.endExercise(bench.id);
-    await tracker.endExercise(dip.id);
-    await tracker.logSet(fly.id, { weight: 15, reps: 12 }, 'kg');
+    const { repeat, bench } = await repeatOfPushDay(tracker);
+    await doAndMoveOn(tracker, bench.id);
 
     await expect(tracker.logSet(bench.id, { weight: 60, reps: 8 }, 'kg')).rejects.toThrow(
       refused,
     );
     await expect(tracker.logSameAsLastSet(bench.id)).rejects.toThrow(refused);
-    await expect(
-      tracker.confirmPlannedSet(bench.plannedSets[0].id, { weight: 60, reps: 10 }),
-    ).rejects.toThrow(refused);
-    await expect(tracker.logSet(dip.id, { weight: null, reps: 12 }, 'kg')).rejects.toThrow(
-      refused,
-    );
-    await expect(tracker.logSameAsLastSet(dip.id)).rejects.toThrow(refused);
-    await expect(
-      tracker.confirmPlannedSet(dip.plannedSets[0].id, { weight: null, reps: 12 }),
-    ).rejects.toThrow(refused);
 
     expect((await entriesOf(tracker, repeat.id)).map(entry => entry.sets.length)).toEqual([
-      1, 0, 1,
+      1, 0, 0,
     ]);
   });
 });
 
 describe('Adding an Exercise to a Workout in progress', () => {
-  it('makes it current, at the end when none is', async () => {
+  it('makes it current and the latest in an empty Workout', async () => {
     const tracker = createTracker(createTestDatabase());
     const workout = await tracker.startWorkout();
     const squat = await findExerciseByName(tracker, 'Squat');
@@ -155,9 +269,14 @@ describe('Adding an Exercise to a Workout in progress', () => {
     await tracker.addExerciseToWorkout(workout.id, squat.id);
 
     expect(await statesIn(tracker, workout.id)).toEqual([['Squat', 'current']]);
+    expect(await standingOf(tracker, workout.id)).toMatchObject({
+      current: 'Squat',
+      latest: 'Squat',
+      endReached: false,
+    });
   });
 
-  it('puts it just after a current Exercise with Sets, which is then done', async () => {
+  it('puts it just after a latest Exercise with Sets, which is then done', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench } = await repeatOfPushDay(tracker);
     await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
@@ -171,9 +290,10 @@ describe('Adding an Exercise to a Workout in progress', () => {
       ['Dip', 'to do'],
       ['Cable Fly', 'to do'],
     ]);
+    expect(await standingOf(tracker, repeat.id)).toMatchObject({ latest: 'Incline Bench Press' });
   });
 
-  it('puts it just before a current Exercise with none, which stays to do', async () => {
+  it('puts it just before a latest Exercise with none, which comes next', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat } = await repeatOfPushDay(tracker);
     const pushUp = await findExerciseByName(tracker, 'Push-up');
@@ -186,148 +306,113 @@ describe('Adding an Exercise to a Workout in progress', () => {
       ['Dip', 'to do'],
       ['Cable Fly', 'to do'],
     ]);
+    expect(await standingOf(tracker, repeat.id)).toMatchObject({ next: 'Bench Press' });
   });
 
-  it('puts it at the end once none is left to do', async () => {
+  it('puts it at the place reached even while an earlier Exercise is on screen', async () => {
     const tracker = createTracker(createTestDatabase());
-    const { repeat, bench, dip, fly } = await repeatOfPushDay(tracker);
-    for (const entry of [bench, dip, fly]) await tracker.endExercise(entry.id);
+    const { repeat, bench } = await repeatOfPushDay(tracker);
+    await doAndMoveOn(tracker, bench.id);
+    await tracker.goToExercise(bench.id);
     const pushUp = await findExerciseByName(tracker, 'Push-up');
 
     await tracker.addExerciseToWorkout(repeat.id, pushUp.id);
 
     expect(await statesIn(tracker, repeat.id)).toEqual([
-      ['Bench Press', 'skipped'],
-      ['Dip', 'skipped'],
-      ['Cable Fly', 'skipped'],
+      ['Bench Press', 'done'],
+      ['Push-up', 'current'],
+      ['Dip', 'to do'],
+      ['Cable Fly', 'to do'],
+    ]);
+  });
+
+  it('puts it at the end once the end is reached', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench, dip, fly } = await repeatOfPushDay(tracker);
+    for (const entry of [bench, dip, fly]) await doAndMoveOn(tracker, entry.id);
+    const pushUp = await findExerciseByName(tracker, 'Push-up');
+
+    await tracker.addExerciseToWorkout(repeat.id, pushUp.id);
+
+    expect(await statesIn(tracker, repeat.id)).toEqual([
+      ['Bench Press', 'done'],
+      ['Dip', 'done'],
+      ['Cable Fly', 'done'],
       ['Push-up', 'current'],
     ]);
+    expect(await standingOf(tracker, repeat.id)).toMatchObject({
+      latest: 'Push-up',
+      endReached: false,
+    });
   });
 });
 
 describe('Doing another Exercise first', () => {
-  it('leaves the one put off to do, and ending the other goes back to it', async () => {
+  it('brings it to the place reached, the one put off coming next', async () => {
     const tracker = createTracker(createTestDatabase());
-    const { repeat, dip } = await repeatOfPushDay(tracker);
+    const { repeat, fly } = await repeatOfPushDay(tracker);
 
-    await tracker.doExerciseNow(dip.id);
+    await tracker.doExerciseNow(fly.id);
+
     expect(await statesIn(tracker, repeat.id)).toEqual([
+      ['Cable Fly', 'current'],
       ['Bench Press', 'to do'],
-      ['Dip', 'current'],
-      ['Cable Fly', 'to do'],
+      ['Dip', 'to do'],
     ]);
+    expect(await standingOf(tracker, repeat.id)).toMatchObject({
+      latest: 'Cable Fly',
+      next: 'Bench Press',
+    });
 
-    await tracker.logSet(dip.id, { weight: null, reps: 12 }, 'kg');
-    await tracker.endExercise(dip.id);
+    await doAndMoveOn(tracker, fly.id);
+    expect(await standingOf(tracker, repeat.id)).toMatchObject({ current: 'Bench Press' });
+  });
+
+  it('brings it after the latest once that has a Set, as choosing what comes next', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench, fly } = await repeatOfPushDay(tracker);
+    await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
+
+    await tracker.doExerciseNow(fly.id);
+
     expect(await statesIn(tracker, repeat.id)).toEqual([
-      ['Bench Press', 'current'],
-      ['Dip', 'done'],
-      ['Cable Fly', 'to do'],
+      ['Bench Press', 'done'],
+      ['Cable Fly', 'current'],
+      ['Dip', 'to do'],
     ]);
   });
 
-  it('brings a skipped Exercise back, to do it now', async () => {
+  it('has a repeat follow the order the Exercises were done in', async () => {
     const tracker = createTracker(createTestDatabase());
-    const { repeat, bench } = await repeatOfPushDay(tracker);
-    await tracker.endExercise(bench.id);
+    const { repeat, fly } = await repeatOfPushDay(tracker);
+    await tracker.doExerciseNow(fly.id);
+    await tracker.logSet(fly.id, { weight: 15, reps: 12 }, 'kg');
+    await tracker.finishWorkout(repeat.id);
 
-    await tracker.doExerciseNow(bench.id);
+    const again = await tracker.startWorkout({ repeatOf: repeat.id });
 
-    expect(await statesIn(tracker, repeat.id)).toEqual([
-      ['Bench Press', 'current'],
-      ['Dip', 'to do'],
-      ['Cable Fly', 'to do'],
+    expect((await entriesOf(tracker, again.id)).map(entry => entry.exercise.name)).toEqual([
+      'Cable Fly',
+      'Bench Press',
+      'Dip',
     ]);
   });
 
   it('is refused for a done Exercise, which is added again to do more', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench, dip } = await repeatOfPushDay(tracker);
-    await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
-    await tracker.endExercise(bench.id);
+    await doAndMoveOn(tracker, bench.id);
 
     await expect(tracker.doExerciseNow(bench.id)).rejects.toThrow(
-      "That Exercise is done: add it again to do more",
+      'That Exercise is done: add it again to do more',
     );
 
     expect((await tracker.getWorkout(repeat.id))?.currentEntryId).toBe(dip.id);
   });
 });
 
-describe('Going back to the Exercise just left', () => {
-  const closed = 'That Exercise is closed: a Set has been logged since';
-
-  it('reopens it with its planned Sets, until a Set is logged for the current one', async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { repeat, bench, dip } = await repeatOfPushDay(tracker);
-    await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
-    await tracker.endExercise(bench.id);
-    expect((await tracker.getWorkout(repeat.id))?.backToEntryId).toBe(bench.id);
-
-    await tracker.goBackToExercise(bench.id);
-
-    expect(await statesIn(tracker, repeat.id)).toEqual([
-      ['Bench Press', 'current'],
-      ['Dip', 'to do'],
-      ['Cable Fly', 'to do'],
-    ]);
-    const [benchNow] = await entriesOf(tracker, repeat.id);
-    expect(benchNow.plannedSets).toHaveLength(1);
-
-    await tracker.endExercise(bench.id);
-    await tracker.logSet(dip.id, { weight: null, reps: 12 }, 'kg');
-    expect((await tracker.getWorkout(repeat.id))?.backToEntryId).toBeNull();
-    await expect(tracker.goBackToExercise(bench.id)).rejects.toThrow(closed);
-  });
-
-  it('takes back skipping it', async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { repeat, bench, dip } = await repeatOfPushDay(tracker);
-    await tracker.endExercise(bench.id);
-
-    await tracker.goBackToExercise(bench.id);
-    await tracker.doExerciseNow(dip.id);
-
-    expect(await statesIn(tracker, repeat.id)).toEqual([
-      ['Bench Press', 'to do'],
-      ['Dip', 'current'],
-      ['Cable Fly', 'to do'],
-    ]);
-  });
-
-  it('reopens the last Exercise after ending it, with none left to do', async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { repeat, bench, dip, fly } = await repeatOfPushDay(tracker);
-    await tracker.endExercise(bench.id);
-    await tracker.endExercise(dip.id);
-    await tracker.logSet(fly.id, { weight: 15, reps: 12 }, 'kg');
-    await tracker.endExercise(fly.id);
-
-    await tracker.goBackToExercise(fly.id);
-
-    expect((await tracker.getWorkout(repeat.id))?.currentEntryId).toBe(fly.id);
-  });
-
-  it('keeps a done Exercise open through any left since with no Set', async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { repeat, bench, dip, fly } = await repeatOfPushDay(tracker);
-    await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
-    await tracker.endExercise(bench.id);
-    await tracker.doExerciseNow(fly.id);
-
-    await tracker.goBackToExercise(bench.id);
-
-    expect(await statesIn(tracker, repeat.id)).toEqual([
-      ['Bench Press', 'current'],
-      ['Dip', 'to do'],
-      ['Cable Fly', 'to do'],
-    ]);
-    await expect(tracker.goBackToExercise(dip.id)).rejects.toThrow(closed);
-  });
-});
-
 describe('Removing an Exercise from a Workout in progress', () => {
-  it('moves on to the next one when it was current', async () => {
+  it('moves on to the next one when it was the latest', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench } = await repeatOfPushDay(tracker);
 
@@ -337,18 +422,54 @@ describe('Removing an Exercise from a Workout in progress', () => {
       ['Dip', 'current'],
       ['Cable Fly', 'to do'],
     ]);
+    expect(await standingOf(tracker, repeat.id)).toMatchObject({ latest: 'Dip' });
   });
 
-  it('leaves nothing to go back to when it was the one left', async () => {
+  it('shows the one after it when an earlier one is removed, the latest staying', async () => {
     const tracker = createTracker(createTestDatabase());
-    const { repeat, bench } = await repeatOfPushDay(tracker);
-    await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
-    await tracker.endExercise(bench.id);
+    const { repeat, bench, dip } = await repeatOfPushDay(tracker);
+    await doAndMoveOn(tracker, bench.id);
+    await doAndMoveOn(tracker, dip.id);
+    await tracker.goToExercise(bench.id);
 
     await tracker.removeExerciseFromWorkout(bench.id);
 
-    expect(await tracker.getWorkout(repeat.id)).toMatchObject({ backToEntryId: null });
-    await expect(tracker.goBackToExercise(bench.id)).rejects.toThrow('That Exercise is closed');
+    expect(await standingOf(tracker, repeat.id)).toMatchObject({
+      current: 'Dip',
+      latest: 'Cable Fly',
+    });
+  });
+
+  it('reaches the end when the last one was the latest', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench, dip, fly } = await repeatOfPushDay(tracker);
+    await doAndMoveOn(tracker, bench.id);
+    await doAndMoveOn(tracker, dip.id);
+
+    await tracker.removeExerciseFromWorkout(fly.id);
+
+    expect(await standingOf(tracker, repeat.id)).toEqual({
+      current: null,
+      latest: null,
+      endReached: true,
+      next: null,
+    });
+  });
+
+  it('leaves the Workout empty when it was the only one', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await tracker.startWorkout();
+    const squat = await findExerciseByName(tracker, 'Squat');
+    const entry = await tracker.addExerciseToWorkout(workout.id, squat.id);
+
+    await tracker.removeExerciseFromWorkout(entry.id);
+
+    expect(await standingOf(tracker, workout.id)).toEqual({
+      current: null,
+      latest: null,
+      endReached: false,
+      next: null,
+    });
   });
 });
 
@@ -356,8 +477,7 @@ describe('A done Exercise in a Workout in progress', () => {
   it('can have its Sets corrected and deleted, and is to do again with none left', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench, dip } = await repeatOfPushDay(tracker);
-    await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
-    await tracker.endExercise(bench.id);
+    await doAndMoveOn(tracker, bench.id);
     await tracker.logSet(dip.id, { weight: null, reps: 12 }, 'kg');
     const [{ sets: benchSets }] = await entriesOf(tracker, repeat.id);
 
@@ -372,11 +492,27 @@ describe('A done Exercise in a Workout in progress', () => {
     ]);
   });
 
+  it('stays where it is with its Sets all deleted, and can be gone past', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench, dip } = await repeatOfPushDay(tracker);
+    await doAndMoveOn(tracker, bench.id);
+    await tracker.goToExercise(bench.id);
+    const [{ sets: benchSets }] = await entriesOf(tracker, repeat.id);
+    await tracker.deleteSet(benchSets[0].id);
+
+    await tracker.goToExercise(dip.id);
+
+    expect(await statesIn(tracker, repeat.id)).toEqual([
+      ['Bench Press', 'to do'],
+      ['Dip', 'current'],
+      ['Cable Fly', 'to do'],
+    ]);
+  });
+
   it('is done again by adding the same Exercise, which joins as a second one', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench, dip } = await repeatOfPushDay(tracker);
-    await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
-    await tracker.endExercise(bench.id);
+    await doAndMoveOn(tracker, bench.id);
     await tracker.logSet(dip.id, { weight: null, reps: 12 }, 'kg');
     const benchPress = await findExerciseByName(tracker, 'Bench Press');
 
@@ -393,23 +529,23 @@ describe('A done Exercise in a Workout in progress', () => {
 });
 
 describe('Finishing a Workout with Exercises not reached', () => {
-  it('keeps the Exercises not done, in their places, skipped', async () => {
+  it('ends with nothing current or latest, the Exercises with no Set skipped', async () => {
     const tracker = createTracker(createTestDatabase());
-    const { repeat, bench, dip } = await repeatOfPushDay(tracker);
-    await tracker.endExercise(bench.id);
-    await tracker.logSet(dip.id, { weight: null, reps: 12 }, 'kg');
+    const { repeat, bench } = await repeatOfPushDay(tracker);
+    await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
 
     await tracker.finishWorkout(repeat.id);
 
     expect(await statesIn(tracker, repeat.id)).toEqual([
-      ['Bench Press', 'skipped'],
-      ['Dip', 'done'],
+      ['Bench Press', 'done'],
+      ['Dip', 'skipped'],
       ['Cable Fly', 'skipped'],
     ]);
-    expect(await tracker.getWorkout(repeat.id)).toMatchObject({
-      currentEntryId: null,
-      nextEntryId: null,
-      backToEntryId: null,
+    expect(await standingOf(tracker, repeat.id)).toEqual({
+      current: null,
+      latest: null,
+      endReached: false,
+      next: null,
     });
   });
 
@@ -427,9 +563,6 @@ describe('Finishing a Workout with Exercises not reached', () => {
       ['Dip', 'skipped'],
       ['Cable Fly', 'done'],
     ]);
-    expect((await entriesOf(tracker, repeat.id)).map(entry => entry.sets.length)).toEqual([
-      2, 0, 1,
-    ]);
   });
 });
 
@@ -443,6 +576,8 @@ describe('A Workout started empty, or on a past day', () => {
       id: workout.id,
       entries: [],
       currentEntryId: null,
+      latestEntryId: null,
+      endReached: false,
       nextEntryId: null,
     });
   });
@@ -467,7 +602,7 @@ describe('A Workout started empty, or on a past day', () => {
   });
 });
 
-describe('A skipped Exercise', () => {
+describe('An Exercise left with no Set', () => {
   it("isn't a session: Last time and the go-heavier hint look past it", async () => {
     const clock = clockAt('2026-11-02T18:00:00-05:00');
     const tracker = createTracker(createTestDatabase(), clock);
@@ -475,10 +610,8 @@ describe('A skipped Exercise', () => {
     const first = await doWorkoutWithEach(tracker, ['Pull-up', 'Dip'], { weight: null, reps: 12 });
     clock.setTime('2026-11-09T18:00:00-05:00');
     const second = await tracker.startWorkout({ repeatOf: first.id });
-    const [pullUp, dip] = await entriesOf(tracker, second.id);
+    const [pullUp] = await entriesOf(tracker, second.id);
     await tracker.logSet(pullUp.id, { weight: null, reps: 10 }, 'kg');
-    await tracker.endExercise(pullUp.id);
-    await tracker.endExercise(dip.id);
     await tracker.finishWorkout(second.id);
     clock.setTime('2026-11-16T18:00:00-05:00');
 

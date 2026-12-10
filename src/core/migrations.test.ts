@@ -548,4 +548,71 @@ describe('Migrations', () => {
       expect(db.all(sql`PRAGMA foreign_key_check`)).toEqual([]);
     });
   });
+
+  describe('keeping the latest Exercise in place of the one left', () => {
+    // A phone from before then with a Workout in progress of Bench Press,
+    // done, then Dip, current, and Cable Fly to do: Bench Press is the
+    // Exercise left. `currentEntryId` is the entry the row says is current.
+    function phoneWithWorkoutInProgress(currentEntryId: string | null) {
+      const db = createTestDatabaseBefore('0036_latest_exercise');
+      db.run(sql`INSERT INTO workouts (id, local_date, started_at, current_entry_id)
+                 VALUES ('workout-1', '2026-12-10', 1796940000000, NULL)`);
+      for (const [id, name, position] of [
+        ['bench', 'Bench Press', 0],
+        ['dip', 'Dip', 1],
+        ['fly', 'Cable Fly', 2],
+      ] as const) {
+        db.run(sql`INSERT INTO exercise_entries (id, workout_id, exercise_id, position)
+                   SELECT ${id}, 'workout-1', id, ${position} FROM exercises WHERE name = ${name}`);
+      }
+      db.run(sql`INSERT INTO sets (id, exercise_entry_id, position, weight, weight_unit, reps, logged_at)
+                 VALUES ('set-1', 'bench', 0, 60, 'kg', 10, 1796940100000)`);
+      db.run(sql`UPDATE workouts SET current_entry_id = ${currentEntryId},
+                   came_from_entry_id = 'bench', updated_at = 1790000000000`);
+      return db;
+    }
+
+    it('has a Workout in progress reach its current Exercise', async () => {
+      const db = phoneWithWorkoutInProgress('dip');
+
+      migrateToLatest(db);
+
+      expect(columnsOf(db, 'workouts')).not.toContain('came_from_entry_id');
+      const workout = await createTracker(db).getWorkoutInProgress();
+      expect(workout).toMatchObject({
+        currentEntryId: 'dip',
+        latestEntryId: 'dip',
+        endReached: false,
+        nextEntryId: 'fly',
+      });
+      expect(
+        db.get<{ updatedAt: number }>(sql`SELECT updated_at AS updatedAt FROM workouts`)?.updatedAt,
+      ).toBeGreaterThan(1790000000000);
+      expect(db.all(sql`PRAGMA foreign_key_check`)).toEqual([]);
+    });
+
+    it('has one with none current reach its end', async () => {
+      const db = phoneWithWorkoutInProgress(null);
+
+      migrateToLatest(db);
+
+      expect(await createTracker(db).getWorkoutInProgress()).toMatchObject({
+        currentEntryId: null,
+        latestEntryId: null,
+        endReached: true,
+      });
+    });
+
+    it('leaves a finished Workout with no latest Exercise', async () => {
+      const db = createTestDatabaseBefore('0036_latest_exercise');
+      addBenchWorkout(db);
+
+      migrateToLatest(db);
+
+      expect(await createTracker(db).getWorkout('workout-1')).toMatchObject({
+        latestEntryId: null,
+        endReached: false,
+      });
+    });
+  });
 });

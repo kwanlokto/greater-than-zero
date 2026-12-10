@@ -34,14 +34,14 @@ export function createWorkoutReads(
         restEndsAt: true,
         categoryId: true,
         currentEntryId: true,
-        cameFromEntryId: true,
+        latestEntryId: true,
       },
       with: {
         category: { columns: { name: true } },
         entries: {
           where: notDeleted(exerciseEntries),
           orderBy: asc(exerciseEntries.position),
-          columns: { id: true, isSkipped: true },
+          columns: { id: true },
           with: {
             exercise: { columns: exerciseQueryColumns },
             sets: {
@@ -67,25 +67,15 @@ export function createWorkoutReads(
       },
     });
     const displayUnit = await getDisplayUnit();
-    // The row keeps the Exercise left as the entry the lifter came from (see
-    // standingColumns in workouts.ts).
-    return found.map(({ category, cameFromEntryId, ...workout }) => {
+    return found.map(({ category, currentEntryId, latestEntryId, ...workout }) => {
       const { states, ...standing } = standingToShow(
-        {
-          currentEntryId: workout.currentEntryId,
-          leftEntryId: cameFromEntryId,
-          isFinished: workout.finishedAt !== null,
-        },
-        workout.entries.map(({ id, sets: logged, isSkipped }) => ({
-          id,
-          hasSets: logged.length > 0,
-          isSkipped,
-        })),
+        { currentEntryId, latestEntryId, isFinished: workout.finishedAt !== null },
+        workout.entries.map(({ id, sets: logged }) => ({ id, hasSets: logged.length > 0 })),
       );
       return {
         ...workout,
         categoryName: category?.name ?? null,
-        entries: workout.entries.map(({ isSkipped, ...entry }, index) => ({
+        entries: workout.entries.map((entry, index) => ({
           ...entry,
           sets: entry.sets.map(({ plannedSetId, ...set }) => ({
             ...withDisplayWeight(set, displayUnit),

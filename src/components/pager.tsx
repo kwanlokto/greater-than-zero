@@ -1,0 +1,250 @@
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+
+import { motion } from '@/theme';
+
+type Page = { key: string };
+
+type Props<P extends Page> = {
+  // The pages a swipe can reach, in order. A swipe goes one page either way.
+  pages: P[];
+  // The page the data says is on screen. When it changes, the pager slides to
+  // it: leftwards when it comes later in the order, or when the page that was
+  // on screen is gone, and rightwards when it comes earlier.
+  shownKey: string;
+  renderPage: (page: P) => ReactNode;
+  // Moves the data to the page a swipe brought in. Resolves false when that
+  // was refused, and the pager slides back to the page the data still shows.
+  onSwipe: (page: P) => Promise<boolean>;
+  // A swipe has begun.
+  onSwipeStart?: () => void;
+};
+
+// A slide that's under way: the page coming in, and which way it comes.
+// 1 is forward: it comes in from the right as the page on screen leaves left.
+type Incoming = { key: string; dir: 1 | -1 };
+
+// How far a finger moves sideways before the pages follow it, and up or down
+// before it's scrolling instead.
+const swipeSlop = 16;
+const scrollSlop = 10;
+// A swipe turns the page once it's this share of the way across, or flung
+// faster than this (dp a second).
+const turnShare = 0.25;
+const flingSpeed = 500;
+// Past the first page or the last, the page gives this much under the finger,
+// then springs back.
+const edgeGive = 0.2;
+
+const slideTiming = {
+  duration: motion.duration,
+  easing: Easing.bezier(...motion.easing),
+};
+
+// Pages side by side, swiped between, one on screen at a time; any change of
+// the page shown slides it in the same way.
+//
+// Three slots hold the page on screen and the one either side of it, and
+// stand side by side. Which slot is in the middle is kept on the UI thread,
+// so a slide can end, its new page taking the middle and its offset going
+// back to nothing, in one frame. React learns of it afterwards, and each slot
+// still holds the same page, so nothing is drawn afresh.
+export function Pager<P extends Page>({
+  pages,
+  shownKey,
+  renderPage,
+  onSwipe,
+  onSwipeStart,
+}: Props<P>) {
+  const window = useWindowDimensions();
+  const width = useSharedValue(window.width);
+  // How far the pages are moved sideways from where they rest.
+  const drag = useSharedValue(0);
+  // Which slot is in the middle: on the UI thread, and as React last heard.
+  const center = useSharedValue(1);
+  const [centerSlot, setCenterSlot] = useState(1);
+  // While a swipe's last stretch plays out, before React hears of it.
+  const settling = useSharedValue(false);
+  // After a swipe, until the data has moved: the page the data showed before.
+  const [awaiting, setAwaiting] = useState<string | null>(null);
+  const [displayed, setDisplayed] = useState(shownKey);
+  const [incoming, setIncoming] = useState<Incoming | null>(null);
+
+  // Each page as last seen, so one that's gone can still slide out.
+  const seen = useRef(new Map<string, P>());
+  for (const page of pages) seen.current.set(page.key, page);
+
+  const indexOf = (key: string) => pages.findIndex(page => page.key === key);
+  const at = indexOf(displayed);
+  const prev =
+    incoming?.dir === -1 ? seen.current.get(incoming.key) : at > 0 ? pages[at - 1] : undefined;
+  const next =
+    incoming?.dir === 1
+      ? seen.current.get(incoming.key)
+      : at !== -1 && at < pages.length - 1
+        ? pages[at + 1]
+        : undefined;
+  const neighbours = useRef({ prev, next, shownKey });
+  neighbours.current = { prev, next, shownKey };
+  const still = incoming === null && awaiting === null;
+
+  // Once the data shows another page than the screen, slide to it.
+  useEffect(() => {
+    if (incoming) return;
+    if (awaiting !== null) {
+      // The swipe's move is on its way.
+      if (shownKey === awaiting) return;
+      setAwaiting(null);
+      return;
+    }
+    if (shownKey === displayed) return;
+    const from = indexOf(displayed);
+    const to = indexOf(shownKey);
+    setIncoming({ key: shownKey, dir: from === -1 || to > from ? 1 : -1 });
+  });
+
+  // The page coming in is now in its slot, off screen: slide it in.
+  useEffect(() => {
+    if (!incoming) return;
+    const { key, dir } = incoming;
+    drag.value = withTiming(-dir * width.value, slideTiming, () => {
+      center.value = (center.value + dir + 3) % 3;
+      drag.value = 0;
+      scheduleOnRN(landed, key, dir);
+    });
+  }, [incoming]);
+
+  function landed(key: string, dir: 1 | -1) {
+    setCenterSlot(slot => (slot + dir + 3) % 3);
+    setDisplayed(key);
+    setIncoming(null);
+  }
+
+  function swiped(dir: 1 | -1) {
+    const { prev, next, shownKey } = neighbours.current;
+    const page = dir === 1 ? next : prev;
+    setCenterSlot(slot => (slot + dir + 3) % 3);
+    if (!page) return;
+    setDisplayed(page.key);
+    setAwaiting(shownKey);
+    void onSwipe(page).then(moved => {
+      if (!moved) setAwaiting(null);
+    });
+  }
+
+  const canBack = prev !== undefined;
+  const canForward = next !== undefined;
+  const pan = Gesture.Pan()
+    .enabled(still)
+    .activeOffsetX([-swipeSlop, swipeSlop])
+    .failOffsetY([-scrollSlop, scrollSlop])
+    .onStart(() => {
+      if (onSwipeStart) scheduleOnRN(onSwipeStart);
+    })
+    .onUpdate(event => {
+      if (settling.value) return;
+      const x = event.translationX;
+      const blocked = x < 0 ? !canForward : !canBack;
+      drag.value = blocked ? x * edgeGive : x;
+    })
+    .onEnd((event, finished) => {
+      if (settling.value) return;
+      if (!finished) {
+        // Cut short, as when the pager stops taking swipes.
+        drag.value = withTiming(0, slideTiming);
+        return;
+      }
+      const x = event.translationX;
+      const dir = x < 0 ? 1 : -1;
+      const allowed = dir === 1 ? canForward : canBack;
+      const flung =
+        Math.abs(event.velocityX) > flingSpeed && Math.sign(event.velocityX) === Math.sign(x);
+      if (!allowed || (Math.abs(x) < width.value * turnShare && !flung)) {
+        drag.value = withTiming(0, slideTiming);
+        return;
+      }
+      settling.value = true;
+      drag.value = withTiming(-dir * width.value, slideTiming, () => {
+        center.value = (center.value + dir + 3) % 3;
+        drag.value = 0;
+        settling.value = false;
+        scheduleOnRN(swiped, dir);
+      });
+    });
+
+  // The page in each slot, by where the slot stands from the middle.
+  const pageFor = (role: number) =>
+    role === 0 ? (pages[at] ?? seen.current.get(displayed)) : role < 0 ? prev : next;
+
+  return (
+    <GestureDetector gesture={pan}>
+      <View
+        pointerEvents={incoming ? 'none' : 'auto'}
+        onLayout={event => {
+          width.value = event.nativeEvent.layout.width;
+        }}
+        style={styles.pager}
+      >
+        {[0, 1, 2].map(slot => {
+          const role = roleOf(slot, centerSlot);
+          const page = pageFor(role);
+          return (
+            <Slot key={slot} slot={slot} center={center} drag={drag} width={width} onScreen={role === 0}>
+              {page && <Fragment key={page.key}>{renderPage(page)}</Fragment>}
+            </Slot>
+          );
+        })}
+      </View>
+    </GestureDetector>
+  );
+}
+
+// Where a slot stands from the middle one: -1 before it, 0, or 1 after it.
+function roleOf(slot: number, center: number): number {
+  'worklet';
+  return ((slot - center + 4) % 3) - 1;
+}
+
+type SlotProps = {
+  slot: number;
+  center: SharedValue<number>;
+  drag: SharedValue<number>;
+  width: SharedValue<number>;
+  onScreen: boolean;
+  children: ReactNode;
+};
+
+// One of the three places a page can be: on screen, or beside it, out of
+// sight and out of TalkBack's reach until a swipe brings it in.
+function Slot({ slot, center, drag, width, onScreen, children }: SlotProps) {
+  const placed = useAnimatedStyle(() => ({
+    transform: [{ translateX: roleOf(slot, center.value) * width.value + drag.value }],
+  }));
+
+  return (
+    <Animated.View
+      pointerEvents={onScreen ? 'auto' : 'none'}
+      importantForAccessibility={onScreen ? 'auto' : 'no-hide-descendants'}
+      accessibilityElementsHidden={!onScreen}
+      style={[StyleSheet.absoluteFill, placed]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  pager: {
+    flex: 1,
+    overflow: 'hidden',
+  },
+});
