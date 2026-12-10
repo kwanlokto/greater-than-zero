@@ -12,7 +12,7 @@ import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { WeighInCard } from '@/components/weigh-in-card';
-import type { NewWorkout, Workout } from '@/core/tracker';
+import type { Workout } from '@/core/tracker';
 import { tracker } from '@/database';
 import { hasMacroTargets } from '@/food-labels';
 import { runOrAlert } from '@/run-or-alert';
@@ -58,9 +58,10 @@ export default function TodayScreen() {
     displayUnit,
   ]);
 
-  async function start(workout?: NewWorkout) {
+  // An empty Workout, or the Category's next one as Next up says it starts.
+  async function start(categoryId?: string) {
     const started = await runOrAlert("Couldn't start the workout", () =>
-      tracker.startWorkout(workout),
+      categoryId === undefined ? tracker.startWorkout() : tracker.startCategory(categoryId),
     );
     if (started) router.push('/workout');
   }
@@ -120,7 +121,7 @@ export default function TodayScreen() {
                   // Repeats its latest Workout, or starts one with the
                   // Exercises set for it, or empty.
                   // Guarded by the button: a double tap starts one Workout.
-                  onStart={() => start(nextUp.start)}
+                  onStart={() => start(nextUp.id)}
                   // navigate, not push, so a double tap opens the list once.
                   onChoose={() =>
                     router.navigate({

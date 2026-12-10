@@ -6,6 +6,7 @@ import {
   doWorkout,
   findExerciseByName,
   names,
+  startTestWorkout,
   startWorkoutWith,
 } from './test-helpers';
 import { createTracker, type Tracker } from './tracker';
@@ -94,11 +95,11 @@ describe('Categories', () => {
     expect(await tracker.getCategories()).toEqual([]);
   });
 
-  it('start an empty Workout already in one', async () => {
+  it('start a Workout in one, empty when it starts with no Exercises', async () => {
     const tracker = createTracker(createTestDatabase());
     const legs = await createCategoryCalled(tracker, 'Legs');
 
-    const workout = await tracker.startWorkout({ categoryId: legs.id });
+    const workout = await tracker.startCategory(legs.id);
 
     expect(await tracker.getWorkout(workout.id)).toMatchObject({
       categoryId: legs.id,
@@ -106,7 +107,7 @@ describe('Categories', () => {
       entries: [],
     });
     await tracker.discardWorkout(workout.id);
-    await expect(tracker.startWorkout({ categoryId: 'no-such' })).rejects.toThrow(
+    await expect(tracker.startCategory('no-such')).rejects.toThrow(
       'No such Category',
     );
     expect(await tracker.getWorkoutInProgress()).toBeNull();
@@ -204,7 +205,7 @@ describe('The Category that narrows Choose exercise', () => {
     const tracker = createTracker(createTestDatabase());
     const pull = await tracker.createCategory('Pull', ['back', 'biceps']);
     const { workout: finished } = await doCategoryWorkout(tracker, pull.id);
-    const inProgress = await tracker.startWorkout({ categoryId: pull.id });
+    const inProgress = await startTestWorkout(tracker, { categoryId: pull.id });
     const row = await findExerciseByName(tracker, 'Barbell Row');
     const entry = await tracker.addExerciseToWorkout(inProgress.id, row.id);
 

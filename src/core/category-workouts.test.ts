@@ -1,5 +1,5 @@
 import { createTestDatabase } from './test-database';
-import { clockAt, createCategoryCalled, findExerciseByName } from './test-helpers';
+import { clockAt, createCategoryCalled, findExerciseByName, startTestWorkout } from './test-helpers';
 import { createTracker, type NewWorkout, type SetValues, type Tracker } from './tracker';
 
 // Starts a Workout in the Category, adds these Exercises in order, logs a Set
@@ -14,7 +14,7 @@ async function doWorkoutIn(
     start?: NewWorkout;
   } = {},
 ) {
-  const workout = await tracker.startWorkout({ ...start, categoryId });
+  const workout = await startTestWorkout(tracker, { ...start, categoryId });
   for (const name of exerciseNames) {
     const exercise = await findExerciseByName(tracker, name);
     const entry = await tracker.addExerciseToWorkout(workout.id, exercise.id);
@@ -130,7 +130,7 @@ describe("A Category's Workouts to choose from", () => {
       trackingType: 'weighted',
       muscleGroup: 'chest',
     });
-    const workout = await tracker.startWorkout({ categoryId: push.id });
+    const workout = await startTestWorkout(tracker, { categoryId: push.id });
     const entry = await tracker.addExerciseToWorkout(workout.id, own.id);
     await tracker.logSet(entry.id, { weight: 60, reps: 10 }, 'kg');
     await tracker.finishWorkout(workout.id);
@@ -158,7 +158,7 @@ describe("A Category's Workouts to choose from", () => {
     await tracker.logSet(entry.id, { weight: 100, reps: 5 }, 'kg');
     await tracker.finishWorkout(inNone.id);
     clock.setTime('2026-11-06T18:00:00-05:00');
-    await tracker.startWorkout({ categoryId: push.id });
+    await startTestWorkout(tracker, { categoryId: push.id });
 
     expect(await listed(tracker, push.id)).toEqual([['2026-11-02', ['Bench Press']]]);
   });

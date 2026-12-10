@@ -7,10 +7,12 @@ import {
   findBuiltInSplit,
   findExerciseByName,
   names,
+  startNextUp,
   startsWithOf,
+  startTestWorkout,
   weightsAndReps,
 } from './test-helpers';
-import { createTracker, type NewWorkout, type Tracker } from './tracker';
+import { createTracker, type Tracker } from './tracker';
 
 // What the lifter set Push to start with, before each test.
 const pushExercises = [
@@ -69,16 +71,16 @@ async function logAndFinish(tracker: Tracker, workoutId: string) {
 
 // Starts what's next up, logs a Set of its first Exercise and finishes it.
 async function doNextUp(tracker: Tracker, set = { weight: 60, reps: 8 }) {
-  const started = await tracker.startWorkout((await tracker.getNextUp())?.start);
+  const started = await startNextUp(tracker);
   const workout = await tracker.getWorkout(started.id);
   await tracker.logSet(workout!.entries[0].id, set, 'kg');
   await tracker.finishWorkout(started.id);
   return started;
 }
 
-// The Exercises a Workout started this way begins with, by name.
-async function startedIn(tracker: Tracker, start: NewWorkout | undefined) {
-  const started = await tracker.startWorkout(start);
+// The Exercises the Category's next Workout begins with, by name.
+async function startedIn(tracker: Tracker, categoryId: string) {
+  const started = await tracker.startCategory(categoryId);
   const entries = (await tracker.getWorkout(started.id))?.entries ?? [];
   return names(entries.map(({ exercise }) => exercise));
 }
@@ -96,7 +98,7 @@ describe("A Category's Exercises, as the lifter sets them", () => {
     const nextUp = await tracker.getNextUp();
     expect(nextUp?.startsWith.from).toBe('edit');
     expect(names(nextUp?.startsWith.exercises ?? [])).toEqual([...pushExercises, 'Dip']);
-    expect(await startedIn(tracker, nextUp?.start)).toEqual([...pushExercises, 'Dip']);
+    expect(await startedIn(tracker, nextUp!.id)).toEqual([...pushExercises, 'Dip']);
   });
 
   it("start without an Exercise removed, keeping the others from the Category's latest Workout, each with its Sets from last time", async () => {
@@ -110,7 +112,7 @@ describe("A Category's Exercises, as the lifter sets them", () => {
       from: 'edit',
       names: ['Bench Press', 'Overhead Press', 'Incline Dumbbell Press', 'Triceps Pushdown'],
     });
-    const started = await tracker.startWorkout({ categoryId: push });
+    const started = await tracker.startCategory(push);
     const [bench, ...others] = (await tracker.getWorkout(started.id))?.entries ?? [];
     expect(weightsAndReps(bench.plannedSets)).toEqual([[80, 6]]);
     expect(others.every(({ plannedSets }) => plannedSets.length === 0)).toBe(true);
@@ -199,9 +201,8 @@ describe("A Category's Exercises, as the lifter sets them", () => {
     expect(nextUp).toMatchObject({
       name: 'Push',
       startsWith: { from: 'latest workout', workout: { id: withDip.id } },
-      start: { repeatOf: withDip.id },
     });
-    expect(await startedIn(tracker, nextUp?.start)).toEqual([...pushExercises, 'Dip']);
+    expect(await startedIn(tracker, nextUp!.id)).toEqual([...pushExercises, 'Dip']);
   });
 
   it('are left out of a Workout repeated from History, which takes over from them once finished', async () => {
@@ -225,7 +226,7 @@ describe("A Category's Exercises, as the lifter sets them", () => {
 
   it("stay newest when a Workout started before they were set is finished after, or one's backfilled onto an earlier day", async () => {
     const { tracker, clock, push } = await withPushPullLegs();
-    const started = await tracker.startWorkout((await tracker.getNextUp())?.start);
+    const started = await startNextUp(tracker);
     anHourLater(clock);
     await tracker.addExerciseToCategory(push, await idOf(tracker, 'Dip'));
     anHourLater(clock);
@@ -243,7 +244,7 @@ describe("A Category's Exercises, as the lifter sets them", () => {
     const { tracker, clock, push } = await withPushPullLegs();
     await tracker.addExerciseToCategory(push, await idOf(tracker, 'Dip'));
     anHourLater(clock);
-    const discarded = await tracker.startWorkout((await tracker.getNextUp())?.start);
+    const discarded = await startNextUp(tracker);
     await tracker.discardWorkout(discarded.id);
     expect((await startsWithOf(tracker, push))?.from).toBe('edit');
     anHourLater(clock);
@@ -275,9 +276,8 @@ describe("A Category's Exercises, as the lifter sets them", () => {
     expect(nextUp).toMatchObject({
       name: 'Push',
       startsWith: { from: 'edit', exercises: [] },
-      start: { categoryId: push },
     });
-    expect(await startedIn(tracker, nextUp?.start)).toEqual([]);
+    expect(await startedIn(tracker, nextUp!.id)).toEqual([]);
   });
 
   it('are the same whichever Split the Category is in is active', async () => {
@@ -309,14 +309,18 @@ describe("A Category's Exercises, as the lifter sets them", () => {
 
     const nextUp = await tracker.getNextUp();
     expect(nextUp?.startsWith.from).toBe('edit');
-    expect(await startedIn(tracker, nextUp?.start)).toEqual(['Hanging Leg Raise']);
+    expect(await startedIn(tracker, nextUp!.id)).toEqual(['Hanging Leg Raise']);
   });
 
   it("aren't added to a Workout backfilled onto an earlier day", async () => {
     const { tracker, push } = await withPushPullLegs();
     await tracker.addExerciseToCategory(push, await idOf(tracker, 'Dip'));
 
-    expect(await startedIn(tracker, { localDate: '2026-12-05', categoryId: push })).toEqual([]);
+    const backfilled = await startTestWorkout(tracker, {
+      localDate: '2026-12-05',
+      categoryId: push,
+    });
+    expect((await tracker.getWorkout(backfilled.id))?.entries).toEqual([]);
   });
 
   it('open to edit on what the next Workout in the Category would start with, and where from', async () => {
@@ -371,25 +375,23 @@ describe("A Category's Exercises, as the lifter sets them", () => {
 });
 
 describe("Starting a Category from its Exercises, as S43's Start does", () => {
-  // The start S43 has for the Category.
-  async function startOf(tracker: Tracker, categoryId: string) {
-    return (await tracker.getCategoryExercises(categoryId))?.start;
+  // Each of the Workout's Exercises by name, with its planned Sets.
+  async function plannedIn(tracker: Tracker, workoutId: string) {
+    const entries = (await tracker.getWorkout(workoutId))?.entries ?? [];
+    return entries.map(({ exercise, plannedSets }) => [exercise.name, weightsAndReps(plannedSets)]);
   }
 
-  it('is the start Next up has for the Category, before and after the lifter sets its Exercises', async () => {
+  it('repeats its latest Workout while that is what it starts with, as repeating it from History does', async () => {
     const { tracker, push } = await withPushPullLegs();
-    expect(await startOf(tracker, push)).toEqual((await tracker.getNextUp())?.start);
+    const latest = await doNextUp(tracker, { weight: 70, reps: 6 });
 
-    await tracker.removeExerciseFromCategory(push, await idOf(tracker, 'Lateral Raise'));
+    const started = await tracker.startCategory(push);
 
-    expect(await startOf(tracker, push)).toEqual((await tracker.getNextUp())?.start);
-  });
-
-  it('repeats its latest Workout while that is what it starts with', async () => {
-    const { tracker, push } = await withPushPullLegs();
-    const latest = await doNextUp(tracker);
-
-    expect(await startOf(tracker, push)).toEqual({ repeatOf: latest.id });
+    const fromCategory = await plannedIn(tracker, started.id);
+    expect(fromCategory[0]).toEqual(['Bench Press', [[70, 6]]]);
+    await tracker.discardWorkout(started.id);
+    const repeat = await tracker.startWorkout({ repeatOf: latest.id });
+    expect(fromCategory).toEqual(await plannedIn(tracker, repeat.id));
   });
 
   it('starts a Workout in it with the Exercises set for it, each planned from its last Sets, while they are newer', async () => {
@@ -398,7 +400,7 @@ describe("Starting a Category from its Exercises, as S43's Start does", () => {
     anHourLater(clock);
     await tracker.addExerciseToCategory(push, await idOf(tracker, 'Dip'));
 
-    const started = await tracker.startWorkout(await startOf(tracker, push));
+    const started = await tracker.startCategory(push);
 
     const workout = await tracker.getWorkout(started.id);
     expect(workout?.categoryName).toBe('Push');
@@ -425,7 +427,7 @@ describe("Starting a Category from its Exercises, as S43's Start does", () => {
       await tracker.removeExerciseFromCategory(push, id);
     }
 
-    const started = await tracker.startWorkout(await startOf(tracker, push));
+    const started = await tracker.startCategory(push);
 
     const workout = await tracker.getWorkout(started.id);
     expect(workout?.categoryName).toBe('Push');
