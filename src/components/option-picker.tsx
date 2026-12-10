@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { alpha, maxFontScale, minTouch, radius, space, type, useAppTheme } from '@/theme';
+import { maxFontScale, minTouch, radius, ripple, space, type, useAppTheme } from '@/theme';
 
 type Props<T extends string> = {
   options: readonly T[];
@@ -50,7 +50,7 @@ export function OptionPicker<T extends string>({
               top: (minTouch - (compact ? compactHeight : height)) / 2,
               bottom: (minTouch - (compact ? compactHeight : height)) / 2,
             }}
-            android_ripple={{ color: alpha(content, 0.12) }}
+            android_ripple={ripple(content)}
             style={[
               styles.option,
               compact ? styles.compact : styles.fill,

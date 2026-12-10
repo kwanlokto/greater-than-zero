@@ -15,6 +15,7 @@ import {
   maxFontScale,
   minTouch,
   radius,
+  ripple,
   space,
   type,
   useAppTheme,
@@ -121,7 +122,7 @@ export function Button({
       // The small size is 40 high; this brings its touch area up to 48.
       hitSlop={hitSlop ?? (size === 'small' ? smallSlop : undefined)}
       onPress={press}
-      android_ripple={{ color: alpha(tint.content, 0.12) }}
+      android_ripple={ripple(tint.content)}
       style={[
         styles.button,
         shape.button,

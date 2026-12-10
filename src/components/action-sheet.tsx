@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
 import { Icon, type IconName } from '@/components/icon';
-import { alpha, radius, space, useAppTheme } from '@/theme';
+import { alpha, radius, ripple, space, useAppTheme } from '@/theme';
 
 export type SheetAction = {
   label: string;
@@ -63,7 +63,7 @@ export function ActionSheet({ visible, title, actions, onClose }: Props) {
               <Pressable
                 key={action.label}
                 accessibilityRole="button"
-                android_ripple={{ color: alpha(color, 0.12) }}
+                android_ripple={ripple(color)}
                 onPress={() => {
                   onClose();
                   action.onPress();

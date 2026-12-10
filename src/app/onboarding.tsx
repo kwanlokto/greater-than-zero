@@ -12,7 +12,7 @@ import { weightUnits, type MacroTargets, type WeightUnit } from '@/core/tracker'
 import { tracker } from '@/database';
 import { useFinishOnboarding } from '@/onboarding';
 import { runOrAlert } from '@/run-or-alert';
-import { alpha, radius, space, textInset, useAppTheme } from '@/theme';
+import { radius, ripple, space, textInset, useAppTheme } from '@/theme';
 import { useGuardedPress } from '@/use-guarded-press';
 
 const noTargets: MacroTargets = { calories: null, protein: null, carbs: null, fat: null };
@@ -97,7 +97,7 @@ function UnitTile({ unit, onPress }: { unit: WeightUnit; onPress: () => Promise<
       accessibilityState={{ disabled: busy }}
       disabled={busy}
       onPress={press}
-      android_ripple={{ color: alpha(colors.onSecondaryContainer, 0.12) }}
+      android_ripple={ripple(colors.onSecondaryContainer)}
       style={[styles.unit, { backgroundColor: colors.secondaryContainer }]}
     >
       <AppText variant="headlineMedium" style={{ color: colors.onSecondaryContainer }}>

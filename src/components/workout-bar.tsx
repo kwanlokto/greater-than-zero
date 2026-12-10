@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { alpha, maxFontScale, radius, space, type, useAppTheme } from '@/theme';
+import { maxFontScale, radius, ripple, space, type, useAppTheme } from '@/theme';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 import { backfillTitle, loggedSetsOf, workoutName } from '@/workout-labels';
 
@@ -24,7 +24,7 @@ export function WorkoutBar() {
         accessibilityLabel="Return to workout in progress"
         // navigate, not push, so a double tap can't open the Workout twice.
         onPress={() => router.navigate('/workout')}
-        android_ripple={{ color: alpha(colors.onPrimary, 0.12) }}
+        android_ripple={ripple(colors.onPrimary)}
         style={[styles.bar, { backgroundColor: colors.primary }]}
       >
         <Icon name="fitness_center" color={colors.onPrimary} />

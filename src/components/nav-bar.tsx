@@ -40,33 +40,49 @@ export function NavBar({ state, descriptors, navigation, insets }: BottomTabBarP
             accessibilityState={{ selected: focused }}
             onPress={open}
             onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
-            android_ripple={{ color: alpha(colors.onSurface, 0.12), borderless: true, radius: 40 }}
             style={styles.tab}
           >
-            {/* A view of its own from the first render, see-through until
-                its tab is open: Android builds a view that only starts
-                drawing on a later render from that render's changes alone,
-                so a tab opened after the bar was up got the pill's colour
-                without its rounded corners (as the calendar's days did). */}
-            <View
-              collapsable={false}
-              style={[
-                styles.pill,
-                { backgroundColor: focused ? colors.secondaryContainer : 'transparent' },
-              ]}
-            >
-              {options.tabBarIcon?.({ focused, color, size: 24 })}
-            </View>
-            <Text
-              maxFontSizeMultiplier={maxFontScale}
-              numberOfLines={1}
-              style={[
-                type.labelMedium,
-                { color: focused ? colors.onSurface : colors.onSurfaceVariant },
-              ]}
-            >
-              {label}
-            </Text>
+            {({ pressed }) => (
+              <>
+                {/* A view of its own from the first render, see-through until
+                    its tab is open: Android builds a view that only starts
+                    drawing on a later render from that render's changes
+                    alone, so a tab opened after the bar was up got the
+                    pill's colour without its rounded corners (as the
+                    calendar's days did). */}
+                <View
+                  collapsable={false}
+                  style={[
+                    styles.pill,
+                    { backgroundColor: focused ? colors.secondaryContainer : 'transparent' },
+                  ]}
+                >
+                  {/* The press shows on the pill, open or not, as Material's
+                      navigation bar has it, rather than over the whole tab.
+                      There from the first render too, for the same reason. */}
+                  <View
+                    collapsable={false}
+                    style={[
+                      styles.pressed,
+                      {
+                        backgroundColor: pressed ? alpha(colors.onSurface, 0.12) : 'transparent',
+                      },
+                    ]}
+                  />
+                  {options.tabBarIcon?.({ focused, color, size: 24 })}
+                </View>
+                <Text
+                  maxFontSizeMultiplier={maxFontScale}
+                  numberOfLines={1}
+                  style={[
+                    type.labelMedium,
+                    { color: focused ? colors.onSurface : colors.onSurfaceVariant },
+                  ]}
+                >
+                  {label}
+                </Text>
+              </>
+            )}
           </Pressable>
         );
       })}
@@ -91,5 +107,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  // The pressed tab's wash, filling the pill.
+  pressed: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: radius.full,
   },
 });

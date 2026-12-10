@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'rea
 
 import { AppText } from '@/components/app-text';
 import { Icon, type IconName } from '@/components/icon';
-import { alpha, radius, space, useAppTheme } from '@/theme';
+import { radius, ripple, space, useAppTheme } from '@/theme';
 import { useGuardedPress } from '@/use-guarded-press';
 
 // Whether a row is one of a ListGroup's, which gives it a container of its own.
@@ -117,7 +117,7 @@ export function ListRow({
       accessibilityState={choice ? { checked: selected, disabled: busy } : { disabled: busy }}
       disabled={busy}
       onPress={press}
-      android_ripple={{ color: alpha(colors.onSurface, 0.12) }}
+      android_ripple={ripple(colors.onSurface)}
       style={look}
     >
       {content}

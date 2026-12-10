@@ -1,13 +1,22 @@
 import { DarkTheme, DefaultTheme, type Theme } from 'expo-router';
 import { StyleSheet, useColorScheme } from 'react-native';
 
-import { dark, light, type Palette } from '@/palette';
+import { alpha, dark, light, type Palette } from '@/palette';
 
 // The app's look in one place, after Material 3: colour roles for light and
 // dark (palette.ts), the type scale, spacing and corner radii. Components read
 // these rather than choosing their own.
 
 export { alpha, type Palette } from '@/palette';
+
+// The ripple a pressed control draws: its own text colour at 12%, inside its
+// rounded corners. It's drawn as the control's foreground, as React Native
+// clips that to the corners of a view with overflow 'hidden' and fills the
+// square around them with a ripple drawn as its background. A control without
+// a shape of its own is given one, so its ripple has rounded corners too.
+export function ripple(color: string) {
+  return { color: alpha(color, 0.12), foreground: true };
+}
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 

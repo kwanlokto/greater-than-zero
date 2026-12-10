@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { alpha, radius, space, useAppTheme, type Palette } from '@/theme';
+import { radius, ripple, space, useAppTheme, type Palette } from '@/theme';
 
 // surface: a card like any other. primary: what to do next. inProgress: the
 // Workout in progress, in the accent itself like the Workout bar. done:
@@ -62,7 +62,7 @@ export function Card({
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       onPress={onPress}
-      android_ripple={{ color: alpha(content, 0.12) }}
+      android_ripple={ripple(content)}
       style={[look, style]}
     >
       {children}

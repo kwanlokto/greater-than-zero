@@ -29,7 +29,7 @@ import { actionsFor, removeExercise, type ExerciseAction } from '@/exercise-acti
 import { newSetBadge, nextSetOf } from '@/next-set';
 import { runOrAlert } from '@/run-or-alert';
 import { unbroken } from '@/text';
-import { alpha, minTouch, radius, space, type, useAppTheme } from '@/theme';
+import { minTouch, radius, ripple, space, type, useAppTheme } from '@/theme';
 import { loggedSetCount, setCount, setLabels, unloggedLine } from '@/workout-labels';
 
 // What a card offers goes by where its Exercise stands, and by whether it's in
@@ -199,7 +199,7 @@ export function ExerciseEntryCard({ entry, displayUnit, inOverview = false }: Pr
           accessibilityState={{ expanded: showingSets }}
           accessibilityHint={showingSets ? 'Hides its sets' : 'Shows its sets, to correct them'}
           onPress={() => setShowingSets(!showingSets)}
-          android_ripple={{ color: alpha(colors.onSurface, 0.12) }}
+          android_ripple={ripple(colors.onSurface)}
           style={styles.setCount}
         >
           <AppText variant="labelLarge" tone="muted">
@@ -375,7 +375,7 @@ function SetRow({ set, label, trackingType, onPress }: SetRowProps) {
       accessibilityRole="button"
       accessibilityHint="Opens this set for correcting"
       onPress={onPress}
-      android_ripple={{ color: alpha(colors.onSurface, 0.12) }}
+      android_ripple={ripple(colors.onSurface)}
       style={styles.setRow}
     >
       <SetBadge kind="done" label={label} />
@@ -601,7 +601,7 @@ function NoteLine({ note }: { note: string }) {
       accessibilityState={{ expanded: open }}
       accessibilityHint={open ? 'Shows two lines of it' : 'Shows all of it'}
       onPress={() => setOpen(!open)}
-      android_ripple={{ color: alpha(colors.onSurface, 0.12) }}
+      android_ripple={ripple(colors.onSurface)}
       style={styles.note}
     >
       {line}
@@ -662,6 +662,16 @@ function ReadyToGoHeavierLine({ entry, onPress }: { entry: EntryToLog; onPress: 
   );
 }
 
+// A tappable line with no shape of its own gets one for its ripple, reaching
+// a little past its text on either side, so the ripple doesn't run right up to
+// it, while the text stays where it was.
+const rippleRoom = {
+  borderRadius: radius.sm,
+  overflow: 'hidden',
+  paddingHorizontal: space.sm,
+  marginHorizontal: -space.sm,
+} as const;
+
 const styles = StyleSheet.create({
   card: {
     gap: space.md,
@@ -681,6 +691,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
     minHeight: minTouch,
     marginVertical: -space.sm,
+    ...rippleRoom,
   },
   // Its icon lines up with the card's edge; the touch area runs past it.
   more: {
@@ -698,6 +709,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
     paddingVertical: space.xs,
     marginVertical: -space.xs,
+    ...rippleRoom,
   },
   // The note in full, laid out at the width of the one shown, to measure.
   unseenCopy: {
@@ -728,6 +740,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.md,
     minHeight: minTouch,
+    ...rippleRoom,
   },
   setText: {
     flex: 1,

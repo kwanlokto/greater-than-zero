@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { alpha, maxFontScale, minTouch, space, type, useAppTheme } from '@/theme';
+import { maxFontScale, minTouch, radius, ripple, space, type, useAppTheme } from '@/theme';
 
 type Props = {
   workoutId: string;
@@ -22,7 +22,7 @@ export function WorkoutTitle({ workoutId, title }: Props) {
       accessibilityHint="Chooses this workout's category"
       // Touched 48 high, about a line of the title's.
       hitSlop={(minTouch - type.titleLarge.lineHeight) / 2}
-      android_ripple={{ color: alpha(colors.onSurface, 0.12) }}
+      android_ripple={ripple(colors.onSurface)}
       // navigate, not push, so a double tap opens the chooser once.
       onPress={() => router.navigate({ pathname: '/workout/category', params: { workoutId } })}
       style={styles.title}
@@ -47,6 +47,12 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     gap: space.sm,
     maxWidth: '100%',
+    // The shape its ripple fills, reaching a little past the title on either
+    // side, while the title stays level with the other screens' titles.
+    borderRadius: radius.sm,
+    overflow: 'hidden',
+    paddingHorizontal: space.sm,
+    marginHorizontal: -space.sm,
   },
   text: {
     flexShrink: 1,

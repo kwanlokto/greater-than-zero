@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { alpha, busyOpacity, maxFontScale, radius, space, type, useAppTheme } from '@/theme';
+import { busyOpacity, maxFontScale, radius, ripple, space, type, useAppTheme } from '@/theme';
 import { useGuardedPress } from '@/use-guarded-press';
 
 type Props = {
@@ -29,7 +29,7 @@ export function Fab({ label, onTab = false, onPress }: Props) {
       accessibilityState={{ disabled: busy }}
       disabled={busy}
       onPress={press}
-      android_ripple={{ color: alpha(colors.onPrimaryContainer, 0.12) }}
+      android_ripple={ripple(colors.onPrimaryContainer)}
       style={[
         styles.fab,
         {

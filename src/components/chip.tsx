@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
-import { alpha, maxFontScale, minTouch, radius, space, type, useAppTheme } from '@/theme';
+import { maxFontScale, minTouch, radius, ripple, space, type, useAppTheme } from '@/theme';
 
 type Props = {
   label: string;
@@ -33,7 +33,7 @@ export function Chip({ label, selected, onPress }: Props) {
         accessibilityState={{ selected }}
         hitSlop={{ top: (minTouch - height) / 2, bottom: (minTouch - height) / 2 }}
         onPress={onPress}
-        android_ripple={{ color: alpha(content, 0.12) }}
+        android_ripple={ripple(content)}
         style={[
           styles.chip,
           selected
@@ -88,7 +88,7 @@ export function AssistChip({
       accessibilityHint={accessibilityHint}
       hitSlop={{ top: reach, bottom: reach }}
       onPress={onPress}
-      android_ripple={{ color: alpha(content, 0.12) }}
+      android_ripple={ripple(content)}
       style={[
         styles.chip,
         styles.assist,
