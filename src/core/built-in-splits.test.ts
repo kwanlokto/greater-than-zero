@@ -71,7 +71,10 @@ describe('Built-in Splits', () => {
   it('give each Category the muscle groups it trains', async () => {
     const tracker = createTracker(createTestDatabase());
 
-    const builtIn = await tracker.getBuiltInSplitsToPick();
+    const builtIn = [];
+    for (const { id } of await tracker.getBuiltInSplitsToPick()) {
+      builtIn.push((await tracker.getBuiltInSplit(id))!);
+    }
 
     const groups = Object.fromEntries(
       builtIn.flatMap(({ categories }) => categories.map(c => [c.name, c.muscleGroups])),
@@ -122,18 +125,38 @@ describe('Built-in Splits', () => {
     });
   });
 
-  it("show the muscle groups of the lifter's own Category of a name, as using one keeps it", async () => {
+  it("show the lifter's own Category of a name, whatever its capitals, as using one keeps it", async () => {
     const tracker = createTracker(createTestDatabase());
-    await tracker.createCategory('pull', ['back']);
+    const pull = await tracker.createCategory('PULL', ['back']);
     const pushPullLegs = await findBuiltInSplit(tracker, 'Push / Pull / Legs');
 
     const preview = await tracker.getBuiltInSplit(pushPullLegs.id);
 
-    expect(preview?.categories.map(({ name, muscleGroups }) => [name, muscleGroups])).toEqual([
-      ['Push', ['chest', 'shoulders', 'triceps']],
-      ['Pull', ['back']],
-      ['Legs', ['quads', 'hamstrings', 'glutes', 'calves', 'core']],
+    const shown = preview?.categories.map(({ name, muscleGroups, theirs }) => [
+      name,
+      muscleGroups,
+      theirs,
     ]);
+    expect(shown).toEqual([
+      ['Push', ['chest', 'shoulders', 'triceps'], null],
+      ['PULL', ['back'], pull.id],
+      ['Legs', ['quads', 'hamstrings', 'glutes', 'calves', 'core'], null],
+    ]);
+  });
+
+  it('show each Category as "Use this split" makes it', async () => {
+    const tracker = createTracker(createTestDatabase());
+    await tracker.createCategory('PULL', ['back', 'biceps']);
+    const pushPullLegs = await findBuiltInSplit(tracker, 'Push / Pull / Legs');
+    const preview = await tracker.getBuiltInSplit(pushPullLegs.id);
+
+    const used = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
+
+    const made = (await tracker.getSplit(used.id))?.entries.map(({ category }) => category);
+    expect(made?.map(({ name, muscleGroups }) => ({ name, muscleGroups }))).toEqual(
+      preview?.categories.map(({ name, muscleGroups }) => ({ name, muscleGroups })),
+    );
+    expect(names(made ?? [])).toEqual(['Push', 'PULL', 'Legs']);
   });
 
   it("give a typed name a built-in Category's muscle groups, whatever its capitals, and others none", async () => {
@@ -195,7 +218,14 @@ describe('Built-in Splits', () => {
       await tracker.getBuiltInSplit(arnold.id),
     ];
 
-    expect(previews).toEqual([pushPullLegs, arnold]);
+    // As listed: the same Splits, with the same Categories in order.
+    expect(
+      previews.map(preview => ({
+        id: preview?.id,
+        name: preview?.name,
+        categories: preview?.categories.map(({ id, name }) => ({ id, name })),
+      })),
+    ).toEqual([pushPullLegs, arnold]);
     expect(await tracker.getBuiltInSplit('no-such-split')).toBeUndefined();
   });
 

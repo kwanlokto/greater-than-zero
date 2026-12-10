@@ -141,12 +141,6 @@ export function createCategories({ db, now }: { db: TrackerDatabase; now: () => 
     return findWhere(tx, called(name.trim()));
   }
 
-  // The Category called `name`, whatever its capitals, as it is; with none,
-  // a new one with these muscle groups.
-  function findOrCreate(tx: TrackerDatabase, wanted: NewCategory): Category {
-    return findCalled(tx, requireCategoryName(wanted.name)) ?? create(tx, wanted);
-  }
-
   const commands = {
     // Every Category, by name.
     async getCategories(): Promise<Category[]> {
@@ -242,5 +236,5 @@ export function createCategories({ db, now }: { db: TrackerDatabase; now: () => 
     },
   };
 
-  return { commands, findCategory, requireCategory, findCalled, create, findOrCreate };
+  return { commands, findCategory, requireCategory, findCalled, create };
 }

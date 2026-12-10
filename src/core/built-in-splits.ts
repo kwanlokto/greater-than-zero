@@ -3,7 +3,7 @@
 // muscle groups they train, with no Exercises. Migrations write them; the core
 // only reads them.
 
-import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, notExists, sql } from 'drizzle-orm';
 
 import { inLibraryOrder, type Categories } from './categories';
 import { notDeleted, stillThere } from './records';
@@ -12,12 +12,22 @@ import {
   builtInCategoryMuscleGroups,
   builtInSplitEntries,
   builtInSplits,
+  splits,
   type MuscleGroup,
 } from './schema';
-import { findSplitCalled } from './splits';
 import type { TrackerDatabase } from './tracker';
 
-// A Split Notch comes with, e.g. Push / Pull / Legs.
+// A Split Notch comes with, e.g. Push / Pull / Legs, as New split (S32)
+// lists it: its name and its Categories' names, in order.
+export type BuiltInSplitToPick = {
+  id: string;
+  name: string;
+  // In the order they come up, by the built-in names.
+  categories: { id: string; name: string }[];
+};
+
+// A built-in Split as its preview (S42) shows it: with each of its
+// Categories as using it makes them.
 export type BuiltInSplit = {
   id: string;
   name: string;
@@ -25,14 +35,18 @@ export type BuiltInSplit = {
   categories: BuiltInCategory[];
 };
 
-// One Category of the built-in Splits, by name, with the muscle groups a
-// Category made from it trains. A name is one built-in Category, in whichever
-// Splits it's in.
+// One Category of a built-in Split, as using the Split makes it: the
+// lifter's Category of its name, whatever its capitals, kept as it is, with
+// its own name and muscle groups; or with none, a new one with the built-in
+// Category's. A name is one built-in Category, in whichever Splits it's in.
 export type BuiltInCategory = {
+  // The built-in Category's.
   id: string;
   name: string;
   // In the library's order.
   muscleGroups: MuscleGroup[];
+  // The lifter's Category it is, or null for one using the Split makes.
+  theirs: string | null;
 };
 
 export type BuiltInSplits = ReturnType<typeof createBuiltInSplits>;
@@ -44,7 +58,7 @@ type BuiltInSplitDependencies = {
 
 export function createBuiltInSplits({ db, categories }: BuiltInSplitDependencies) {
   // The built-in Category's muscle groups, in the library's order.
-  // Synchronous, so it can run inside a transaction.
+  // Synchronous, like those below, so they can run inside a transaction.
   function muscleGroupsOf(q: TrackerDatabase, builtInCategoryId: string): MuscleGroup[] {
     const rows = q
       .select({ muscleGroup: builtInCategoryMuscleGroups.muscleGroup })
@@ -59,85 +73,82 @@ export function createBuiltInSplits({ db, categories }: BuiltInSplitDependencies
     return inLibraryOrder(rows.map(({ muscleGroup }) => muscleGroup));
   }
 
-  // The built-in Split with its Categories in order. Synchronous, so it can
-  // run inside a transaction.
-  function requireBuiltInSplit(tx: TrackerDatabase, id: string): BuiltInSplit {
-    const split = tx
+  // What using a Split makes of the built-in Category (see BuiltInCategory):
+  // the preview shows it so, and "Use this split" makes it so.
+  function asUsed(q: TrackerDatabase, builtIn: { id: string; name: string }): BuiltInCategory {
+    const theirs = categories.findCalled(q, builtIn.name);
+    return theirs
+      ? { id: builtIn.id, name: theirs.name, muscleGroups: theirs.muscleGroups, theirs: theirs.id }
+      : { ...builtIn, muscleGroups: muscleGroupsOf(q, builtIn.id), theirs: null };
+  }
+
+  // The built-in Split with its Categories in order, as using it makes them.
+  // Undefined when there's no such built-in Split.
+  function findBuiltInSplit(q: TrackerDatabase, id: string): BuiltInSplit | undefined {
+    const split = q
       .select({ id: builtInSplits.id, name: builtInSplits.name })
       .from(builtInSplits)
       .where(stillThere(builtInSplits, id))
       .get();
-    if (!split) throw new Error('No such built-in Split');
-    const inOrder = tx
+    if (!split) return undefined;
+    const inOrder = q
       .select({ id: builtInCategories.id, name: builtInCategories.name })
       .from(builtInSplitEntries)
       .innerJoin(builtInCategories, eq(builtInSplitEntries.builtInCategoryId, builtInCategories.id))
       .where(and(eq(builtInSplitEntries.builtInSplitId, id), notDeleted(builtInSplitEntries)))
       .orderBy(asc(builtInSplitEntries.position))
       .all();
-    return {
-      ...split,
-      categories: inOrder.map(category => ({
-        ...category,
-        muscleGroups: muscleGroupsOf(tx, category.id),
-      })),
-    };
+    return { ...split, categories: inOrder.map(category => asUsed(q, category)) };
   }
 
-  // The built-in Splits matching `where`, in the order "New split" lists them,
-  // each with its Categories in order. A Category the lifter has by its name,
-  // whatever its capitals, shows their muscle groups, as using the Split keeps
-  // it as it is.
-  async function findBuiltInSplits(where: SQL | undefined): Promise<BuiltInSplit[]> {
-    const found = await db.query.builtInSplits.findMany({
-      where: and(where, notDeleted(builtInSplits)),
-      orderBy: asc(builtInSplits.position),
-      columns: { id: true, name: true },
-      with: {
-        entries: {
-          where: notDeleted(builtInSplitEntries),
-          orderBy: asc(builtInSplitEntries.position),
-          columns: {},
-          with: {
-            builtInCategory: {
-              columns: { id: true, name: true },
-              with: {
-                muscleGroups: {
-                  where: notDeleted(builtInCategoryMuscleGroups),
-                  columns: { muscleGroup: true },
-                },
-              },
-            },
-          },
-        },
-      },
-    });
-    return found.map(({ entries, ...split }) => ({
-      ...split,
-      categories: entries.map(({ builtInCategory: { muscleGroups, ...category } }) => ({
-        ...category,
-        muscleGroups:
-          categories.findCalled(db, category.name)?.muscleGroups ??
-          inLibraryOrder(muscleGroups.map(({ muscleGroup }) => muscleGroup)),
-      })),
-    }));
+  function requireBuiltInSplit(tx: TrackerDatabase, id: string): BuiltInSplit {
+    const split = findBuiltInSplit(tx, id);
+    if (!split) throw new Error('No such built-in Split');
+    return split;
   }
 
   const commands = {
     // The built-in Splits the lifter has no Split of the name of, whatever its
     // capitals, in the order "New split" lists them: using one they have only
     // switches theirs on.
-    async getBuiltInSplitsToPick(): Promise<BuiltInSplit[]> {
-      const all = await findBuiltInSplits(undefined);
-      return all.filter(({ name }) => findSplitCalled(db, name) === undefined);
+    async getBuiltInSplitsToPick(): Promise<BuiltInSplitToPick[]> {
+      const theirs = db
+        .select({ id: splits.id })
+        .from(splits)
+        .where(and(sql`${splits.name} = ${builtInSplits.name} COLLATE NOCASE`, notDeleted(splits)));
+      const toPick = db
+        .select({ id: builtInSplits.id, name: builtInSplits.name })
+        .from(builtInSplits)
+        .where(and(notDeleted(builtInSplits), notExists(theirs)))
+        .orderBy(asc(builtInSplits.position))
+        .all();
+      const entries = db
+        .select({
+          splitId: builtInSplitEntries.builtInSplitId,
+          id: builtInCategories.id,
+          name: builtInCategories.name,
+        })
+        .from(builtInSplitEntries)
+        .innerJoin(
+          builtInCategories,
+          eq(builtInSplitEntries.builtInCategoryId, builtInCategories.id),
+        )
+        .where(notDeleted(builtInSplitEntries))
+        .orderBy(asc(builtInSplitEntries.position))
+        .all();
+      return toPick.map(split => ({
+        ...split,
+        categories: entries
+          .filter(({ splitId }) => splitId === split.id)
+          .map(({ id, name }) => ({ id, name })),
+      }));
     },
 
     // A built-in Split, whether the lifter has one of its name or not, so its
     // preview stays put while "Use this split" leaves it. Undefined when
     // there's no such built-in Split.
     async getBuiltInSplit(id: string): Promise<BuiltInSplit | undefined> {
-      const [split] = await findBuiltInSplits(eq(builtInSplits.id, id));
-      return split;
+      return findBuiltInSplit(db, id);
     },
 
     // The muscle groups of the built-in Category with the name typed,

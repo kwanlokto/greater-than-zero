@@ -1,4 +1,4 @@
-import type { BuiltInSplit, Exercise, Split, StartsWith } from '@/core/tracker';
+import type { BuiltInSplitToPick, Exercise, Split, StartsWith } from '@/core/tracker';
 import { lastDone } from '@/workout-labels';
 
 // "Push → Pull → Legs", under a Split's name.
@@ -9,7 +9,7 @@ export function describeCategoryOrder({ entries }: Pick<Split, 'entries'>): stri
 
 // The same, under a built-in Split's name in the list to pick from. None for
 // a Split whose one Category has its name, such as Full Body.
-export function describeBuiltInOrder({ name, categories }: BuiltInSplit): string | undefined {
+export function describeBuiltInOrder({ name, categories }: BuiltInSplitToPick): string | undefined {
   const names = categories.map(category => category.name);
   return names.length === 1 && names[0] === name ? undefined : inOrder(names);
 }
