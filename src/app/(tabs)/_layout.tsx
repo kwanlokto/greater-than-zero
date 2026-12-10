@@ -8,8 +8,8 @@ import { IconButton } from '@/components/icon-button';
 import { NavBar } from '@/components/nav-bar';
 import { WorkoutBar } from '@/components/workout-bar';
 import { formatLocalDateWithWeekday } from '@/dates';
-import { showsWorkoutBar } from '@/today-lead';
 import { useAppTheme } from '@/theme';
+import { showsWorkoutBar } from '@/today-lead';
 import { useToday } from '@/use-today';
 
 // Drawn solid while its tab is open, where the icon has a solid form, so the

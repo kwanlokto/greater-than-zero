@@ -1,6 +1,4 @@
-import { createTestDatabase } from '@/core/test-database';
-import { findExerciseByName, startTestWorkout } from '@/core/test-helpers';
-import { createTracker, type Workout } from '@/core/tracker';
+import type { Workout } from '@/core/tracker';
 
 import { showsWorkoutBar, todayLead } from './today-lead';
 
@@ -27,73 +25,57 @@ const push = { categoryId: 'c1', categoryName: 'Push' };
 const doneToday = workoutWith({ id: 'done', finishedAt: new Date(2026, 11, 10, 7, 0) });
 
 describe("Today's lead", () => {
-  it('is the Workout in progress, over one done today or Start another', () => {
+  it('is the Workout in progress, over one done today or Start another, with no way to start another', () => {
     const inProgress = workoutWith(push);
 
     for (const startingAnother of [false, true]) {
-      expect(
-        todayLead({ inProgress, doneToday, startingAnother, hasNextUp: true }),
-      ).toMatchObject({ show: 'in progress', title: 'Push' });
+      for (const hasNextUp of [false, true]) {
+        expect(todayLead({ inProgress, doneToday, startingAnother, hasNextUp })).toEqual({
+          show: 'in progress',
+          sectionTitle: "Today's workout",
+          title: 'Push',
+          sets: 'No sets logged yet',
+          action: null,
+          startDisabled: true,
+        });
+      }
     }
   });
 
-  it("is the Workout done today, until the lifter chooses Start another", () => {
+  it("calls a backfilled Workout in progress by the day it's for", () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 10, 9, 0) });
+    const inProgress = workoutWith({ ...push, isBackfilled: true, localDate: '2026-12-03' });
+
+    expect(
+      todayLead({ inProgress, doneToday: undefined, startingAnother: false, hasNextUp: true }),
+    ).toMatchObject({ title: 'Workout for 3 Dec' });
+    jest.useRealTimers();
+  });
+
+  it('is the Workout done today, until the lifter chooses Start another', () => {
     expect(
       todayLead({ inProgress: null, doneToday, startingAnother: false, hasNextUp: true }),
-    ).toEqual({ show: 'done' });
+    ).toEqual({
+      show: 'done',
+      sectionTitle: "Today's workout",
+      workout: doneToday,
+      action: 'start another',
+    });
     expect(
       todayLead({ inProgress: null, doneToday, startingAnother: true, hasNextUp: true }),
-    ).toEqual({ show: 'start', pickSplit: false });
+    ).toMatchObject({ show: 'start', startDisabled: false });
   });
 
-  it('is the ways to start one with none done today, pointing to a split with nothing next up', () => {
+  it('is the ways to start one, pointing to a split only with nothing next up', () => {
     const none = { inProgress: null, doneToday: undefined, startingAnother: false };
 
-    expect(todayLead({ ...none, hasNextUp: true })).toEqual({ show: 'start', pickSplit: false });
-    expect(todayLead({ ...none, hasNextUp: false })).toEqual({ show: 'start', pickSplit: true });
-  });
-
-  describe('as the Workout in progress', () => {
-    // Dates leave off this year's year, so fix the clock.
-    beforeEach(() => jest.useFakeTimers({ now: new Date(2026, 11, 10, 9, 0) }));
-    afterEach(() => jest.useRealTimers());
-
-    function leadFor(inProgress: Workout) {
-      return todayLead({
-        inProgress,
-        doneToday: undefined,
-        startingAnother: false,
-        hasNextUp: true,
-      });
-    }
-
-    it("is called by its Category, plain Workout without one, or by its day when it's backfilled", () => {
-      expect(leadFor(workoutWith(push))).toMatchObject({ title: 'Push' });
-      expect(leadFor(workoutWith({}))).toMatchObject({ title: 'Workout' });
-      expect(
-        leadFor(workoutWith({ ...push, isBackfilled: true, localDate: '2026-12-03' })),
-      ).toMatchObject({ title: 'Workout for 3 Dec' });
+    expect(todayLead({ ...none, hasNextUp: true })).toEqual({
+      show: 'start',
+      sectionTitle: 'Start a workout',
+      action: null,
+      startDisabled: false,
     });
-
-    it('says how many Sets are logged in it', async () => {
-      const tracker = createTracker(createTestDatabase());
-      const workout = await startTestWorkout(tracker);
-      expect(leadFor((await tracker.getWorkout(workout.id))!)).toMatchObject({
-        sets: 'No sets logged yet',
-      });
-
-      for (const [name, sets] of [['Bench Press', 2], ['Dip', 1]] as const) {
-        const exercise = await findExerciseByName(tracker, name);
-        const entry = await tracker.addExerciseToWorkout(workout.id, exercise.id);
-        for (let logged = 0; logged < sets; logged++) {
-          await tracker.logSet(entry.id, { weight: 20, reps: 10 }, 'kg');
-        }
-      }
-
-      expect(leadFor((await tracker.getWorkout(workout.id))!)).toMatchObject({
-        sets: '3 sets logged',
-      });
-    });
+    expect(todayLead({ ...none, hasNextUp: false })).toMatchObject({ action: 'pick a split' });
   });
 });
 

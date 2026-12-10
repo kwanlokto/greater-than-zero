@@ -21,10 +21,9 @@ import { buttonHeight, space } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 import {
-  backfillTitle,
+  inProgressTitle,
   moveOnLabel,
   otherExerciseLabel,
-  workoutName,
   workoutProgress,
 } from '@/workout-labels';
 
@@ -77,12 +76,12 @@ export default function WorkoutScreen() {
     <>
       <Stack.Screen
         options={{
-          title: backfillTitle(workout) ?? workoutName(workout),
+          title: inProgressTitle(workout),
           // Tapping the title chooses the Workout's Category.
           headerTitle: () => (
             <WorkoutTitle
               workoutId={workout.id}
-              title={backfillTitle(workout) ?? workoutName(workout)}
+              title={inProgressTitle(workout)}
             />
           ),
           // Hides the Workout without ending it; the Workout bar brings it back.

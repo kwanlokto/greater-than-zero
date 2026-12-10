@@ -18,11 +18,11 @@ import { hasMacroTargets } from '@/food-labels';
 import { runOrAlert } from '@/run-or-alert';
 import { nextUpLine } from '@/split-labels';
 import { buttonHeight, space, type, useAppTheme } from '@/theme';
+import { todayLead } from '@/today-lead';
 import { useToday } from '@/use-today';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
-import { startDisabledHint, todayLead } from '@/today-lead';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
-import { doneWorkoutSummary, workoutName } from '@/workout-labels';
+import { doneWorkoutSummary, startDisabledHint, workoutName } from '@/workout-labels';
 
 // Today at a glance, on one screen: what to train, what's been eaten against
 // the day's targets, and today's weight.
@@ -81,16 +81,24 @@ export default function TodayScreen() {
   // navigate, not push, so a double tap opens the list once.
   const openRepeat = () => router.navigate('/workout/repeat');
 
-  if (!ready || workoutInProgress === undefined || !toRepeat || nextUp === undefined) {
-    return null;
-  }
-  const lead = todayLead({
-    inProgress: workoutInProgress,
-    doneToday,
-    startingAnother,
-    hasNextUp: nextUp !== null,
-  });
-  const inProgress = lead.show === 'in progress';
+  if (!ready) return null;
+
+  // Once its reads are in: what leads the first section, and how.
+  const lead =
+    workoutInProgress !== undefined && toRepeat && nextUp !== undefined && day
+      ? todayLead({
+          inProgress: workoutInProgress,
+          doneToday,
+          startingAnother,
+          hasNextUp: nextUp !== null,
+        })
+      : undefined;
+  // While a Workout is in progress, the ways to start another are disabled,
+  // TalkBack saying why.
+  const startState =
+    lead && lead.show !== 'done' && lead.startDisabled
+      ? { disabled: true, accessibilityHint: startDisabledHint }
+      : {};
 
   return (
     <Screen onTab>
@@ -98,27 +106,28 @@ export default function TodayScreen() {
           and the ways to start another stay, disabled. Once one's finished
           today, it takes the Start section's place, which "Start another"
           brings back. */}
-      {lead.show === 'done' && doneToday ? (
+      {lead?.show === 'done' && (
         <Section
-          title="Today's workout"
+          title={lead.sectionTitle}
           action={{ label: 'Start another', onPress: () => setStartingAnother(true) }}
         >
           <DoneToday
-            workout={doneToday}
+            workout={lead.workout}
             // navigate, not push, so a double tap opens it once.
             onPress={() =>
-              router.navigate({ pathname: '/workout/[id]', params: { id: doneToday.id } })
+              router.navigate({ pathname: '/workout/[id]', params: { id: lead.workout.id } })
             }
           />
           {nextUp && <Note>Next up: {nextUp.name}</Note>}
         </Section>
-      ) : (
+      )}
+      {lead && lead.show !== 'done' && toRepeat && (
         <Section
-          title={inProgress ? "Today's workout" : 'Start a workout'}
+          title={lead.sectionTitle}
           action={
             // Next up comes from the active Split; point the way to one
             // whenever there's nothing next up.
-            lead.show === 'start' && lead.pickSplit
+            lead.action === 'pick a split'
               ? { label: 'Pick a split', onPress: pickSplit }
               : undefined
           }
@@ -161,9 +170,8 @@ export default function TodayScreen() {
                   size="small"
                   icon="repeat"
                   label="Repeat a workout"
-                  disabled={inProgress}
-                  accessibilityHint={inProgress ? startDisabledHint : undefined}
                   onPress={openRepeat}
+                  {...startState}
                 />
               )}
               <Button
@@ -172,9 +180,8 @@ export default function TodayScreen() {
                 icon="add"
                 label="Empty workout"
                 accessibilityLabel="Start empty workout"
-                disabled={inProgress}
-                accessibilityHint={inProgress ? startDisabledHint : undefined}
                 onPress={() => start()}
+                {...startState}
               />
             </ButtonGroup>
           ) : (
@@ -186,9 +193,8 @@ export default function TodayScreen() {
                   size="large"
                   icon="repeat"
                   label="Repeat a workout"
-                  disabled={inProgress}
-                  accessibilityHint={inProgress ? startDisabledHint : undefined}
                   onPress={openRepeat}
+                  {...startState}
                 />
               )}
               <Button
@@ -197,9 +203,8 @@ export default function TodayScreen() {
                 icon="add"
                 label="Empty workout"
                 accessibilityLabel="Start empty workout"
-                disabled={inProgress}
-                accessibilityHint={inProgress ? startDisabledHint : undefined}
                 onPress={() => start()}
+                {...startState}
               />
             </View>
           )}

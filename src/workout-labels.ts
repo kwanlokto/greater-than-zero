@@ -31,6 +31,16 @@ export function backfillTitle(workout: Workout): string | undefined {
   return workout.isBackfilled ? `Workout for ${formatLocalDate(workout.localDate)}` : undefined;
 }
 
+// What a Workout in progress is headed: the day it's for when backfilled,
+// or else its name.
+export function inProgressTitle(workout: Workout): string {
+  return backfillTitle(workout) ?? workoutName(workout);
+}
+
+// While a Workout is in progress, what TalkBack says of a way to start
+// another, which is disabled. Nothing on screen says it.
+export const startDisabledHint = 'Finish or discard the workout in progress first';
+
 // What a Workout is called, wherever it's shown: its Category, e.g. "Push", or
 // "Workout" when it has none.
 export function workoutName(workout: Pick<Workout, 'categoryName'>): string {
@@ -68,6 +78,11 @@ export function setCount(sets: number): string {
 // start and the next Set doesn't move down when it's logged.
 export function loggedSetCount(sets: number): string {
   return sets === 0 ? 'No sets logged yet' : `${setCount(sets)} logged`;
+}
+
+// The same, for every Set logged in a Workout.
+export function loggedSetsOf(workout: Pick<Workout, 'entries'>): string {
+  return loggedSetCount(workout.entries.reduce((count, entry) => count + entry.sets.length, 0));
 }
 
 // What each part of a Workout in progress is headed, where they're listed.

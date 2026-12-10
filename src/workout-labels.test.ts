@@ -15,8 +15,10 @@ import {
   doneWorkoutSummary,
   exercisesNotDone,
   finishedWorkoutWhen,
+  inProgressTitle,
   lastDone,
   loggedSetCount,
+  loggedSetsOf,
   moveOnLabel,
   otherExerciseLabel,
   setCount,
@@ -128,6 +130,17 @@ describe('Workout labels', () => {
     expect(loggedSetCount(0)).toBe('No sets logged yet');
     expect(loggedSetCount(1)).toBe('1 set logged');
     expect(loggedSetCount(3)).toBe('3 sets logged');
+  });
+
+  it("counts the Sets logged in a Workout, across its Exercises", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const empty = await startAndLog(tracker, []);
+    expect(loggedSetsOf((await tracker.getWorkout(empty.id))!)).toBe('No sets logged yet');
+    await tracker.discardWorkout(empty.id);
+
+    const workout = await startAndLog(tracker, [['Bench Press', 2], ['Dip', 1]]);
+
+    expect(loggedSetsOf((await tracker.getWorkout(workout.id))!)).toBe('3 sets logged');
   });
 
   it("says how many Exercises finishing leaves not done, and nothing when they're all done", async () => {
@@ -284,6 +297,12 @@ describe('Workout labels', () => {
     // In History, the Exercise left with no Set reads the same.
     const [, , , squatBefore] = (await read(tracker, before.id)).entries;
     expect(unloggedLine(squatBefore)).toBe('Skipped');
+  });
+
+  it('calls a Workout in progress by its day when backfilled, or else by its name', () => {
+    expect(inProgressTitle(workoutWith({ ...push, isBackfilled: true }))).toBe('Workout for 12 Sep');
+    expect(inProgressTitle(workoutWith(push))).toBe('Push');
+    expect(inProgressTitle(workoutWith({}))).toBe('Workout');
   });
 
   it('names the day a backfilled Workout is for', () => {

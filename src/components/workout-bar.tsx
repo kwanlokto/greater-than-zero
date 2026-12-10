@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { alpha, maxFontScale, radius, space, type, useAppTheme } from '@/theme';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
-import { backfillTitle, loggedSetCount, workoutName } from '@/workout-labels';
+import { backfillTitle, loggedSetsOf, workoutName } from '@/workout-labels';
 
 // Shown on the tabs but Today while a Workout is in progress (see
 // showsWorkoutBar); tapping it returns there.
@@ -15,8 +15,6 @@ export function WorkoutBar() {
   const workout = useWorkoutInProgress();
 
   if (!workout) return null;
-
-  const setCount = workout.entries.reduce((count, entry) => count + entry.sets.length, 0);
 
   return (
     <View style={styles.frame}>
@@ -41,7 +39,7 @@ export function WorkoutBar() {
             maxFontSizeMultiplier={maxFontScale}
             style={[type.bodySmall, { color: colors.onPrimary }]}
           >
-            {loggedSetCount(setCount)}
+            {loggedSetsOf(workout)}
           </Text>
         </View>
         <Icon name="keyboard_arrow_up" color={colors.onPrimary} />
