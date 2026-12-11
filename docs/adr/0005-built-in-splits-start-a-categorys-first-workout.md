@@ -86,3 +86,11 @@ The catalogue grows from five Splits of three or more Categories to 26 of one to
 ## Amendment: the Next up card is the way to choose (2026-12-10)
 
 Tapping the Next up card anywhere but Start does what Choose did: it lists the Category's finished Workouts, with "New set of exercises" above them. The Choose button is gone. Start still starts the Category as before. Everything above that says "Choose" now means tapping the card.
+
+## Amendment: the five most common splits (2026-12-10)
+
+New split offers five built-in Splits again: Full Body, Upper / Lower, Push / Pull / Legs, Arnold and Body Part, in that order, fewest Categories first. The 26 of the amendment of 2026-12-09 were too many to choose from. The lifter picked these five as the most common. Migration 0038 deletes the other 21 with their places, so they're neither listed nor shown by ID, on update and in older Backup files.
+
+- This narrows "every common split": Full Body and Upper / Lower, which that amendment brought back, stay. Push / Pull / Legs + Upper / Lower and Chest & Triceps / Back & Biceps / Legs & Shoulders, two of the five from #69, go.
+- The retired Splits' rows stay, deleted, so their IDs are never used for another. Their Categories stay as they are: a Category the lifter names like one of them, such as Torso, still starts with its muscle groups.
+- A Split the lifter made from a retired one is their own and stays as it is, as does every Category it brought.

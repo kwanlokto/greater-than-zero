@@ -267,6 +267,13 @@
       "when": 1796936498793,
       "tag": "0037_leave_out_exercises_with_no_sets",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1796947244669,
+      "tag": "0038_fewer_built_in_splits",
+      "breakpoints": true
     }
   ]
 }

@@ -10,7 +10,7 @@ import {
 import { createTracker, muscleGroups } from './tracker';
 
 describe('Built-in Splits', () => {
-  // From one Category to six, fewest first, then the most used first: see
+  // The five most common, fewest Categories first: see
   // docs/research/training-splits.md.
   it('are these, in order, each with its Categories in order', async () => {
     const tracker = createTracker(createTestDatabase());
@@ -20,51 +20,9 @@ describe('Built-in Splits', () => {
     expect(builtIn.map(({ name, categories }) => [name, names(categories)])).toEqual([
       ['Full Body', ['Full Body']],
       ['Upper / Lower', ['Upper', 'Lower']],
-      ['Full Body A / B', ['Full Body A', 'Full Body B']],
-      ['Push / Pull', ['Push & Quads', 'Pull & Hamstrings']],
-      ['Torso / Limbs', ['Torso', 'Limbs']],
-      ['Anterior / Posterior', ['Anterior', 'Posterior']],
       ['Push / Pull / Legs', ['Push', 'Pull', 'Legs']],
       ['Arnold', ['Chest & Back', 'Shoulders & Arms', 'Legs']],
-      ['Full Body A / B / C', ['Full Body A', 'Full Body B', 'Full Body C']],
-      ['Upper / Lower / Full Body', ['Upper', 'Lower', 'Full Body']],
-      [
-        'Chest & Triceps / Back & Biceps / Legs & Shoulders',
-        ['Chest & Triceps', 'Back & Biceps', 'Legs & Shoulders'],
-      ],
-      ['PHUL', ['Upper Power', 'Lower Power', 'Upper Hypertrophy', 'Lower Hypertrophy']],
-      ['5/3/1', ['Press Day', 'Deadlift Day', 'Bench Day', 'Squat Day']],
-      ['Push / Pull / Legs / Arms', ['Push', 'Pull', 'Legs', 'Arms']],
-      [
-        'Chest & Triceps / Back & Biceps / Shoulders / Legs',
-        ['Chest & Triceps', 'Back & Biceps', 'Shoulders', 'Legs'],
-      ],
-      ['Full Body A / B / C / D', ['Full Body A', 'Full Body B', 'Full Body C', 'Full Body D']],
-      ['Chest / Back / Legs / Shoulders & Arms', ['Chest', 'Back', 'Legs', 'Shoulders & Arms']],
-      [
-        'Chest & Shoulders / Back / Legs / Arms & Abs',
-        ['Chest & Shoulders', 'Back', 'Legs', 'Arms & Abs'],
-      ],
-      ['Push / Pull / Legs / Shoulders & Arms', ['Push', 'Pull', 'Legs', 'Shoulders & Arms']],
-      [
-        'Full Body / Upper / Lower / Shoulders & Arms',
-        ['Full Body', 'Upper', 'Lower', 'Shoulders & Arms'],
-      ],
-      [
-        'Upper / Lower / Push & Quads / Pull & Hamstrings',
-        ['Upper', 'Lower', 'Push & Quads', 'Pull & Hamstrings'],
-      ],
-      [
-        'Upper Anterior / Lower Posterior / Upper Posterior / Quads & Abs',
-        ['Upper Anterior', 'Lower Posterior', 'Upper Posterior', 'Quads & Abs'],
-      ],
-      ['Push / Pull / Legs + Upper / Lower', ['Push', 'Pull', 'Legs', 'Upper', 'Lower']],
       ['Body Part', ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms']],
-      [
-        'PHAT',
-        ['Upper Power', 'Lower Power', 'Back & Shoulders', 'Lower Hypertrophy', 'Chest & Arms'],
-      ],
-      ['Body Part + Core', ['Legs', 'Back', 'Chest', 'Shoulders', 'Arms', 'Core']],
     ]);
   });
 
@@ -80,48 +38,18 @@ describe('Built-in Splits', () => {
       builtIn.flatMap(({ categories }) => categories.map(c => [c.name, c.muscleGroups])),
     );
     expect(groups).toEqual({
+      'Full Body': [...muscleGroups],
+      Upper: ['chest', 'back', 'shoulders', 'biceps', 'triceps'],
+      Lower: ['quads', 'hamstrings', 'glutes', 'calves', 'core'],
       Push: ['chest', 'shoulders', 'triceps'],
       Pull: ['back', 'biceps'],
       Legs: ['quads', 'hamstrings', 'glutes', 'calves', 'core'],
-      Upper: ['chest', 'back', 'shoulders', 'biceps', 'triceps'],
-      Lower: ['quads', 'hamstrings', 'glutes', 'calves', 'core'],
       'Chest & Back': ['chest', 'back'],
       'Shoulders & Arms': ['shoulders', 'biceps', 'triceps'],
       Chest: ['chest'],
       Back: ['back'],
       Shoulders: ['shoulders'],
       Arms: ['biceps', 'triceps'],
-      'Chest & Triceps': ['chest', 'triceps'],
-      'Back & Biceps': ['back', 'biceps'],
-      'Legs & Shoulders': ['shoulders', 'quads', 'hamstrings', 'glutes', 'calves', 'core'],
-      'Full Body': [...muscleGroups],
-      'Full Body A': [...muscleGroups],
-      'Full Body B': [...muscleGroups],
-      'Full Body C': [...muscleGroups],
-      'Full Body D': [...muscleGroups],
-      'Push & Quads': ['chest', 'shoulders', 'triceps', 'quads', 'calves'],
-      'Pull & Hamstrings': ['back', 'shoulders', 'biceps', 'hamstrings', 'glutes', 'core'],
-      Torso: ['chest', 'back', 'shoulders', 'core'],
-      Limbs: ['biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves'],
-      Anterior: ['chest', 'shoulders', 'biceps', 'quads', 'core'],
-      Posterior: ['back', 'shoulders', 'triceps', 'hamstrings', 'glutes', 'calves'],
-      'Upper Power': ['chest', 'back', 'shoulders', 'biceps', 'triceps'],
-      'Upper Hypertrophy': ['chest', 'back', 'shoulders', 'biceps', 'triceps'],
-      'Lower Power': ['quads', 'hamstrings', 'glutes', 'calves', 'core'],
-      'Lower Hypertrophy': ['quads', 'hamstrings', 'glutes', 'calves', 'core'],
-      'Press Day': ['back', 'shoulders', 'core'],
-      'Deadlift Day': ['back', 'shoulders', 'core'],
-      'Bench Day': ['chest', 'back', 'core'],
-      'Squat Day': ['shoulders', 'quads', 'core'],
-      'Chest & Shoulders': ['chest', 'shoulders'],
-      'Arms & Abs': ['biceps', 'triceps', 'core'],
-      'Upper Anterior': ['chest', 'shoulders', 'biceps'],
-      'Lower Posterior': ['hamstrings', 'glutes', 'calves'],
-      'Upper Posterior': ['back', 'shoulders', 'triceps'],
-      'Quads & Abs': ['quads', 'core'],
-      'Back & Shoulders': ['back', 'shoulders'],
-      'Chest & Arms': ['chest', 'biceps', 'triceps'],
-      Core: ['core'],
     });
   });
 
@@ -164,6 +92,13 @@ describe('Built-in Splits', () => {
 
     expect(await tracker.getBuiltInMuscleGroups(' chest & BACK ')).toEqual(['chest', 'back']);
     expect(await tracker.getBuiltInMuscleGroups('Leg Day')).toEqual([]);
+    // As do the Categories of the Splits no longer offered.
+    expect(await tracker.getBuiltInMuscleGroups('torso')).toEqual([
+      'chest',
+      'back',
+      'shoulders',
+      'core',
+    ]);
   });
 
   it('bring no Exercises: every Category of each, once used, starts empty', async () => {
@@ -257,29 +192,42 @@ describe('Built-in Splits', () => {
 
     const builtIn = await tracker.getBuiltInSplitsToPick();
 
-    // More may be added, but a published ID must never change, disappear or
-    // move to another one.
-    expect(Object.fromEntries(builtIn.map(({ id, name }) => [id, name]))).toMatchObject(
+    // A published ID must never change or move to another one.
+    expect(Object.fromEntries(builtIn.map(({ id, name }) => [id, name]))).toEqual(
       publishedSplitIds,
     );
-    expect(
+    expect(publishedCategoryIds).toMatchObject(
       Object.fromEntries(
         builtIn.flatMap(({ categories }) => categories.map(({ id, name }) => [id, name])),
       ),
-    ).toMatchObject(publishedCategoryIds);
+    );
+  });
+
+  it('no longer offer those retired, nor show them by ID', async () => {
+    const tracker = createTracker(createTestDatabase());
+
+    for (const id of Object.keys(retiredSplitIds)) {
+      expect(await tracker.getBuiltInSplit(id)).toBeUndefined();
+    }
   });
 });
 
 // Backup files and other installs refer to these IDs, and the lifter's
 // Categories refer to the built-in Categories'.
 const publishedSplitIds = {
-  '51db9097-befc-4a40-915b-26bb0844f995': 'Push / Pull / Legs',
-  'c0bd739d-d770-4792-8c79-308ca52da2c3': 'Push / Pull / Legs + Upper / Lower',
-  'a662328e-825e-4631-9d98-a86b519f7376': 'Arnold',
-  'd050d1a2-e825-44f3-8656-371c0e6ec2aa': 'Body Part',
-  'f93c53f1-a6dc-4e1f-8abd-9468a64aced3': 'Chest & Triceps / Back & Biceps / Legs & Shoulders',
   '828cbacb-d251-5fc8-b00d-0deedf9bab29': 'Full Body',
   '8729c0a5-af56-5580-bc39-dab374f07787': 'Upper / Lower',
+  '51db9097-befc-4a40-915b-26bb0844f995': 'Push / Pull / Legs',
+  'a662328e-825e-4631-9d98-a86b519f7376': 'Arnold',
+  'd050d1a2-e825-44f3-8656-371c0e6ec2aa': 'Body Part',
+};
+
+// Offered from 0035 until 0038 cut the list to five: their rows stay, deleted,
+// so these IDs are never used again. Their Categories stay, for the muscle
+// groups a Category named like one starts with.
+const retiredSplitIds = {
+  'c0bd739d-d770-4792-8c79-308ca52da2c3': 'Push / Pull / Legs + Upper / Lower',
+  'f93c53f1-a6dc-4e1f-8abd-9468a64aced3': 'Chest & Triceps / Back & Biceps / Legs & Shoulders',
   '75cd2698-3555-5143-b466-f3dfb334e73d': 'Full Body A / B',
   '05970ad6-d3c1-5b53-b7b6-721eaee36617': 'Push / Pull',
   '6fe703fa-23d7-5b46-8939-076701374517': 'Torso / Limbs',
@@ -390,16 +338,13 @@ describe('Using a built-in Split', () => {
   it('switches off the Split that was active, which is kept', async () => {
     const tracker = createTracker(createTestDatabase());
     const own = await tracker.createSplit('Mine');
-    const pushPullLegsUpperLower = await findBuiltInSplit(
-      tracker,
-      'Push / Pull / Legs + Upper / Lower',
-    );
+    const upperLower = await findBuiltInSplit(tracker, 'Upper / Lower');
 
-    await tracker.createSplitFromBuiltIn(pushPullLegsUpperLower.id);
+    await tracker.createSplitFromBuiltIn(upperLower.id);
 
     expect((await tracker.getSplits()).map(({ name, isActive }) => [name, isActive])).toEqual([
       ['Mine', false],
-      ['Push / Pull / Legs + Upper / Lower', true],
+      ['Upper / Lower', true],
     ]);
     expect(await tracker.getSplit(own.id)).toBeDefined();
   });

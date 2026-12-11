@@ -5,6 +5,8 @@ Researched 2026-12-09. Each claim cites a numbered source (list at the end). The
 
 **What Notch ships from this** (migration 0035, ADR 0005's amendment of 2026-12-09): every split in the table below except nSuns (#26), with #24 in its four-day form. They're listed fewest Categories first, then the most common first, under the Notch names given here. Full Body A / B stands for the programs merged into it.
 
+**Since 2026-12-10** (migration 0038, ADR 0005's amendment of that day), Notch offers only five of them, the lifter's pick of the most common: Full Body (#1), Upper / Lower (#5), Push / Pull / Legs (#10), Arnold (#14) and Body Part (#15). The "In Notch" column below is as of 2026-12-09.
+
 ## How days were mapped to the ten groups
 
 - Each prescribed exercise counts for its group in Notch's library (`drizzle/0003_insert_built_in_exercises.sql`). That gives Deadlift, rows, chin-ups, pull-ups and pulldowns → Back. Squat, front squat, leg press, lunge, Bulgarian split squat and leg extension → Quads. Romanian deadlift and leg curl → Hamstrings. Hip thrust → Glutes. Bench, incline, push-up and cable fly → Chest. Close-grip bench, dips, skull crushers, pushdowns and overhead extensions → Triceps. Overhead and dumbbell presses, lateral raises, face pulls and reverse flyes → Shoulders. Curls → Biceps. Crunches, hanging leg raises and ab wheel → Core.

@@ -280,11 +280,8 @@ describe("A Category's Exercises, as the lifter sets them", () => {
 
   it('are the same whichever Split the Category is in is active', async () => {
     const { tracker, split, push } = await withPushPullLegs();
-    const pushPullLegsUpperLower = await findBuiltInSplit(
-      tracker,
-      'Push / Pull / Legs + Upper / Lower',
-    );
-    const other = await tracker.createSplitFromBuiltIn(pushPullLegsUpperLower.id);
+    const other = await tracker.createSplit('Push Twice');
+    await tracker.addCategoryToSplit(other.id, { id: push });
 
     await tracker.addExerciseToCategory(push, await idOf(tracker, 'Dip'));
 

@@ -482,10 +482,8 @@ describe('Migrations', () => {
         Object.fromEntries(builtIn.map(({ name, categories }) => [name, categories.length])),
       ).toMatchObject({
         'Push / Pull / Legs': 3,
-        'Push / Pull / Legs + Upper / Lower': 5,
         Arnold: 3,
         'Body Part': 5,
-        'Chest & Triceps / Back & Biceps / Legs & Shoulders': 3,
       });
     });
   });
@@ -614,6 +612,31 @@ describe('Migrations', () => {
         endReached: false,
       });
     });
+  });
+
+  it('offer five built-in Splits, keeping a Split the lifter made from one no longer offered', async () => {
+    const db = createTestDatabaseBefore('0038_fewer_built_in_splits');
+    // Torso / Limbs, used: the lifter's own Split, active, of their own
+    // Categories.
+    db.run(sql`INSERT INTO categories (id, name) VALUES ('torso', 'Torso'), ('limbs', 'Limbs')`);
+    db.run(sql`INSERT INTO splits (id, name, is_active) VALUES ('split-1', 'Torso / Limbs', 1)`);
+    db.run(sql`INSERT INTO split_entries (id, split_id, category_id, position)
+               VALUES ('entry-1', 'split-1', 'torso', 0), ('entry-2', 'split-1', 'limbs', 1)`);
+
+    migrateToLatest(db);
+
+    const tracker = createTracker(db);
+    expect((await tracker.getBuiltInSplitsToPick()).map(({ name }) => name)).toEqual([
+      'Full Body',
+      'Upper / Lower',
+      'Push / Pull / Legs',
+      'Arnold',
+      'Body Part',
+    ]);
+    const theirs = await tracker.getSplit('split-1');
+    expect(theirs).toMatchObject({ name: 'Torso / Limbs', isActive: true });
+    expect(theirs?.entries.map(({ category }) => category.name)).toEqual(['Torso', 'Limbs']);
+    expect(await tracker.getNextUp()).toMatchObject({ name: 'Torso' });
   });
 
   it('leave out of finished Workouts the Exercises with no Set, keeping those of one in progress', async () => {
