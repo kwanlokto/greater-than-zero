@@ -133,7 +133,9 @@ describe('Choosing what to do next in a Workout in progress', () => {
     const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Lunge']);
     const { prompter, told } = scriptedPrompter();
 
-    expect(await chooseFromWorkout(tracker, prompter, entries[1])).toBe('placed');
+    const choice = choiceFor({ nextIn: workout.id })!;
+
+    expect(await chooseFromWorkout(tracker, prompter, choice, entries[1])).toBe('placed');
 
     // Brought to the place reached, Squat coming next.
     expect(await statesIn(tracker, workout.id)).toEqual([
@@ -167,7 +169,9 @@ describe('Choosing what to do next in a Workout in progress', () => {
     await tracker.endExercise(entries[0].id);
     const { prompter, told } = scriptedPrompter();
 
-    expect(await chooseFromWorkout(tracker, prompter, entries[0])).toBe('refused');
+    const choice = choiceFor({ nextIn: workout.id })!;
+
+    expect(await chooseFromWorkout(tracker, prompter, choice, entries[0])).toBe('refused');
 
     expect(told).toEqual([
       {
@@ -179,6 +183,83 @@ describe('Choosing what to do next in a Workout in progress', () => {
       ['Squat', 'done'],
       ['Lunge', 'current'],
     ]);
+  });
+});
+
+// Each Exercise's name in the Workout's order, those of a Superset together.
+async function shapeOf(tracker: Tracker, workoutId: string) {
+  const shape: (string | string[])[] = [];
+  let last: string | null = null;
+  for (const entry of await entriesOf(tracker, workoutId)) {
+    const group = shape[shape.length - 1];
+    if (entry.supersetId !== null && entry.supersetId === last && Array.isArray(group)) {
+      group.push(entry.exercise.name);
+    } else {
+      shape.push(entry.supersetId === null ? entry.exercise.name : [entry.exercise.name]);
+    }
+    last = entry.supersetId;
+  }
+  return shape;
+}
+
+describe('Choosing an Exercise to superset with', () => {
+  it('puts one of the Workout still to do in the Superset, bringing it beside the Exercise', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout, entries } = await startWorkoutWithEach(tracker, [
+      'Squat',
+      'Lunge',
+      'Leg Press',
+    ]);
+    const { prompter, told } = scriptedPrompter();
+    const choice = choiceFor({ supersetWith: entries[0].id, workoutId: workout.id })!;
+
+    expect(choice.title).toBe('Superset with');
+    expect(await chooseFromWorkout(tracker, prompter, choice, entries[2])).toBe('placed');
+
+    expect(await shapeOf(tracker, workout.id)).toEqual([['Squat', 'Leg Press'], 'Lunge']);
+    expect(told).toEqual([]);
+  });
+
+  it('adds one from the library into the Superset', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Lunge']);
+    const { prompter } = scriptedPrompter();
+    const choice = choiceFor({ supersetWith: entries[0].id, workoutId: workout.id })!;
+
+    const legCurl = await findExerciseByName(tracker, 'Leg Curl');
+    expect(await chooseExercise(tracker, prompter, choice, legCurl)).toBe('placed');
+
+    expect(await shapeOf(tracker, workout.id)).toEqual([['Squat', 'Leg Curl'], 'Lunge']);
+  });
+
+  it('puts a new Exercise made from it in the Superset', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat']);
+    const { prompter } = scriptedPrompter();
+    const choice = choiceFor({ supersetWith: entries[0].id, workoutId: workout.id })!;
+
+    expect(await addNewExercise(tracker, prompter, choice, landminePress)).toBe('placed');
+
+    expect(await shapeOf(tracker, workout.id)).toEqual([['Squat', 'Landmine Press']]);
+  });
+
+  it('says why when the one picked has Sets, and changes nothing', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Lunge']);
+    await tracker.logSet(entries[0].id, { weight: 100, reps: 5 }, 'kg');
+    await tracker.endExercise(entries[0].id);
+    const { prompter, told } = scriptedPrompter();
+    const choice = choiceFor({ supersetWith: entries[1].id, workoutId: workout.id })!;
+
+    expect(await chooseFromWorkout(tracker, prompter, choice, entries[0])).toBe('refused');
+
+    expect(told).toEqual([
+      {
+        title: "Couldn't make the superset",
+        message: "An exercise with sets can't join a superset",
+      },
+    ]);
+    expect(await shapeOf(tracker, workout.id)).toEqual(['Squat', 'Lunge']);
   });
 });
 

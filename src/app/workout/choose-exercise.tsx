@@ -3,7 +3,7 @@ import { useRef } from 'react';
 
 import { alertPrompter } from '@/alert-prompter';
 import { ExerciseBrowser, ExerciseRow } from '@/components/exercise-browser';
-import type { Exercise, MuscleGroup } from '@/core/tracker';
+import { pageHolding, type Exercise, type MuscleGroup } from '@/core/tracker';
 import { tracker } from '@/database';
 import { choiceFor, chooseExercise, chooseFromWorkout, type ChoiceParams } from '@/exercise-choice';
 import type { ListFor } from '@/exercise-list';
@@ -49,11 +49,13 @@ export default function ChooseExerciseScreen() {
   const choose = (exercise: Exercise) =>
     pick(() => chooseExercise(tracker, alertPrompter, choice, exercise));
   const chooseEntry = (entry: { id: string }) =>
-    pick(() => chooseFromWorkout(tracker, alertPrompter, entry));
+    pick(() => chooseFromWorkout(tracker, alertPrompter, choice, entry));
 
   // What the list holds besides the library (see exerciseList): choosing
-  // what's next, the Workout's own Exercises; choosing for a Category, those
+  // what's next, the Workout's own Exercises; choosing one to superset with,
+  // those too, but for the Superset's own; choosing for a Category, those
   // its next Workout starts with already, which are left out.
+  const { supersetWith } = params;
   const listFor: ListFor<Exercise> =
     categoryId !== undefined
       ? {
@@ -63,7 +65,13 @@ export default function ChooseExerciseScreen() {
         }
       : params.nextIn !== undefined && workout?.id === params.nextIn
         ? { kind: 'next', entries: workout.entries }
-        : { kind: 'library' };
+        : supersetWith !== undefined && workout && workout.id === params.workoutId
+          ? {
+              kind: 'next',
+              entries: workout.entries,
+              inSuperset: pageHolding(workout.entries, supersetWith).map(entry => entry.id),
+            }
+          : { kind: 'library' };
 
   return (
     <>
@@ -85,6 +93,7 @@ export default function ChooseExerciseScreen() {
           }
           listFor={listFor}
           onChooseEntry={chooseEntry}
+          entryIcon={choice.entryIcon}
         />
       )}
     </>

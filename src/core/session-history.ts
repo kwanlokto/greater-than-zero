@@ -115,8 +115,8 @@ export function workingSetsOf<S extends Pick<WorkoutSet, 'isWarmUp'>>(loggedSets
 // A working Set of a past session, as entered.
 export type SessionSet = EnteredWeight & { reps: number };
 
-// A Set of a past session as logged, warm-up or working.
-export type LoggedSet = SessionSet & { isWarmUp: boolean };
+// A Set of a past session as logged, warm-up or working, drop or not.
+export type LoggedSet = SessionSet & { isWarmUp: boolean; isDrop: boolean };
 
 // What came before a Workout for one Exercise.
 export type LookBack = {
@@ -125,10 +125,10 @@ export type LookBack = {
   // where the Exercise was only warmed up doesn't hide the one before that.
   // Null when there's none.
   lastTime: LastTime | null;
-  // The working Sets of its most recent session: the latest finished Workout
-  // with any Set of it logged, warm-ups included. So a session where it was
-  // only warmed up counts, with no working Sets: it isn't one to go heavier
-  // from.
+  // The working Sets of its most recent session, drops left out: the latest
+  // finished Workout with any Set of it logged, warm-ups included. So a
+  // session where it was only warmed up counts, with no working Sets: it
+  // isn't one to go heavier from.
   latestSession: SessionSet[];
 };
 
@@ -157,6 +157,7 @@ export function createSessionHistory(
         weightUnit: sets.weightUnit,
         reps: sets.reps,
         isWarmUp: sets.isWarmUp,
+        isDrop: sets.isDrop,
         loggedAt: sets.loggedAt,
       })
       .from(sets)
@@ -242,7 +243,10 @@ export function createSessionHistory(
             }
           : null;
         // Only warmed up in its latest session: nothing to go heavier from.
-        const latestSession = lastWorked === session && lastTime ? lastTime.sets : [];
+        // Drops are lighter than the rep range was meant for, so they don't
+        // count either way.
+        const latestSession =
+          lastWorked === session && lastTime ? lastTime.sets.filter(set => !set.isDrop) : [];
         found.set(exerciseId, { lastTime, latestSession });
       }
       return found;
@@ -288,6 +292,7 @@ export function createSessionHistory(
           weightUnit: sets.weightUnit,
           reps: sets.reps,
           isWarmUp: sets.isWarmUp,
+          isDrop: sets.isDrop,
         })
         .from(sets)
         .innerJoin(exerciseEntries, eq(sets.exerciseEntryId, exerciseEntries.id))
@@ -303,10 +308,10 @@ export function createSessionHistory(
         const entries = new Map<string, LoggedSet[]>();
         for (const set of logged) {
           if (set.exerciseId !== exerciseId || set.workoutId !== workoutId) continue;
-          const { weight, weightUnit, reps, isWarmUp } = set;
+          const { weight, weightUnit, reps, isWarmUp, isDrop } = set;
           entries.set(set.entryId, [
             ...(entries.get(set.entryId) ?? []),
-            { weight, weightUnit, reps, isWarmUp },
+            { weight, weightUnit, reps, isWarmUp, isDrop },
           ]);
         }
         found.set(exerciseId, [...entries.values()]);

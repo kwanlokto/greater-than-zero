@@ -3,20 +3,25 @@ import { runOrTell, type Prompter } from '@/prompter';
 
 // What the chooser was opened for: the Workout in progress to choose what to
 // do next in (nextIn), or a finished Workout to add an Exercise to
-// (workoutId); or the Category whose
+// (workoutId); an Exercise of the Workout in progress to superset with
+// another (supersetWith, its entry, and workoutId); or the Category whose
 // next Workout to start with another Exercise (categoryId), or with one in
 // place of the Exercise there (categoryId and swapExerciseId).
 export type ChoiceParams = {
   nextIn?: string;
   workoutId?: string;
+  supersetWith?: string;
   categoryId?: string;
   swapExerciseId?: string;
 };
 
 type Chosen = Pick<Exercise, 'id'>;
 
+// One of the Workout's own Exercises, chosen from above the library.
+type ChosenEntry = { id: string };
+
 // What choosing an Exercise from the library does there: how the chooser is
-// titled, how its rows are marked, what it's choosing for (whose Category
+// titled, how its rows are marked (and the Workout's own, when it lists them), what it's choosing for (whose Category
 // narrows the list: see getNarrowingCategory), and the command that puts an
 // Exercise in the Workout or the Category. New exercise, opened from the chooser, is
 // handed `params` so it can do the same with the Exercise it makes. Undefined
@@ -24,9 +29,28 @@ type Chosen = Pick<Exercise, 'id'>;
 export function choiceFor({
   nextIn,
   workoutId,
+  supersetWith,
   categoryId,
   swapExerciseId,
 }: ChoiceParams) {
+  if (supersetWith && workoutId) {
+    // The Workout's own Exercises still to do come first, those of the
+    // Superset left out: one chosen moves beside it. One from the library is
+    // added into it.
+    return {
+      title: 'Superset with',
+      icon: 'link',
+      failure: "Couldn't make the superset",
+      params: { supersetWith, workoutId },
+      choosingFor: { workoutId },
+      put: (tracker: Tracker, exercise: Chosen): Promise<unknown> =>
+        tracker.supersetWith(supersetWith, { exerciseId: exercise.id }),
+      putEntry: (tracker: Tracker, entry: ChosenEntry): Promise<unknown> =>
+        tracker.supersetWith(supersetWith, { entryId: entry.id }),
+      entryFailure: "Couldn't make the superset",
+      entryIcon: 'link',
+    } as const;
+  }
   if (categoryId && swapExerciseId) {
     return {
       title: 'Swap exercise',
@@ -50,9 +74,9 @@ export function choiceFor({
     } as const;
   }
   if (nextIn) {
-    // The Workout's own Exercises still to do come first (see
-    // chooseFromWorkout). One from the library is added at the place
-    // reached, and done now.
+    // The Workout's own Exercises still to do come first: one chosen is
+    // brought to the place reached and done now. One from the library is
+    // added there, and done now.
     return {
       title: 'Choose exercise',
       icon: 'add_circle',
@@ -61,6 +85,10 @@ export function choiceFor({
       choosingFor: { workoutId: nextIn },
       put: (tracker: Tracker, exercise: Chosen): Promise<unknown> =>
         tracker.addExerciseToWorkout(nextIn, exercise.id),
+      putEntry: (tracker: Tracker, entry: ChosenEntry): Promise<unknown> =>
+        tracker.doExerciseNow(entry.id),
+      entryFailure: "Couldn't choose the exercise",
+      entryIcon: 'arrow_circle_right',
     } as const;
   }
   if (workoutId) {
@@ -92,17 +120,19 @@ export async function chooseExercise(
   return placed ? 'placed' : 'refused';
 }
 
-// Choosing an Exercise already in a Workout in progress and still to do: it's
-// brought to the place reached and done now. A refusal is told, and the
-// chooser stays open to pick another.
+// Choosing an Exercise already in a Workout in progress and still to do,
+// listed above the library: it's done now, or put in the Superset, as the
+// chooser was opened for. A refusal is told, and the chooser stays open to
+// pick another.
 export async function chooseFromWorkout(
   tracker: Tracker,
   prompter: Prompter,
-  entry: { id: string },
+  choice: Choice,
+  entry: ChosenEntry,
 ): Promise<'placed' | 'refused'> {
-  const chosen = await runOrTell(prompter, "Couldn't choose the exercise", () =>
-    tracker.doExerciseNow(entry.id),
-  );
+  const { putEntry, entryFailure } = choice;
+  if (!putEntry || !entryFailure) return 'refused';
+  const chosen = await runOrTell(prompter, entryFailure, () => putEntry(tracker, entry));
   return chosen ? 'placed' : 'refused';
 }
 

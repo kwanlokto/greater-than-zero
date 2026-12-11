@@ -29,16 +29,24 @@ The Exercises a Category's next Workout begins with when it isn't a repeat: the 
 _Avoid_: Template, plan, default exercises
 
 **Repeat**:
-To start a Workout from a finished one. The new Workout is an editable copy that keeps the Category and brings that day's Sets along as planned Sets, and for an Exercise added to it since with no Set, the Sets of the last Workout it was done in. An Exercise with no Set that day was left out, so isn't in it to bring.
+To start a Workout from a finished one. The new Workout is an editable copy that keeps the Category and its Supersets and brings that day's Sets along as planned Sets, drops planned after their Set, and for an Exercise added to it since with no Set, the Sets of the last Workout it was done in. An Exercise with no Set that day was left out, so isn't in it to bring.
 _Avoid_: Copy, clone, template
 
 **Planned set**:
-A Set filled in ahead in a Workout in progress. It becomes a Set only when the lifter confirms it, and is dropped for good when they skip it. The current Exercise's plan is done once none is left and one of its logged Sets came from the plan: skipping them all isn't doing the plan.
+A Set filled in ahead in a Workout in progress, a Drop set among them. It becomes a Set only when the lifter confirms it, and is dropped for good when they skip it, its planned drops with it. The current Exercise's plan is done once none is left and one of its logged Sets came from the plan: skipping them all isn't doing the plan. A Superset's plan is done once each of its Exercises' is.
 _Avoid_: Target, draft set
 
 **Next set**:
-The one Set the current Exercise shows to be logged: its first planned Set, or a new one when none is planned.
+The one Set the current Exercise shows to be logged: its first planned Set, or a new one when none is planned, or a new drop once the lifter presses Drop set.
 _Avoid_: Current set
+
+**Superset**:
+Two or more of a Workout's Exercises done in turn: one Set of each, then rest, round after round. Circuits are Supersets too, whatever their size. Its Exercises stand together in the Workout's order and take one page and one step on the Workout screen. A Set logged passes the turn to the next of them in order that has a planned Set left, or with none left the next of them. Rest starts only after a round, as long as the longest rest of its Exercises. A Superset left with one Exercise stops being one.
+_Avoid_: Circuit, giant set, pair
+
+**Drop set**:
+A Set marked as a drop of the Set before it, logged straight after with no rest between, at a lighter weight. It belongs to the nearest Set before it that isn't a drop, is shown under it, and goes with it when that Set is deleted or its plan skipped. Drops count as Sets everywhere but "Ready to go heavier", and number apart from the working Sets: "Set 3 · drop 1".
+_Avoid_: Drop, strip set, descending set (in the code and docs; "drop" alone is fine once Drop set has been said)
 
 **Exercise note**:
 The lifter's own reminder of how to do an Exercise, such as a machine setting or a form cue. An Exercise has one or none, built-in Exercises included, and it is the same in every Workout: changing it changes it everywhere. It shows under the Exercise's name while it's current.
@@ -48,15 +56,15 @@ _Avoid_: Cue, tip, instructions; notes on a Workout's Exercise (those were remov
 One Exercise as done in one Workout, holding the Sets logged for it. "Entry" on its own always means this.
 
 **The Workout's order**:
-The order of a Workout's Exercises, which a repeat follows. It becomes the order they were done in: an Exercise done ahead of its place, or added, moves to the place the lifter has reached.
+The order of a Workout's Exercises, which a repeat follows. It becomes the order they were done in: an Exercise done ahead of its place, or added, moves to the place the lifter has reached. A Superset's Exercises stay together in it, in the Superset's order: one joining goes after the last of them, and one taken out goes right after the Superset, or right before it once it has Sets.
 _Avoid_: Routine (that's a Category)
 
 **Current Exercise**:
-The one Exercise of a Workout in progress on its screen, and the only one a Set can be logged for. The lifter makes any Exercise up to the Latest Exercise current by swiping to it. Past the last one, at the end, none is current.
+The one Exercise of a Workout in progress on its screen, and the only one a Set can be logged for. In a Superset it's the one due, whose turn it is. The lifter makes any Exercise up to the Latest Exercise current by swiping to it, or to its Superset's page, which brings up the one with the fewest working Sets; a chip makes another of the Superset's Exercises current. Past the last one, at the end, none is current.
 _Avoid_: Active exercise, next up (that's a Category)
 
 **Latest Exercise**:
-The furthest Exercise the lifter has reached in a Workout in progress, and the only one with Done. Done, once it has a Set, makes the next Exercise still to do both current and latest, or with none reaches the end. So does logging or skipping its last planned Set, a moment later, once a Set from the plan is logged. Swiping forward goes no further than it, or than the end once that's reached.
+The furthest Exercise the lifter has reached in a Workout in progress, and the only one with Done; a Superset is reached as one, all of its Exercises together, and its page has Done. Done, once each of its Exercises has a Set, makes the next Exercise still to do both current and latest, or with none reaches the end. So does logging or skipping the last planned Set, a moment later, once a Set from each plan is logged. Swiping forward goes no further than it, or than the end once that's reached.
 _Avoid_: Last exercise (that's the last in the Workout's order), Exercise left, closed (both gone with #78)
 
 **To do, done, skipped**:

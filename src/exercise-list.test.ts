@@ -93,6 +93,21 @@ describe('Choosing what to do next in a Workout in progress', () => {
   });
 });
 
+describe('Choosing an Exercise to superset with', () => {
+  it("leaves out the Superset's own, listing the rest of the Workout's to do above the library", () => {
+    // Bench and Row in a Superset, Row done a Set of, with Fly to do after them.
+    const forSuperset = {
+      kind: 'next' as const,
+      entries: [entry('bench', 'current'), entry('row', 'done'), entry('fly', 'to do')],
+      inSuperset: ['bench-entry', 'row-entry'],
+    };
+    const list = listOf(forSuperset, ['bench', 'fly', 'row', 'squat'], { typed: false });
+
+    expect(ids(list.toDo)).toEqual(['fly-entry']);
+    expect(ids(list.library)).toEqual(['squat']);
+  });
+});
+
 describe('What a search leaves out', () => {
   const library = { kind: 'library' as const };
 

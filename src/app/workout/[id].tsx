@@ -6,10 +6,13 @@ import { EmptyState } from '@/components/empty-state';
 import { ExerciseEntryCard } from '@/components/exercise-entry-card';
 import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
+import { SupersetGroup } from '@/components/superset-group';
 import { WorkoutTitle } from '@/components/workout-title';
+import { pagesOf } from '@/core/tracker';
 import { tracker } from '@/database';
 import { confirmThenRun, runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
+import { space } from '@/theme';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 import { finishedWorkoutWhen, workoutName } from '@/workout-labels';
@@ -96,9 +99,25 @@ export default function PastWorkoutScreen() {
           />
         </Card>
       )}
-      {workout.entries.map(entry => (
-        <ExerciseEntryCard key={entry.id} entry={entry} displayUnit={displayUnit} />
-      ))}
+      {/* A Superset's Exercises together, under its heading. */}
+      {pagesOf(workout.entries).map(page => {
+        const cards = page.map(entry => (
+          <ExerciseEntryCard
+            key={entry.id}
+            entry={entry}
+            workoutId={workout.id}
+            displayUnit={displayUnit}
+            place="finished"
+          />
+        ));
+        return page.length > 1 ? (
+          <SupersetGroup key={page[0].id} gap={space.lg}>
+            {cards}
+          </SupersetGroup>
+        ) : (
+          cards
+        );
+      })}
       <Button
         variant="outlined"
         size="large"

@@ -175,6 +175,9 @@ export const categoryExercises = sqliteTable(
       .notNull()
       .references(() => exercises.id),
     position: integer('position').notNull(),
+    // The Superset it's in, done in turn with the others that share it, which
+    // stand together in the order. Empty when it's done on its own.
+    supersetId: text('superset_id'),
   },
   table => [index('category_exercises_category_id').on(table.categoryId)],
 );
@@ -253,6 +256,10 @@ export const exerciseEntries = sqliteTable(
     // writes or reads it since there's no skipping one (#78); it stays, as
     // dropping it would rebuild the table.
     isSkipped: integer('is_skipped', { mode: 'boolean' }).notNull().default(false),
+    // The Superset it's in: the entries that share it are done in turn, one
+    // Set of each a round, and stand together in the Workout's order. A fresh
+    // ID with no table of its own; empty for an Exercise done on its own.
+    supersetId: text('superset_id'),
   },
   table => [
     index('exercise_entries_workout_id').on(table.workoutId),
@@ -275,6 +282,9 @@ export const sets = sqliteTable(
     reps: integer('reps').notNull(),
     // Warm-ups are left out of charts, the go-heavier hint and "last time".
     isWarmUp: integer('is_warm_up', { mode: 'boolean' }).notNull().default(false),
+    // A drop set: logged straight after the Set it drops from, the nearest
+    // one before it that isn't a drop, lighter and with no rest between.
+    isDrop: integer('is_drop', { mode: 'boolean' }).notNull().default(false),
     loggedAt: integer('logged_at', { mode: 'timestamp_ms' }).notNull(),
     // The planned Set it was logged from, when the lifter confirmed one. Empty
     // for a Set logged any other way.
@@ -305,6 +315,9 @@ export const plannedSets = sqliteTable(
     reps: integer('reps').notNull(),
     // A repeated warm-up is planned as one.
     isWarmUp: integer('is_warm_up', { mode: 'boolean' }).notNull().default(false),
+    // A repeated drop set is planned as one, after the planned Set it drops
+    // from.
+    isDrop: integer('is_drop', { mode: 'boolean' }).notNull().default(false),
   },
   table => [index('planned_sets_exercise_entry_id').on(table.exerciseEntryId)],
 );

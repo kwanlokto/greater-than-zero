@@ -2,12 +2,13 @@
 // Category's own Exercises (S43) and starting a Workout all ask here, so they
 // agree. The lifter sets it here too.
 
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 
 import type { Categories, Category } from './categories';
 import { exerciseColumns, type Exercise } from './exercises';
 import { localDateOf } from './local-dates';
-import { moveInList, notDeleted, positionAfterLast, softDelete, stillThere } from './records';
+import { pagesOf } from './current-exercise';
+import { notDeleted, positionAfterLast, softDelete, stillThere } from './records';
 import { categories, categoryExercises, exerciseEntries, exercises } from './schema';
 import { latestFinishedWorkoutIn } from './session-history';
 import type { TrackerDatabase } from './tracker';
@@ -21,29 +22,40 @@ import type { Workout } from './workouts';
 //   with that Workout's Exercises;
 // - 'nothing': neither, so it starts empty. A Category a built-in Split
 //   brought starts so too: built-in Categories bring no Exercises (#73).
-// Its Exercises are in the order they come, each once.
+// Its Exercises are in the order they come, each once, those done together
+// in a Superset next to each other, sharing a key.
 export type StartsWith =
-  | { from: 'edit'; exercises: Exercise[] }
+  | { from: 'edit'; exercises: StartingExercise[] }
   | {
       from: 'latest workout';
       workout: Pick<Workout, 'id' | 'localDate'>;
-      exercises: Exercise[];
+      exercises: StartingExercise[];
     }
-  | { from: 'nothing'; exercises: Exercise[] };
+  | { from: 'nothing'; exercises: StartingExercise[] };
+
+// An Exercise a Category's next Workout starts with, and the Superset it's
+// done in there: null for none.
+export type StartingExercise = Exercise & { supersetId: string | null };
 
 // A Category with what its next Workout starts with, as the lifter edits it
 // and Next up shows it. startCategory starts it so.
 export type CategoryExercises = Category & { startsWith: StartsWith };
 
-// Each Exercise once, where it first comes.
-function eachOnce(found: Exercise[]): Exercise[] {
-  return found.filter((exercise, index) => found.findIndex(({ id }) => id === exercise.id) === index);
+// Each Exercise once, where it first comes. A Superset that leaves with one
+// Exercise stops being one.
+function eachOnce(found: StartingExercise[]): StartingExercise[] {
+  const once = found.filter(
+    (exercise, index) => found.findIndex(({ id }) => id === exercise.id) === index,
+  );
+  return pagesOf(once).flatMap(page =>
+    page.length === 1 ? [{ ...page[0], supersetId: null }] : page,
+  );
 }
 
 // The Exercises still in a Workout, in its order.
-function exercisesInWorkout(q: TrackerDatabase, workoutId: string): Exercise[] {
+function exercisesInWorkout(q: TrackerDatabase, workoutId: string): StartingExercise[] {
   return q
-    .select(exerciseColumns)
+    .select({ ...exerciseColumns, supersetId: exerciseEntries.supersetId })
     .from(exerciseEntries)
     .innerJoin(exercises, eq(exerciseEntries.exerciseId, exercises.id))
     .where(and(eq(exerciseEntries.workoutId, workoutId), notDeleted(exerciseEntries)))
@@ -52,9 +64,9 @@ function exercisesInWorkout(q: TrackerDatabase, workoutId: string): Exercise[] {
 }
 
 // The Exercises the lifter set for the Category, in order.
-function editedExercises(q: TrackerDatabase, categoryId: string): Exercise[] {
+function editedExercises(q: TrackerDatabase, categoryId: string): StartingExercise[] {
   return q
-    .select(exerciseColumns)
+    .select({ ...exerciseColumns, supersetId: categoryExercises.supersetId })
     .from(categoryExercises)
     .innerJoin(exercises, eq(categoryExercises.exerciseId, exercises.id))
     .where(and(eq(categoryExercises.categoryId, categoryId), notDeleted(categoryExercises)))
@@ -106,6 +118,22 @@ type StartingExerciseDependencies = {
   categories: Pick<Categories, 'findCategory' | 'requireCategory'>;
 };
 
+// A Superset of the Category's own list left with one Exercise, once another
+// is taken out, stops being a Superset.
+function endLoneSupersets(tx: TrackerDatabase, categoryId: string) {
+  const ofCategory = and(eq(categoryExercises.categoryId, categoryId), notDeleted(categoryExercises));
+  const lone = tx
+    .select({ supersetId: categoryExercises.supersetId })
+    .from(categoryExercises)
+    .where(and(ofCategory, isNotNull(categoryExercises.supersetId)))
+    .groupBy(categoryExercises.supersetId)
+    .having(sql`count(*) = 1`);
+  tx.update(categoryExercises)
+    .set({ supersetId: null })
+    .where(and(ofCategory, inArray(categoryExercises.supersetId, lone)))
+    .run();
+}
+
 export function createStartingExercises({
   db,
   now,
@@ -155,16 +183,18 @@ export function createStartingExercises({
         if (starting.exercises.length > 0) {
           tx.insert(categoryExercises)
             .values(
-              starting.exercises.map(({ id }, position) => ({
+              starting.exercises.map(({ id, supersetId }, position) => ({
                 categoryId,
                 exerciseId: id,
                 position,
+                supersetId,
               })),
             )
             .run();
         }
       }
       change(tx, category, editedAt);
+      endLoneSupersets(tx, categoryId);
       tx.update(categories)
         .set({ exercisesEditedAt: editedAt })
         .where(eq(categories.id, categoryId))
@@ -213,24 +243,42 @@ export function createStartingExercises({
     },
 
     // Puts the Exercise at `toIndex` among those the Category's next Workout
-    // starts with, counting from 0, and shifts the ones in between along by
-    // one.
+    // starts with, counting from 0 among the others, and shifts the ones in
+    // between along. An Exercise in a Superset moves with the whole of it,
+    // which starts at `toIndex`; nothing moves into the middle of one.
     async moveExerciseInCategory(
       categoryId: string,
       exerciseId: string,
       toIndex: number,
     ): Promise<void> {
       edit(categoryId, (tx, category) => {
-        const place = placeOf(tx, categoryId, exerciseId);
-        if (!place) throw new Error(`No such Exercise in ${category.name}`);
-        const result = moveInList(
-          tx,
-          categoryExercises,
-          categoryExercises.categoryId,
-          place.id,
-          toIndex,
-        );
-        if (result === 'no such place') throw new Error(`No such place in ${category.name}`);
+        const list = tx
+          .select({
+            id: categoryExercises.id,
+            exerciseId: categoryExercises.exerciseId,
+            supersetId: categoryExercises.supersetId,
+          })
+          .from(categoryExercises)
+          .where(and(eq(categoryExercises.categoryId, categoryId), notDeleted(categoryExercises)))
+          .orderBy(asc(categoryExercises.position))
+          .all();
+        const page = pagesOf(list).find(each => each.some(row => row.exerciseId === exerciseId));
+        if (!page) throw new Error(`No such Exercise in ${category.name}`);
+        const others = list.filter(row => !page.includes(row));
+        const splits =
+          toIndex > 0 &&
+          toIndex < others.length &&
+          others[toIndex].supersetId !== null &&
+          others[toIndex].supersetId === others[toIndex - 1].supersetId;
+        if (!Number.isInteger(toIndex) || toIndex < 0 || toIndex > others.length || splits) {
+          throw new Error(`No such place in ${category.name}`);
+        }
+        [...others.slice(0, toIndex), ...page, ...others.slice(toIndex)].forEach((row, position) => {
+          tx.update(categoryExercises)
+            .set({ position })
+            .where(eq(categoryExercises.id, row.id))
+            .run();
+        });
       });
     },
 

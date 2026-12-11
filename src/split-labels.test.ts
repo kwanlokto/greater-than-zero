@@ -1,9 +1,9 @@
-import type { Exercise } from '@/core/tracker';
+import type { StartsWith } from '@/core/tracker';
 
 import { describeBuiltInOrder, nextUpLine, startsWithSource } from './split-labels';
 
 // Exercises for the labels that go only by their names.
-function exercises(...names: string[]): Exercise[] {
+function exercises(...names: string[]): StartsWith['exercises'] {
   return names.map(name => ({
     id: name,
     name,
@@ -14,6 +14,7 @@ function exercises(...names: string[]): Exercise[] {
     note: null,
     minReps: 8,
     maxReps: 12,
+    supersetId: null,
   }));
 }
 

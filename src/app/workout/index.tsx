@@ -1,9 +1,11 @@
 import { Stack, useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { alertPrompter } from '@/alert-prompter';
+import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { Chip } from '@/components/chip';
 import { EmptyState } from '@/components/empty-state';
 import { ExerciseEntryCard } from '@/components/exercise-entry-card';
 import { IconButton } from '@/components/icon-button';
@@ -12,12 +14,18 @@ import { RestTimer } from '@/components/rest-timer';
 import { Screen, ScreenPage } from '@/components/screen';
 import { WorkoutStepper } from '@/components/workout-stepper';
 import { WorkoutTitle } from '@/components/workout-title';
-import { canFinishWorkout, type WeightUnit, type WorkoutToLog } from '@/core/tracker';
+import {
+  canFinishWorkout,
+  type EntryToLog,
+  type WeightUnit,
+  type WorkoutToLog,
+} from '@/core/tracker';
 import { tracker } from '@/database';
 import { discardWorkout, finishWorkout, type Landing } from '@/leave-workout';
+import { dropUnderWay, type StartedDrop } from '@/next-set';
 import { runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
-import { space } from '@/theme';
+import { space, textInset } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 import { inProgressTitle } from '@/workout-labels';
@@ -127,7 +135,7 @@ export default function WorkoutScreen() {
         onFinish={confirmFinish}
         onDiscard={confirmDiscard}
         onChooseNext={chooseNext}
-        onSwipeStart={cancelMoveOn}
+        onCallOffMoveOn={cancelMoveOn}
       />
     </>
   );
@@ -140,7 +148,8 @@ type WorkoutBodyProps = {
   onFinish: () => Promise<void>;
   onDiscard: () => Promise<void>;
   onChooseNext: () => void;
-  onSwipeStart: () => void;
+  // A swipe begun, or Drop set pressed: the Workout stays where it is.
+  onCallOffMoveOn: () => void;
 };
 
 // Under the bar: the stepper and the pages, which a swipe changes, and the
@@ -153,7 +162,7 @@ function WorkoutBody({
   onFinish,
   onDiscard,
   onChooseNext,
-  onSwipeStart,
+  onCallOffMoveOn,
 }: WorkoutBodyProps) {
   // The page a swipe has turned to, from the page the Workout was on, until
   // the Workout has moved: the stepper follows the swipe meanwhile.
@@ -177,13 +186,18 @@ function WorkoutBody({
         </ScreenPage>
       ) : (
         <ScreenPage>
-          <ExerciseEntryCard entry={page.entry} displayUnit={displayUnit} />
+          <ExercisePage
+            page={page}
+            workoutId={workout.id}
+            displayUnit={displayUnit}
+            onDropStart={onCallOffMoveOn}
+          />
           {page.done && <Done entryId={page.entry.id} done={page.done} />}
           {discard}
         </ScreenPage>
       );
     },
-    [canFinish, displayUnit, onDiscard, onFinish, onChooseNext],
+    [canFinish, displayUnit, onDiscard, onFinish, onChooseNext, onCallOffMoveOn, workout.id],
   );
 
   // A swipe makes its page's Exercise the current one, or reaches the end.
@@ -240,19 +254,107 @@ function WorkoutBody({
         shownKey={pages[shown].key}
         renderPage={renderPage}
         onSwipe={goTo}
-        onSwipeStart={onSwipeStart}
+        onSwipeStart={onCallOffMoveOn}
       />
     </Screen>
   );
 }
 
-// Moves on from the latest Exercise by itself, a moment after its plan
-// becomes done (see movesOnByItself), as Done would. A swipe, or the screen
-// going out of sight, calls it off. Gives what calls it off.
+type ExercisePageProps = {
+  page: ExercisePageOf;
+  workoutId: string;
+  displayUnit: WeightUnit;
+  // Drop set pressed, before the drop starts.
+  onDropStart: () => void;
+};
+
+type ExercisePageOf = Extract<WorkoutPage, { kind: 'exercise' }>;
+
+// A page of Exercises: one on its own, or a Superset's, with a chip for each
+// above the card of the one due. Each of a Superset's cards stays drawn while
+// another is due, unseen, so what's typed in its boxes waits for its turn.
+// Drop set, once pressed, makes the Next set a drop of the Set logged last,
+// until another Set is logged there (see dropUnderWay). It holds the Workout
+// on the page, which the plan becoming done with that Set would otherwise
+// move on from a moment later.
+function ExercisePage({ page, workoutId, displayUnit, onDropStart }: ExercisePageProps) {
+  const [started, setStarted] = useState<StartedDrop>();
+  const droppingId = dropUnderWay(page.entries, started);
+  const offeredFor = page.entries.find(entry => entry.id === page.dropSetFor);
+  const superset = page.entries.length > 1 ? page.entries : undefined;
+
+  async function startDrop() {
+    const afterSet = offeredFor?.sets[offeredFor.sets.length - 1];
+    if (!offeredFor || !afterSet) return;
+    onDropStart();
+    const ran = await runOrAlert("Couldn't start the drop set", () =>
+      tracker.startDropSet(offeredFor.id),
+    );
+    if (ran) setStarted({ entryId: offeredFor.id, afterSetId: afterSet.id });
+  }
+
+  return (
+    <>
+      {superset && <SupersetChips entries={superset} dueId={page.entry.id} />}
+      {page.entries.map(entry => (
+        <View key={entry.id} style={entry.id !== page.entry.id && styles.unseen}>
+          <ExerciseEntryCard
+            entry={entry}
+            workoutId={workoutId}
+            displayUnit={displayUnit}
+            place={page.done ? 'latest page' : 'earlier page'}
+            superset={superset}
+            drop={{
+              offeredFor,
+              dropping: droppingId === entry.id,
+              onStart: () => void startDrop(),
+              onCancel: () => setStarted(undefined),
+            }}
+          />
+        </View>
+      ))}
+    </>
+  );
+}
+
+type SupersetChipsProps = { entries: EntryToLog[]; dueId: string };
+
+// Above a Superset's page: a chip for each of its Exercises, the one due
+// chosen. Tapping another makes it due, to go out of turn.
+function SupersetChips({ entries, dueId }: SupersetChipsProps) {
+  return (
+    <View style={styles.superset}>
+      <AppText variant="titleSmall" tone="muted" style={styles.supersetTitle}>
+        Superset
+      </AppText>
+      <View style={styles.chips}>
+        {entries.map(entry => (
+          <Chip
+            key={entry.id}
+            label={entry.exercise.name}
+            selected={entry.id === dueId}
+            onPress={() =>
+              void runOrAlert("Couldn't move to that exercise", () =>
+                tracker.goToExercise(entry.id),
+              )
+            }
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+// Moves on from the latest page by itself, a moment after its plan becomes
+// done (see movesOnByItself), as Done would, through the Exercise due by
+// then. A swipe, or the screen going out of sight, calls it off. Gives what
+// calls it off.
 function useMoveOnByItself(workout: WorkoutToLog | undefined): () => void {
   const focused = useIsFocused();
   const watch = workout ? planWatchOf(workout) : null;
   const before = useRef(watch);
+  const latest = useRef(watch);
+  latest.current = watch;
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const cancel = () => {
@@ -264,22 +366,22 @@ function useMoveOnByItself(workout: WorkoutToLog | undefined): () => void {
     const was = before.current;
     before.current = watch;
     if (!focused || !watch || !movesOnByItself(was, watch)) return;
-    const { entryId } = watch;
     timer.current = setTimeout(() => {
       timer.current = undefined;
-      void runOrAlert("Couldn't move on", () => tracker.endExercise(entryId));
+      const entryId = latest.current?.entryId;
+      if (entryId) void runOrAlert("Couldn't move on", () => tracker.endExercise(entryId));
     }, moveOnDelayMs);
     return cancel;
-  }, [watch?.entryId, watch?.planDone, focused]);
+  }, [watch?.pageKey, watch?.planDone, focused]);
 
   return cancel;
 }
 
 type DoneProps = { entryId: string; done: DoneButton };
 
-// Done, under the latest Exercise: the way past it, once it has a Set. Made
-// afresh for each Exercise, so a second tap before the next one shows can't
-// end that one too.
+// Done, under the latest page: the way past it, once each of its Exercises
+// has a Set, through the one due. Made afresh for each page, so a second tap
+// before the next one shows can't end that one too.
 function Done({ entryId, done }: DoneProps) {
   const moving = useRef(false);
 
@@ -337,5 +439,20 @@ const styles = StyleSheet.create({
   // Clear of the bar's edge, where an icon button would bring its own room.
   exit: {
     marginRight: space.sm,
+  },
+  superset: {
+    gap: space.sm,
+  },
+  // Text straight on the screen (ADR 0004).
+  supersetTitle: {
+    paddingHorizontal: textInset,
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: space.sm,
+  },
+  unseen: {
+    display: 'none',
   },
 });

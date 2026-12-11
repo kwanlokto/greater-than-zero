@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { alertPrompter } from '@/alert-prompter';
@@ -8,7 +8,7 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { AssistChip, Chip } from '@/components/chip';
-import { Icon } from '@/components/icon';
+import { Icon, type IconName } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import { ProblemLine } from '@/components/problem-line';
 import { SetFields, setPresentationFor, useSetFields } from '@/components/set-fields';
@@ -25,11 +25,17 @@ import {
 import { tracker } from '@/database';
 import { formatLocalDate } from '@/dates';
 import { weightBoxOf } from '@/form-values';
-import { actionsFor, removeExercise, type ExerciseAction } from '@/exercise-actions';
-import { newSetBadge, nextSetOf } from '@/next-set';
+import {
+  actionsFor,
+  removeExercise,
+  takeOutOfSuperset,
+  type CardPlace,
+  type ExerciseAction,
+} from '@/exercise-actions';
+import { newSetBadge, nextSetOf, type NextSet } from '@/next-set';
 import { runOrAlert } from '@/run-or-alert';
 import { unbroken } from '@/text';
-import { minTouch, radius, ripple, space, type, useAppTheme } from '@/theme';
+import { buttonHeight, minTouch, radius, ripple, space, type, useAppTheme } from '@/theme';
 import { loggedSetCount, setLabels, unloggedLine } from '@/workout-labels';
 
 // What a card offers goes by where its Exercise stands:
@@ -42,17 +48,44 @@ import { loggedSetCount, setLabels, unloggedLine } from '@/workout-labels';
 // Unless it's being logged, an Exercise with no Set says why: skipped, or
 // planned.
 // Telling the two apart by the Exercise's state rests on where cards are
-// shown: every page of the Workout screen (S09) is drawn as the current
-// Exercise, which it is once it's on screen (see workoutPages), and a past
-// Workout's screen (S11) opens only for finished Workouts, which have none.
+// shown: every Exercise of a page of the Workout screen (S09) is drawn as the
+// current Exercise, which it is once it's on screen and due (see
+// workoutPages), and a past Workout's screen (S11) opens only for finished
+// Workouts, which have none.
 type Props = {
   entry: EntryToLog;
+  workoutId: string;
   displayUnit: WeightUnit;
+  // Where the card is, for what its ⋯ sheet offers (see actionsFor).
+  place: CardPlace;
+  // On a Superset's page, its Exercises, this one among them: the logged Sets
+  // the card folds are all of theirs, opened to a list for each.
+  superset?: EntryToLog[];
+  // On the Workout screen, Drop set (see DropSet).
+  drop?: DropSet;
+};
+
+// Drop set, beside the Next set of the Exercise due: offered for the Exercise
+// whose Set was logged last on the page (see dropSetOffer), which in a
+// Superset may be another; or, once pressed, under way for this one, its
+// Next set a drop until one is logged or the lifter cancels it.
+export type DropSet = {
+  offeredFor: EntryToLog | undefined;
+  dropping: boolean;
+  onStart: () => void;
+  onCancel: () => void;
 };
 
 // One Exercise in a Workout: its Sets, each open to correction, its next Set
 // while it's being logged, and a row to log another one.
-export function ExerciseEntryCard({ entry, displayUnit }: Props) {
+export function ExerciseEntryCard({
+  entry,
+  workoutId,
+  displayUnit,
+  place,
+  superset,
+  drop,
+}: Props) {
   const router = useRouter();
   const { colors } = useAppTheme();
   const { trackingType } = entry.exercise;
@@ -64,7 +97,11 @@ export function ExerciseEntryCard({ entry, displayUnit }: Props) {
   // them, and are folded each time its card is drawn afresh.
   const folded = logging;
   const [showingSets, setShowingSets] = useState(false);
-  const setsShown = entry.sets.length > 0 && (!folded || showingSets);
+  // In a Superset, every one of its Exercises' Sets, a list for each.
+  const logged = superset ?? [entry];
+  const loggedCount = logged.reduce((count, each) => count + each.sets.length, 0);
+  const setsShown = loggedCount > 0 && (!folded || showingSets);
+  const dropping = logging && drop?.dropping === true;
   // In a finished Workout the row for another Set waits behind a button, so a
   // stray tap can't add a Set to History.
   const [addingAnother, setAddingAnother] = useState(false);
@@ -76,13 +113,29 @@ export function ExerciseEntryCard({ entry, displayUnit }: Props) {
   // stay; reps clear, so a stray tap can't log a duplicate Set. "Repeat last
   // set" is for repeating one.
   const next = useSetFields(trackingType, startedIn ?? displayUnit);
-  // Being logged, the one Set to log, its heading, badge and Last time.
-  const nextSet = logging ? nextSetOf(entry, next) : undefined;
+  // Being logged, the one Set to log, its heading, badge and Last time: a
+  // drop, once Drop set is pressed.
+  const nextSet = logging
+    ? nextSetOf(entry, { isWarmUp: next.isWarmUp, isDrop: dropping })
+    : undefined;
   // With nothing planned, the row for a new Set is the Next set: once every
   // planned Set is done, it's there for a Set more, under a line saying so.
-  // While Sets are planned there's none: they're logged one at a time.
-  const newNext = nextSet && !nextSet.planned ? nextSet : undefined;
+  // While Sets are planned there's none: they're logged one at a time. A drop
+  // has a row of its own.
+  const newNext = nextSet && !nextSet.planned && !dropping ? nextSet : undefined;
   const showsNewRow = newNext !== undefined || !logging;
+  // Beside the Next set's heading: Drop set, or, while a drop is the Next
+  // set, the way back from it.
+  const dropButton = dropping ? (
+    <HeadingButton icon="close" label="Cancel drop" onPress={() => drop?.onCancel()} />
+  ) : drop?.offeredFor ? (
+    <HeadingButton
+      icon="trending_down"
+      label="Drop set"
+      accessibilityLabel={`Drop set of ${drop.offeredFor.exercise.name}`}
+      onPress={drop.onStart}
+    />
+  ) : undefined;
   const addRowFolded = !logging && !addingAnother;
   // Once the plan is done, the row for a Set more starts at the last working
   // Set's weight, in its unit (see NextSet.startsFrom).
@@ -95,7 +148,6 @@ export function ExerciseEntryCard({ entry, displayUnit }: Props) {
     // Only as the plan comes to be done: from then on the box keeps what's
     // typed in it, in that unit.
   }, [nextSet?.planDone]);
-  const labels = setLabels(entry.sets);
   const { hint } = setPresentationFor[trackingType];
   // Last time's Sets, to beat: being logged, only the one the Next set
   // matches, and none when nothing matches it.
@@ -134,11 +186,24 @@ export function ExerciseEntryCard({ entry, displayUnit }: Props) {
       params: { exerciseId: entry.exercise.id },
     });
 
+  // Choose exercise, for one to do in turn with this one: one still to do
+  // in the Workout, or from the library.
+  const openSupersetWith = () =>
+    router.navigate({
+      pathname: '/workout/choose-exercise',
+      params: { supersetWith: entry.id, workoutId },
+    });
+
   // The ⋯ sheet. Which actions it offers, and removing the Exercise, are
   // decided in exercise-actions.ts; how each looks and where it goes is here.
   const sheet: Record<ExerciseAction, Omit<SheetAction, 'label'>> = {
     'Add note': { icon: 'edit_note', onPress: openNote },
     'Edit note': { icon: 'edit_note', onPress: openNote },
+    'Superset with…': { icon: 'link', onPress: openSupersetWith },
+    'Take out of superset': {
+      icon: 'link_off',
+      onPress: () => void takeOutOfSuperset(tracker, alertPrompter, entry),
+    },
     Progress: { icon: 'monitoring', onPress: openProgress },
     'Remove exercise': {
       icon: 'delete',
@@ -146,7 +211,7 @@ export function ExerciseEntryCard({ entry, displayUnit }: Props) {
       onPress: () => void removeExercise(tracker, alertPrompter, entry),
     },
   };
-  const actions: SheetAction[] = actionsFor(entry).map(label => ({
+  const actions: SheetAction[] = actionsFor(entry, place).map(label => ({
     label,
     ...sheet[label],
   }));
@@ -184,7 +249,7 @@ export function ExerciseEntryCard({ entry, displayUnit }: Props) {
           {unloggedLine(entry)}
         </AppText>
       )}
-      {folded && entry.sets.length > 0 && (
+      {folded && loggedCount > 0 && (
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: showingSets }}
@@ -194,7 +259,7 @@ export function ExerciseEntryCard({ entry, displayUnit }: Props) {
           style={styles.setCount}
         >
           <AppText variant="labelLarge" tone="muted">
-            {loggedSetCount(entry.sets.length)}
+            {loggedSetCount(loggedCount)}
           </AppText>
           <Icon
             name={showingSets ? 'keyboard_arrow_up' : 'keyboard_arrow_down'}
@@ -205,35 +270,32 @@ export function ExerciseEntryCard({ entry, displayUnit }: Props) {
       )}
       {/* Being logged, the count's line is there before the first Set too, so
           logging it doesn't push the next Set down under the lifter's thumb. */}
-      {logging && entry.sets.length === 0 && (
+      {logging && loggedCount === 0 && (
         <View style={styles.setCount}>
           <AppText variant="labelLarge" tone="muted">
             {loggedSetCount(0)}
           </AppText>
         </View>
       )}
-      {setsShown && (
-        <View style={styles.sets}>
-          {entry.sets.map((set, index) =>
-            set.id === editingSetId ? (
-              <SetEditor
-                key={set.id}
-                set={set}
-                trackingType={trackingType}
-                onDone={() => setEditingSetId(undefined)}
-              />
-            ) : (
-              <SetRow
-                key={set.id}
-                set={set}
-                label={labels[index]}
-                trackingType={trackingType}
-                onPress={() => setEditingSetId(set.id)}
-              />
+      {setsShown &&
+        logged.map(
+          each =>
+            each.sets.length > 0 && (
+              <View key={each.id} style={styles.sets}>
+                {/* In a Superset, each Exercise's Sets under its name. */}
+                {superset && (
+                  <AppText variant="titleSmall" tone="muted">
+                    {each.exercise.name}
+                  </AppText>
+                )}
+                <LoggedSets
+                  entry={each}
+                  editingSetId={editingSetId}
+                  onEdit={setEditingSetId}
+                />
+              </View>
             ),
-          )}
-        </View>
-      )}
+        )}
       {nextSet?.planned && (
         <NextPlannedSet
           // Made afresh for each planned Set, so its boxes hold its own numbers
@@ -243,6 +305,18 @@ export function ExerciseEntryCard({ entry, displayUnit }: Props) {
           heading={nextSet.heading}
           badge={nextSet.badge}
           trackingType={trackingType}
+          beside={dropButton}
+        />
+      )}
+      {dropping && nextSet && (
+        <NewDrop
+          // Made afresh for each drop, starting from the Set before it.
+          key={entry.sets.length}
+          entryId={entry.id}
+          nextSet={nextSet}
+          trackingType={trackingType}
+          displayUnit={displayUnit}
+          beside={dropButton}
         />
       )}
       {nextSet?.planDone && <PlanDoneLine />}
@@ -268,6 +342,7 @@ export function ExerciseEntryCard({ entry, displayUnit }: Props) {
             heading={newNext?.heading ?? 'Add a set'}
             muted={!newNext}
             problem={next.problem}
+            beside={dropButton}
           />
           <View style={styles.inputs}>
             <SetBadge kind="new" label={newSetBadge(next.isWarmUp)} />
@@ -351,6 +426,38 @@ function SetBadge({ kind, label }: SetBadgeProps) {
   );
 }
 
+type LoggedSetsProps = {
+  entry: EntryToLog;
+  editingSetId: string | undefined;
+  onEdit: (setId: string | undefined) => void;
+};
+
+// An Exercise's logged Sets, each a row that opens to correct it, one at a
+// time. A drop stands under its Set, set in from it.
+function LoggedSets({ entry, editingSetId, onEdit }: LoggedSetsProps) {
+  const { trackingType } = entry.exercise;
+  const labels = setLabels(entry.sets);
+
+  return entry.sets.map((set, index) =>
+    set.id === editingSetId ? (
+      <SetEditor
+        key={set.id}
+        set={set}
+        trackingType={trackingType}
+        onDone={() => onEdit(undefined)}
+      />
+    ) : (
+      <SetRow
+        key={set.id}
+        set={set}
+        label={labels[index]}
+        trackingType={trackingType}
+        onPress={() => onEdit(set.id)}
+      />
+    ),
+  );
+}
+
 type SetRowProps = {
   set: WorkoutSet;
   label: string;
@@ -367,7 +474,7 @@ function SetRow({ set, label, trackingType, onPress }: SetRowProps) {
       accessibilityHint="Opens this set for correcting"
       onPress={onPress}
       android_ripple={ripple(colors.onSurface)}
-      style={styles.setRow}
+      style={[styles.setRow, set.isDrop && styles.dropRow]}
     >
       <SetBadge kind="done" label={label} />
       <AppText variant="titleMedium" style={styles.setText}>
@@ -384,6 +491,8 @@ type NextPlannedSetProps = {
   heading: string;
   badge: string;
   trackingType: TrackingType;
+  // Beside its heading: Drop set, when it's offered.
+  beside?: ReactNode;
 };
 
 // The current Exercise's next Set while Sets are planned: the first planned
@@ -391,7 +500,7 @@ type NextPlannedSetProps = {
 // confirms it, with any numbers changed on the day; skipping it drops it.
 // Either way the next planned Set takes its place, or with none left, the row
 // for a Set more.
-function NextPlannedSet({ planned, heading, badge, trackingType }: NextPlannedSetProps) {
+function NextPlannedSet({ planned, heading, badge, trackingType, beside }: NextPlannedSetProps) {
   const fields = useSetFields(trackingType, planned.weightUnit, planned);
   // One tap does it: once logged or skipped, the row gives way to the next.
   const acting = useRef(false);
@@ -414,7 +523,7 @@ function NextPlannedSet({ planned, heading, badge, trackingType }: NextPlannedSe
 
   return (
     <View style={styles.next}>
-      <SetHeading heading={heading} problem={fields.problem} />
+      <SetHeading heading={heading} problem={fields.problem} beside={beside} />
       <View style={styles.inputs}>
         <SetBadge kind="planned" label={badge} />
         <SetFields {...fields.fields} />
@@ -444,14 +553,25 @@ type SetHeadingProps = {
   // Why the row under it can't be logged yet, said in the heading's place
   // while it holds, so nothing under the row moves as the lifter types.
   problem?: string;
+  // At the line's end: a HeadingButton.
+  beside?: ReactNode;
 };
 
 // What a row for a Set is, e.g. "Set 2 of 3", over its boxes. A problem is
 // laid over the heading, which keeps its place unseen, so the line is as tall
 // with either, at any font size.
-function SetHeading({ heading, muted = false, problem }: SetHeadingProps) {
+function SetHeading({ heading, muted = false, problem, beside }: SetHeadingProps) {
   return (
-    <View>
+    <View style={styles.headingLine}>
+      <SetHeadingText heading={heading} muted={muted} problem={problem} />
+      {beside}
+    </View>
+  );
+}
+
+function SetHeadingText({ heading, muted, problem }: Omit<SetHeadingProps, 'beside'>) {
+  return (
+    <View style={styles.setText}>
       <AppText
         variant="titleSmall"
         tone={muted ? 'muted' : 'default'}
@@ -471,14 +591,83 @@ function SetHeading({ heading, muted = false, problem }: SetHeadingProps) {
   );
 }
 
+type HeadingButtonProps = {
+  icon: IconName;
+  label: string;
+  accessibilityLabel?: string;
+  onPress: () => void;
+};
+
+// A small text button at the end of a Set's heading line, drawn into the
+// line's own height so the line is as tall with it as without.
+function HeadingButton(props: HeadingButtonProps) {
+  return (
+    <View style={styles.headingButton}>
+      <Button variant="text" size="small" {...props} />
+    </View>
+  );
+}
+
+type NewDropProps = {
+  entryId: string;
+  // The drop: its heading, badge, and the weight it starts at (see NextSet).
+  nextSet: NextSet;
+  trackingType: TrackingType;
+  // Its unit when the Set it drops from has no weight to start from.
+  displayUnit: WeightUnit;
+  // Beside its heading: the way back from it.
+  beside: ReactNode;
+};
+
+// The Next set once Drop set is pressed: a drop of the Set logged last,
+// started 20% lighter in that Set's unit, the reps left to type. Logging it
+// marks it a drop; Drop set is offered again after it, for a drop of the drop.
+function NewDrop({ entryId, nextSet, trackingType, displayUnit, beside }: NewDropProps) {
+  const { startsFrom } = nextSet;
+  const fields = useSetFields(trackingType, startsFrom?.weightUnit ?? displayUnit);
+  const { onChangeWeight } = fields.fields;
+  useEffect(() => {
+    if (startsFrom) onChangeWeight(weightBoxOf(startsFrom.weight));
+  }, []);
+  const acting = useRef(false);
+
+  async function log() {
+    const { values } = fields;
+    if (!values || acting.current) return;
+    acting.current = true;
+    const logged = await runOrAlert("Couldn't log the drop", () =>
+      tracker.logSet(entryId, { ...values, isWarmUp: false, isDrop: true }, fields.fields.unit),
+    );
+    if (!logged) acting.current = false;
+  }
+
+  return (
+    <View style={styles.next}>
+      <SetHeading heading={nextSet.heading} problem={fields.problem} beside={beside} />
+      <View style={styles.inputs}>
+        <SetBadge kind="new" label={nextSet.badge} />
+        <SetFields {...fields.fields} />
+        <Button
+          label="Log"
+          accessibilityLabel="Log drop"
+          disabled={!fields.values}
+          onPress={log}
+          style={styles.log}
+        />
+      </View>
+    </View>
+  );
+}
+
 type SetEditorProps = {
   set: WorkoutSet;
   trackingType: TrackingType;
   onDone: () => void;
 };
 
-// Corrects a logged Set in its own unit, including whether it's a warm-up; or
-// deletes it. Nothing changes until Save.
+// Corrects a logged Set in its own unit, including whether it's a warm-up,
+// which a drop never is; or deletes it, and its drops with it. Nothing
+// changes until Save.
 function SetEditor({ set, trackingType, onDone }: SetEditorProps) {
   const { colors } = useAppTheme();
   const edit = useSetFields(trackingType, set.weightUnit, set);
@@ -500,14 +689,16 @@ function SetEditor({ set, trackingType, onDone }: SetEditorProps) {
       <View style={styles.inputs}>
         <SetFields {...edit.fields} />
       </View>
-      <View style={styles.warmUp}>
-        <AppText style={styles.setText}>Warm-up</AppText>
-        <Toggle
-          accessibilityLabel="Warm-up"
-          value={edit.isWarmUp}
-          onValueChange={edit.setIsWarmUp}
-        />
-      </View>
+      {!set.isDrop && (
+        <View style={styles.warmUp}>
+          <AppText style={styles.setText}>Warm-up</AppText>
+          <Toggle
+            accessibilityLabel="Warm-up"
+            value={edit.isWarmUp}
+            onValueChange={edit.setIsWarmUp}
+          />
+        </View>
+      )}
       {/* Save last, at the end, as in a dialog; Delete at the start, apart. */}
       <View style={styles.editorActions}>
         <IconButton icon="delete" label="Delete" tone="danger" tonal onPress={remove} />
@@ -743,6 +934,22 @@ const styles = StyleSheet.create({
     gap: space.md,
     minHeight: minTouch,
     ...rippleRoom,
+  },
+  // A drop, set in under its Set by half a badge.
+  dropRow: {
+    marginLeft: space.lg - space.sm,
+  },
+  headingLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+  },
+  // A small button's height taken out of the line it sits in; its touch area
+  // reaches past it, and the text button's own padding lines its label up
+  // with the card's edge.
+  headingButton: {
+    marginVertical: -(buttonHeight.small - type.titleSmall.lineHeight) / 2,
+    marginRight: -space.md,
   },
   setText: {
     flex: 1,

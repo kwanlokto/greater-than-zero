@@ -5,6 +5,7 @@ import {
   doWorkoutWithEach,
   findExerciseByName,
   startTestWorkout,
+  startWorkoutWithEach,
   type TestStart,
 } from '@/core/test-helpers';
 import { createTracker, type Tracker, type Workout } from '@/core/tracker';
@@ -22,6 +23,7 @@ import {
   loggedSetsOf,
   setCount,
   setLabels,
+  setsWithDrops,
   unloggedLine,
   workoutExercises,
   workoutName,
@@ -53,6 +55,16 @@ function workoutWith(changes: Partial<Workout>): Workout {
 const push = { categoryId: 'c1', categoryName: 'Push' };
 
 // A Workout as the screens read it.
+// The Exercises of the page Done goes to: the next Exercise, with the rest
+// of its Superset when it's in one.
+function nextPageOf(workout: Workout) {
+  const next = workout.entries.find(entry => entry.id === workout.nextEntryId);
+  if (!next) return undefined;
+  return next.supersetId === null
+    ? [next]
+    : workout.entries.filter(entry => entry.supersetId === next.supersetId);
+}
+
 async function read(tracker: Tracker, id: string) {
   const workout = await tracker.getWorkout(id);
   if (!workout) throw new Error('No such Workout');
@@ -117,11 +129,41 @@ describe('Workout labels', () => {
   });
 
   it('marks warm-ups W and numbers working Sets among themselves', () => {
-    const warmUp = { isWarmUp: true };
-    const working = { isWarmUp: false };
+    const warmUp = { isWarmUp: true, isDrop: false };
+    const working = { isWarmUp: false, isDrop: false };
 
     expect(setLabels([warmUp, working, warmUp, working])).toEqual(['W', '1', 'W', '2']);
     expect(setLabels([])).toEqual([]);
+  });
+
+  it('marks drops D, numbered among the drops of their Set', () => {
+    const working = { isWarmUp: false, isDrop: false };
+    const drop = { isWarmUp: false, isDrop: true };
+
+    expect(setLabels([working, drop, drop, working, drop])).toEqual(['1', 'D1', 'D2', '2', 'D1']);
+  });
+
+  it('puts each drop under its Set, labelled', () => {
+    const set = (id: string, isDrop = false, isWarmUp = false) => ({ id, isWarmUp, isDrop });
+    const grouped = setsWithDrops([
+      set('w', false, true),
+      set('a'),
+      set('a1', true),
+      set('a2', true),
+      set('b'),
+    ]);
+
+    expect(
+      grouped.map(({ set, label, drops }) => [
+        set.id,
+        label,
+        drops.map(drop => `${drop.set.id} ${drop.label}`),
+      ]),
+    ).toEqual([
+      ['w', 'W', []],
+      ['a', '1', ['a1 D1', 'a2 D2']],
+      ['b', '2', []],
+    ]);
   });
 
   it('counts the Sets logged so far', () => {
@@ -219,7 +261,7 @@ describe('Workout labels', () => {
     // Done's label, from the Workout as its screen reads it.
     const label = async () => {
       const workout = await read(tracker, id);
-      return doneLabel(workout.entries.find(entry => entry.id === workout.nextEntryId));
+      return doneLabel(nextPageOf(workout));
     };
 
     expect(await label()).toBe('Done · next: Cable Fly');
@@ -227,6 +269,26 @@ describe('Workout labels', () => {
     await tracker.endExercise(bench.id);
     expect(await label()).toBe('Done');
     expect((await read(tracker, id)).currentEntryId).toBe(fly.id);
+  });
+
+  it('says a Superset is next, rather than naming one of its Exercises', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const set = { weight: 60, reps: 8 };
+    const {
+      workout,
+      entries: [bench, row],
+    } = await startWorkoutWithEach(tracker, ['Bench Press', 'Barbell Row']);
+    await tracker.logSet(bench.id, set, 'kg');
+    await tracker.endExercise(bench.id);
+    const fly = await findExerciseByName(tracker, 'Cable Fly');
+    const joined = await tracker.supersetWith(row.id, { exerciseId: fly.id });
+    await tracker.logSet(row.id, set, 'kg');
+    await tracker.logSet(joined.id, set, 'kg');
+    await tracker.finishWorkout(workout.id);
+
+    const repeat = await tracker.startWorkout({ repeatOf: workout.id });
+
+    expect(doneLabel(nextPageOf(await read(tracker, repeat.id)))).toBe('Done · next: Superset');
   });
 
   it("counts an Exercise's Sets, warm-ups among them", () => {

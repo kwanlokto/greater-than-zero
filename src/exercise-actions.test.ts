@@ -1,7 +1,13 @@
 import { createTestDatabase } from '@/core/test-database';
-import { doWorkout, entriesOf, names, startWorkoutWithEach } from '@/core/test-helpers';
+import {
+  doWorkout,
+  entriesOf,
+  findExerciseByName,
+  names,
+  startWorkoutWithEach,
+} from '@/core/test-helpers';
 import { createTracker, type Tracker } from '@/core/tracker';
-import { actionsFor, removeExercise } from '@/exercise-actions';
+import { actionsFor, removeExercise, takeOutOfSuperset } from '@/exercise-actions';
 import { scriptedPrompter } from '@/scripted-prompter';
 
 // The names of a Workout's Exercises, in order.
@@ -22,17 +28,56 @@ describe("The actions an Exercise's sheet offers", () => {
     const { workout, bench, dip } = await benchAndDip(tracker);
     const offered = ['Add note', 'Progress', 'Remove exercise'];
 
-    expect(actionsFor(bench)).toEqual(offered);
+    expect(actionsFor(bench, 'earlier page')).toEqual(offered);
     await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
     const [benchNow] = await entriesOf(tracker, workout.id);
-    expect(actionsFor(benchNow)).toEqual(offered);
+    expect(actionsFor(benchNow, 'earlier page')).toEqual(offered);
     await tracker.finishWorkout(workout.id);
     // Finishing leaves out an Exercise with no Set; one added from History
     // afterwards is skipped until it has one.
     const added = await tracker.addExerciseToWorkout(workout.id, dip.exercise.id);
     const [, dipSkipped] = await entriesOf(tracker, workout.id);
     expect(dipSkipped).toMatchObject({ id: added.id, state: 'skipped' });
-    expect(actionsFor(dipSkipped)).toEqual(offered);
+    expect(actionsFor(dipSkipped, 'finished')).toEqual(offered);
+  });
+
+  it('offer Superset with… on the latest page of a Workout in progress only', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout, bench } = await benchAndDip(tracker);
+
+    expect(actionsFor(bench, 'latest page')).toEqual([
+      'Add note',
+      'Superset with…',
+      'Progress',
+      'Remove exercise',
+    ]);
+    await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
+    await tracker.finishWorkout(workout.id);
+    const [benchDone] = await entriesOf(tracker, workout.id);
+    expect(actionsFor(benchDone, 'finished')).not.toContain('Superset with…');
+  });
+
+  it('offer Take out of superset for an Exercise in one, while the Workout is in progress', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout, bench, dip } = await benchAndDip(tracker);
+    await tracker.supersetWith(bench.id, { entryId: dip.id });
+    const [inSuperset, alsoIn] = await entriesOf(tracker, workout.id);
+
+    expect(actionsFor(inSuperset, 'latest page')).toEqual([
+      'Add note',
+      'Superset with…',
+      'Take out of superset',
+      'Progress',
+      'Remove exercise',
+    ]);
+    expect(actionsFor(alsoIn, 'earlier page')).toContain('Take out of superset');
+
+    await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
+    await tracker.logSet(dip.id, { weight: null, reps: 10 }, 'kg');
+    await tracker.finishWorkout(workout.id);
+    const [finished] = await entriesOf(tracker, workout.id);
+    expect(finished.supersetId).not.toBeNull();
+    expect(actionsFor(finished, 'finished')).not.toContain('Take out of superset');
   });
 
   it('offer to edit the note in place of adding one once the Exercise has a note', async () => {
@@ -42,13 +87,17 @@ describe("The actions an Exercise's sheet offers", () => {
     await tracker.setExerciseNote(bench.exercise.id, 'Shoulder blades back');
     const [benchNow, dip] = await entriesOf(tracker, workout.id);
 
-    expect(actionsFor(benchNow)).toEqual(['Edit note', 'Progress', 'Remove exercise']);
+    expect(actionsFor(benchNow, 'earlier page')).toEqual(['Edit note', 'Progress', 'Remove exercise']);
     // Only the Exercise with the note.
-    expect(actionsFor(dip)).toEqual(['Add note', 'Progress', 'Remove exercise']);
+    expect(actionsFor(dip, 'earlier page')).toEqual(['Add note', 'Progress', 'Remove exercise']);
 
     await tracker.setExerciseNote(bench.exercise.id, '');
     const [benchEmptied] = await entriesOf(tracker, workout.id);
-    expect(actionsFor(benchEmptied)).toEqual(['Add note', 'Progress', 'Remove exercise']);
+    expect(actionsFor(benchEmptied, 'earlier page')).toEqual([
+      'Add note',
+      'Progress',
+      'Remove exercise',
+    ]);
   });
 });
 
@@ -134,5 +183,39 @@ describe('Removing an Exercise from a Workout', () => {
     expect(asked).toEqual([]);
     expect(told).toEqual([{ title: failure, message: 'No such Exercise in a Workout' }]);
     expect(await exercisesIn(tracker, workout.id)).toEqual(['Dip']);
+  });
+});
+
+describe('Taking an Exercise out of its Superset', () => {
+  it('gives it its own page after the Superset, asking nothing', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout, bench, dip } = await benchAndDip(tracker);
+    const squat = await findExerciseByName(tracker, 'Squat');
+    await tracker.supersetWith(bench.id, { entryId: dip.id });
+    await tracker.supersetWith(bench.id, { exerciseId: squat.id });
+    const { prompter, asked, told } = scriptedPrompter();
+
+    await takeOutOfSuperset(tracker, prompter, bench);
+
+    expect(asked).toEqual([]);
+    expect(told).toEqual([]);
+    const entries = await entriesOf(tracker, workout.id);
+    expect(entries.map(entry => [entry.exercise.name, entry.supersetId !== null])).toEqual([
+      ['Dip', true],
+      ['Squat', true],
+      ['Bench Press', false],
+    ]);
+  });
+
+  it('tells the lifter when it was out already, e.g. by a second tap', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { bench, dip } = await benchAndDip(tracker);
+    await tracker.supersetWith(bench.id, { entryId: dip.id });
+    await tracker.takeOutOfSuperset(dip.id);
+    const { prompter, told } = scriptedPrompter();
+
+    await takeOutOfSuperset(tracker, prompter, dip);
+
+    expect(told.map(each => each.title)).toEqual(["Couldn't take the exercise out"]);
   });
 });

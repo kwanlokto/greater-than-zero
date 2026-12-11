@@ -10,7 +10,8 @@ import { muscleGroupFrom } from '@/exercise-narrowing';
 
 // Opened from the library, it adds an Exercise there. Opened from the
 // chooser, it's also told what the chooser was for, and does that with the
-// Exercise it makes: adds it to the Workout or the Category, or swaps it in.
+// Exercise it makes: adds it to the Workout, a Superset in it or the
+// Category, or swaps it in.
 // The chooser hands over the muscle group its list is narrowed to, if one.
 type Params = ChoiceParams & { name?: string; muscleGroup?: string };
 

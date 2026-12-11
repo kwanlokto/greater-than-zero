@@ -41,7 +41,7 @@ export function createWorkoutReads(
         entries: {
           where: notDeleted(exerciseEntries),
           orderBy: asc(exerciseEntries.position),
-          columns: { id: true },
+          columns: { id: true, supersetId: true },
           with: {
             exercise: { columns: exerciseQueryColumns },
             sets: {
@@ -53,6 +53,7 @@ export function createWorkoutReads(
                 weightUnit: true,
                 reps: true,
                 isWarmUp: true,
+                isDrop: true,
                 loggedAt: true,
                 plannedSetId: true,
               },
@@ -60,7 +61,14 @@ export function createWorkoutReads(
             plannedSets: {
               where: notDeleted(plannedSets),
               orderBy: asc(plannedSets.position),
-              columns: { id: true, weight: true, weightUnit: true, reps: true, isWarmUp: true },
+              columns: {
+                id: true,
+                weight: true,
+                weightUnit: true,
+                reps: true,
+                isWarmUp: true,
+                isDrop: true,
+              },
             },
           },
         },
@@ -70,7 +78,11 @@ export function createWorkoutReads(
     return found.map(({ category, currentEntryId, latestEntryId, ...workout }) => {
       const { states, ...standing } = standingToShow(
         { currentEntryId, latestEntryId, isFinished: workout.finishedAt !== null },
-        workout.entries.map(({ id, sets: logged }) => ({ id, hasSets: logged.length > 0 })),
+        workout.entries.map(({ id, supersetId, sets: logged }) => ({
+          id,
+          supersetId,
+          hasSets: logged.length > 0,
+        })),
       );
       return {
         ...workout,

@@ -53,3 +53,17 @@ Consequences:
 
 - While a Workout is in progress nothing changes: an Exercise with no Set is to do, and can be done after all, until Finish.
 - "Skipped" shows in History only for an Exercise added there with no Set yet.
+
+## Amendment: Supersets, one page for several Exercises (#79, 2026-12-10)
+
+The #78 consequence above says nothing puts Exercises together as a superset. Supersets now do. A Superset's Exercises are done in turn, one Set of each, round after round, and the Workout screen shows them as one page with one step on the stepper. "One Exercise at a time" still holds for logging: a page shows one card, the Exercise due, and only it takes Sets. A Set logged passes the turn on by itself, and a chip for each Exercise goes out of turn.
+
+- **The page, not the Exercise, is what's reached.** Reaching a Superset reaches all of it, and Done on its page ends all of it. Done waits for a Set of each of its Exercises, as it waits for one Set of an Exercise on its own: every Exercise passed has a Set.
+- **The plan becoming done moves on by itself** only once every one of the Superset's Exercises has its plan done. One with nothing planned keeps the page from moving on by itself, as an Exercise on its own with nothing planned does.
+- **Rest only after a round.** The turn moving forward within a round starts no rest; the round's last Set starts the longest rest of its Exercises.
+- **Swiping between a Superset's Exercises.** Rejected: the swipe stays for going between pages, and a chip is one tap to any of them.
+
+Consequences:
+
+- The stepper counts pages: its line reads "3 of 6" rather than "Exercise 3 of 6", as a page may be a Superset.
+- Superset with… is offered on the latest page only, like Switch exercise, and an Exercise with Sets can't join a Superset, so what's done stays where it was done.

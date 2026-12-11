@@ -17,12 +17,14 @@ export type ListedEntry<Exercise extends Listable> = {
 // - 'library': nothing else, as the Exercises tab and adding or swapping in
 //   a Workout have it
 // - 'next': choosing what's next in the Workout in progress, with its own
-//   Exercises
+//   Exercises; or an Exercise to superset with, when `inSuperset` names the
+//   entries of the Superset, or the Exercise, it's for. Those are in it
+//   already, so they're neither to do nor in the library.
 // - 'category': choosing for a Category, with those its next Workout starts
 //   with already, each there once
 export type ListFor<Exercise extends Listable> =
   | { kind: 'library' }
-  | { kind: 'next'; entries: ListedEntry<Exercise>[] }
+  | { kind: 'next'; entries: ListedEntry<Exercise>[]; inSuperset?: string[] }
   | { kind: 'category'; name: string; exercises: Listable[] };
 
 export type ExerciseList<Exercise extends Listable> = {
@@ -66,18 +68,24 @@ export function exerciseList<Exercise extends Listable>({
 }): ExerciseList<Exercise> {
   const isSearched = (exercise: Listable) => searched.some(({ id }) => id === exercise.id);
   const isFound = (exercise: Listable) => found.some(({ id }) => id === exercise.id);
+  const inSuperset = (listFor.kind === 'next' && listFor.inSuperset) || [];
+  const isInSuperset = ({ id }: Listable) => inSuperset.includes(id);
   const entries = listFor.kind === 'next' ? listFor.entries : [];
   const inCategory = listFor.kind === 'category' ? listFor.exercises : [];
   // The Exercises listed, or left out, as the Workout's or the Category's own.
   const own = [
-    ...entries.filter(({ state }) => state !== 'done').map(({ exercise }) => exercise.id),
+    ...entries
+      .filter(entry => entry.state !== 'done' || isInSuperset(entry))
+      .map(({ exercise }) => exercise.id),
     ...inCategory.map(({ id }) => id),
   ];
   const isOwn = (exercise: Listable) => own.includes(exercise.id);
 
   const current = entries.find(({ state }) => state === 'current')?.exercise;
   const doingNow = typed && current && isSearched(current) ? current : null;
-  const toDo = entries.filter(entry => entry.state === 'to do' && isSearched(entry.exercise));
+  const toDo = entries.filter(
+    entry => entry.state === 'to do' && !isInSuperset(entry) && isSearched(entry.exercise),
+  );
   const library = found.filter(exercise => !isOwn(exercise));
   const ownFound = found.filter(isOwn);
   const alreadyIn =

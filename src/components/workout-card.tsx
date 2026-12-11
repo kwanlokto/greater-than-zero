@@ -3,9 +3,10 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
-import { describeSet, type ExerciseEntry, type Workout } from '@/core/tracker';
+import { SupersetGroup } from '@/components/superset-group';
+import { describeSet, pagesOf, type ExerciseEntry, type Workout } from '@/core/tracker';
 import { radius, space, useAppTheme } from '@/theme';
-import { setLabels, workoutName, workoutTimes } from '@/workout-labels';
+import { setsWithDrops, workoutName, workoutTimes } from '@/workout-labels';
 
 type Props = {
   workout: Workout;
@@ -33,18 +34,27 @@ export function WorkoutCard({ workout, onPress }: Props) {
         </View>
         <Icon name="chevron_right" color={colors.onSurfaceVariant} />
       </View>
-      {workout.entries.map(entry => (
-        <RecordedExerciseEntry key={entry.id} entry={entry} />
-      ))}
+      {/* A Superset's Exercises together, under its heading. */}
+      {pagesOf(workout.entries).map(page => {
+        const entries = page.map(entry => <RecordedExerciseEntry key={entry.id} entry={entry} />);
+        return page.length > 1 ? (
+          <SupersetGroup key={page[0].id} gap={space.lg} inCard>
+            {entries}
+          </SupersetGroup>
+        ) : (
+          entries
+        );
+      })}
     </Card>
   );
 }
 
 // An Exercise's Sets as a wrapping row of pills, each with its label: W for a
-// warm-up, then 1, 2… for working Sets.
+// warm-up, then 1, 2… for working Sets. A Set's drops stand under it in its
+// pill, marked D1, D2…, so the Set reads as one effort.
 function RecordedExerciseEntry({ entry }: { entry: ExerciseEntry }) {
   const { colors } = useAppTheme();
-  const labels = setLabels(entry.sets);
+  const { trackingType } = entry.exercise;
 
   return (
     <View style={styles.entry}>
@@ -56,17 +66,19 @@ function RecordedExerciseEntry({ entry }: { entry: ExerciseEntry }) {
         </AppText>
       ) : (
         <View style={styles.sets}>
-          {entry.sets.map((set, index) => (
+          {setsWithDrops(entry.sets).map(({ set, label, drops }) => (
             <View
               key={set.id}
               style={[styles.set, { backgroundColor: colors.surfaceContainerHighest }]}
             >
-              <AppText variant="labelLarge" tone="muted">
-                {labels[index]}
-              </AppText>
-              <AppText variant="bodyMedium">
-                {describeSet(entry.exercise.trackingType, set)}
-              </AppText>
+              {[{ set, label }, ...drops].map(line => (
+                <View key={line.set.id} style={styles.setLine}>
+                  <AppText variant="labelLarge" tone="muted">
+                    {line.label}
+                  </AppText>
+                  <AppText variant="bodyMedium">{describeSet(trackingType, line.set)}</AppText>
+                </View>
+              ))}
             </View>
           ))}
         </View>
@@ -96,17 +108,21 @@ const styles = StyleSheet.create({
   entry: {
     gap: space.xs,
   },
+  // Each pill as tall as its own lines: a Set with drops is taller.
   sets: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignItems: 'flex-start',
     gap: space.xs,
   },
   set: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: space.sm,
     borderRadius: radius.sm,
     paddingHorizontal: space.md,
     paddingVertical: space.xs,
+  },
+  setLine: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: space.sm,
   },
 });

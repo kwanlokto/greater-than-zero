@@ -10,7 +10,8 @@ type Props = {
   isLast: boolean;
   // Moves it to `toIndex`, counting from 0.
   onMove: (toIndex: number) => void | Promise<unknown>;
-  onRemove: () => void | Promise<unknown>;
+  // Without it, only the buttons that move it.
+  onRemove?: () => void | Promise<unknown>;
 };
 
 // The buttons at the end of a row in a list the lifter puts in order: up a
@@ -33,6 +34,18 @@ export function MoveAndRemoveButtons({ name, index, isLast, onMove, onRemove }: 
         disabled={isLast}
         onPress={() => onMove(index + 1)}
       />
+      {onRemove && <RemoveButton name={name} onRemove={onRemove} />}
+    </View>
+  );
+}
+
+// Remove on its own, for a row that's moved with others.
+export function RemoveButton({
+  name,
+  onRemove,
+}: Pick<Props, 'name'> & { onRemove: NonNullable<Props['onRemove']> }) {
+  return (
+    <View style={styles.buttons}>
       <IconButton icon="delete" label={`Remove ${name}`} tone="muted" onPress={onRemove} />
     </View>
   );

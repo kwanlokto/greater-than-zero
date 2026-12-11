@@ -124,7 +124,7 @@ describe('Templates becoming Categories', () => {
     const inProgress = await createTracker(db).getWorkoutInProgress();
     expect(inProgress).toMatchObject({ id: 'from-pull', categoryName: 'Pull' });
     expect(inProgress?.entries[0].plannedSets).toEqual([
-      { id: 'planned-1', weight: 60, weightUnit: 'kg', reps: 8, isWarmUp: false },
+      { id: 'planned-1', weight: 60, weightUnit: 'kg', reps: 8, isWarmUp: false, isDrop: false },
     ]);
   });
 

@@ -31,8 +31,10 @@ type Props = {
   // What the list holds besides the library (see exerciseList). Without it,
   // the library alone.
   listFor?: ListFor<Exercise>;
-  // One of the Workout's own Exercises tapped, to do it now.
+  // One of the Workout's own Exercises tapped, to do it now or put it in a
+  // Superset, and the icon its row is marked with for that.
   onChooseEntry?: (entry: ListedEntry<Exercise>) => void;
+  entryIcon?: IconName;
 };
 
 // The Exercise library with a search bar and muscle-group chips, its rows
@@ -43,6 +45,7 @@ export function ExerciseBrowser({
   onNewExercise,
   listFor = { kind: 'library' },
   onChooseEntry,
+  entryIcon = 'arrow_circle_right',
   narrowTo = null,
 }: Props) {
   const { colors } = useAppTheme();
@@ -126,7 +129,12 @@ export function ExerciseBrowser({
                   />
                 </>
               )}
-              <EntryGroup title="To do" entries={list.toDo} onPress={onChooseEntry} />
+              <EntryGroup
+                title="To do"
+                entries={list.toDo}
+                icon={entryIcon}
+                onPress={onChooseEntry}
+              />
               {list.alreadyIn && (
                 <EmptyState
                   icon="search"
@@ -186,11 +194,12 @@ export function ExerciseBrowser({
 type EntryGroupProps = {
   title: string;
   entries: ListedEntry<Exercise>[];
+  icon: IconName;
   onPress?: (entry: ListedEntry<Exercise>) => void;
 };
 
-// Some of the Workout's own Exercises, in its order, each done now when tapped.
-function EntryGroup({ title, entries, onPress }: EntryGroupProps) {
+// Some of the Workout's own Exercises, in its order, each chosen when tapped.
+function EntryGroup({ title, entries, icon, onPress }: EntryGroupProps) {
   if (entries.length === 0) return null;
   return (
     <>
@@ -199,7 +208,7 @@ function EntryGroup({ title, entries, onPress }: EntryGroupProps) {
         <ExerciseRow
           key={entry.id}
           exercise={entry.exercise}
-          icon="arrow_circle_right"
+          icon={icon}
           onPress={onPress && (() => onPress(entry))}
         />
       ))}

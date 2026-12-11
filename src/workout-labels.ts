@@ -7,11 +7,31 @@ import {
 } from '@/core/tracker';
 import { formatLocalDate, formatLocalDateWithWeekday, formatTimeOfDay } from '@/dates';
 
-// The mark at the start of each logged Set's row: W for a warm-up, and the
-// working Sets numbered among themselves.
-export function setLabels(sets: Pick<WorkoutSet, 'isWarmUp'>[]): string[] {
+// The mark at the start of each logged Set's row: W for a warm-up, the
+// working Sets numbered among themselves, and a drop D, numbered among the
+// drops of the Set it follows: "1", "D1", "D2", "2".
+export function setLabels(sets: Pick<WorkoutSet, 'isWarmUp' | 'isDrop'>[]): string[] {
   let working = 0;
-  return sets.map(set => (set.isWarmUp ? 'W' : String(++working)));
+  let drops = 0;
+  return sets.map(set => {
+    if (set.isWarmUp) return 'W';
+    if (set.isDrop) return `D${++drops}`;
+    drops = 0;
+    return String(++working);
+  });
+}
+
+// Each Set with its label (see setLabels), and under a working Set the drops
+// that follow it, each with its own: how History shows a Set as one effort.
+export function setsWithDrops<S extends Pick<WorkoutSet, 'isWarmUp' | 'isDrop'>>(sets: S[]) {
+  const labels = setLabels(sets);
+  const grouped: { set: S; label: string; drops: { set: S; label: string }[] }[] = [];
+  sets.forEach((set, index) => {
+    const last = grouped[grouped.length - 1];
+    if (set.isDrop && last) last.drops.push({ set, label: labels[index] });
+    else grouped.push({ set, label: labels[index], drops: [] });
+  });
+  return grouped;
 }
 
 // When a Workout took place, e.g. "6:00 PM – 7:05 PM". A backfilled one's
@@ -95,10 +115,13 @@ export function exercisesLeftOut(workout: Pick<Workout, 'entries'>): string | un
     : `${leftOut} exercises with no sets will be left out.`;
 }
 
-// The button that moves on from the latest Exercise, naming the Exercise it
-// goes to, e.g. "Done · next: Cable Fly", or just "Done" from the last.
-export function doneLabel(next: Pick<ExerciseEntry, 'exercise'> | undefined): string {
-  return next ? `Done · next: ${next.exercise.name}` : 'Done';
+// The button that moves on from the latest page, naming the Exercise it
+// goes to, e.g. "Done · next: Cable Fly", or "Done · next: Superset" when
+// it goes to one; just "Done" from the last. `next` is the next page's
+// Exercises.
+export function doneLabel(next: Pick<ExerciseEntry, 'exercise'>[] | undefined): string {
+  if (!next || next.length === 0) return 'Done';
+  return `Done · next: ${next.length > 1 ? 'Superset' : next[0].exercise.name}`;
 }
 
 // What stands in for the Sets of an Exercise with none logged: "Skipped", or
