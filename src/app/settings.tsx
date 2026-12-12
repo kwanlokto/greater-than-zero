@@ -20,12 +20,10 @@ export default function SettingsScreen() {
   const displayUnit = useTrackerQuery(() => tracker.getDisplayUnit(), []);
   const restTimerOn = useTrackerQuery(() => tracker.getRestTimerOn(), []);
   const targets = useTrackerQuery(() => tracker.getMacroTargets(), []);
-  const splits = useTrackerQuery(() => tracker.getSplits(), []);
   // Drawn once all of it has loaded, so no row grows a line, pushing the rows
   // under it down, as it arrives. Should a read fail, the rest still shows:
   // Backup is the way out when the data has a problem.
-  const ready = useAllLoaded([displayUnit, restTimerOn, targets, splits]);
-  const activeSplit = splits?.find(split => split.isActive);
+  const ready = useAllLoaded([displayUnit, restTimerOn, targets]);
 
   const targetSummary =
     targets &&
@@ -59,16 +57,9 @@ export default function SettingsScreen() {
           }
         />
       </ListGroup>
+      {/* Splits are kept on Today, beside the Start section's title. */}
       <Section title="Training">
         <ListGroup>
-          <ListRow
-            icon="repeat"
-            title="Splits"
-            subtitle={
-              splits && (activeSplit ? `${activeSplit.name} is active` : 'None active')
-            }
-            onPress={() => router.navigate('/splits')}
-          />
           {restTimerOn !== undefined && (
             <ListRow
               icon="timer"

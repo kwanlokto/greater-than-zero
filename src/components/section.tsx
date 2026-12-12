@@ -6,33 +6,44 @@ import { Button } from '@/components/button';
 import type { IconName } from '@/components/icon';
 import { space, textInset } from '@/theme';
 
+export type SectionAction = {
+  label: string;
+  icon?: IconName;
+  onPress: () => void | Promise<void>;
+};
+
 type Props = {
   title: string;
-  // A link beside the title, e.g. to manage what the section lists.
-  action?: { label: string; icon?: IconName; onPress: () => void | Promise<void> };
+  // A link beside the title, e.g. to manage what the section lists, or two.
+  action?: SectionAction | SectionAction[];
   children: ReactNode;
 };
 
 // A titled part of a screen.
 export function Section({ title, action, children }: Props) {
+  const actions = action === undefined ? [] : [action].flat();
+
   return (
     <View style={styles.section}>
       <View style={styles.header}>
         <AppText accessibilityRole="header" variant="titleSmall" tone="muted" style={styles.title}>
           {title}
         </AppText>
-        {action && (
+        {actions.map((each, index) => (
           <Button
+            key={each.label}
             variant="text"
             size="small"
-            label={action.label}
-            icon={action.icon}
-            onPress={action.onPress}
-            // Drawn 32 high to sit beside the title; touched like 48.
-            hitSlop={8}
-            style={styles.action}
+            label={each.label}
+            icon={each.icon}
+            onPress={each.onPress}
+            // Drawn 32 high to sit beside the title; touched like 48. Side by
+            // side, they reach only up and down, so neither takes the other's
+            // taps.
+            hitSlop={actions.length === 1 ? 8 : { top: 8, bottom: 8 }}
+            style={[styles.action, index === actions.length - 1 && styles.lastAction]}
           />
-        )}
+        ))}
       </View>
       {children}
     </View>
@@ -52,10 +63,13 @@ const styles = StyleSheet.create({
   title: {
     flex: 1,
   },
-  // Its label lines up with the cards' edge; the touch area runs past it.
   action: {
     minHeight: 32,
     paddingHorizontal: space.sm,
+  },
+  // The last one's label lines up with the cards' edge; the touch area runs
+  // past it.
+  lastAction: {
     marginRight: -space.sm,
   },
 });

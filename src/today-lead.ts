@@ -1,8 +1,12 @@
 import type { Workout } from '@/core/tracker';
 import { inProgressTitle, loggedSetsOf } from '@/workout-labels';
 
+// A link beside the first section's title. Splits is always there, last, so
+// it's in the same place whatever leads.
+export type TodayAction = 'start another' | 'splits';
+
 // What leads Today, in its first section: the Workout in progress, the one
-// finished today, or the ways to start one. `action` is the section's own.
+// finished today, or the ways to start one. `actions` are the section's own.
 export type TodayLead =
   // Its name, or its day when it's backfilled, and how many Sets are logged.
   // The ways to start another stay, disabled.
@@ -11,15 +15,14 @@ export type TodayLead =
       sectionTitle: string;
       title: string;
       sets: string;
-      action: null;
+      actions: TodayAction[];
       startDisabled: true;
     }
-  | { show: 'done'; sectionTitle: string; workout: Workout; action: 'start another' }
-  // With nothing next up, the section points the way to a Split.
+  | { show: 'done'; sectionTitle: string; workout: Workout; actions: TodayAction[] }
   | {
       show: 'start';
       sectionTitle: string;
-      action: 'pick a split' | null;
+      actions: TodayAction[];
       startDisabled: false;
     };
 
@@ -29,22 +32,17 @@ type TodayState = {
   doneToday: Workout | undefined;
   // The lifter chose "Start another" under the Workout done today.
   startingAnother: boolean;
-  hasNextUp: boolean;
 };
 
-export function todayLead({
-  inProgress,
-  doneToday,
-  startingAnother,
-  hasNextUp,
-}: TodayState): TodayLead {
+export function todayLead({ inProgress, doneToday, startingAnother }: TodayState): TodayLead {
   if (inProgress) {
     return {
       show: 'in progress',
       sectionTitle: "Today's workout",
       title: inProgressTitle(inProgress),
       sets: loggedSetsOf(inProgress),
-      action: null,
+      // Changing a Split starts nothing, so it stays.
+      actions: ['splits'],
       startDisabled: true,
     };
   }
@@ -53,13 +51,13 @@ export function todayLead({
       show: 'done',
       sectionTitle: "Today's workout",
       workout: doneToday,
-      action: 'start another',
+      actions: ['start another', 'splits'],
     };
   }
   return {
     show: 'start',
     sectionTitle: 'Start a workout',
-    action: hasNextUp ? null : 'pick a split',
+    actions: ['splits'],
     startDisabled: false,
   };
 }

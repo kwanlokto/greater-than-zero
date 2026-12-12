@@ -30,16 +30,14 @@ describe("Today's lead", () => {
     const inProgress = workoutWith(push);
 
     for (const startingAnother of [false, true]) {
-      for (const hasNextUp of [false, true]) {
-        expect(todayLead({ inProgress, doneToday, startingAnother, hasNextUp })).toEqual({
-          show: 'in progress',
-          sectionTitle: "Today's workout",
-          title: 'Push',
-          sets: 'No sets logged yet',
-          action: null,
-          startDisabled: true,
-        });
-      }
+      expect(todayLead({ inProgress, doneToday, startingAnother })).toEqual({
+        show: 'in progress',
+        sectionTitle: "Today's workout",
+        title: 'Push',
+        sets: 'No sets logged yet',
+        actions: ['splits'],
+        startDisabled: true,
+      });
     }
   });
 
@@ -47,36 +45,50 @@ describe("Today's lead", () => {
     jest.useFakeTimers({ now: new Date(2026, 11, 10, 9, 0) });
     const inProgress = workoutWith({ ...push, isBackfilled: true, localDate: '2026-12-03' });
 
-    expect(
-      todayLead({ inProgress, doneToday: undefined, startingAnother: false, hasNextUp: true }),
-    ).toMatchObject({ title: 'Workout for 3 Dec' });
+    expect(todayLead({ inProgress, doneToday: undefined, startingAnother: false })).toMatchObject({
+      title: 'Workout for 3 Dec',
+    });
     jest.useRealTimers();
   });
 
   it('is the Workout done today, until the lifter chooses Start another', () => {
-    expect(
-      todayLead({ inProgress: null, doneToday, startingAnother: false, hasNextUp: true }),
-    ).toEqual({
+    expect(todayLead({ inProgress: null, doneToday, startingAnother: false })).toEqual({
       show: 'done',
       sectionTitle: "Today's workout",
       workout: doneToday,
-      action: 'start another',
+      actions: ['start another', 'splits'],
     });
-    expect(
-      todayLead({ inProgress: null, doneToday, startingAnother: true, hasNextUp: true }),
-    ).toMatchObject({ show: 'start', startDisabled: false });
-  });
-
-  it('is the ways to start one, pointing to a split only with nothing next up', () => {
-    const none = { inProgress: null, doneToday: undefined, startingAnother: false };
-
-    expect(todayLead({ ...none, hasNextUp: true })).toEqual({
+    expect(todayLead({ inProgress: null, doneToday, startingAnother: true })).toMatchObject({
       show: 'start',
-      sectionTitle: 'Start a workout',
-      action: null,
       startDisabled: false,
     });
-    expect(todayLead({ ...none, hasNextUp: false })).toMatchObject({ action: 'pick a split' });
+  });
+
+  it('is the ways to start one', () => {
+    expect(
+      todayLead({ inProgress: null, doneToday: undefined, startingAnother: false }),
+    ).toEqual({
+      show: 'start',
+      sectionTitle: 'Start a workout',
+      actions: ['splits'],
+      startDisabled: false,
+    });
+  });
+
+  // Splits lives on Today, not in Settings: always beside the section's
+  // title, and last, so it doesn't move as what leads changes.
+  it('always offers Splits, last', () => {
+    const inProgress = workoutWith(push);
+    const states = [
+      { inProgress, doneToday, startingAnother: false },
+      { inProgress: null, doneToday, startingAnother: false },
+      { inProgress: null, doneToday, startingAnother: true },
+      { inProgress: null, doneToday: undefined, startingAnother: false },
+    ];
+
+    for (const state of states) {
+      expect(todayLead(state).actions.at(-1)).toBe('splits');
+    }
   });
 });
 

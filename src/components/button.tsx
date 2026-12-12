@@ -1,4 +1,5 @@
 import {
+  type Insets,
   Pressable,
   StyleSheet,
   Text,
@@ -41,8 +42,9 @@ type Props = {
   disabled?: boolean;
   accessibilityLabel?: string;
   accessibilityHint?: string;
-  // Extra touch area on every side, for one drawn smaller than 48 high.
-  hitSlop?: number;
+  // Extra touch area, on every side or on the sides given, for one drawn
+  // smaller than 48 high.
+  hitSlop?: number | Insets;
   style?: StyleProp<ViewStyle>;
 };
 

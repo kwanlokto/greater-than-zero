@@ -10,7 +10,7 @@ import { DailyTotalsCard } from '@/components/daily-totals-card';
 import { Icon } from '@/components/icon';
 import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
-import { Section } from '@/components/section';
+import { Section, type SectionAction } from '@/components/section';
 import { WeighInCard } from '@/components/weigh-in-card';
 import type { Workout } from '@/core/tracker';
 import { tracker } from '@/database';
@@ -18,7 +18,7 @@ import { hasMacroTargets } from '@/food-labels';
 import { runOrAlert } from '@/run-or-alert';
 import { nextUpLine } from '@/split-labels';
 import { space, useAppTheme } from '@/theme';
-import { todayLead } from '@/today-lead';
+import { type TodayAction, todayLead } from '@/today-lead';
 import { useToday } from '@/use-today';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
@@ -68,8 +68,8 @@ export default function TodayScreen() {
   }
 
   // To New split when there are none yet, to pick a built-in one or name one;
-  // the list otherwise, to switch one on or make another.
-  async function pickSplit() {
+  // the list otherwise, to switch one on, change one or make another.
+  async function openSplits() {
     const splits = await runOrAlert("Couldn't open your splits", () =>
       tracker.getSplits(),
     );
@@ -81,6 +81,12 @@ export default function TodayScreen() {
   // navigate, not push, so a double tap opens the list once.
   const openRepeat = () => router.navigate('/workout/repeat');
 
+  // The links beside the first section's title.
+  const actions: Record<TodayAction, SectionAction> = {
+    'start another': { label: 'Start another', onPress: () => setStartingAnother(true) },
+    splits: { label: 'Splits', onPress: openSplits },
+  };
+
   if (!ready) return null;
 
   // Once its reads are in: what leads the first section, and how.
@@ -90,7 +96,6 @@ export default function TodayScreen() {
           inProgress: workoutInProgress,
           doneToday,
           startingAnother,
-          hasNextUp: nextUp !== null,
         })
       : undefined;
   // While a Workout is in progress, the ways to start another are disabled,
@@ -105,12 +110,10 @@ export default function TodayScreen() {
       {/* Only one Workout can be in progress: while one is, its card leads,
           and the ways to start another stay, disabled. Once one's finished
           today, it takes the Start section's place, which "Start another"
-          brings back. */}
+          brings back. Splits, beside the title whatever leads, is where the
+          lifter's Splits are kept. */}
       {lead?.show === 'done' && (
-        <Section
-          title={lead.sectionTitle}
-          action={{ label: 'Start another', onPress: () => setStartingAnother(true) }}
-        >
+        <Section title={lead.sectionTitle} action={lead.actions.map(each => actions[each])}>
           <DoneToday
             workout={lead.workout}
             // navigate, not push, so a double tap opens it once.
@@ -122,16 +125,7 @@ export default function TodayScreen() {
         </Section>
       )}
       {lead && lead.show !== 'done' && toRepeat && (
-        <Section
-          title={lead.sectionTitle}
-          action={
-            // Next up comes from the active Split; point the way to one
-            // whenever there's nothing next up.
-            lead.action === 'pick a split'
-              ? { label: 'Pick a split', onPress: pickSplit }
-              : undefined
-          }
-        >
+        <Section title={lead.sectionTitle} action={lead.actions.map(each => actions[each])}>
           {lead.show === 'in progress' ? (
             <InProgress
               title={lead.title}
