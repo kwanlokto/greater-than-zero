@@ -1,11 +1,4 @@
-import {
-  dueOn,
-  pageHolding,
-  pagesOf,
-  type EntryToLog,
-  type TurnFacts,
-  type WorkoutToLog,
-} from '@/core/tracker';
+import { pageHolding, pagesOf, type EntryToLog, type WorkoutToLog } from '@/core/tracker';
 import { dropSetOffer, nextSetOf } from '@/next-set';
 import { doneLabel } from '@/workout-labels';
 
@@ -26,8 +19,9 @@ export type WorkoutPage =
       // current Exercise, which a page on screen has, so one a swipe or a
       // chip brings in looks as it will once it's there.
       entries: EntryToLog[];
-      // The Exercise due, of those: the current one when the page is on
-      // screen, and otherwise the one coming to it would make current.
+      // The Exercise due, of those, as the Workout's read says: the current
+      // one when the page is on screen, and otherwise the one coming to it
+      // would make current.
       entry: EntryToLog;
       done: DoneButton | null;
       // Whose Set Drop set is offered for, by entry ID (see dropSetOffer).
@@ -75,15 +69,11 @@ export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutP
   const pages: WorkoutPage[] = [
     ...reached.map((page, index): WorkoutPage => {
       const entries = page.map(drawn);
-      const due =
-        index === current
-          ? entries.find(entry => entry.id === currentEntryId)!
-          : dueOn(entries.map(turnFactsOf)).entry;
       return {
         kind: 'exercise',
         key: page[0].id,
         entries,
-        entry: due,
+        entry: entries.find(entry => entry.isDue) ?? entries[0],
         done:
           index === latest
             ? {
@@ -119,24 +109,17 @@ function drawn(entry: EntryToLog): EntryToLog {
   return { ...entry, state: 'current' };
 }
 
-// What decides whose turn it is on a Superset's page, from the entry as read.
-function turnFactsOf(entry: EntryToLog): TurnFacts & { entry: EntryToLog } {
-  return {
-    id: entry.id,
-    hasSets: entry.sets.length > 0,
-    supersetId: entry.supersetId,
-    workingSets: entry.sets.filter(set => !set.isWarmUp && !set.isDrop).length,
-    plannedLeft: entry.plannedSets.length,
-    dropPlannedNext: entry.plannedSets[0]?.isDrop ?? false,
-    entry,
-  };
-}
-
 // What the screen keeps of the latest page while it's on screen, to tell the
 // moment its plan becomes done: its key, the Exercise due, which moving on
-// goes through, and whether every one of its Exercises has its plan done.
+// goes through, whether every one of its Exercises has its plan done, and
+// whether a drop set is under way on it, which holds the Workout there.
 // Null on any other page.
-export type PlanWatch = { pageKey: string; entryId: string; planDone: boolean } | null;
+export type PlanWatch = {
+  pageKey: string;
+  entryId: string;
+  planDone: boolean;
+  dropUnderWay: boolean;
+} | null;
 
 export function planWatchOf(workout: WorkoutToLog): PlanWatch {
   const { currentEntryId, latestEntryId } = workout;
@@ -147,6 +130,7 @@ export function planWatchOf(workout: WorkoutToLog): PlanWatch {
     pageKey: page[0].id,
     entryId: currentEntryId,
     planDone: page.every(entry => nextSetOf(drawn(entry))?.planDone ?? false),
+    dropUnderWay: page.some(entry => entry.dropUnderWay),
   };
 }
 
@@ -155,14 +139,16 @@ export function planWatchOf(workout: WorkoutToLog): PlanWatch {
 // finish one logged or skipped, with a Set from each plan logged (see
 // NextSet.planDone). Not for a Set more, nor for a page with an Exercise that
 // had nothing planned, nor on an earlier page, nor for every planned Set
-// skipped with none logged.
+// skipped with none logged, nor with a drop set under way, the lifter having
+// pressed Drop set after the last planned Set.
 export function movesOnByItself(before: PlanWatch, after: PlanWatch): boolean {
   return (
     before !== null &&
     after !== null &&
     before.pageKey === after.pageKey &&
     !before.planDone &&
-    after.planDone
+    after.planDone &&
+    !after.dropUnderWay
   );
 }
 

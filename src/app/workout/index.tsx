@@ -22,7 +22,6 @@ import {
 } from '@/core/tracker';
 import { tracker } from '@/database';
 import { discardWorkout, finishWorkout, type Landing } from '@/leave-workout';
-import { dropUnderWay, type StartedDrop } from '@/next-set';
 import { runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
 import { space, textInset } from '@/theme';
@@ -274,23 +273,19 @@ type ExercisePageOf = Extract<WorkoutPage, { kind: 'exercise' }>;
 // above the card of the one due. Each of a Superset's cards stays drawn while
 // another is due, unseen, so what's typed in its boxes waits for its turn.
 // Drop set, once pressed, makes the Next set a drop of the Set logged last,
-// until another Set is logged there (see dropUnderWay). It holds the Workout
-// on the page, which the plan becoming done with that Set would otherwise
-// move on from a moment later.
+// which the Workout keeps under way until the drop is logged or cancelled,
+// or another Exercise is current (see EntryToLog.dropUnderWay). Pressing it
+// also calls off moving on by itself at once, which the plan becoming done
+// with that Set would otherwise do a moment later, before the Workout is
+// read again.
 function ExercisePage({ page, workoutId, displayUnit, onDropStart }: ExercisePageProps) {
-  const [started, setStarted] = useState<StartedDrop>();
-  const droppingId = dropUnderWay(page.entries, started);
   const offeredFor = page.entries.find(entry => entry.id === page.dropSetFor);
   const superset = page.entries.length > 1 ? page.entries : undefined;
 
-  async function startDrop() {
-    const afterSet = offeredFor?.sets[offeredFor.sets.length - 1];
-    if (!offeredFor || !afterSet) return;
+  function startDrop() {
+    if (!offeredFor) return;
     onDropStart();
-    const ran = await runOrAlert("Couldn't start the drop set", () =>
-      tracker.startDropSet(offeredFor.id),
-    );
-    if (ran) setStarted({ entryId: offeredFor.id, afterSetId: afterSet.id });
+    void runOrAlert("Couldn't start the drop set", () => tracker.startDropSet(offeredFor.id));
   }
 
   return (
@@ -306,9 +301,11 @@ function ExercisePage({ page, workoutId, displayUnit, onDropStart }: ExercisePag
             superset={superset}
             drop={{
               offeredFor,
-              dropping: droppingId === entry.id,
-              onStart: () => void startDrop(),
-              onCancel: () => setStarted(undefined),
+              onStart: startDrop,
+              onCancel: () =>
+                void runOrAlert("Couldn't cancel the drop set", () =>
+                  tracker.cancelDropSet(entry.id),
+                ),
             }}
           />
         </View>
@@ -347,8 +344,8 @@ function SupersetChips({ entries, dueId }: SupersetChipsProps) {
 
 // Moves on from the latest page by itself, a moment after its plan becomes
 // done (see movesOnByItself), as Done would, through the Exercise due by
-// then. A swipe, or the screen going out of sight, calls it off. Gives what
-// calls it off.
+// then. A swipe, a drop set under way, or the screen going out of sight,
+// calls it off. Gives what calls it off.
 function useMoveOnByItself(workout: WorkoutToLog | undefined): () => void {
   const focused = useIsFocused();
   const watch = workout ? planWatchOf(workout) : null;
@@ -372,7 +369,7 @@ function useMoveOnByItself(workout: WorkoutToLog | undefined): () => void {
       if (entryId) void runOrAlert("Couldn't move on", () => tracker.endExercise(entryId));
     }, moveOnDelayMs);
     return cancel;
-  }, [watch?.pageKey, watch?.planDone, focused]);
+  }, [watch?.pageKey, watch?.planDone, watch?.dropUnderWay, focused]);
 
   return cancel;
 }

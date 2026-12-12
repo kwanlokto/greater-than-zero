@@ -45,10 +45,12 @@ export type SetValues = {
   reps: number;
   // A working Set unless marked as a warm-up.
   isWarmUp?: boolean;
-  // A drop set, logged straight after the working Set it drops from. Only a
-  // weighted Exercise's, and never a warm-up.
-  isDrop?: boolean;
 };
+
+// What's written for a Set: the lifter's values, and whether it's a drop
+// set, which the lifter doesn't say. A planned drop is one, and so is a new
+// Set while a drop set is under way (see startDropSet).
+type LoggedValues = SetValues & { isDrop?: boolean };
 
 export type WorkoutSet = {
   id: string;
@@ -94,6 +96,15 @@ export type ExerciseEntry = {
   sets: WorkoutSet[];
   plannedSets: PlannedSet[];
   state: ExerciseState;
+  // In a Workout in progress, the Exercise due on its page: on the page on
+  // screen the current one, and on any other the one coming to it would make
+  // current. Each Exercise on its own is due on its page. Never in a finished
+  // Workout.
+  isDue: boolean;
+  // Drop set was pressed after its last Set, so the Set it takes next is a
+  // drop of that one. Only ever the current Exercise's (see
+  // currentExercise.isDropUnderWay).
+  dropUnderWay: boolean;
 };
 
 export type Workout = {
@@ -234,10 +245,12 @@ function requireBackfillDate(localDate: string, now: Date) {
   }
 }
 
-// Where a Workout stands, as its row keeps it (see Standing).
+// Where a Workout stands, as its row keeps it (see Standing), and the Set a
+// drop set under way drops from, which is the current Exercise's.
 const standingColumns = {
   currentEntryId: workouts.currentEntryId,
   latestEntryId: workouts.latestEntryId,
+  dropFromSetId: workouts.dropFromSetId,
 };
 
 type WorkoutDependencies = {
@@ -278,7 +291,7 @@ export function createWorkouts({
   function insertSetRow(
     tx: TrackerDatabase,
     exerciseEntryId: string,
-    set: SetValues,
+    set: LoggedValues,
     weightUnit: WeightUnit,
     loggedAt: Date,
     plannedSetId: string | null = null,
@@ -300,7 +313,10 @@ export function createWorkouts({
         plannedSetId,
       })
       .run();
-    if (workout) passTurn(tx, workout, exerciseEntryId, set.isWarmUp ?? false);
+    // Any Set logged ends a drop set under way: it's the drop, or the lifter
+    // went on without one.
+    const endsDrop = workout?.dropFromSetId ? { dropFromSetId: null } : undefined;
+    if (workout) passTurn(tx, workout, exerciseEntryId, set.isWarmUp ?? false, endsDrop);
   }
 
   // Has the entry take a Set, or throws when it can't now. In a Workout in
@@ -315,20 +331,48 @@ export function createWorkouts({
   // Once a Set of the entry is logged or a planned one skipped, the turn in a
   // Superset passes on, unless it was a warm-up or a drop is planned next
   // (see currentExercise.turn).
+  // `also` sets more of the Workout's columns along with where it stands.
   function passTurn(
     tx: TrackerDatabase,
     workout: { id: string } & Standing,
     exerciseEntryId: string,
     wasWarmUp: boolean,
+    also?: Partial<typeof workouts.$inferInsert>,
   ) {
     const entries = entryFactsOf(tx, workout.id);
     const stays =
       wasWarmUp || (entries.find(entry => entry.id === exerciseEntryId)?.dropPlannedNext ?? false);
-    saveStanding(tx, workout, currentExercise.turn(workout, entries, exerciseEntryId, { stays }));
+    const turned = currentExercise.turn(workout, entries, exerciseEntryId, { stays });
+    saveStanding(tx, workout, turned, also);
+  }
+
+  // The entry's last Set, if it has one.
+  function lastSetOf(tx: TrackerDatabase, exerciseEntryId: string) {
+    return tx
+      .select({ id: sets.id, isWarmUp: sets.isWarmUp })
+      .from(sets)
+      .where(and(eq(sets.exerciseEntryId, exerciseEntryId), notDeleted(sets)))
+      .orderBy(desc(sets.position))
+      .limit(1)
+      .get();
+  }
+
+  // Whether a drop set is under way for the entry in `workout`, its Workout
+  // in progress, so a new Set logged for it is the drop (see
+  // currentExercise.isDropUnderWay). None in no Workout in progress.
+  function dropUnderWayFor(
+    tx: TrackerDatabase,
+    workout: { currentEntryId: string | null; dropFromSetId: string | null } | undefined,
+    exerciseEntryId: string,
+  ): boolean {
+    return (
+      workout !== undefined &&
+      currentExercise.isDropUnderWay(workout, exerciseEntryId, lastSetOf(tx, exerciseEntryId))
+    );
   }
 
   // A drop set follows a working Set of a weighted Exercise: the entry's last
-  // Set, or a drop from it. Throws when it doesn't.
+  // Set, or a drop from it, which it gives back. Throws when it doesn't.
   function requireCanDropFrom(tx: TrackerDatabase, exerciseEntryId: string) {
     const entry = tx
       .select({ trackingType: exercises.trackingType })
@@ -338,20 +382,20 @@ export function createWorkouts({
       .get();
     if (!entry) throw new Error('No such Exercise in a Workout');
     if (entry.trackingType !== 'weighted') throw new Error('Only a weighted exercise has drop sets');
-    const last = tx
-      .select({ isWarmUp: sets.isWarmUp })
-      .from(sets)
-      .where(and(eq(sets.exerciseEntryId, exerciseEntryId), notDeleted(sets)))
-      .orderBy(desc(sets.position))
-      .limit(1)
-      .get();
+    const last = lastSetOf(tx, exerciseEntryId);
     if (!last || last.isWarmUp) throw new Error('A drop set follows a working set');
+    return last;
   }
 
-  // Adds a Set after the entry's earlier ones, logged now, and starts its rest.
+  // Adds a Set after the entry's earlier ones, logged now, and starts its rest:
+  // a drop, while a drop set is under way for the entry.
   async function insertSet(exerciseEntryId: string, set: SetValues, weightUnit: WeightUnit) {
     const loggedAt = now();
-    db.transaction(tx => insertSetRow(tx, exerciseEntryId, set, weightUnit, loggedAt));
+    db.transaction(tx => {
+      const workout = workoutInProgressOf(tx, exerciseEntryId);
+      const isDrop = dropUnderWayFor(tx, workout, exerciseEntryId);
+      insertSetRow(tx, exerciseEntryId, { ...set, isDrop }, weightUnit, loggedAt);
+    });
     await startRest(exerciseEntryId, loggedAt);
   }
 
@@ -463,28 +507,37 @@ export function createWorkouts({
   }
 
   // A Workout's Exercise entries still in it, in its order, with what decides
-  // their states and whose turn it is in a Superset (see TurnFacts).
-  // Synchronous, for use in a transaction.
+  // their states and whose turn it is in a Superset (see turnFactsOf), from
+  // their Sets as the Workout's read has them. Synchronous, for use in a
+  // transaction.
   function entryFactsOf(tx: TrackerDatabase, workoutId: string): TurnFacts[] {
-    const logged = and(eq(sets.exerciseEntryId, exerciseEntries.id), notDeleted(sets));
-    const planned = and(eq(plannedSets.exerciseEntryId, exerciseEntries.id), notDeleted(plannedSets));
-    return tx
-      .select({
-        id: exerciseEntries.id,
-        supersetId: exerciseEntries.supersetId,
-        hasSets: sql<boolean>`exists (select 1 from ${sets} where ${logged})`.mapWith(Boolean),
-        workingSets: sql<number>`(select count(*) from ${sets} where ${logged}
-          and ${sets.isWarmUp} = 0 and ${sets.isDrop} = 0)`.mapWith(Number),
-        plannedLeft: sql<number>`(select count(*) from ${plannedSets} where ${planned})`.mapWith(
-          Number,
-        ),
-        dropPlannedNext: sql<boolean>`coalesce((select ${plannedSets.isDrop} from ${plannedSets}
-          where ${planned} order by ${plannedSets.position} limit 1), 0)`.mapWith(Boolean),
-      })
+    const inWorkout = and(eq(exerciseEntries.workoutId, workoutId), notDeleted(exerciseEntries));
+    const entries = tx
+      .select({ id: exerciseEntries.id, supersetId: exerciseEntries.supersetId })
       .from(exerciseEntries)
-      .where(and(eq(exerciseEntries.workoutId, workoutId), notDeleted(exerciseEntries)))
+      .where(inWorkout)
       .orderBy(asc(exerciseEntries.position))
       .all();
+    const logged = tx
+      .select({ entryId: sets.exerciseEntryId, isWarmUp: sets.isWarmUp, isDrop: sets.isDrop })
+      .from(sets)
+      .innerJoin(exerciseEntries, eq(sets.exerciseEntryId, exerciseEntries.id))
+      .where(and(inWorkout, notDeleted(sets)))
+      .all();
+    const planned = tx
+      .select({ entryId: plannedSets.exerciseEntryId, isDrop: plannedSets.isDrop })
+      .from(plannedSets)
+      .innerJoin(exerciseEntries, eq(plannedSets.exerciseEntryId, exerciseEntries.id))
+      .where(and(inWorkout, notDeleted(plannedSets)))
+      .orderBy(asc(plannedSets.position))
+      .all();
+    return entries.map(entry =>
+      currentExercise.turnFactsOf({
+        ...entry,
+        sets: logged.filter(set => set.entryId === entry.id),
+        plannedSets: planned.filter(set => set.entryId === entry.id),
+      }),
+    );
   }
 
   // Puts the Workout's entries in this order, by ID, as a move gave it.
@@ -533,9 +586,12 @@ export function createWorkouts({
   ) {
     const changed =
       currentEntryId !== workout.currentEntryId || latestEntryId !== workout.latestEntryId;
+    // A drop set under way is the current Exercise's, so it ends once another
+    // one is current.
+    const dropEnds = currentEntryId !== workout.currentEntryId ? { dropFromSetId: null } : {};
     if (changed || also) {
       tx.update(workouts)
-        .set({ ...also, currentEntryId, latestEntryId })
+        .set({ ...dropEnds, ...also, currentEntryId, latestEntryId })
         .where(eq(workouts.id, workout.id))
         .run();
     }
@@ -957,8 +1013,9 @@ export function createWorkouts({
     // Drop set: the Exercise of the page on screen whose working Set was just
     // logged is to drop from it. It's made current, if another in its
     // Superset had the turn, and the rest stops, as the drop follows straight
-    // on. Refused for one not on screen, one not weighted, and one whose last
-    // Set is a warm-up or none.
+    // on. The drop set is under way until a Set is logged for it, which is
+    // the drop, or until another Exercise is current. Refused for one not on
+    // screen, one not weighted, and one whose last Set is a warm-up or none.
     async startDropSet(exerciseEntryId: string): Promise<void> {
       db.transaction(tx => {
         const workout = workoutInProgressOf(tx, exerciseEntryId);
@@ -970,14 +1027,30 @@ export function createWorkouts({
         if (!onScreen.some(entry => entry.id === exerciseEntryId)) {
           throw new Error("That Exercise isn't on screen");
         }
-        requireCanDropFrom(tx, exerciseEntryId);
+        const from = requireCanDropFrom(tx, exerciseEntryId);
         saveStanding(
           tx,
           workout,
           { currentEntryId: exerciseEntryId, latestEntryId: workout.latestEntryId },
-          { restEndsAt: null },
+          { restEndsAt: null, dropFromSetId: from.id },
         );
       });
+    },
+
+    // Cancel drop: ends the drop set under way for the Exercise, with no drop
+    // logged. The Set it was to drop from held its rest back, which starts
+    // now, and in a Superset the turn passes on, as after logging that Set.
+    // Nothing happens with no drop set under way. Refused for an Exercise in
+    // no Workout in progress.
+    async cancelDropSet(exerciseEntryId: string): Promise<void> {
+      const cancelled = db.transaction(tx => {
+        const workout = workoutInProgressOf(tx, exerciseEntryId);
+        if (!workout) throw new Error('No such Exercise in a Workout in progress');
+        if (!dropUnderWayFor(tx, workout, exerciseEntryId)) return false;
+        passTurn(tx, workout, exerciseEntryId, false, { dropFromSetId: null });
+        return true;
+      });
+      if (cancelled) await startRest(exerciseEntryId, now());
     },
 
     // Adds the Exercise to the Workout. In one in progress it becomes current
@@ -1051,20 +1124,22 @@ export function createWorkouts({
       });
     },
 
-    // Copies the entry's latest Set, weight unit and warm-up flag included.
+    // Copies the entry's latest Set, weight unit and warm-up flag included. It
+    // isn't a drop unless a drop set is under way, as for any Set logged: a
+    // drop is started only by Drop set.
     async logSameAsLastSet(exerciseEntryId: string): Promise<void> {
       const loggedAt = now();
       db.transaction(tx => {
         // First, so an Exercise that isn't current is refused for that, Set
         // or no Set to copy.
-        takeSet(tx, exerciseEntryId);
+        const workout = takeSet(tx, exerciseEntryId);
+        const isDrop = dropUnderWayFor(tx, workout, exerciseEntryId);
         const last = tx
           .select({
             weight: sets.weight,
             weightUnit: sets.weightUnit,
             reps: sets.reps,
             isWarmUp: sets.isWarmUp,
-            isDrop: sets.isDrop,
           })
           .from(sets)
           .where(and(eq(sets.exerciseEntryId, exerciseEntryId), notDeleted(sets)))
@@ -1072,7 +1147,7 @@ export function createWorkouts({
           .limit(1)
           .get();
         if (!last) throw new Error('No Set to copy yet');
-        insertSetRow(tx, exerciseEntryId, last, last.weightUnit, loggedAt);
+        insertSetRow(tx, exerciseEntryId, { ...last, isDrop }, last.weightUnit, loggedAt);
       });
       await startRest(exerciseEntryId, loggedAt);
     },

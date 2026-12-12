@@ -4,7 +4,7 @@
 
 import { and, asc, eq, type SQL } from 'drizzle-orm';
 
-import { standingToShow } from './current-exercise';
+import { dueOnEachPage, isDropUnderWay, standingToShow, turnFactsOf } from './current-exercise';
 import { exerciseQueryColumns } from './exercises';
 import { notDeleted } from './records';
 import { exerciseEntries, plannedSets, sets, workouts, type WeightUnit } from './schema';
@@ -35,6 +35,7 @@ export function createWorkoutReads(
         categoryId: true,
         currentEntryId: true,
         latestEntryId: true,
+        dropFromSetId: true,
       },
       with: {
         category: { columns: { name: true } },
@@ -75,15 +76,14 @@ export function createWorkoutReads(
       },
     });
     const displayUnit = await getDisplayUnit();
-    return found.map(({ category, currentEntryId, latestEntryId, ...workout }) => {
+    return found.map(({ category, currentEntryId, latestEntryId, dropFromSetId, ...workout }) => {
+      const isInProgress = workout.finishedAt === null;
+      const facts = workout.entries.map(turnFactsOf);
       const { states, ...standing } = standingToShow(
-        { currentEntryId, latestEntryId, isFinished: workout.finishedAt !== null },
-        workout.entries.map(({ id, supersetId, sets: logged }) => ({
-          id,
-          supersetId,
-          hasSets: logged.length > 0,
-        })),
+        { currentEntryId, latestEntryId, isFinished: !isInProgress },
+        facts,
       );
+      const due = new Set(isInProgress ? dueOnEachPage(standing, facts) : []);
       return {
         ...workout,
         categoryName: category?.name ?? null,
@@ -94,6 +94,12 @@ export function createWorkoutReads(
             fromPlan: plannedSetId !== null,
           })),
           state: states[index],
+          isDue: due.has(entry.id),
+          dropUnderWay: isDropUnderWay(
+            { currentEntryId: standing.currentEntryId, dropFromSetId },
+            entry.id,
+            entry.sets[entry.sets.length - 1],
+          ),
         })),
         ...standing,
       };

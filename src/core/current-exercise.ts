@@ -34,6 +34,25 @@ export type TurnFacts = EntryFacts & {
   dropPlannedNext: boolean;
 };
 
+// What decides an entry's state and whose turn it is, from its Sets as
+// logged and its planned Sets in order: the one place it's worked out, for
+// the Workout's commands and its read alike.
+export function turnFactsOf(entry: {
+  id: string;
+  supersetId: string | null;
+  sets: { isWarmUp: boolean; isDrop: boolean }[];
+  plannedSets: { isDrop: boolean }[];
+}): TurnFacts {
+  return {
+    id: entry.id,
+    supersetId: entry.supersetId,
+    hasSets: entry.sets.length > 0,
+    workingSets: entry.sets.filter(set => !set.isWarmUp && !set.isDrop).length,
+    plannedLeft: entry.plannedSets.length,
+    dropPlannedNext: entry.plannedSets[0]?.isDrop ?? false,
+  };
+}
+
 // Where a Workout in progress stands: the entry on screen, and the latest
 // one, the furthest the lifter has reached; in a Superset, any of its
 // Exercises. With Exercises in the Workout, a null latest means they've
@@ -420,6 +439,35 @@ export function remove(standing: Standing, entries: TurnFacts[], entryId: string
 // progress, so a finished one has neither.
 export function finish(): Standing {
   return { currentEntryId: null, latestEntryId: null };
+}
+
+// The Exercise due on each of a Workout in progress's pages, by entry ID: on
+// the page on screen, the current one; on any other, the one coming to it
+// would make current (see dueOn).
+export function dueOnEachPage(
+  standing: Pick<Standing, 'currentEntryId'>,
+  entries: TurnFacts[],
+): string[] {
+  return pagesOf(entries).map(
+    page => page.find(entry => entry.id === standing.currentEntryId)?.id ?? dueOn(page).id,
+  );
+}
+
+// Whether a drop set is under way for the entry `entryId`: Drop set was
+// pressed after the Set `dropFromSetId`, which is still the entry's last Set
+// and one a drop follows, and the entry is still current. `lastSet` is the
+// entry's last Set, if it has one.
+export function isDropUnderWay(
+  workout: { currentEntryId: string | null; dropFromSetId: string | null },
+  entryId: string,
+  lastSet: { id: string; isWarmUp: boolean } | undefined,
+): boolean {
+  return (
+    workout.dropFromSetId !== null &&
+    workout.currentEntryId === entryId &&
+    lastSet?.id === workout.dropFromSetId &&
+    !lastSet.isWarmUp
+  );
 }
 
 // What a Workout shows of where it stands, finished or in progress, from

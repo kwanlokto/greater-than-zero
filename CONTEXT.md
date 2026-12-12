@@ -37,7 +37,7 @@ A Set filled in ahead in a Workout in progress, a Drop set among them. It become
 _Avoid_: Target, draft set
 
 **Next set**:
-The one Set the current Exercise shows to be logged: its first planned Set, or a new one when none is planned, or a new drop once the lifter presses Drop set.
+The one Set the current Exercise shows to be logged: its first planned Set, or a new one when none is planned, or a new drop while a drop set is under way.
 _Avoid_: Current set
 
 **Superset**:
@@ -45,7 +45,7 @@ Two or more of a Workout's Exercises done in turn: one Set of each, then rest, r
 _Avoid_: Circuit, giant set, pair
 
 **Drop set**:
-A Set marked as a drop of the Set before it, logged straight after with no rest between, at a lighter weight. It belongs to the nearest Set before it that isn't a drop, is shown under it, and goes with it when that Set is deleted or its plan skipped. Drops count as Sets everywhere but "Ready to go heavier", and number apart from the working Sets: "Set 3 · drop 1".
+A Set marked as a drop of the Set before it, logged straight after with no rest between, at a lighter weight. It belongs to the nearest Set before it that isn't a drop, is shown under it, and goes with it when that Set is deleted or its plan skipped. Drops count as Sets everywhere but "Ready to go heavier", and number apart from the working Sets: "Set 3 · drop 1". Pressing Drop set after a Set puts a drop of it under way: the Workout keeps it as the Next set, even with Notch closed, until the drop is logged, the lifter cancels it, which starts the rest the Set held back, or another Exercise is current.
 _Avoid_: Drop, strip set, descending set (in the code and docs; "drop" alone is fine once Drop set has been said)
 
 **Exercise note**:

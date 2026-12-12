@@ -231,6 +231,11 @@ export const workouts = sqliteTable(
     // lifter has reached, up to which they move freely. Empty once they've
     // reached the end, past the last Exercise, and in an empty Workout.
     latestEntryId: text('latest_entry_id').references((): AnySQLiteColumn => exerciseEntries.id),
+    // While a drop set is under way, the Set it drops from: the current
+    // Exercise's last Set when Drop set was pressed. Empty with none. It's
+    // under way only while that Set is still its Exercise's last, and that
+    // Exercise current (see currentExercise.isDropUnderWay).
+    dropFromSetId: text('drop_from_set_id').references((): AnySQLiteColumn => sets.id),
   },
   table => [
     index('workouts_local_date').on(table.localDate),

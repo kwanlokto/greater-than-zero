@@ -259,6 +259,24 @@ describe('Doing a Superset', () => {
     expect((await standingOf(tracker, workout.id)).current).toBe('Barbell Row');
   });
 
+  it('is read with the Exercise due on each page: the current one on screen, elsewhere the one coming to it brings', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await startSuperset(tracker, ['Bench Press', 'Barbell Row'], ['Squat']);
+    const due = async () =>
+      (await entriesOf(tracker, workout.id))
+        .filter(entry => entry.isDue)
+        .map(entry => entry.exercise.name);
+
+    expect(await due()).toEqual(['Bench Press', 'Squat']);
+    for (let each = 0; each < 3; each++) await logCurrent(tracker, workout.id);
+    expect(await due()).toEqual(['Barbell Row', 'Squat']);
+    await tracker.goToExercise((await entryNamed(tracker, workout.id, 'Bench Press')).id);
+    expect(await due()).toEqual(['Bench Press', 'Squat']);
+    await tracker.endExercise((await entryNamed(tracker, workout.id, 'Bench Press')).id);
+
+    expect(await due()).toEqual(['Barbell Row', 'Squat']);
+  });
+
   it('done now from later in the Workout, comes to the place reached with its Superset', async () => {
     const tracker = createTracker(createTestDatabase());
     const source = await tracker.startWorkout();

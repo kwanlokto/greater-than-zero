@@ -57,6 +57,13 @@ export async function startWorkoutWith(tracker: Tracker, exerciseName: string, s
   return { workout, entry: entries[0] };
 }
 
+// Logs a drop set of the entry's last Set, as pressing Drop set and then
+// logging the Next set do.
+export async function logDrop(tracker: Tracker, entryId: string, set: SetValues) {
+  await tracker.startDropSet(entryId);
+  await tracker.logSet(entryId, set, 'kg');
+}
+
 // A Workout's Exercises, in order.
 export async function entriesOf(tracker: Tracker, workoutId: string) {
   return (await tracker.getWorkout(workoutId))?.entries ?? [];

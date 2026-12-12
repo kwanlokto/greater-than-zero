@@ -41,6 +41,7 @@ import m0036 from './0036_latest_exercise.sql';
 import m0037 from './0037_leave_out_exercises_with_no_sets.sql';
 import m0038 from './0038_fewer_built_in_splits.sql';
 import m0039 from './0039_supersets_and_drop_sets.sql';
+import m0040 from './0040_drop_set_under_way.sql';
 
   export default {
     journal,
@@ -84,7 +85,8 @@ m0035,
 m0036,
 m0037,
 m0038,
-m0039
+m0039,
+m0040
     }
   }
   

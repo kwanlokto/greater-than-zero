@@ -38,12 +38,11 @@ export type NextSet = {
 // The entry's Next set, or undefined when it isn't the current Exercise of a
 // Workout in progress. `newSet` is the new Set's Warm-up chip, which counts
 // only when the Next set is a new one: a planned Set is a warm-up or a drop or
-// neither as planned. It also says whether the lifter has started a drop with
-// Drop set (see dropSetOffer), which is the Next set then, planned Sets or
-// not.
+// neither as planned. A drop set under way for the entry (see
+// EntryToLog.dropUnderWay) is the Next set, planned Sets or not.
 export function nextSetOf(
   entry: EntryToLog,
-  newSet: { isWarmUp: boolean; isDrop?: boolean } = { isWarmUp: false },
+  newSet: { isWarmUp: boolean } = { isWarmUp: false },
 ): NextSet | undefined {
   if (entry.state !== 'current') return undefined;
   const { sets, plannedSets } = entry;
@@ -51,8 +50,8 @@ export function nextSetOf(
   const planDone = !plannedNext && sets.some(set => set.fromPlan);
   const isSetMore = !plannedNext && sets.length > 0;
   // A drop the lifter starts goes ahead of any Set planned next.
-  const planned = newSet.isDrop ? undefined : plannedNext;
-  const isDrop = planned ? planned.isDrop : (newSet.isDrop ?? false);
+  const planned = entry.dropUnderWay ? undefined : plannedNext;
+  const isDrop = planned ? planned.isDrop : entry.dropUnderWay;
   const isWarmUp = !isDrop && (planned ? planned.isWarmUp : newSet.isWarmUp);
   const lastWorking = [...sets].reverse().find(set => !set.isWarmUp && !set.isDrop);
   if (isDrop) {
@@ -168,20 +167,3 @@ function ofKind(isWarmUp: boolean, list: { isWarmUp: boolean; isDrop: boolean }[
   return list.filter(set => !set.isDrop && set.isWarmUp === isWarmUp).length;
 }
 
-// Drop set pressed: the drop it started, for this entry, after the Set it
-// had logged last at the time.
-export type StartedDrop = { entryId: string; afterSetId: string };
-
-// The entry whose drop is under way on a page, by its ID: the one Drop set
-// was pressed for, while Drop set is still offered for it and its last Set
-// is still the one it was pressed after. Logging anything on the page ends
-// it. Undefined when none is.
-export function dropUnderWay(
-  page: EntryToLog[],
-  started: StartedDrop | undefined,
-): string | undefined {
-  if (!started || dropSetOffer(page) !== started.entryId) return undefined;
-  const entry = page.find(each => each.id === started.entryId);
-  const last = entry?.sets[entry.sets.length - 1];
-  return last?.id === started.afterSetId ? started.entryId : undefined;
-}

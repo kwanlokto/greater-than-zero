@@ -67,11 +67,11 @@ type Props = {
 
 // Drop set, beside the Next set of the Exercise due: offered for the Exercise
 // whose Set was logged last on the page (see dropSetOffer), which in a
-// Superset may be another; or, once pressed, under way for this one, its
-// Next set a drop until one is logged or the lifter cancels it.
+// Superset may be another. Once pressed, a drop set is under way for that
+// one (see EntryToLog.dropUnderWay), its Next set a drop until one is logged
+// or the lifter cancels it.
 export type DropSet = {
   offeredFor: EntryToLog | undefined;
-  dropping: boolean;
   onStart: () => void;
   onCancel: () => void;
 };
@@ -101,7 +101,7 @@ export function ExerciseEntryCard({
   const logged = superset ?? [entry];
   const loggedCount = logged.reduce((count, each) => count + each.sets.length, 0);
   const setsShown = loggedCount > 0 && (!folded || showingSets);
-  const dropping = logging && drop?.dropping === true;
+  const dropping = logging && entry.dropUnderWay;
   // In a finished Workout the row for another Set waits behind a button, so a
   // stray tap can't add a Set to History.
   const [addingAnother, setAddingAnother] = useState(false);
@@ -115,9 +115,7 @@ export function ExerciseEntryCard({
   const next = useSetFields(trackingType, startedIn ?? displayUnit);
   // Being logged, the one Set to log, its heading, badge and Last time: a
   // drop, once Drop set is pressed.
-  const nextSet = logging
-    ? nextSetOf(entry, { isWarmUp: next.isWarmUp, isDrop: dropping })
-    : undefined;
+  const nextSet = logging ? nextSetOf(entry, { isWarmUp: next.isWarmUp }) : undefined;
   // With nothing planned, the row for a new Set is the Next set: once every
   // planned Set is done, it's there for a Set more, under a line saying so.
   // While Sets are planned there's none: they're logged one at a time. A drop
@@ -620,8 +618,9 @@ type NewDropProps = {
 };
 
 // The Next set once Drop set is pressed: a drop of the Set logged last,
-// started 20% lighter in that Set's unit, the reps left to type. Logging it
-// marks it a drop; Drop set is offered again after it, for a drop of the drop.
+// started 20% lighter in that Set's unit, the reps left to type. Logged, it's
+// a drop, as the Workout has one under way; Drop set is offered again after
+// it, for a drop of the drop.
 function NewDrop({ entryId, nextSet, trackingType, displayUnit, beside }: NewDropProps) {
   const { startsFrom } = nextSet;
   const fields = useSetFields(trackingType, startsFrom?.weightUnit ?? displayUnit);
@@ -636,7 +635,7 @@ function NewDrop({ entryId, nextSet, trackingType, displayUnit, beside }: NewDro
     if (!values || acting.current) return;
     acting.current = true;
     const logged = await runOrAlert("Couldn't log the drop", () =>
-      tracker.logSet(entryId, { ...values, isWarmUp: false, isDrop: true }, fields.fields.unit),
+      tracker.logSet(entryId, { ...values, isWarmUp: false }, fields.fields.unit),
     );
     if (!logged) acting.current = false;
   }

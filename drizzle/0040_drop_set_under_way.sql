@@ -1,0 +1,1 @@
+ALTER TABLE `workouts` ADD `drop_from_set_id` text REFERENCES sets(id);

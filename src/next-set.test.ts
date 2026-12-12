@@ -3,11 +3,12 @@ import {
   entriesOf,
   entryToLog,
   findExerciseByName,
+  logDrop,
   startWorkoutWithEach,
 } from '@/core/test-helpers';
 import { createTracker, type Tracker, type WeightUnit } from '@/core/tracker';
 
-import { dropSetOffer, dropUnderWay, dropWeightFrom, nextSetOf } from './next-set';
+import { dropSetOffer, dropWeightFrom, nextSetOf } from './next-set';
 
 // A repeat, in progress, of a Workout with Bench Press, two warm-ups of 20 × 10
 // then 60 × 8, 62.5 × 6 and 65 × 5 in `unit`, and one Set of Dip.
@@ -38,7 +39,7 @@ async function nextOf(
   tracker: Tracker,
   workoutId: string,
   entryId: string,
-  newSet?: { isWarmUp: boolean; isDrop?: boolean },
+  newSet?: { isWarmUp: boolean },
 ) {
   return nextSetOf(await entryToLog(tracker, workoutId, entryId), newSet);
 }
@@ -264,8 +265,7 @@ async function repeatOfDropDay(tracker: Tracker) {
   } = await startWorkoutWithEach(tracker, ['Bench Press']);
   await tracker.logSet(bench.id, { weight: 100, reps: 8 }, 'kg');
   for (const weight of [80, 60]) {
-    await tracker.startDropSet(bench.id);
-    await tracker.logSet(bench.id, { weight, reps: 6, isDrop: true }, 'kg');
+    await logDrop(tracker, bench.id, { weight, reps: 6 });
   }
   await tracker.logSet(bench.id, { weight: 100, reps: 7 }, 'kg');
   await tracker.finishWorkout(workout.id);
@@ -314,16 +314,16 @@ describe('A drop', () => {
       workout,
       entries: [bench],
     } = await startWorkoutWithEach(tracker, ['Bench Press']);
-    const newDrop = { isWarmUp: false, isDrop: true };
     await tracker.logSet(bench.id, { weight: 100, reps: 8 }, 'kg');
 
-    const first = await nextOf(tracker, workout.id, bench.id, newDrop);
+    await tracker.startDropSet(bench.id);
+    const first = await nextOf(tracker, workout.id, bench.id);
     expect([first?.heading, first?.badge]).toEqual(['Set 1 · drop 1', 'D1']);
     expect(first?.startsFrom).toEqual({ weight: 80, weightUnit: 'kg' });
 
+    await tracker.logSet(bench.id, { weight: 80, reps: 6 }, 'kg');
     await tracker.startDropSet(bench.id);
-    await tracker.logSet(bench.id, { weight: 80, reps: 6, isDrop: true }, 'kg');
-    const second = await nextOf(tracker, workout.id, bench.id, newDrop);
+    const second = await nextOf(tracker, workout.id, bench.id);
     expect(second?.heading).toBe('Set 1 · drop 2');
     expect(second?.startsFrom).toEqual({ weight: 65, weightUnit: 'kg' });
   });
@@ -333,7 +333,8 @@ describe('A drop', () => {
     const { workoutId, bench } = await repeatOfBenchDay(tracker);
     for (let set = 0; set < 3; set++) await confirmNext(tracker, workoutId, bench.id);
 
-    const drop = await nextOf(tracker, workoutId, bench.id, { isWarmUp: false, isDrop: true });
+    await tracker.startDropSet(bench.id);
+    const drop = await nextOf(tracker, workoutId, bench.id);
 
     expect(drop).toMatchObject({
       planned: undefined,
@@ -392,8 +393,7 @@ describe('Drop set', () => {
     expect(await offeredOn(tracker, workout.id)).toBeUndefined();
     await tracker.logSet(bench.id, { weight: 100, reps: 8 }, 'kg');
     expect(await offeredOn(tracker, workout.id)).toBe('Bench Press');
-    await tracker.startDropSet(bench.id);
-    await tracker.logSet(bench.id, { weight: 80, reps: 6, isDrop: true }, 'kg');
+    await logDrop(tracker, bench.id, { weight: 80, reps: 6 });
     expect(await offeredOn(tracker, workout.id)).toBe('Bench Press');
 
     await tracker.endExercise(bench.id);
@@ -408,29 +408,6 @@ describe('Drop set', () => {
     await confirmNext(tracker, workoutId, bench.id);
 
     expect(await offeredOn(tracker, workoutId)).toBeUndefined();
-  });
-
-  it('once pressed, is under way until another Set is logged on the page', async () => {
-    const tracker = createTracker(createTestDatabase());
-    const {
-      workout,
-      entries: [bench],
-    } = await startWorkoutWithEach(tracker, ['Bench Press']);
-    await tracker.logSet(bench.id, { weight: 100, reps: 8 }, 'kg');
-    const page = async () =>
-      (await tracker.getWorkout(workout.id))!.entries.map(entry => ({
-        ...entry,
-        state: 'current' as const,
-      }));
-    const [benchNow] = await page();
-    const started = { entryId: bench.id, afterSetId: benchNow.sets[0].id };
-
-    await tracker.startDropSet(bench.id);
-    expect(dropUnderWay(await page(), started)).toBe(bench.id);
-    expect(dropUnderWay(await page(), undefined)).toBeUndefined();
-
-    await tracker.logSet(bench.id, { weight: 80, reps: 6, isDrop: true }, 'kg');
-    expect(dropUnderWay(await page(), started)).toBeUndefined();
   });
 
   it('is offered in a Superset for the Set just logged, until another is', async () => {

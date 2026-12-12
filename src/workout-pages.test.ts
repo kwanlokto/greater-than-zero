@@ -177,7 +177,7 @@ describe('A Superset', () => {
     ]);
   });
 
-  it('shows the Exercise due as it would be come to, once moved on from', async () => {
+  it("shows the Exercise due on a page off screen as the Workout's read has it", async () => {
     const tracker = createTracker(createTestDatabase());
     const { workout, bench, rowId } = await startBenchAndRow(tracker);
     await tracker.logSet(bench.id, set, 'kg');
@@ -421,6 +421,23 @@ describe('Moving on by itself', () => {
     expect(
       await watchAcross(tracker, repeat.id, () => tracker.skipPlannedSet(bench.plannedSets[1].id)),
     ).toBe(true);
+  });
+
+  it("doesn't happen with a drop set under way, nor once that drop is logged", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench } = await repeatOfPushDay(tracker);
+
+    expect(
+      await watchAcross(tracker, repeat.id, async () => {
+        await tracker.confirmPlannedSet(bench.plannedSets[0].id, { weight: 60, reps: 10 });
+        await tracker.startDropSet(bench.id);
+      }),
+    ).toBe(false);
+    expect(
+      await watchAcross(tracker, repeat.id, () =>
+        tracker.logSet(bench.id, { weight: 50, reps: 10 }, 'kg'),
+      ),
+    ).toBe(false);
   });
 
   it("doesn't happen when every planned Set is skipped with none logged", async () => {
