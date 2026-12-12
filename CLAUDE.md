@@ -13,6 +13,8 @@ The rules every agent follows here are in AGENTS.md, imported whole. Keep the im
 
 These two are the only checks. The repo has no linter, and `npx expo lint` installs one, rewriting `package.json`.
 
+A session that changes code ends with `/code-review` over everything it changed, run once both checks pass and before the work is committed or called done. It's done when every finding is fixed or answered with why it stands.
+
 The app runs only on an Android phone, through Notch Dev: `npm start`, with the setup and EAS builds in `README.md` and publishing in `docs/releasing-on-google-play.md`. Jest draws nothing, so how a screen looks stays unchecked until someone opens it there. Finish such work by naming the screens to look at, by ID.
 
 ## Architecture
