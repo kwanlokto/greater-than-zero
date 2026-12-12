@@ -1,12 +1,20 @@
 import { createTestDatabase } from '@/core/test-database';
 import {
+  clockAt,
   doWorkoutWithEach,
   entriesOf,
   findExerciseByName,
+  startWorkoutWith,
   startWorkoutWithEach,
 } from '@/core/test-helpers';
-import { createTracker, type Tracker } from '@/core/tracker';
-import { movesOnByItself, planWatchOf, workoutPages } from '@/workout-pages';
+import { createTracker, type BlockSettings, type Tracker } from '@/core/tracker';
+import {
+  blockPageAt,
+  movesOnByItself,
+  planWatchOf,
+  workoutPages,
+  type WorkoutPage,
+} from '@/workout-pages';
 
 // The Workout's pages as its screen reads them.
 async function pagesOf(tracker: Tracker, workoutId: string) {
@@ -17,7 +25,10 @@ async function pagesOf(tracker: Tracker, workoutId: string) {
 
 // What each page is, by its Exercises' names, or "end".
 function pageNames(pages: ReturnType<typeof workoutPages>) {
-  return pages.pages.map(page => (page.kind === 'end' ? 'end' : namesOf(page.entries)));
+  return pages.pages.map(page => {
+    if (page.kind === 'end') return 'end';
+    return page.kind === 'block' ? `[${namesOf(page.entries)}]` : namesOf(page.entries);
+  });
 }
 
 function namesOf(entries: { exercise: { name: string } }[]) {
@@ -489,5 +500,150 @@ describe('Moving on by itself', () => {
         tracker.confirmPlannedSet(bench.plannedSets[1].id, { weight: 60, reps: 8 }),
       ),
     ).toBe(false);
+  });
+});
+
+describe('An Interval block', () => {
+  // 10 s to get ready, then 20 s of work and 10 s of rest, the Exercises in
+  // turn, 8 times, no rest after the last: over 240 s after Start.
+  const tabata: BlockSettings = {
+    format: 'tabata',
+    workSeconds: 20,
+    restSeconds: 10,
+    intervals: 8,
+    tabatas: 1,
+    restBetweenSeconds: 0,
+  };
+  const startedAt = '2026-12-12T18:00:00-05:00';
+  const after = (seconds: number) => new Date(new Date(startedAt).getTime() + seconds * 1000);
+
+  // A Workout in progress: Squat with a Set logged, then a Tabata of Burpee
+  // and Jumping Jack, reached.
+  async function squatThenTabata() {
+    const clock = clockAt(startedAt);
+    const tracker = createTracker(createTestDatabase(), clock);
+    const { workout, entry: squat } = await startWorkoutWith(tracker, 'Squat');
+    await tracker.logSet(squat.id, set, 'kg');
+    const exercises = [];
+    for (const name of ['Burpee', 'Jumping Jack']) {
+      const { id } = await findExerciseByName(tracker, name);
+      exercises.push({ exerciseId: id, weight: null, weightUnit: 'kg' as const, targetReps: null });
+    }
+    const block = await tracker.addIntervalBlock(workout.id, { settings: tabata, exercises });
+    return { tracker, workout, squat, block };
+  }
+
+  function blockPage(pages: ReturnType<typeof workoutPages>) {
+    const page = pages.pages.find(each => each.kind === 'block');
+    if (!page) throw new Error('No block page');
+    return page as Extract<WorkoutPage, { kind: 'block' }>;
+  }
+
+  it('is one page, its Exercises together, and one step', async () => {
+    const { tracker, workout } = await squatThenTabata();
+
+    const pages = await pagesOf(tracker, workout.id);
+
+    expect(pageNames(pages)).toEqual(['Squat', '[Burpee + Jumping Jack]']);
+    expect(pages.shown).toBe(1);
+    expect(pages.steps).toEqual(['done', 'here']);
+  });
+
+  it('offers Switch exercise until the block starts, then leaves moving on to Done', async () => {
+    const { tracker, workout, block } = await squatThenTabata();
+    expect((await pagesOf(tracker, workout.id)).showsSwitch).toBe(true);
+
+    await tracker.startIntervalBlock(block.id);
+
+    expect((await pagesOf(tracker, workout.id)).showsSwitch).toBe(false);
+  });
+
+  it('is put off by Switch exercise for an Exercise still to do, which comes first', async () => {
+    const clock = clockAt(startedAt);
+    const tracker = createTracker(createTestDatabase(), clock);
+    const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Dip']);
+    const [squat, dip] = entries;
+    await tracker.logSet(squat.id, set, 'kg');
+    const burpee = await findExerciseByName(tracker, 'Burpee');
+    await tracker.addIntervalBlock(workout.id, {
+      settings: tabata,
+      exercises: [{ exerciseId: burpee.id, weight: null, weightUnit: 'kg', targetReps: null }],
+    });
+    const before = await pagesOf(tracker, workout.id);
+    expect(pageNames(before)).toEqual(['Squat', '[Burpee]']);
+    expect(before.steps).toEqual(['done', 'here', 'to do']);
+
+    await tracker.doExerciseNow(dip.id);
+
+    const after = await pagesOf(tracker, workout.id);
+    expect(pageNames(after)).toEqual(['Squat', 'Dip']);
+    expect(after.steps).toEqual(['done', 'here', 'to do']);
+  });
+
+  it('counts as done on the stepper once started', async () => {
+    const { tracker, workout, squat, block } = await squatThenTabata();
+    await tracker.startIntervalBlock(block.id);
+
+    await tracker.goToExercise(squat.id);
+
+    expect((await pagesOf(tracker, workout.id)).steps).toEqual(['here', 'done']);
+  });
+
+  it('turns swiping off while its clock runs, and back on while paused and once over', async () => {
+    const { tracker, workout, block } = await squatThenTabata();
+    const page = async () => blockPage(await pagesOf(tracker, workout.id));
+    expect(blockPageAt(await page(), after(0)).swipes).toBe(true);
+
+    await tracker.startIntervalBlock(block.id);
+    expect(blockPageAt(await page(), after(5)).swipes).toBe(false);
+    expect(blockPageAt(await page(), after(100)).swipes).toBe(false);
+    expect(blockPageAt(await page(), after(240)).swipes).toBe(true);
+
+    await tracker.pauseIntervalBlock(block.id);
+    expect(blockPageAt(await page(), after(60)).swipes).toBe(true);
+  });
+
+  it('has Done pressable, and filled, once the block is over', async () => {
+    const { tracker, workout, block } = await squatThenTabata();
+    const page = async () => blockPage(await pagesOf(tracker, workout.id));
+    expect(blockPageAt(await page(), after(0)).done).toEqual({
+      label: 'Done',
+      enabled: false,
+      filled: false,
+    });
+
+    await tracker.startIntervalBlock(block.id);
+    expect(blockPageAt(await page(), after(100)).done?.enabled).toBe(false);
+    expect(blockPageAt(await page(), after(240)).done).toEqual({
+      label: 'Done',
+      enabled: true,
+      filled: true,
+    });
+  });
+
+  it('reads the clock as it stands, for the page to draw', async () => {
+    const { tracker, workout, block } = await squatThenTabata();
+    await tracker.startIntervalBlock(block.id);
+
+    const { reading } = blockPageAt(blockPage(await pagesOf(tracker, workout.id)), after(45));
+
+    expect(reading).toMatchObject({ phase: 'work', exercise: 1, count: { at: 2, of: 8 } });
+  });
+
+  it('never moves on by itself, and has no Done once another page is the latest', async () => {
+    const { tracker, workout, block } = await squatThenTabata();
+    await tracker.startIntervalBlock(block.id);
+    await tracker.endIntervalBlock(block.id);
+    expect(planWatchOf((await tracker.getWorkout(workout.id))!)).toBeNull();
+
+    const page = blockPage(await pagesOf(tracker, workout.id));
+    await tracker.endExercise(page.key);
+    const dip = await findExerciseByName(tracker, 'Dip');
+    await tracker.addExerciseToWorkout(workout.id, dip.id);
+    await tracker.goToExercise(page.key);
+
+    const pages = await pagesOf(tracker, workout.id);
+    expect(pageNames(pages)).toEqual(['Squat', '[Burpee + Jumping Jack]', 'Dip']);
+    expect(blockPageAt(blockPage(pages), after(0)).done).toBeNull();
   });
 });

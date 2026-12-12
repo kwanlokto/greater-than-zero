@@ -3,8 +3,9 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
-import { ExercisesBySuperset } from '@/components/superset-group';
-import { describeSet, type ExerciseEntry, type Workout } from '@/core/tracker';
+import { ExercisesInGroups } from '@/components/superset-group';
+import { describeSet, resultOf, type ExerciseEntry, type Workout } from '@/core/tracker';
+import { blockTitle, resultLine } from '@/interval-block-labels';
 import { radius, space, useAppTheme } from '@/theme';
 import { setsWithDrops, workoutName, workoutTimes } from '@/workout-labels';
 
@@ -14,7 +15,8 @@ type Props = {
 };
 
 // A finished Workout as it was recorded: its name and when it took place, then
-// each Exercise with its Sets, weights in the display unit. Pressing it opens
+// each Exercise with its Sets, weights in the display unit, and each Interval
+// block with what it came to. Pressing it opens
 // it, to repeat or correct.
 export function WorkoutCard({ workout, onPress }: Props) {
   const { colors } = useAppTheme();
@@ -34,11 +36,12 @@ export function WorkoutCard({ workout, onPress }: Props) {
         </View>
         <Icon name="chevron_right" color={colors.onSurfaceVariant} />
       </View>
-      <ExercisesBySuperset
+      <ExercisesInGroups
         entries={workout.entries}
         gap={space.lg}
         inCard
         renderEntry={entry => <RecordedExerciseEntry entry={entry} />}
+        renderBlock={entries => <RecordedBlock entries={entries} />}
       />
     </Card>
   );
@@ -78,6 +81,26 @@ function RecordedExerciseEntry({ entry }: { entry: ExerciseEntry }) {
           ))}
         </View>
       )}
+    </View>
+  );
+}
+
+// An Interval block: its title, its Exercises, and what it came to.
+function RecordedBlock({ entries }: { entries: ExerciseEntry[] }) {
+  const { block } = entries[0].inBlock!;
+  const result = resultOf(
+    block,
+    entries.map(entry => entry.inBlock!),
+    new Date(),
+  );
+
+  return (
+    <View style={styles.entry}>
+      <AppText variant="titleMedium">{blockTitle(block.settings, entries.length)}</AppText>
+      <AppText variant="bodyMedium" tone="muted">
+        {entries.map(entry => entry.exercise.name).join(', ')}
+      </AppText>
+      <AppText variant="bodyMedium">{resultLine(result, block.settings)}</AppText>
     </View>
   );
 }

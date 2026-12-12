@@ -29,6 +29,9 @@ type Props<P extends Page> = {
   onSwipe: (page: P) => Promise<boolean>;
   // A swipe has begun.
   onSwipeStart?: () => void;
+  // Holds the page on screen: a swipe gives at either side, as past the
+  // first page or the last, and springs back.
+  locked?: boolean;
 };
 
 // A slide that's under way: the page coming in, which way it comes, and
@@ -71,6 +74,7 @@ export function Pager<P extends Page>({
   renderPage,
   onSwipe,
   onSwipeStart,
+  locked = false,
 }: Props<P>) {
   const window = useWindowDimensions();
   const width = useSharedValue(window.width);
@@ -157,12 +161,12 @@ export function Pager<P extends Page>({
   // reads them on the UI thread. The gesture is made once and never switched
   // off: it ignores what comes while the pager isn't still.
   const ready = useSharedValue(still);
-  const canBack = useSharedValue(prev !== undefined);
-  const canForward = useSharedValue(next !== undefined);
+  const canBack = useSharedValue(!locked && prev !== undefined);
+  const canForward = useSharedValue(!locked && next !== undefined);
   useEffect(() => {
     ready.value = still;
-    canBack.value = prev !== undefined;
-    canForward.value = next !== undefined;
+    canBack.value = !locked && prev !== undefined;
+    canForward.value = !locked && next !== undefined;
   });
   // What the gesture calls back on the JS thread, as last drawn.
   const calls = useRef({ turning, landed, onSwipeStart });

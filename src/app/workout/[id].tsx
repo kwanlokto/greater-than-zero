@@ -4,11 +4,14 @@ import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
 import { ExerciseEntryCard } from '@/components/exercise-entry-card';
+import { IntervalBlockResult, LastTimeLine } from '@/components/interval-block-result';
 import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
-import { ExercisesBySuperset } from '@/components/superset-group';
+import { ExercisesInGroups } from '@/components/superset-group';
 import { WorkoutTitle } from '@/components/workout-title';
+import type { EntryToLog } from '@/core/tracker';
 import { tracker } from '@/database';
+import { blockTitle } from '@/interval-block-labels';
 import { confirmThenRun, runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
 import { space } from '@/theme';
@@ -98,7 +101,7 @@ export default function PastWorkoutScreen() {
           />
         </Card>
       )}
-      <ExercisesBySuperset
+      <ExercisesInGroups
         entries={workout.entries}
         gap={space.lg}
         renderEntry={entry => (
@@ -109,6 +112,7 @@ export default function PastWorkoutScreen() {
             place="finished"
           />
         )}
+        renderBlock={entries => <PastBlock entries={entries} />}
       />
       <Button
         variant="outlined"
@@ -121,5 +125,22 @@ export default function PastWorkoutScreen() {
       />
       <Button variant="text" destructive label="Delete workout" onPress={confirmDelete} />
     </Screen>
+  );
+}
+
+// An Interval block of the Workout: what it was, and what it came to, to
+// correct as Sets are corrected here.
+function PastBlock({ entries }: { entries: EntryToLog[] }) {
+  const { block } = entries[0].inBlock!;
+
+  return (
+    <Card>
+      <AppText variant="titleLarge">{blockTitle(block.settings, entries.length)}</AppText>
+      <AppText variant="bodyMedium" tone="muted">
+        {entries.map(entry => entry.exercise.name).join(', ')}
+      </AppText>
+      <IntervalBlockResult block={block} entries={entries} now={new Date()} />
+      <LastTimeLine entries={entries} />
+    </Card>
   );
 }

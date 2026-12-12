@@ -1,4 +1,5 @@
 import type { NewCategory, Split, SplitChanges, Tracker } from '@/core/tracker';
+import { createDraftStore } from '@/draft-store';
 import { runOrTell, type Prompter } from '@/prompter';
 
 // A Split as the lifter is editing it on its screen (S33), saved only by
@@ -86,32 +87,8 @@ export function changesIn(draft: SplitDraft): SplitChanges {
   };
 }
 
-// The drafts open now, by Split ID, and who's watching them.
-const drafts = new Map<string, SplitDraft>();
-const watchers = new Set<() => void>();
-
-export const splitDrafts = {
-  get(splitId: string): SplitDraft | undefined {
-    return drafts.get(splitId);
-  },
-  open(splitId: string, draft: SplitDraft): void {
-    drafts.set(splitId, draft);
-    watchers.forEach(watcher => watcher());
-  },
-  close(splitId: string): void {
-    if (drafts.delete(splitId)) watchers.forEach(watcher => watcher());
-  },
-  // Changes the open draft. Refused once it's closed, e.g. S33 has gone.
-  change(splitId: string, change: (draft: SplitDraft) => SplitDraft): void {
-    const draft = drafts.get(splitId);
-    if (!draft) throw new Error('That split is no longer being edited');
-    splitDrafts.open(splitId, change(draft));
-  },
-  watch(watcher: () => void): () => void {
-    watchers.add(watcher);
-    return () => watchers.delete(watcher);
-  },
-};
+// The drafts open now, by Split ID.
+export const splitDrafts = createDraftStore<SplitDraft>('That split is no longer being edited');
 
 // What Create on New category does for a Split: puts the new Category in its
 // draft, to be made on Save. Refused as Save would refuse it, before the

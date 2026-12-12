@@ -6,11 +6,13 @@ import type { ExerciseState } from '@/core/tracker';
 
 type Listable = { id: string };
 
-// One of the Workout's own Exercises, as the chooser lists it.
+// One of the Workout's own Exercises, as the chooser lists it, and the
+// Interval block it's in, null for none.
 export type ListedEntry<Exercise extends Listable> = {
   id: string;
   exercise: Exercise;
   state: ExerciseState;
+  intervalBlockId: string | null;
 };
 
 // What the list holds besides the library, as the chooser was opened for:
@@ -22,10 +24,17 @@ export type ListedEntry<Exercise extends Listable> = {
 //   already, so they're neither to do nor in the library.
 // - 'category': choosing for a Category, with those its next Workout starts
 //   with already, each there once
+// An Exercise in an Interval block isn't the Workout's or the Category's own
+// here: it's done with its block, which is set up on S46, and the same
+// Exercise can still go in on its own.
 export type ListFor<Exercise extends Listable> =
   | { kind: 'library' }
   | { kind: 'next'; entries: ListedEntry<Exercise>[]; inSuperset?: string[] }
-  | { kind: 'category'; name: string; exercises: Listable[] };
+  | {
+      kind: 'category';
+      name: string;
+      exercises: (Listable & { intervalBlockId: string | null })[];
+    };
 
 export type ExerciseList<Exercise extends Listable> = {
   // The Exercise being done, when the search typed finds it: it can't be
@@ -70,8 +79,10 @@ export function exerciseList<Exercise extends Listable>({
   const isFound = (exercise: Listable) => found.some(({ id }) => id === exercise.id);
   const inSuperset = (listFor.kind === 'next' && listFor.inSuperset) || [];
   const isInSuperset = ({ id }: Listable) => inSuperset.includes(id);
-  const entries = listFor.kind === 'next' ? listFor.entries : [];
-  const inCategory = listFor.kind === 'category' ? listFor.exercises : [];
+  const onTheirOwn = <E extends { intervalBlockId: string | null }>(list: E[]) =>
+    list.filter(each => each.intervalBlockId === null);
+  const entries = listFor.kind === 'next' ? onTheirOwn(listFor.entries) : [];
+  const inCategory = listFor.kind === 'category' ? onTheirOwn(listFor.exercises) : [];
   // The Exercises listed, or left out, as the Workout's or the Category's own.
   const own = [
     ...entries

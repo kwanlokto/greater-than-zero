@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactElement } from 'react';
+import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
@@ -35,6 +35,9 @@ type Props = {
   // Superset, and the icon its row is marked with for that.
   onChooseEntry?: (entry: ListedEntry<Exercise>) => void;
   entryIcon?: IconName;
+  // Rows above everything the list holds, such as Interval block on the
+  // Workout's chooser.
+  header?: ReactNode;
 };
 
 // The Exercise library with a search bar and muscle-group chips, its rows
@@ -47,6 +50,7 @@ export function ExerciseBrowser({
   onChooseEntry,
   entryIcon = 'arrow_circle_right',
   narrowTo = null,
+  header,
 }: Props) {
   const { colors } = useAppTheme();
   const bottomInset = useBottomInset();
@@ -118,6 +122,7 @@ export function ExerciseBrowser({
         ListHeaderComponent={
           list && (
             <>
+              {header}
               {list.doingNow && (
                 <>
                   <GroupTitle title="Doing now" />

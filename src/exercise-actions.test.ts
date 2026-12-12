@@ -165,7 +165,7 @@ describe('Removing an Exercise from a Workout', () => {
     expect(told).toEqual([
       {
         title: failure,
-        message: 'A finished Workout keeps at least one Set: delete the Workout instead',
+        message: 'A finished Workout keeps a Set or an Interval block: delete the Workout instead',
       },
     ]);
     const [kept] = await entriesOf(tracker, done.id);

@@ -71,6 +71,9 @@ export const fonts = {
 // or labels something, and bold, Material 3 Expressive's emphasized style,
 // for a word that has to stand out in what's read.
 export const type = StyleSheet.create({
+  // The one number a screen is about, read from across the room: an
+  // Interval block's countdown.
+  displayLarge: { fontFamily: fonts.regular, fontSize: 57, lineHeight: 64 },
   // One big number, such as the rest countdown.
   displayMedium: { fontFamily: fonts.regular, fontSize: 45, lineHeight: 52 },
   // A tab's title.

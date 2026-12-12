@@ -55,6 +55,15 @@ describe('Choose exercise with nothing to narrow', () => {
     expect(firstOf(none)).toBe('All');
   });
 
+  it('offers Full body for a conditioning Category', () => {
+    const conditioning = narrowingFor({ name: 'Conditioning', muscleGroups: ['full body'] });
+
+    expect(chipsOf(conditioning)).toEqual([
+      ['Full body', ['full body']],
+      ['All exercises', 'all'],
+    ]);
+  });
+
   it('is as it was for a Category of every muscle group', () => {
     const everything = narrowingFor({ name: 'Full Body', muscleGroups: [...muscleGroups] });
 

@@ -1,12 +1,17 @@
-// The notification that says a rest is over, kept in step with the Workout in
-// progress. It reaches the phone through a Notifier: phone-notifier.ts on the
-// phone, a fake in the tests.
+// The notifications that say a rest is over, and that an Interval block's
+// time is up, kept in step with the Workout in progress. They reach the phone
+// through a Notifier: phone-notifier.ts on the phone, a fake in the tests.
+// A block notifies only at its end, never at each change of phase, as the
+// lifter who leaves the app has put the phone down.
 
-import { restSecondsLeft } from '@/core/tracker';
+import type { WorkoutToLog } from '@/core/tracker';
 
-// What the phone does for the rest-end notification.
+// Which of the two notifications.
+export type Ending = 'rest' | 'block';
+
+// What the phone does for the notifications.
 export type Notifier = {
-  // The channel the notification shows on, needed before scheduling it.
+  // The channels the notifications show on, needed before scheduling one.
   setUp(): Promise<void>;
   // Whether the phone lets the app show notifications.
   isAllowed(): Promise<boolean>;
@@ -14,16 +19,31 @@ export type Notifier = {
   // shown: Android stops showing it once it's been declined twice on this
   // install.
   askPermission(): Promise<void>;
-  // There's only ever one notification: scheduling it again replaces it.
-  schedule(at: Date): Promise<void>;
+  // There's only ever one notification of each kind: scheduling it again
+  // replaces it.
+  schedule(which: Ending, at: Date): Promise<void>;
   // Cancels it, and takes it away if it's already showing, so logging the
   // next Set tidies away "Rest over".
-  clear(): Promise<void>;
+  clear(which: Ending): Promise<void>;
 };
 
-// The Workout in progress as far as the notification goes: when its rest
-// ends, null with no rest running.
-export type WorkoutResting = { restEndsAt: Date | null };
+// The Workout in progress as far as the notifications go: when its rest ends,
+// null with no rest running, and when its running block's time is up, null
+// with none running (see blockEndOf).
+export type WorkoutEndings = { restEndsAt: Date | null; blockEndsAt: Date | null };
+
+// When the Workout's running Interval block is over: null with none started,
+// or while it's paused, or once it's ended. A block that ran its time out
+// keeps its end, now past; only one runs at a time, so the latest end is the
+// one still to come.
+export function blockEndOf(workout: Pick<WorkoutToLog, 'entries'>): Date | null {
+  let latest: Date | null = null;
+  for (const entry of workout.entries) {
+    const endsAt = entry.inBlock?.block.endsAt;
+    if (endsAt && (!latest || endsAt > latest)) latest = endsAt;
+  }
+  return latest;
+}
 
 export type RestEndNotification = ReturnType<typeof createRestEndNotification>;
 
@@ -52,25 +72,34 @@ export function createRestEndNotification(notifier: Notifier, now: () => Date = 
     return asking;
   }
 
-  async function sync(restEndsAt: Date | null) {
+  async function sync(endings: WorkoutEndings) {
     await setUpOnce();
-    await attempt('schedule the rest-end notification', async () => {
-      await notifier.clear();
-      if (restEndsAt && restSecondsLeft(restEndsAt, now()) > 0) await notifier.schedule(restEndsAt);
-    });
+    const due: [Ending, Date | null][] = [
+      ['rest', endings.restEndsAt],
+      ['block', endings.blockEndsAt],
+    ];
+    for (const [which, at] of due) {
+      await attempt(`schedule the ${which}-end notification`, async () => {
+        await notifier.clear(which);
+        if (at && at.getTime() > now().getTime()) await notifier.schedule(which, at);
+      });
+    }
   }
 
   return {
-    // Called with the Workout in progress, or null with none or while the
-    // rest timer is switched off, whenever it changes. Permission is asked when a Workout starts and notifications
-    // aren't allowed, once a launch. One notification stays scheduled for the
-    // end of its rest, moved with it, and none once the rest is over or the
-    // Workout is finished or discarded. Changes are handled one at a time, so
-    // quick ±15 s taps can't leave an older time scheduled. Resolves once
-    // it's all done; nothing it does is refused, as a failure is only logged.
-    follow(workout: WorkoutResting | null): Promise<void> {
+    // Called with the Workout in progress, or null with none, or with
+    // nothing to notify about, whenever it changes. Permission is asked when
+    // a Workout starts and notifications aren't allowed, once a launch. One
+    // notification stays scheduled for the end of its rest, moved with it,
+    // and none once the rest is over or the Workout is finished or
+    // discarded; another for the end of a block, while it runs. Changes are
+    // handled one at a time, so quick ±15 s taps can't leave an older time
+    // scheduled. Resolves once it's all done; nothing it does is refused, as
+    // a failure is only logged.
+    follow(workout: WorkoutEndings | null): Promise<void> {
       const asked = workout ? askOnce() : undefined;
-      syncs = syncs.then(() => sync(workout?.restEndsAt ?? null));
+      const endings = workout ?? { restEndsAt: null, blockEndsAt: null };
+      syncs = syncs.then(() => sync(endings));
       return Promise.all([asked, syncs]).then(() => undefined);
     },
   };

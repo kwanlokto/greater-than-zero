@@ -1,4 +1,5 @@
 import type { Exercise, NewExercise, Tracker } from '@/core/tracker';
+import { blockDrafts, withExerciseAdded } from '@/interval-block-draft';
 import { runOrTell, type Prompter } from '@/prompter';
 
 // What the chooser was opened for: the Workout in progress to choose what to
@@ -6,13 +7,16 @@ import { runOrTell, type Prompter } from '@/prompter';
 // (workoutId); an Exercise of the Workout in progress to superset with
 // another (supersetWith, its entry, and workoutId); or the Category whose
 // next Workout to start with another Exercise (categoryId), or with one in
-// place of the Exercise there (categoryId and swapExerciseId).
+// place of the Exercise there (categoryId and swapExerciseId); or an Interval
+// block being set up on S46, by its draft's key, for a Workout (blockDraft
+// and workoutId).
 export type ChoiceParams = {
   nextIn?: string;
   workoutId?: string;
   supersetWith?: string;
   categoryId?: string;
   swapExerciseId?: string;
+  blockDraft?: string;
 };
 
 type Chosen = Pick<Exercise, 'id'>;
@@ -32,7 +36,29 @@ export function choiceFor({
   supersetWith,
   categoryId,
   swapExerciseId,
+  blockDraft,
 }: ChoiceParams) {
+  if (blockDraft && workoutId) {
+    // Added to the block's draft, its weight typed in the display unit, until
+    // S46 adds the block or saves it.
+    return {
+      title: 'Add to block',
+      icon: 'add_circle',
+      failure: "Couldn't add the exercise",
+      params: { blockDraft, workoutId },
+      choosingFor: { workoutId },
+      put: async (tracker: Tracker, exercise: Chosen): Promise<unknown> => {
+        const [found, displayUnit] = await Promise.all([
+          tracker.getExercise(exercise.id),
+          tracker.getDisplayUnit(),
+        ]);
+        if (!found) throw new Error('No such Exercise');
+        return blockDrafts.change(blockDraft, draft =>
+          withExerciseAdded(draft, found, displayUnit),
+        );
+      },
+    } as const;
+  }
   if (supersetWith && workoutId) {
     // The Workout's own Exercises still to do come first, those of the
     // Superset left out: one chosen moves beside it. One from the library is
@@ -107,9 +133,10 @@ export function choiceFor({
 
 export type Choice = NonNullable<ReturnType<typeof choiceFor>>;
 
-// Choosing an Exercise in the chooser: it's added to the Workout or the
-// Category, or swapped into the Category, as the chooser was opened for. Says whether it's
-// there now. A refusal is told, and the chooser stays open to pick another.
+// Choosing an Exercise in the chooser: it's added to the Workout, the
+// Category or the Interval block being set up, or swapped into the Category,
+// as the chooser was opened for. Says whether it's there now. A refusal is
+// told, and the chooser stays open to pick another.
 export async function chooseExercise(
   tracker: Tracker,
   prompter: Prompter,

@@ -16,7 +16,15 @@ import { createTracker, type Tracker } from './tracker';
 // read that goes through one of them from end to end gets slower with every
 // month of use; the indexes in schema.ts are what let reads look rows up
 // instead.
-const growing = ['sets', 'exercise_entries', 'planned_sets', 'food_items', 'meals'];
+const growing = [
+  'sets',
+  'exercise_entries',
+  'planned_sets',
+  'interval_blocks',
+  'interval_block_periods',
+  'food_items',
+  'meals',
+];
 
 // Where the reads that never go away are mounted: the four tabs, the Workout
 // screen over them, the Workout in progress they share, and the rest-end
@@ -66,8 +74,21 @@ async function trackerInUse() {
   await doCategoryWorkout(tracker, categories[1].id);
   clock.setTime('2026-11-02T18:00:00-05:00');
   const { workout } = await doCategoryWorkout(tracker, categories[0].id);
+  // A block done before, and one in the Workout in progress, so its last
+  // result is looked for.
+  const [burpee] = await tracker.searchExercises({ query: 'Burpee' });
+  const amrap = {
+    settings: { format: 'amrap' as const, lengthSeconds: 600 },
+    exercises: [{ exerciseId: burpee.id, weight: null, weightUnit: 'kg' as const, targetReps: 10 }],
+  };
+  clock.setTime('2026-11-03T18:00:00-05:00');
+  const conditioning = await tracker.startWorkout();
+  const done = await tracker.addIntervalBlock(conditioning.id, amrap);
+  await tracker.startIntervalBlock(done.id);
+  await tracker.finishWorkout(conditioning.id);
   clock.setTime(`${today}T18:00:00-05:00`);
-  await tracker.startWorkout({ repeatOf: workout.id });
+  const inProgress = await tracker.startWorkout({ repeatOf: workout.id });
+  await tracker.addIntervalBlock(inProgress.id, amrap);
   const meal = await tracker.createMeal();
   await tracker.addFoodItem(meal.id, yogurt);
   await tracker.addFoodItem(meal.id, granola);

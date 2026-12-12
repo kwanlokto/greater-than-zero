@@ -66,8 +66,25 @@ describe('Exercise library', () => {
 
     const found = await tracker.searchExercises({ query: '  ' });
 
-    expect(found).toHaveLength(41);
+    expect(found).toHaveLength(49);
     expect(names(found).slice(0, 3)).toEqual(['Ab Wheel Rollout', 'Barbell Curl', 'Barbell Row']);
+  });
+
+  it('has conditioning Exercises for Interval blocks under Full body', async () => {
+    const tracker = createTracker(createTestDatabase());
+
+    const found = await tracker.searchExercises({ muscleGroups: ['full body'] });
+
+    expect(found.map(({ name, trackingType }) => [name, trackingType])).toEqual([
+      ['Battle Ropes', 'bodyweight'],
+      ['Box Jump', 'bodyweight'],
+      ['Burpee', 'bodyweight'],
+      ['Jump Rope', 'bodyweight'],
+      ['Jump Squat', 'bodyweight'],
+      ['Jumping Jack', 'bodyweight'],
+      ['Kettlebell Swing', 'weighted'],
+      ['Mountain Climber', 'bodyweight'],
+    ]);
   });
 
   it('describes each built-in Exercise by its name, tracking type and main muscle group', async () => {
@@ -152,4 +169,12 @@ const publishedBuiltInIds = {
   '228f7f68-3ea4-4275-a79b-75efac38f8ee': 'Hanging Leg Raise',
   '4887d8f8-1f2a-4f28-bb65-2b5c0a834b5b': 'Cable Crunch',
   'd72fc32a-8193-45b4-833b-8670b8ee4ec8': 'Ab Wheel Rollout',
+  '51790b4b-bbaa-4be4-b229-81b1715e2a33': 'Burpee',
+  '841ff8f4-ab7b-4251-bd4c-48a8bd61ba05': 'Kettlebell Swing',
+  '07d4fbb2-fe17-4e72-aa53-c488970a2013': 'Mountain Climber',
+  '3574fc7d-b9ba-42d4-9395-e3fda55b8cb7': 'Jumping Jack',
+  '79a144f2-dbb7-4576-8d14-62c4e691fe2f': 'Jump Squat',
+  '73eb7a99-9e6a-41ad-9d57-0bbbec88e14d': 'Box Jump',
+  'b069c964-e81b-47c5-bb12-1470b70f591c': 'Jump Rope',
+  'a289e4e1-668b-4cac-b0c2-9411767e5a55': 'Battle Ropes',
 };

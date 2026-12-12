@@ -6,8 +6,16 @@ import { and, asc, eq, type SQL } from 'drizzle-orm';
 
 import { dueOnEachPage, isDropUnderWay, standingToShow, turnFactsOf } from './current-exercise';
 import { exerciseQueryColumns } from './exercises';
+import { blockOf, blockPartOf, type IntervalBlock } from './interval-blocks';
 import { notDeleted } from './records';
-import { exerciseEntries, plannedSets, sets, workouts, type WeightUnit } from './schema';
+import {
+  exerciseEntries,
+  intervalBlockPeriods,
+  plannedSets,
+  sets,
+  workouts,
+  type WeightUnit,
+} from './schema';
 import { workoutOrder } from './session-history';
 import type { TrackerDatabase } from './tracker';
 import { withDisplayWeight } from './weights';
@@ -42,9 +50,25 @@ export function createWorkoutReads(
         entries: {
           where: notDeleted(exerciseEntries),
           orderBy: asc(exerciseEntries.position),
-          columns: { id: true, supersetId: true },
+          columns: {
+            id: true,
+            supersetId: true,
+            intervalBlockId: true,
+            blockWeight: true,
+            blockWeightUnit: true,
+            targetReps: true,
+            blockReps: true,
+          },
           with: {
             exercise: { columns: exerciseQueryColumns },
+            intervalBlock: {
+              with: {
+                periods: {
+                  where: notDeleted(intervalBlockPeriods),
+                  columns: { period: true, reps: true },
+                },
+              },
+            },
             sets: {
               where: notDeleted(sets),
               orderBy: asc(sets.position),
@@ -78,7 +102,19 @@ export function createWorkoutReads(
     const displayUnit = await getDisplayUnit();
     return found.map(({ category, currentEntryId, latestEntryId, dropFromSetId, ...workout }) => {
       const isInProgress = workout.finishedAt === null;
-      const facts = workout.entries.map(turnFactsOf);
+      const facts = workout.entries.map(entry =>
+        turnFactsOf({ ...entry, blockStarted: Boolean(entry.intervalBlock?.startedAt) }),
+      );
+      // Each block once, shared by its Exercises.
+      const blocks = new Map<string, IntervalBlock>();
+      const blockOfEntry = ({ intervalBlock }: (typeof workout.entries)[number]) => {
+        if (!intervalBlock) return null;
+        const { periods, ...row } = intervalBlock;
+        const count = workout.entries.filter(each => each.intervalBlockId === row.id).length;
+        const block = blocks.get(row.id) ?? blockOf(row, periods, count);
+        blocks.set(row.id, block);
+        return block;
+      };
       const { states, ...standing } = standingToShow(
         { currentEntryId, latestEntryId, isFinished: !isInProgress },
         facts,
@@ -87,20 +123,27 @@ export function createWorkoutReads(
       return {
         ...workout,
         categoryName: category?.name ?? null,
-        entries: workout.entries.map((entry, index) => ({
-          ...entry,
-          sets: entry.sets.map(({ plannedSetId, ...set }) => ({
-            ...withDisplayWeight(set, displayUnit),
-            fromPlan: plannedSetId !== null,
-          })),
-          state: states[index],
-          isDue: due.has(entry.id),
-          dropUnderWay: isDropUnderWay(
-            { currentEntryId: standing.currentEntryId, dropFromSetId },
-            entry.id,
-            entry.sets[entry.sets.length - 1],
-          ),
-        })),
+        entries: workout.entries.map((read, index) => {
+          const { intervalBlock, blockWeight, blockWeightUnit, targetReps, blockReps, ...entry } =
+            read;
+          const block = blockOfEntry(read);
+          const part = { blockWeight, blockWeightUnit, targetReps, blockReps };
+          return {
+            ...entry,
+            inBlock: block && { ...blockPartOf(part, displayUnit), block },
+            sets: entry.sets.map(({ plannedSetId, ...set }) => ({
+              ...withDisplayWeight(set, displayUnit),
+              fromPlan: plannedSetId !== null,
+            })),
+            state: states[index],
+            isDue: due.has(entry.id),
+            dropUnderWay: isDropUnderWay(
+              { currentEntryId: standing.currentEntryId, dropFromSetId },
+              entry.id,
+              entry.sets[entry.sets.length - 1],
+            ),
+          };
+        }),
         ...standing,
       };
     });

@@ -3,6 +3,7 @@ import { useRef } from 'react';
 
 import { alertPrompter } from '@/alert-prompter';
 import { ExerciseBrowser, ExerciseRow } from '@/components/exercise-browser';
+import { ListRow } from '@/components/list-row';
 import { pageHolding, type Exercise, type MuscleGroup } from '@/core/tracker';
 import { tracker } from '@/database';
 import { choiceFor, chooseExercise, chooseFromWorkout, type ChoiceParams } from '@/exercise-choice';
@@ -94,6 +95,24 @@ export default function ChooseExerciseScreen() {
           listFor={listFor}
           onChooseEntry={chooseEntry}
           entryIcon={choice.entryIcon}
+          header={
+            // What's next in the Workout in progress can be an Interval
+            // block, set up on its own screen.
+            params.nextIn !== undefined && (
+              <ListRow
+                title="Interval block"
+                subtitle="HIIT, Tabata, EMOM or AMRAP"
+                icon="timer"
+                trailingIcon="chevron_right"
+                onPress={() =>
+                  router.navigate({
+                    pathname: '/workout/interval-block',
+                    params: { workoutId: params.nextIn },
+                  })
+                }
+              />
+            )
+          }
         />
       )}
     </>

@@ -8,7 +8,13 @@ import {
   startWorkoutWithEach,
   type TestStart,
 } from '@/core/test-helpers';
-import { createTracker, type Tracker, type Workout } from '@/core/tracker';
+import {
+  createTracker,
+  pageHolding,
+  type BlockSettings,
+  type Tracker,
+  type Workout,
+} from '@/core/tracker';
 import { formatTimeOfDay } from '@/dates';
 
 import {
@@ -56,13 +62,22 @@ const push = { categoryId: 'c1', categoryName: 'Push' };
 
 // A Workout as the screens read it.
 // The Exercises of the page Done goes to: the next Exercise, with the rest
-// of its Superset when it's in one.
+// of its Superset or its Interval block when it's in one.
 function nextPageOf(workout: Workout) {
-  const next = workout.entries.find(entry => entry.id === workout.nextEntryId);
-  if (!next) return undefined;
-  return next.supersetId === null
-    ? [next]
-    : workout.entries.filter(entry => entry.supersetId === next.supersetId);
+  const next = pageHolding(workout.entries, workout.nextEntryId);
+  return next.length > 0 ? next : undefined;
+}
+
+const amrap: BlockSettings = { format: 'amrap', lengthSeconds: 600 };
+
+// Adds an Interval block of Burpee to the Workout in progress, at the place
+// reached.
+async function addBurpeeBlock(tracker: Tracker, workoutId: string, settings = amrap) {
+  const burpee = await findExerciseByName(tracker, 'Burpee');
+  return tracker.addIntervalBlock(workoutId, {
+    settings,
+    exercises: [{ exerciseId: burpee.id, weight: null, weightUnit: 'kg', targetReps: 10 }],
+  });
 }
 
 async function read(tracker: Tracker, id: string) {
@@ -202,6 +217,29 @@ describe('Workout labels', () => {
     expect(await leftOut()).toBeUndefined();
   });
 
+  it('counts the Interval blocks not started that finishing leaves out, with the Exercises', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await startAndLog(tracker, [['Squat', 1]]);
+    const leftOut = async () => exercisesLeftOut(await read(tracker, workout.id));
+
+    const block = await addBurpeeBlock(tracker, workout.id);
+    expect(await leftOut()).toBe('1 interval block not started will be left out.');
+    const dip = await findExerciseByName(tracker, 'Dip');
+    await tracker.addExerciseToWorkout(workout.id, dip.id);
+    await addBurpeeBlock(tracker, workout.id);
+    expect(await leftOut()).toBe(
+      '1 exercise with no sets and 2 interval blocks not started will be left out.',
+    );
+
+    const { entries } = await read(tracker, workout.id);
+    const blockEntry = entries.find(entry => entry.inBlock?.block.id === block.id)!;
+    await tracker.doExerciseNow(blockEntry.id);
+    await tracker.startIntervalBlock(block.id);
+    expect(await leftOut()).toBe(
+      '1 exercise with no sets and 1 interval block not started will be left out.',
+    );
+  });
+
   it("sums up a finished Workout for Today's card: when it took place, its Exercises and its Sets", async () => {
     const clock = clockAt('2026-09-12T18:00:00');
     const tracker = createTracker(createTestDatabase(), clock);
@@ -253,6 +291,29 @@ describe('Workout labels', () => {
     expect(doneWorkoutSummary(dipSkipped)).toBe(`${times} · 1 exercise · 2 sets`);
   });
 
+  it("leaves a finished Workout's Interval blocks out of its summary, which has a line each", async () => {
+    const clock = clockAt('2026-09-12T18:00:00');
+    const tracker = createTracker(createTestDatabase(), clock);
+    // Squat, then a block, or the block alone.
+    const done = async (squatSets: number) => {
+      clock.setTime('2026-09-12T18:00:00');
+      const workout = await startAndLog(tracker, squatSets > 0 ? [['Squat', squatSets]] : []);
+      const [squat] = (await read(tracker, workout.id)).entries;
+      if (squat) await tracker.endExercise(squat.id);
+      const block = await addBurpeeBlock(tracker, workout.id);
+      await tracker.startIntervalBlock(block.id);
+      clock.setTime('2026-09-12T19:05:00');
+      await tracker.finishWorkout(workout.id);
+      return read(tracker, workout.id);
+    };
+    const withSquat = await done(2);
+    const { startedAt, finishedAt } = withSquat;
+    const times = `${formatTimeOfDay(startedAt)} – ${formatTimeOfDay(finishedAt!)}`;
+
+    expect(doneWorkoutSummary(withSquat)).toBe(`${times} · 1 exercise · 2 sets`);
+    expect(doneWorkoutSummary(await done(0))).toBe(times);
+  });
+
   it('names the Exercise Done goes to, and none from the last', async () => {
     const tracker = createTracker(createTestDatabase());
     const done = await doWorkoutWithEach(tracker, ['Bench Press', 'Cable Fly']);
@@ -289,6 +350,20 @@ describe('Workout labels', () => {
     const repeat = await tracker.startWorkout({ repeatOf: workout.id });
 
     expect(doneLabel(nextPageOf(await read(tracker, repeat.id)))).toBe('Done · next: Superset');
+  });
+
+  it('names an Interval block next by its format', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await startAndLog(tracker, [['Squat', 1]]);
+    const [squat] = (await read(tracker, workout.id)).entries;
+    await tracker.endExercise(squat.id);
+    const block = await addBurpeeBlock(tracker, workout.id);
+    await tracker.startIntervalBlock(block.id);
+    await tracker.finishWorkout(workout.id);
+
+    const repeat = await tracker.startWorkout({ repeatOf: workout.id });
+
+    expect(doneLabel(nextPageOf(await read(tracker, repeat.id)))).toBe('Done · next: AMRAP');
   });
 
   it("counts an Exercise's Sets, warm-ups among them", () => {

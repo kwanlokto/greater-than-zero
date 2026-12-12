@@ -38,7 +38,8 @@ describe('Built-in Splits', () => {
       builtIn.flatMap(({ categories }) => categories.map(c => [c.name, c.muscleGroups])),
     );
     expect(groups).toEqual({
-      'Full Body': [...muscleGroups],
+      // Every muscle group a lift trains: Full body is for conditioning.
+      'Full Body': muscleGroups.filter(group => group !== 'full body'),
       Upper: ['chest', 'back', 'shoulders', 'biceps', 'triceps'],
       Lower: ['quads', 'hamstrings', 'glutes', 'calves', 'core'],
       Push: ['chest', 'shoulders', 'triceps'],

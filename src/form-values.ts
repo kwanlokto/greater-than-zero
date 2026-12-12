@@ -228,3 +228,17 @@ export function readWeighIn(text: string): Reading<number> {
   const weight = filledNumberIn(text, asTyped);
   return judged(weight, problemWithWeighIn(weight));
 }
+
+// Interval blocks
+
+// A box of a number stored as typed, such as an Interval block's numbers on
+// S46 or the reps of its result: null when blank, NaN when it isn't a number.
+// The form decides what blank means, and the core what's allowed.
+export function typedNumberIn(text: string): number | null {
+  return numberIn(text, asTyped);
+}
+
+// Such a number in its box, blank for none.
+export function typedBoxOf(value: number | null): string {
+  return textOf(value, asTyped);
+}

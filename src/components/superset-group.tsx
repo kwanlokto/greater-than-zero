@@ -7,6 +7,8 @@ import { space, textInset, useAppTheme } from '@/theme';
 
 type Props = {
   children: ReactNode;
+  // Its heading: "Superset", or an Interval block's.
+  title?: string;
   // The room between its Exercises: what the list it stands in has between
   // its own.
   gap: number;
@@ -18,15 +20,22 @@ type Props = {
 };
 
 // A Superset's Exercises together, as they were done in turn: under a
-// "Superset" heading, set in behind a rule that runs down beside them.
-export function SupersetGroup({ children, gap, trailing, inCard = false }: Props) {
+// "Superset" heading, set in behind a rule that runs down beside them. An
+// Interval block's stand the same way under its own.
+export function SupersetGroup({
+  children,
+  title = 'Superset',
+  gap,
+  trailing,
+  inCard = false,
+}: Props) {
   const { colors } = useAppTheme();
 
   return (
     <View style={styles.group}>
       <View style={[styles.heading, !inCard && styles.onScreen]}>
         <AppText variant="titleSmall" tone="muted" style={styles.title}>
-          Superset
+          {title}
         </AppText>
         {trailing}
       </View>
@@ -46,20 +55,22 @@ type ListProps<E> = {
   inCard?: boolean;
   // How one Exercise is drawn.
   renderEntry: (entry: E) => ReactNode;
+  // How an Interval block is drawn, given its Exercises in order.
+  renderBlock: (entries: E[]) => ReactNode;
 };
 
 // A Workout's Exercises in their groups (see groupsOf): each Superset's
-// together under its heading, each other Exercise as it is, among the list's
-// own.
-export function ExercisesBySuperset<E extends { id: string; supersetId: string | null }>({
-  entries,
-  gap,
-  inCard,
-  renderEntry,
-}: ListProps<E>) {
+// together under its heading, each Interval block as the list draws one, and
+// each other Exercise as it is, among the list's own.
+export function ExercisesInGroups<
+  E extends { id: string; supersetId: string | null; intervalBlockId: string | null },
+>({ entries, gap, inCard, renderEntry, renderBlock }: ListProps<E>) {
   return (
     <>
       {groupsOf(entries).map(group => {
+        if (group[0].intervalBlockId !== null) {
+          return <Fragment key={group[0].id}>{renderBlock(group)}</Fragment>;
+        }
         const drawn = group.map(entry => <Fragment key={entry.id}>{renderEntry(entry)}</Fragment>);
         return group.length > 1 ? (
           <SupersetGroup key={group[0].id} gap={gap} inCard={inCard}>

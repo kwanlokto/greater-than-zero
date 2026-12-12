@@ -30,7 +30,7 @@ import {
   type SplitDraft,
 } from '@/split-draft';
 import { space } from '@/theme';
-import { useSplitDraft } from '@/use-split-draft';
+import { useDraft } from '@/use-draft';
 import { useTrackerQuery } from '@/use-tracker-query';
 
 // One Split: its name, whether it's the active one, and its Categories in
@@ -49,7 +49,7 @@ export default function SplitScreen() {
     return { split: split ?? null, categories };
   }, [id]);
   const split = read?.split;
-  const draft = useSplitDraft(id);
+  const draft = useDraft(splitDrafts, id);
   // Once saved or deleted, leaving loses nothing, so it doesn't ask.
   const [leaving, setLeaving] = useState(false);
 

@@ -286,7 +286,7 @@ describe('Finishing a Workout with planned Sets', () => {
 
     expect(canFinishWorkout(started)).toBe(false);
     await expect(tracker.finishWorkout(workout.id)).rejects.toThrow(
-      'A Workout needs at least one Set to be finished',
+      'A Workout needs a Set, or an Interval block started, to be finished',
     );
   });
 

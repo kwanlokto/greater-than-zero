@@ -10,8 +10,9 @@ import { MoveAndRemoveButtons, RemoveButton } from '@/components/move-and-remove
 import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { SupersetGroup } from '@/components/superset-group';
-import type { Exercise } from '@/core/tracker';
+import type { StartingExercise } from '@/core/tracker';
 import { tracker } from '@/database';
+import { blockTitle, partLine } from '@/interval-block-labels';
 import { runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
 import { startsWithSource } from '@/split-labels';
@@ -22,7 +23,8 @@ import { useTrackerQuery } from '@/use-tracker-query';
 
 // The Exercises a Category's next Workout starts with, to change and start
 // it from: in order, each to move, swap or take out, and more to add; a
-// Superset's together, moved as one. It opens
+// Superset's together, moved as one, and an Interval block's under its
+// title, moved and taken out as one. It opens
 // on what starting the Category would bring now, and the first change makes
 // that list the lifter's own. Every change is saved as it's made, so going
 // back without starting keeps them for next time. Opened only by "New set of
@@ -49,19 +51,27 @@ export default function CategoryExercisesScreen() {
 
   const { name, startsWith } = category;
 
-  // A group moves as one: moving any of its Exercises moves it.
-  const moveGroup = (group: StartingGroup<Exercise>, way: 'up' | 'down') => {
+  // A group moves as one: moving any of its Exercises moves it, and a block
+  // is moved by its own.
+  const moveGroup = (group: StartingGroup<StartingExercise>, way: 'up' | 'down') => {
     const to = way === 'up' ? group.up : group.down;
     if (to === undefined) return;
+    const [first] = group.exercises;
     return runOrAlert("Couldn't move the exercise", () =>
-      tracker.moveExerciseInCategory(id, group.exercises[0].id, to),
+      first.intervalBlockId !== null
+        ? tracker.moveIntervalBlockInCategory(id, first.intervalBlockId, to)
+        : tracker.moveExerciseInCategory(id, first.id, to),
     );
   };
   // Taking one out asks nothing: adding it back is as quick. One taken out
   // of a Superset leaves it.
-  const remove = (exercise: Exercise) =>
+  const remove = (exercise: StartingExercise) =>
     runOrAlert("Couldn't remove the exercise", () =>
       tracker.removeExerciseFromCategory(id, exercise.id),
+    );
+  const removeBlock = (blockId: string) =>
+    runOrAlert("Couldn't remove the block", () =>
+      tracker.removeIntervalBlockFromCategory(id, blockId),
     );
 
   // navigate, not push, so a double tap opens the chooser once.
@@ -119,9 +129,18 @@ export default function CategoryExercisesScreen() {
             one to swap it.
           </Note>
           {/* Sections of Exercises on their own in one list of rows; a
-              Superset in its own, under its heading, which moves it. */}
+              Superset or an Interval block in its own, under its heading,
+              which moves it. */}
           {startingSections(startingGroups(startsWith.exercises)).map(section =>
-            section.superset ? (
+            section.kind === 'block' ? (
+              <BlockSection
+                key={section.groups[0].exercises[0].id}
+                group={section.groups[0]}
+                index={section.index}
+                onMove={to => moveGroup(section.groups[0], to < section.index ? 'up' : 'down')}
+                onRemove={removeBlock}
+              />
+            ) : section.kind === 'superset' ? (
               <SupersetGroup
                 key={section.groups[0].exercises[0].id}
                 gap={space.sm}
@@ -186,9 +205,59 @@ export default function CategoryExercisesScreen() {
   );
 }
 
+type BlockSectionProps = {
+  group: StartingGroup<StartingExercise>;
+  index: number;
+  onMove: (toIndex: number) => Promise<unknown> | undefined;
+  onRemove: (blockId: string) => Promise<unknown>;
+};
+
+// An Interval block, under its title, with buttons to move it and take it
+// out as one: its Exercises in turn, each with its weight and its target.
+// They aren't swapped one at a time, as a block is set up on S46.
+function BlockSection({ group, index, onMove, onRemove }: BlockSectionProps) {
+  const [first] = group.exercises;
+  const block = first.inBlock!;
+  const blockId = first.intervalBlockId!;
+  const title = blockTitle(block.settings, group.exercises.length);
+
+  return (
+    <SupersetGroup
+      title={title}
+      gap={space.sm}
+      trailing={
+        <View style={styles.supersetMoves}>
+          <MoveAndRemoveButtons
+            name={title}
+            index={index}
+            isLast={group.down === undefined}
+            onMove={to => onMove(to)}
+            onRemove={() => onRemove(blockId)}
+          />
+        </View>
+      }
+    >
+      <ListGroup>
+        {group.exercises.map(exercise => {
+          const { weight, weightUnit, targetReps } = exercise.inBlock!;
+          const load =
+            weight !== null && weightUnit !== null ? { value: weight, unit: weightUnit } : null;
+          return (
+            <ListRow
+              key={exercise.id}
+              title={exercise.name}
+              subtitle={partLine(load, targetReps)}
+            />
+          );
+        })}
+      </ListGroup>
+    </SupersetGroup>
+  );
+}
+
 type RowProps = {
   categoryId: string;
-  exercise: Exercise;
+  exercise: StartingExercise;
   // Its buttons: to move it and take it out, or in a Superset, which moves
   // as one, to take it out.
   trailing: ReactNode;

@@ -21,7 +21,15 @@ import {
 } from 'drizzle-orm';
 
 import { notDeleted } from './records';
-import { exerciseEntries, exercises, sets, workouts, type WeightUnit } from './schema';
+import {
+  exerciseEntries,
+  exercises,
+  intervalBlocks,
+  sets,
+  workouts,
+  type IntervalFormat,
+  type WeightUnit,
+} from './schema';
 import type { TrackerDatabase } from './tracker';
 import { withDisplayWeight, type EnteredWeight } from './weights';
 import type { LastTime, Workout, WorkoutSet } from './workouts';
@@ -402,6 +410,39 @@ export function createSessionHistory(
         .groupBy(exercises.id, workouts.id)
         .orderBy(...latestWorkoutFirst, sql`${exercises.name} COLLATE NOCASE`);
       return [...new Set(done.map(({ id }) => id))];
+    },
+
+    // The Interval blocks done in finished Workouts before `before`, the
+    // latest first, by ID with their Workout's date: those of these formats
+    // whose Exercises include one of these. For finding a block's last
+    // result among them.
+    async blocksDoneBefore(
+      exerciseIds: string[],
+      formats: IntervalFormat[],
+      before: WorkoutPlace,
+    ): Promise<{ id: string; localDate: string }[]> {
+      const found = await db
+        .selectDistinct({
+          id: intervalBlocks.id,
+          localDate: workouts.localDate,
+          isBackfilled: workouts.isBackfilled,
+          startedAt: workouts.startedAt,
+        })
+        .from(exerciseEntries)
+        .innerJoin(intervalBlocks, eq(exerciseEntries.intervalBlockId, intervalBlocks.id))
+        .innerJoin(workouts, eq(exerciseEntries.workoutId, workouts.id))
+        .where(
+          and(
+            inArray(exerciseEntries.exerciseId, [...new Set(exerciseIds)]),
+            inArray(intervalBlocks.format, [...new Set(formats)]),
+            notDeleted(exerciseEntries),
+            notDeleted(intervalBlocks),
+            finished(),
+            cameBefore(before),
+          ),
+        )
+        .orderBy(...latestWorkoutFirst);
+      return found.map(({ id, localDate }) => ({ id, localDate }));
     },
 
     // An Exercise's working Sets in finished Workouts, in the order Workouts go

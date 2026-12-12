@@ -10,10 +10,11 @@
 // reads it out through here.
 //
 // The Workout's Exercises fall into groups (see groupsOf), each a page the
-// lifter reaches one at a time: each Exercise on its own, or the Exercises of
-// a Superset, which stand together in the order and are done in turn.
-// Reaching a Superset reaches all of it, and its current Exercise is the one
-// due.
+// lifter reaches one at a time: each Exercise on its own; the Exercises of a
+// Superset, which stand together in the order and are done in turn; or the
+// Exercises of an Interval block, which stand together too and are done
+// against its clock. Reaching a group reaches all of it, and its current
+// Exercise is the one due: a block's first.
 
 // Where an Exercise stands in a Workout. In one in progress, one Exercise at a
 // time is current: the one on screen, and the only one a Set can be logged
@@ -22,9 +23,16 @@
 export type ExerciseState = 'to do' | 'current' | 'done' | 'skipped';
 
 // What decides an Exercise entry's state, whether it has Sets, and the
-// Superset it's in, if any. Wherever entries are asked for here, they're the
-// ones still in the Workout, in the Workout's order.
-export type EntryFacts = { id: string; hasSets: boolean; supersetId: string | null };
+// Superset or Interval block it's in, if any. An Exercise of a block takes no
+// Sets: it counts as having them once its block has started, as what it did
+// is the block's. Wherever entries are asked for here, they're the ones still
+// in the Workout, in the Workout's order.
+export type EntryFacts = {
+  id: string;
+  hasSets: boolean;
+  supersetId: string | null;
+  intervalBlockId: string | null;
+};
 
 // What also decides whose turn it is in a Superset: how many working Sets it
 // has, drops left out; how many Sets are still planned for it; and whether
@@ -36,18 +44,22 @@ export type TurnFacts = EntryFacts & {
 };
 
 // What decides an entry's state and whose turn it is, from its Sets as
-// logged and its planned Sets in order: the one place it's worked out, for
+// logged and its planned Sets in order, and for an Exercise of an Interval
+// block whether the block has started: the one place it's worked out, for
 // the Workout's commands and its read alike.
 export function turnFactsOf(entry: {
   id: string;
   supersetId: string | null;
+  intervalBlockId: string | null;
+  blockStarted: boolean;
   sets: { isWarmUp: boolean; isDrop: boolean }[];
   plannedSets: { isDrop: boolean }[];
 }): TurnFacts {
   return {
     id: entry.id,
     supersetId: entry.supersetId,
-    hasSets: entry.sets.length > 0,
+    intervalBlockId: entry.intervalBlockId,
+    hasSets: entry.sets.length > 0 || entry.blockStarted,
     workingSets: entry.sets.filter(set => !set.isWarmUp && !set.isDrop).length,
     plannedLeft: entry.plannedSets.length,
     dropPlannedNext: entry.plannedSets[0]?.isDrop ?? false,
@@ -77,16 +89,29 @@ export type ShownStanding = {
   nextEntryId: string | null;
 };
 
+// What groups an Exercise with others: the Superset or the Interval block
+// it's in. Null for an Exercise on its own.
+type Grouped = { supersetId: string | null; intervalBlockId: string | null };
+
+// The key the Exercises of one group share: their Superset's, or their
+// block's, apart from any Superset's. Null for an Exercise on its own.
+export function groupKeyOf(entry: Grouped): string | null {
+  if (entry.supersetId !== null) return `superset ${entry.supersetId}`;
+  return entry.intervalBlockId ? `block ${entry.intervalBlockId}` : null;
+}
+
 // A list of Exercises in groups, in its order: the Exercises of a Superset
-// together, each other Exercise on its own. Entries of a Superset stand next
-// to each other, so a group is a stretch of them. A Workout's order falls
-// into groups, each a page on its screen, and so does a Category's list of
-// Starting Exercises; either moves a group as one.
-export function groupsOf<E extends Pick<EntryFacts, 'supersetId'>>(entries: E[]): E[][] {
+// together, those of an Interval block together, each other Exercise on its
+// own. A group's entries stand next to each other, so a group is a stretch
+// of them. A Workout's order falls into groups, each a page on its screen,
+// and so does a Category's list of Starting Exercises; either moves a group
+// as one.
+export function groupsOf<E extends Grouped>(entries: E[]): E[][] {
   const groups: E[][] = [];
   for (const entry of entries) {
     const last = groups[groups.length - 1];
-    if (last && entry.supersetId !== null && last[0].supersetId === entry.supersetId) {
+    const key = groupKeyOf(entry);
+    if (last && key !== null && groupKeyOf(last[0]) === key) {
       last.push(entry);
     } else {
       groups.push([entry]);
@@ -113,12 +138,12 @@ function inTurn<E extends TurnFacts>(page: E[]): E[] {
 
 // Where the page holding the entry at `index` starts and ends, by index.
 function spanAt(entries: Placed[], index: number): { start: number; end: number } {
-  const { supersetId } = entries[index];
+  const key = groupKeyOf(entries[index]);
   let start = index;
   let end = index;
-  if (supersetId !== null) {
-    while (start > 0 && entries[start - 1].supersetId === supersetId) start--;
-    while (end < entries.length - 1 && entries[end + 1].supersetId === supersetId) end++;
+  if (key !== null) {
+    while (start > 0 && groupKeyOf(entries[start - 1]) === key) start--;
+    while (end < entries.length - 1 && groupKeyOf(entries[end + 1]) === key) end++;
   }
   return { start, end };
 }
@@ -131,8 +156,8 @@ function indexOf(entries: Placed[], id: string | null): number {
   return entries.findIndex(entry => entry.id === id);
 }
 
-// What places an entry on its page: its ID and its Superset.
-type Placed = Pick<EntryFacts, 'id' | 'supersetId'>;
+// What places an entry on its page: its ID, and its Superset or block.
+type Placed = Pick<EntryFacts, 'id'> & Grouped;
 
 // The entries of the page holding the entry `id`; none when it isn't there.
 export function pageHolding<E extends Placed>(entries: E[], id: string | null): E[] {
@@ -153,14 +178,23 @@ function landOn(entries: TurnFacts[], id: string | null): string | null {
   return dueOn(pageHolding(entries, id)).id;
 }
 
-// What ending an Exercise makes it: done with a Set logged, skipped with
-// none. A finished Workout's Exercises stand this way, and finishing leaves
-// out of a Workout what it says is skipped. It takes an entry as it's read,
-// with its Sets, or just whether it has any.
+// What ending an Exercise makes it: done with a Set logged, or in an
+// Interval block started, and skipped otherwise. A finished Workout's
+// Exercises stand this way, and finishing leaves out of a Workout what it
+// says is skipped. It takes an entry as it's read, with its Sets and its
+// block, or just whether it has Sets (see EntryFacts).
 export function endsAs(
-  entry: { sets: readonly unknown[] } | { hasSets: boolean },
+  entry:
+    | {
+        sets: readonly unknown[];
+        inBlock?: { block: { clock: { startedAt: Date | null } } } | null;
+      }
+    | { hasSets: boolean },
 ): 'done' | 'skipped' {
-  const hasSets = 'sets' in entry ? entry.sets.length > 0 : entry.hasSets;
+  const hasSets =
+    'sets' in entry
+      ? entry.sets.length > 0 || Boolean(entry.inBlock?.block.clock.startedAt)
+      : entry.hasSets;
   return hasSets ? 'done' : 'skipped';
 }
 
@@ -346,14 +380,15 @@ export function doNow(
   };
 }
 
-// Adding an Exercise: it goes in at the place reached (see placeReached) and
-// becomes current and the latest. `entries` have the new one last.
-export function add(standing: Standing, entries: EntryFacts[], entryId: string): Moved {
-  const others = entries.filter(entry => entry.id !== entryId);
+// Adding an Exercise, or an Interval block's Exercises: they go in at the
+// place reached (see placeReached), together, and the first becomes current
+// and the latest. `entries` have the new ones last.
+export function add(standing: Standing, entries: EntryFacts[], adding: string[]): Moved {
+  const others = entries.filter(entry => !adding.includes(entry.id));
   return {
-    currentEntryId: entryId,
-    latestEntryId: entryId,
-    order: orderWith(entries, [entryId], placeReached(standing, others)),
+    currentEntryId: adding[0],
+    latestEntryId: adding[0],
+    order: orderWith(entries, adding, placeReached(standing, others)),
   };
 }
 
@@ -376,6 +411,9 @@ export function join(
   }
   const joining = entryOf(entries, joiningId);
   if (!joining) throw new Error('No such Exercise in the workout');
+  if (entryOf(entries, entryId)?.intervalBlockId || joining.intervalBlockId) {
+    throw new Error("An interval block's exercises can't be in a superset");
+  }
   const page = pageHolding(entries, entryId);
   if (page.includes(joining)) throw new Error('That Exercise is in the superset already');
   if (joining.hasSets) throw new Error("An exercise with sets can't join a superset");
@@ -391,7 +429,9 @@ export function join(
 export function takeOut(standing: Standing, entries: TurnFacts[], entryId: string): Moved {
   const leaving = entryOf(entries, entryId);
   const page = pageHolding(entries, entryId);
-  if (!leaving || page.length < 2) throw new Error("That Exercise isn't in a superset");
+  if (!leaving || leaving.supersetId === null || page.length < 2) {
+    throw new Error("That Exercise isn't in a superset");
+  }
   const staying = page.filter(entry => entry !== leaving);
   const others = entries.filter(entry => entry !== leaving);
   const place = leaving.hasSets

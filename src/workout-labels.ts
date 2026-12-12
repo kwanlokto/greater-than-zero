@@ -5,7 +5,9 @@ import {
   type Workout,
   type WorkoutSet,
 } from '@/core/tracker';
+import { counted } from '@/counted';
 import { formatLocalDate, formatLocalDateWithWeekday, formatTimeOfDay } from '@/dates';
+import { blockIdsOf, formatNames } from '@/interval-block-labels';
 
 // Where a Set stands among its Exercise's Sets: a warm-up, which takes no
 // number; working Set `set`, the working Sets numbered among themselves; or
@@ -111,15 +113,17 @@ export function workoutExercises(workout: Pick<Workout, 'entries'>): string {
 // A finished Workout in a line, under its name on Today: when it took place,
 // then how much was done, e.g. "6:00 PM – 7:05 PM · 3 exercises · 9 sets". An
 // Exercise done twice counts once, one skipped not at all, and warm-ups count
-// as Sets, as they do on the Workout bar.
+// as Sets, as they do on the Workout bar. Its Interval blocks have lines of
+// their own (see blockLines), so their Exercises aren't counted here, and a
+// Workout of blocks alone has only its times.
 export function doneWorkoutSummary(workout: Workout): string {
-  const done = workout.entries.filter(entry => entry.state === 'done');
+  const done = workout.entries.filter(entry => entry.state === 'done' && !entry.inBlock);
   const exercises = new Set(done.map(entry => entry.exercise.id)).size;
   const sets = workout.entries.reduce((count, entry) => count + entry.sets.length, 0);
   return [
     workoutTimes(workout),
-    exercises === 1 ? '1 exercise' : `${exercises} exercises`,
-    setCount(sets),
+    ...(exercises > 0 ? [counted(exercises, 'exercise')] : []),
+    ...(sets > 0 ? [setCount(sets)] : []),
   ].join(' · ');
 }
 
@@ -141,22 +145,30 @@ export function loggedSetsOf(workout: Pick<Workout, 'entries'>): string {
 }
 
 // What finishing a Workout leaves out, for the lifter to hear first: the
-// Exercises with no Set logged, which aren't kept in it. Undefined when every
-// one has a Set.
+// Exercises with no Set logged, and the Interval blocks not started, which
+// aren't kept in it. Undefined when every one has a Set or was started.
 export function exercisesLeftOut(workout: Pick<Workout, 'entries'>): string | undefined {
-  const leftOut = workout.entries.filter(entry => endsAs(entry) === 'skipped').length;
-  if (leftOut === 0) return undefined;
-  return leftOut === 1
-    ? '1 exercise with no sets will be left out.'
-    : `${leftOut} exercises with no sets will be left out.`;
+  const skipped = workout.entries.filter(entry => endsAs(entry) === 'skipped');
+  const exercises = skipped.filter(entry => !entry.inBlock).length;
+  const blocks = blockIdsOf(skipped).size;
+  const parts = [
+    ...(exercises > 0 ? [`${counted(exercises, 'exercise')} with no sets`] : []),
+    ...(blocks > 0 ? [`${counted(blocks, 'interval block')} not started`] : []),
+  ];
+  if (parts.length === 0) return undefined;
+  return `${parts.join(' and ')} will be left out.`;
 }
 
 // The button that moves on from the latest page, naming the Exercise it
-// goes to, e.g. "Done · next: Cable Fly", or "Done · next: Superset" when
-// it goes to one; just "Done" from the last. `next` is the next page's
-// Exercises.
-export function doneLabel(next: Pick<ExerciseEntry, 'exercise'>[] | undefined): string {
+// goes to, e.g. "Done · next: Cable Fly", "Done · next: Superset" when it
+// goes to one, or "Done · next: Tabata" to an Interval block, by its format;
+// just "Done" from the last. `next` is the next page's Exercises.
+export function doneLabel(
+  next: Pick<ExerciseEntry, 'exercise' | 'inBlock'>[] | undefined,
+): string {
   if (!next || next.length === 0) return 'Done';
+  const block = next[0].inBlock?.block;
+  if (block) return `Done · next: ${formatNames[block.settings.format]}`;
   return `Done · next: ${next.length > 1 ? 'Superset' : next[0].exercise.name}`;
 }
 

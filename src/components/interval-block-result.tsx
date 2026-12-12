@@ -1,0 +1,193 @@
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { AppText } from '@/components/app-text';
+import { IconButton } from '@/components/icon-button';
+import { Input } from '@/components/input';
+import {
+  resultOf,
+  type EntryToLog,
+  type ExerciseEntry,
+  type IntervalBlock,
+} from '@/core/tracker';
+import { tracker } from '@/database';
+import { typedBoxOf, typedNumberIn } from '@/form-values';
+import {
+  lastResultLine,
+  periodName,
+  repsByExerciseLines,
+  resultLine,
+} from '@/interval-block-labels';
+import { runOrAlert } from '@/run-or-alert';
+import { minTouch, space } from '@/theme';
+
+type Props = {
+  block: IntervalBlock;
+  // The block's Exercises, in its order.
+  entries: ExerciseEntry[];
+  // The time it's read at; a block over reads the same whenever.
+  now: Date;
+};
+
+// What a block came to, once it's over: its result in a line and each
+// Exercise's reps, with what's left to fill in or correct: an AMRAP's rounds
+// and the reps of the round its time cut short, each EMOM period's reps,
+// which stand at their target until changed, and a HIIT's or Tabata's reps
+// by Exercise, typed if the lifter likes. On S09 once the block is over, and
+// on Past Workout (S11) to correct, as Sets are corrected there.
+export function IntervalBlockResult({ block, entries, now }: Props) {
+  const parts = entries.map(entry => entry.inBlock!);
+  const result = resultOf(block, parts, now);
+  const names = entries.map(entry => entry.exercise.name);
+
+  return (
+    <View style={styles.result}>
+      <AppText variant="titleMedium">{resultLine(result, block.settings)}</AppText>
+      {repsByExerciseLines(result, names).map(line => (
+        <AppText key={line} variant="bodyMedium" tone="muted">
+          {line}
+        </AppText>
+      ))}
+      {result.format === 'amrap' && (
+        <>
+          <CountStepper
+            label="Rounds"
+            value={result.rounds}
+            onChange={rounds =>
+              runOrAlert("Couldn't change the rounds", () =>
+                tracker.setAmrapResult(block.id, { rounds, extraReps: block.extraReps }),
+              )
+            }
+          />
+          <RepsBox
+            label="Reps in the last round"
+            value={block.extraReps}
+            onSave={extraReps =>
+              runOrAlert("Couldn't save the reps", () =>
+                tracker.setAmrapResult(block.id, { rounds: block.roundsDone, extraReps }),
+              )
+            }
+          />
+        </>
+      )}
+      {result.format === 'emom' &&
+        result.byPeriod.map(({ exercise, reps }, period) => (
+          <CountStepper
+            key={period}
+            label={`${periodName(block.settings, period + 1)} · ${names[exercise]}`}
+            value={reps}
+            onChange={changed =>
+              runOrAlert("Couldn't change the reps", () =>
+                tracker.setPeriodReps(block.id, period, changed),
+              )
+            }
+          />
+        ))}
+      {(result.format === 'hiit' || result.format === 'tabata') &&
+        entries.map(entry => (
+          <RepsBox
+            key={entry.id}
+            label={`${entry.exercise.name} reps`}
+            value={entry.inBlock!.reps}
+            onSave={reps =>
+              runOrAlert("Couldn't save the reps", () => tracker.setBlockReps(entry.id, reps))
+            }
+          />
+        ))}
+    </View>
+  );
+}
+
+// "Last time: 6 rounds + 4", when the block has been done before, through
+// its first Exercise (see EntryToLog.lastBlockResult).
+export function LastTimeLine({ entries }: { entries: EntryToLog[] }) {
+  const line = lastResultLine(entries[0].lastBlockResult);
+  return line ? (
+    <AppText variant="bodyMedium" tone="muted">
+      {line}
+    </AppText>
+  ) : null;
+}
+
+type CountStepperProps = {
+  label: string;
+  value: number;
+  onChange: (value: number) => Promise<unknown>;
+};
+
+// A count changed a step at a time, never below 0.
+function CountStepper({ label, value, onChange }: CountStepperProps) {
+  return (
+    <View style={styles.stepper}>
+      <AppText variant="bodyLarge" style={styles.stepperLabel}>
+        {label}
+      </AppText>
+      <IconButton
+        icon="remove"
+        label={`One less: ${label}`}
+        tone="muted"
+        disabled={value === 0}
+        onPress={() => onChange(value - 1)}
+      />
+      <AppText variant="titleMedium" style={styles.count}>
+        {value}
+      </AppText>
+      <IconButton
+        icon="add"
+        label={`One more: ${label}`}
+        tone="muted"
+        onPress={() => onChange(value + 1)}
+      />
+    </View>
+  );
+}
+
+type RepsBoxProps = {
+  label: string;
+  value: number | null;
+  // Saves what's typed once the box is left: null when it's blank.
+  onSave: (reps: number | null) => Promise<unknown>;
+};
+
+// Reps typed after the block, saved as the box is left. A refusal is told,
+// and the box goes back to what's saved.
+function RepsBox({ label, value, onSave }: RepsBoxProps) {
+  const [text, setText] = useState(() => typedBoxOf(value));
+
+  async function save() {
+    const reps = typedNumberIn(text);
+    if (reps === value) return;
+    const saved = await onSave(reps);
+    if (saved === undefined) setText(typedBoxOf(value));
+  }
+
+  return (
+    <Input
+      label={label}
+      value={text}
+      onChangeText={setText}
+      onEndEditing={() => void save()}
+      keyboardType="number-pad"
+      returnKeyType="done"
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  result: {
+    gap: space.sm,
+  },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  stepperLabel: {
+    flex: 1,
+  },
+  // As wide as a button, so the stepper's buttons don't move as it counts.
+  count: {
+    minWidth: minTouch,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+  },
+});

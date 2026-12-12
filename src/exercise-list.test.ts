@@ -2,10 +2,11 @@ import type { ExerciseState } from '@/core/tracker';
 import { exerciseList, type ListFor } from '@/exercise-list';
 
 const exercise = (id: string) => ({ id, name: id });
-const entry = (id: string, state: ExerciseState) => ({
+const entry = (id: string, state: ExerciseState, intervalBlockId: string | null = null) => ({
   id: `${id}-entry`,
   exercise: exercise(id),
   state,
+  intervalBlockId,
 });
 const ids = (listed: { id: string }[]) => listed.map(({ id }) => id);
 
@@ -139,7 +140,7 @@ describe('Choosing for a Category', () => {
   const push = (...inCategory: string[]) => ({
     kind: 'category' as const,
     name: 'Push',
-    exercises: inCategory.map(exercise),
+    exercises: inCategory.map(id => ({ ...exercise(id), intervalBlockId: null })),
   });
 
   it('lists only what the search found that the Category starts without', () => {
@@ -166,5 +167,28 @@ describe('Choosing for a Category', () => {
     const list = listOf(push('curl'), ['dip'], { searched: ['curl', 'dip', 'row'] });
 
     expect(ids(list.otherGroups)).toEqual(['row']);
+  });
+
+  it('offers one it starts with in an Interval block, to start with on its own too', () => {
+    const inBlock = {
+      ...push('bench'),
+      exercises: [{ ...exercise('burpee'), intervalBlockId: 'b' }],
+    };
+
+    expect(ids(listOf(inBlock, ['bench', 'burpee']).library)).toEqual(['bench', 'burpee']);
+  });
+});
+
+describe("A Workout's Interval block", () => {
+  it("isn't listed to do, nor keeps its Exercises from the library, which go in on their own", () => {
+    const inWorkout = {
+      kind: 'next' as const,
+      entries: [entry('bench', 'done'), entry('burpee', 'to do', 'b'), entry('dip', 'current')],
+    };
+
+    const list = listOf(inWorkout, ['bench', 'burpee', 'dip'], { typed: false });
+
+    expect(list.toDo).toEqual([]);
+    expect(ids(list.library)).toEqual(['bench', 'burpee']);
   });
 });

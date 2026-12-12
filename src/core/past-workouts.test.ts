@@ -77,7 +77,7 @@ describe('A finished Workout', () => {
     const [only] = await setsOf(tracker, workout.id);
 
     await expect(tracker.deleteSet(only.id)).rejects.toThrow(
-      'A finished Workout keeps at least one Set: delete the Workout instead',
+      'A finished Workout keeps a Set or an Interval block: delete the Workout instead',
     );
     expect(weightsAndReps(await setsOf(tracker, workout.id))).toEqual([[100, 5]]);
   });
@@ -92,7 +92,7 @@ describe('A finished Workout', () => {
     await tracker.addExerciseToWorkout(workout.id, legPress.id);
 
     await expect(tracker.removeExerciseFromWorkout(entries[0].id)).rejects.toThrow(
-      'A finished Workout keeps at least one Set: delete the Workout instead',
+      'A finished Workout keeps a Set or an Interval block: delete the Workout instead',
     );
     expect(await exerciseNamesOf(tracker, workout.id)).toEqual(['Squat', 'Leg Press']);
   });

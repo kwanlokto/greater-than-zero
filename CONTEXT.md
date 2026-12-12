@@ -9,7 +9,7 @@ A kind of Workout the lifter names, such as Push. A Workout has one or none, and
 _Avoid_: Routine, template, type
 
 **Muscle group**:
-One of ten: Chest, Back, Shoulders, Biceps, Triceps, Quads, Hamstrings, Glutes, Calves, Core. An Exercise has one, its main one. A Category has at least one, and choosing an Exercise for it, or for a Workout in it, starts narrowed to those, with every Exercise a tap away. Pull is Back and Biceps: a curl is Biceps.
+One of eleven: Chest, Back, Shoulders, Biceps, Triceps, Quads, Hamstrings, Glutes, Calves, Core, and Full body for conditioning work such as Burpees. An Exercise has one, its main one. A Category has at least one, and choosing an Exercise for it, or for a Workout in it, starts narrowed to those, with every Exercise a tap away. Pull is Back and Biceps: a curl is Biceps.
 _Avoid_: Body part, target, muscle
 
 **Next up**:
@@ -44,6 +44,10 @@ _Avoid_: Current set
 Two or more of a Workout's Exercises done in turn: one Set of each, then rest, round after round. Circuits are Supersets too, whatever their size. Its Exercises stand together in the Workout's order and take one page and one step on the Workout screen. A Set logged passes the turn to the next of them in order that has a planned Set left, or with none left the next of them. Rest starts only after a round, as long as the longest rest of its Exercises. A Superset left with one Exercise stops being one.
 _Avoid_: Circuit, giant set, pair
 
+**Interval block**:
+Exercises done against a clock rather than as Sets: HIIT, Tabata, EMOM or AMRAP, set up with the format's numbers and its Exercises in order, each with one weight and, for EMOM and AMRAP, its target reps. A block is one page of a Workout, its Exercises together in the Workout's order as a Superset's are. Start counts down 10 seconds, then the clock runs by itself through work and rest until its time is up or End block; only Pause stops it. Its result is its own (intervals and work time, periods and reps, or rounds and reps over) and its reps never become Sets, so they stay out of Last time, "Ready to go heavier" and Progress. A block started counts as done at Finish; one never started is left out. A repeat brings it back with its settings, not its result.
+_Avoid_: Circuit (that's a Superset), Timer, workout (it's part of one)
+
 **Drop set**:
 A Set marked as a drop of the Set before it, logged straight after with no rest between, at a lighter weight. It belongs to the nearest Set before it that isn't a drop, is shown under it, and goes with it when that Set is deleted or its plan skipped. Drops count as Sets everywhere but "Ready to go heavier", and number apart from the working Sets: "Set 3 · drop 1". Pressing Drop set after a Set puts a drop of it under way: the Workout keeps it as the Next set, even with Notch closed, until the drop is logged, the lifter cancels it, which starts the rest the Set held back, or another Exercise is current.
 _Avoid_: Drop, strip set, descending set (in the code and docs; "drop" alone is fine once Drop set has been said)
@@ -59,19 +63,19 @@ _Avoid_: Cue, tip, instructions; notes on a Workout's Exercise (those were remov
 One Exercise as done in one Workout, holding the Sets logged for it. "Entry" on its own always means this.
 
 **The Workout's order**:
-The order of a Workout's Exercises, which a repeat follows. It becomes the order they were done in: an Exercise done ahead of its place, or added, moves to the place the lifter has reached. A Superset's Exercises stay together in it, in the Superset's order: one joining goes after the last of them, and one taken out goes right after the Superset, or right before it once it has Sets. So the order falls into groups, each an Exercise on its own or a Superset's Exercises together, which moves as one (a group of the order, never a Muscle group); a Category's Starting Exercises fall into groups the same way. On the Workout screen a group is a page.
+The order of a Workout's Exercises, which a repeat follows. It becomes the order they were done in: an Exercise done ahead of its place, or added, moves to the place the lifter has reached. A Superset's Exercises stay together in it, in the Superset's order: one joining goes after the last of them, and one taken out goes right after the Superset, or right before it once it has Sets. So the order falls into groups, each an Exercise on its own, or a Superset's or an Interval block's Exercises together, which moves as one (a group of the order, never a Muscle group); a Category's Starting Exercises fall into groups the same way. On the Workout screen a group is a page.
 _Avoid_: Routine (that's a Category)
 
 **Current Exercise**:
-The one Exercise of a Workout in progress on its screen, and the only one a Set can be logged for. In a Superset it's the one due, whose turn it is. The lifter makes any Exercise up to the Latest Exercise current by swiping to it, or to its Superset's page, which brings up the one with the fewest working Sets; a chip makes another of the Superset's Exercises current. Past the last one, at the end, none is current.
+The one Exercise of a Workout in progress on its screen, and the only one a Set can be logged for. In a Superset it's the one due, whose turn it is; on an Interval block's page, its first Exercise, which takes no Sets. The lifter makes any Exercise up to the Latest Exercise current by swiping to it, or to its Superset's or block's page, which brings up the one with the fewest working Sets; a chip makes another of the Superset's Exercises current. While a block's clock runs, swiping away from its page is held off. Past the last one, at the end, none is current.
 _Avoid_: Active exercise, next up (that's a Category)
 
 **Latest Exercise**:
-The furthest Exercise the lifter has reached in a Workout in progress, and the only one with Done; a Superset is reached as one, all of its Exercises together, and its page has Done. Done, once each of its Exercises has a Set, makes the next Exercise still to do both current and latest, or with none reaches the end. So does logging or skipping the last planned Set, a moment later, once a Set from each plan is logged. Swiping forward goes no further than it, or than the end once that's reached.
+The furthest Exercise the lifter has reached in a Workout in progress, and the only one with Done; a Superset or an Interval block is reached as one, all of its Exercises together, and its page has Done. Done, once each of its Exercises has a Set, or once the block is over, makes the next Exercise still to do both current and latest, or with none reaches the end. So does logging or skipping the last planned Set, a moment later, once a Set from each plan is logged. Swiping forward goes no further than it, or than the end once that's reached.
 _Avoid_: Last exercise (that's the last in the Workout's order), Exercise left, closed (both gone with #78)
 
 **To do, done, skipped**:
-Where the Exercises of a Workout in progress stand besides the current one: to do with no Set, done with Sets. Finishing leaves out every Exercise with no Set, so a finished Workout's Exercises are done, but for one added to it from History that has none yet, which is skipped.
+Where the Exercises of a Workout in progress stand besides the current one: to do with no Set, done with Sets, or in an Interval block once it's started. Finishing leaves out every Exercise with no Set, so a finished Workout's Exercises are done, but for one added to it from History that has none yet, which is skipped.
 
 **Meal**:
 Something eaten at one time, made of Food items. It counts once it has a Food item: until then it's listed on its day, adds nothing to the day's totals and isn't offered to copy.

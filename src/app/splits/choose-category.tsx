@@ -15,7 +15,7 @@ import { runOrAlert } from '@/run-or-alert';
 import { canAddToDraft, splitDrafts, withCategoryAdded, type DraftCategory } from '@/split-draft';
 import { categoryOrderLine } from '@/split-labels';
 import { space, textInset } from '@/theme';
-import { useSplitDraft } from '@/use-split-draft';
+import { useDraft } from '@/use-draft';
 import { useTrackerQuery } from '@/use-tracker-query';
 
 // Picks Categories to add to the end of the Split being edited, in the order
@@ -28,7 +28,7 @@ import { useTrackerQuery } from '@/use-tracker-query';
 export default function ChooseSplitCategoryScreen() {
   const { splitId } = useLocalSearchParams<{ splitId: string }>();
   const router = useRouter();
-  const draft = useSplitDraft(splitId);
+  const draft = useDraft(splitDrafts, splitId);
   const all = useTrackerQuery(() => tracker.getCategories(), []);
   const [newName, setNewName] = useState('');
 

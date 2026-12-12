@@ -9,6 +9,7 @@ import { Chip } from '@/components/chip';
 import { EmptyState } from '@/components/empty-state';
 import { ExerciseEntryCard } from '@/components/exercise-entry-card';
 import { IconButton } from '@/components/icon-button';
+import { IntervalBlockPage } from '@/components/interval-block-page';
 import { Pager } from '@/components/pager';
 import { RestTimer } from '@/components/rest-timer';
 import { Screen, ScreenPage } from '@/components/screen';
@@ -27,8 +28,10 @@ import { showToday } from '@/show-today';
 import { space, textInset } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
+import { useNowUntil } from '@/use-now-until';
 import { inProgressTitle } from '@/workout-labels';
 import {
+  blockPageAt,
   moveOnDelayMs,
   movesOnByItself,
   planWatchOf,
@@ -38,9 +41,9 @@ import {
 } from '@/workout-pages';
 
 // The Workout in progress, one Exercise at a time, as pages the lifter swipes
-// between: each Exercise they've reached, then the end once it's reached.
-// What each page is, and where a swipe can go, is worked out in
-// workout-pages.ts.
+// between: each Exercise, Superset or Interval block they've reached, then
+// the end once it's reached. What each page is, and where a swipe can go, is
+// worked out in workout-pages.ts.
 export default function WorkoutScreen() {
   const router = useRouter();
   const workout = useWorkoutInProgress();
@@ -178,6 +181,18 @@ function WorkoutBody({
       const discard = canFinish && (
         <Button variant="text" destructive label="Discard workout" onPress={onDiscard} />
       );
+      if (page.kind === 'block') {
+        return (
+          <ScreenPage>
+            <IntervalBlockPage
+              page={page}
+              workoutId={workout.id}
+              renderDone={done => <Done entryId={page.key} done={done} />}
+            />
+            {discard}
+          </ScreenPage>
+        );
+      }
       return page.kind === 'end' ? (
         <ScreenPage>
           <EndPage canFinish={canFinish} onFinish={onFinish} onAdd={onChooseNext} />
@@ -208,6 +223,7 @@ function WorkoutBody({
     if (moved === undefined) setSwipe(null);
     return moved !== undefined;
   };
+  const held = useSwipesHeld(pages[shown]);
 
   return shown === -1 ? (
     <Screen>
@@ -254,9 +270,19 @@ function WorkoutBody({
         renderPage={renderPage}
         onSwipe={goTo}
         onSwipeStart={onCallOffMoveOn}
+        locked={held}
       />
     </Screen>
   );
+}
+
+// Whether the page on screen is an Interval block whose clock runs, which
+// holds it there until the block is paused, ended or its time is up, so a
+// stray swipe can't take the lifter away mid-block.
+function useSwipesHeld(page: WorkoutPage | undefined): boolean {
+  const endsAt = page?.kind === 'block' ? page.block.endsAt : null;
+  const now = useNowUntil(endsAt);
+  return page?.kind === 'block' && !blockPageAt(page, new Date(now)).swipes;
 }
 
 type ExercisePageProps = {

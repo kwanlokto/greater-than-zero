@@ -8,6 +8,8 @@ import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import {
   exerciseEntries,
   foodItems,
+  intervalBlockPeriods,
+  intervalBlocks,
   meals,
   plannedSets,
   splitEntries,
@@ -44,6 +46,7 @@ const deletedWith = new Map<SQLiteTable, { table: Record; parent: SQLiteColumn }
       { table: plannedSets, parent: plannedSets.exerciseEntryId },
     ],
   ],
+  [intervalBlocks, [{ table: intervalBlockPeriods, parent: intervalBlockPeriods.intervalBlockId }]],
   [splits, [{ table: splitEntries, parent: splitEntries.splitId }]],
   [meals, [{ table: foodItems, parent: foodItems.mealId }]],
 ]);

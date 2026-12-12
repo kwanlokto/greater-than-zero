@@ -36,7 +36,7 @@ describe('Finishing a Workout', () => {
     expect(told).toEqual([
       {
         title: "Couldn't finish the workout",
-        message: 'A Workout needs at least one Set to be finished',
+        message: 'A Workout needs a Set, or an Interval block started, to be finished',
       },
     ]);
     expect(closeWorkout).not.toHaveBeenCalled();

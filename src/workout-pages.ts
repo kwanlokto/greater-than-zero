@@ -1,16 +1,25 @@
-import { groupsOf, pageHolding, type EntryToLog, type WorkoutToLog } from '@/core/tracker';
+import {
+  endsAs,
+  groupsOf,
+  pageHolding,
+  readClock,
+  type ClockReading,
+  type EntryToLog,
+  type IntervalBlock,
+  type WorkoutToLog,
+} from '@/core/tracker';
 import { dropSetOffer, nextSetOf } from '@/next-set';
 import { doneLabel } from '@/workout-labels';
 
 // The Workout screen (S09) as pages the lifter swipes between: each page
 // reached, in the Workout's order, up to the latest, then the end once it's
-// reached. A page is an Exercise on its own, or a Superset, its Exercises
-// together. Worked out here from the Workout as read, so the screen only
-// draws it.
+// reached. A page is an Exercise on its own, a Superset, its Exercises
+// together, or an Interval block. Worked out here from the Workout as read,
+// so the screen only draws it.
 
-// One page: an Exercise or a Superset, or the end, past the last. Each has a
-// key that stays its own while the Workout changes around it: its first
-// Exercise's entry ID.
+// One page: an Exercise or a Superset, an Interval block, or the end, past
+// the last. Each has a key that stays its own while the Workout changes
+// around it: its first Exercise's entry ID.
 export type WorkoutPage =
   | {
       kind: 'exercise';
@@ -27,6 +36,16 @@ export type WorkoutPage =
       // Whose Set Drop set is offered for, by entry ID (see dropSetOffer).
       dropSetFor: string | undefined;
     }
+  | {
+      kind: 'block';
+      key: string;
+      // Its Exercises, in the block's order.
+      entries: EntryToLog[];
+      block: IntervalBlock;
+      // Done's label, under the latest page; null on any other. Whether it
+      // can be pressed depends on the time (see blockPageAt).
+      doneLabel: string | null;
+    }
   | { kind: 'end'; key: 'end' };
 
 // Done, under the latest page: what it says, naming the page it goes to;
@@ -35,8 +54,8 @@ export type WorkoutPage =
 // moving on is the thing to do.
 export type DoneButton = { label: string; enabled: boolean; filled: boolean };
 
-// Where each page stands on the stepper: done once it has Sets, here when
-// it's on screen, to do otherwise.
+// Where each page stands on the stepper: done once it has Sets, or its block
+// is started, here when it's on screen, to do otherwise.
 export type Step = 'done' | 'here' | 'to do';
 
 export type WorkoutPages = {
@@ -46,7 +65,8 @@ export type WorkoutPages = {
   pages: WorkoutPage[];
   // The page the Workout is on; -1 in an empty Workout, which has none.
   shown: number;
-  // Switch exercise, on the latest page only while it's on screen.
+  // Switch exercise, on the latest page only while it's on screen, and not
+  // on a block's, which has Change.
   showsSwitch: boolean;
   // One step for each of the Workout's pages, in its order, and the line
   // under them: "3 of 6", or "All 6" at the end. Like Switch exercise, they
@@ -69,6 +89,16 @@ export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutP
   const pages: WorkoutPage[] = [
     ...reached.map((page, index): WorkoutPage => {
       const entries = page.map(drawn);
+      const block = entries[0].inBlock?.block;
+      if (block) {
+        return {
+          kind: 'block',
+          key: page[0].id,
+          entries,
+          block,
+          doneLabel: index === latest ? doneLabel(next) : null,
+        };
+      }
       return {
         kind: 'exercise',
         key: page[0].id,
@@ -92,13 +122,19 @@ export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutP
   const swiped = pages.findIndex(page => page.key === swipedTo);
   const onScreen = swiped === -1 ? current : pages[swiped].kind === 'end' ? -1 : swiped;
   const count = all.length;
+  const page = onScreen !== -1 ? pages[onScreen] : undefined;
 
   return {
     pages,
     shown,
-    showsSwitch: onScreen !== -1 && onScreen === latest,
+    // On the latest page; on a block's, only before Start, as Done moves on
+    // from one started.
+    showsSwitch:
+      page !== undefined &&
+      onScreen === latest &&
+      (page.kind === 'exercise' || (page.kind === 'block' && !page.block.clock.startedAt)),
     steps: all.map((page, index) =>
-      index === onScreen ? 'here' : page.some(entry => entry.sets.length > 0) ? 'done' : 'to do',
+      index === onScreen ? 'here' : page.some(somethingDone) ? 'done' : 'to do',
     ),
     stepLine: onScreen !== -1 ? `${onScreen + 1} of ${count}` : count === 1 ? '1 of 1' : `All ${count}`,
   };
@@ -107,6 +143,33 @@ export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutP
 // An Exercise drawn as the current one (see WorkoutPage).
 function drawn(entry: EntryToLog): EntryToLog {
   return { ...entry, state: 'current' };
+}
+
+// Whether an Exercise has a Set, or its block is started.
+function somethingDone(entry: EntryToLog): boolean {
+  return endsAs(entry) === 'done';
+}
+
+// A block's page at a moment: where its clock stands; Done, on the latest
+// page, pressable and filled once the block is over; and whether a swipe can
+// leave it, which it can't while the clock runs, so a stray one doesn't take
+// the lifter away mid-block. The page draws it again each time it reads the
+// clock.
+export type BlockPageNow = { reading: ClockReading; done: DoneButton | null; swipes: boolean };
+
+export function blockPageAt(
+  page: Extract<WorkoutPage, { kind: 'block' }>,
+  now: Date,
+): BlockPageNow {
+  const { settings, clock } = page.block;
+  const reading = readClock(settings, page.entries.length, clock, now);
+  const over = reading.phase === 'done';
+  const running = clock.startedAt !== null && !reading.paused && !over;
+  return {
+    reading,
+    done: page.doneLabel === null ? null : { label: page.doneLabel, enabled: over, filled: over },
+    swipes: !running,
+  };
 }
 
 // What the screen keeps of the latest page while it's on screen, to tell the
@@ -125,7 +188,7 @@ export function planWatchOf(workout: WorkoutToLog): PlanWatch {
   const { currentEntryId, latestEntryId } = workout;
   if (currentEntryId === null) return null;
   const page = pageHolding(workout.entries, currentEntryId);
-  if (!page.some(entry => entry.id === latestEntryId)) return null;
+  if (!page.some(entry => entry.id === latestEntryId) || page[0].inBlock) return null;
   return {
     pageKey: page[0].id,
     entryId: currentEntryId,

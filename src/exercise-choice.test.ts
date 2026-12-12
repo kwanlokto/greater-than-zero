@@ -9,6 +9,7 @@ import {
 } from '@/core/test-helpers';
 import { createTracker, type NewExercise, type Tracker } from '@/core/tracker';
 import { addNewExercise, choiceFor, chooseExercise, chooseFromWorkout } from '@/exercise-choice';
+import { blockDrafts, newDraft } from '@/interval-block-draft';
 import { scriptedPrompter } from '@/scripted-prompter';
 
 const landminePress: NewExercise = {
@@ -333,6 +334,64 @@ describe("A Category's chooser", () => {
   });
 });
 
+describe("Choosing an Exercise for an Interval block's setup", () => {
+  // S46 open on a new block for a Workout in progress, the display unit lb.
+  async function settingUpABlock() {
+    const tracker = createTracker(createTestDatabase());
+    await tracker.setDisplayUnit('lb');
+    const { workout } = await startWorkoutWith(tracker, 'Squat');
+    const key = `new ${workout.id}`;
+    blockDrafts.open(key, newDraft());
+    return { tracker, key, choice: choiceFor({ blockDraft: key, workoutId: workout.id })! };
+  }
+
+  it('adds it after the others, its weight to be typed in the display unit', async () => {
+    const { tracker, key, choice } = await settingUpABlock();
+    const { prompter, told } = scriptedPrompter();
+
+    for (const name of ['Burpee', 'Kettlebell Swing']) {
+      const exercise = await findExerciseByName(tracker, name);
+      expect(await chooseExercise(tracker, prompter, choice, exercise)).toBe('placed');
+    }
+
+    expect(choice.title).toBe('Add to block');
+    expect(blockDrafts.get(key)?.exercises).toEqual([
+      expect.objectContaining({ name: 'Burpee', trackingType: 'bodyweight', weightUnit: 'lb' }),
+      expect.objectContaining({ name: 'Kettlebell Swing', trackingType: 'weighted', weight: '' }),
+    ]);
+    expect(told).toEqual([]);
+    blockDrafts.close(key);
+  });
+
+  it('puts a new Exercise made from it in the block too', async () => {
+    const { tracker, key, choice } = await settingUpABlock();
+    const { prompter } = scriptedPrompter();
+
+    expect(await addNewExercise(tracker, prompter, choice, landminePress)).toBe('placed');
+
+    expect(blockDrafts.get(key)?.exercises.map(exercise => exercise.name)).toEqual([
+      'Landmine Press',
+    ]);
+    blockDrafts.close(key);
+  });
+
+  it("says why once the block's setup has closed", async () => {
+    const { tracker, key, choice } = await settingUpABlock();
+    blockDrafts.close(key);
+    const { prompter, told } = scriptedPrompter();
+
+    const burpee = await findExerciseByName(tracker, 'Burpee');
+    expect(await chooseExercise(tracker, prompter, choice, burpee)).toBe('refused');
+
+    expect(told).toEqual([
+      {
+        title: "Couldn't add the exercise",
+        message: 'That interval block is no longer being set up',
+      },
+    ]);
+  });
+});
+
 describe('What the chooser is narrowed by', () => {
   it("is the Category of the Workout it's choosing for, or the Category itself", async () => {
     const tracker = createTracker(createTestDatabase());
@@ -344,6 +403,7 @@ describe('What the chooser is narrowed by', () => {
       { workoutId: workout.id },
       { categoryId: pull.id },
       { categoryId: pull.id, swapExerciseId: row.id },
+      { blockDraft: `new ${workout.id}`, workoutId: workout.id },
     ];
 
     const narrowing = [];

@@ -15,6 +15,7 @@ import { WeighInCard } from '@/components/weigh-in-card';
 import type { Workout } from '@/core/tracker';
 import { tracker } from '@/database';
 import { hasMacroTargets } from '@/food-labels';
+import { blockLines } from '@/interval-block-labels';
 import { runOrAlert } from '@/run-or-alert';
 import { type NextUpOrder, nextUpLine } from '@/split-labels';
 import { space, useAppTheme } from '@/theme';
@@ -406,6 +407,16 @@ function DoneToday({ workout, onPress }: { workout: Workout; onPress: () => void
         <AppText variant="bodyMedium" numberOfLines={1} style={{ color: content }}>
           {doneWorkoutSummary(workout)}
         </AppText>
+        {blockLines(workout.entries, new Date()).map((line, index) => (
+          <AppText
+            key={index}
+            variant="bodyMedium"
+            numberOfLines={1}
+            style={{ color: content }}
+          >
+            {line}
+          </AppText>
+        ))}
       </View>
       <Icon name="chevron_right" color={content} />
     </Card>

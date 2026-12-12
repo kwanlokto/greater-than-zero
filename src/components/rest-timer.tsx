@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
@@ -9,6 +8,7 @@ import { tracker } from '@/database';
 import { formatDuration } from '@/durations';
 import { runOrAlert } from '@/run-or-alert';
 import { minTouch, space, useAppTheme } from '@/theme';
+import { useNowUntil } from '@/use-now-until';
 
 type Props = {
   workoutId: string;
@@ -72,25 +72,6 @@ export function RestTimer({ workoutId, restEndsAt }: Props) {
       />
     </View>
   );
-}
-
-// The current time, updated a few times a second until `until` has passed.
-function useNowUntil(until: Date | null): number {
-  const [now, setNow] = useState(() => Date.now());
-  const untilTime = until?.getTime();
-
-  useEffect(() => {
-    setNow(Date.now());
-    if (untilTime === undefined) return;
-    const timer = setInterval(() => {
-      const current = Date.now();
-      setNow(current);
-      if (current >= untilTime) clearInterval(timer);
-    }, 250);
-    return () => clearInterval(timer);
-  }, [untilTime]);
-
-  return now;
 }
 
 const styles = StyleSheet.create({

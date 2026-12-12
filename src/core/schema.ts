@@ -72,6 +72,8 @@ export const muscleGroups = [
   'glutes',
   'calves',
   'core',
+  // The conditioning Exercises, which work the whole body.
+  'full body',
 ] as const;
 export type MuscleGroup = (typeof muscleGroups)[number];
 
@@ -181,6 +183,12 @@ export const categoryExercises = sqliteTable(
     // The Superset it's in, done in turn with the others that share it, which
     // stand together in the order. Empty when it's done on its own.
     supersetId: text('superset_id'),
+    // The Interval block it's in, with its weight and target reps there, as
+    // for a Workout's Exercise entry. Empty for an Exercise done with Sets.
+    intervalBlockId: text('interval_block_id').references(() => intervalBlocks.id),
+    blockWeight: real('block_weight'),
+    blockWeightUnit: text('block_weight_unit', { enum: weightUnits }),
+    targetReps: integer('target_reps'),
   },
   table => [index('category_exercises_category_id').on(table.categoryId)],
 );
@@ -246,6 +254,63 @@ export const workouts = sqliteTable(
   ],
 );
 
+// The formats an Interval block runs in.
+export const intervalFormats = ['hiit', 'tabata', 'emom', 'amrap'] as const;
+export type IntervalFormat = (typeof intervalFormats)[number];
+
+// An Interval block: Exercises done against a clock, in one of its formats,
+// with its numbers and, in a Workout, its clock and AMRAP's result (see
+// interval-clock.ts). Its Exercises are a Workout's Exercise entries, or a
+// Category's Starting Exercises, that point at it, standing together in the
+// order. A block a Category starts with is never started: starting the
+// Category copies it into the Workout.
+export const intervalBlocks = sqliteTable('interval_blocks', {
+  ...rowColumns,
+  format: text('format', { enum: intervalFormats }).notNull(),
+  // The numbers each format uses, empty for those it doesn't. HIIT and
+  // Tabata: work and rest, in seconds.
+  workSeconds: integer('work_seconds'),
+  restSeconds: integer('rest_seconds'),
+  // HIIT's rounds, or the intervals of each Tabata.
+  rounds: integer('rounds'),
+  // How many Tabatas run, one after another.
+  tabatas: integer('tabatas'),
+  // HIIT's rest between rounds, or Tabata's between Tabatas: 0 for none.
+  restBetweenSeconds: integer('rest_between_seconds'),
+  // EMOM's and AMRAP's length, and how often EMOM starts a period.
+  lengthSeconds: integer('length_seconds'),
+  periodSeconds: integer('period_seconds'),
+  // Its clock: when it was started, and paused, each empty while it isn't;
+  // the time paused before, and skipped, in all and of work, with the work
+  // intervals skipped; and when it was ended early, empty unless it was.
+  startedAt: integer('started_at', { mode: 'timestamp_ms' }),
+  pausedAt: integer('paused_at', { mode: 'timestamp_ms' }),
+  pausedMs: integer('paused_ms').notNull().default(0),
+  skippedMs: integer('skipped_ms').notNull().default(0),
+  skippedWorkMs: integer('skipped_work_ms').notNull().default(0),
+  skippedIntervals: integer('skipped_intervals').notNull().default(0),
+  endedAt: integer('ended_at', { mode: 'timestamp_ms' }),
+  // AMRAP: the rounds done, and the reps of the round time cut short, empty
+  // until the lifter types them.
+  roundsDone: integer('rounds_done').notNull().default(0),
+  extraReps: integer('extra_reps'),
+});
+
+// An EMOM period whose reps the lifter changed from its Exercise's target,
+// by its place in the block from 0. A period with none counts at the target.
+export const intervalBlockPeriods = sqliteTable(
+  'interval_block_periods',
+  {
+    ...rowColumns,
+    intervalBlockId: text('interval_block_id')
+      .notNull()
+      .references(() => intervalBlocks.id),
+    period: integer('period').notNull(),
+    reps: integer('reps').notNull(),
+  },
+  table => [index('interval_block_periods_interval_block_id').on(table.intervalBlockId)],
+);
+
 // An Exercise within a Workout.
 export const exerciseEntries = sqliteTable(
   'exercise_entries',
@@ -268,10 +333,22 @@ export const exerciseEntries = sqliteTable(
     // Set of each a round, and stand together in the Workout's order. A fresh
     // ID with no table of its own; empty for an Exercise done on its own.
     supersetId: text('superset_id'),
+    // The Interval block it's done in, with the others that share it, which
+    // stand together in the Workout's order. It takes no Sets: what's done
+    // is the block's. Empty for an Exercise done with Sets.
+    intervalBlockId: text('interval_block_id').references(() => intervalBlocks.id),
+    // In a block: its one weight, as entered, in its unit, empty for none;
+    // the reps it aims at each period or round, for EMOM and AMRAP; and the
+    // reps the lifter typed afterwards for HIIT or Tabata, empty for none.
+    blockWeight: real('block_weight'),
+    blockWeightUnit: text('block_weight_unit', { enum: weightUnits }),
+    targetReps: integer('target_reps'),
+    blockReps: integer('block_reps'),
   },
   table => [
     index('exercise_entries_workout_id').on(table.workoutId),
     index('exercise_entries_exercise_id').on(table.exerciseId),
+    index('exercise_entries_interval_block_id').on(table.intervalBlockId),
   ],
 );
 
@@ -462,9 +539,24 @@ export const workoutsRelations = relations(workouts, ({ one, many }) => ({
   entries: many(exerciseEntries),
 }));
 
+export const intervalBlocksRelations = relations(intervalBlocks, ({ many }) => ({
+  periods: many(intervalBlockPeriods),
+}));
+
+export const intervalBlockPeriodsRelations = relations(intervalBlockPeriods, ({ one }) => ({
+  intervalBlock: one(intervalBlocks, {
+    fields: [intervalBlockPeriods.intervalBlockId],
+    references: [intervalBlocks.id],
+  }),
+}));
+
 export const exerciseEntriesRelations = relations(exerciseEntries, ({ one, many }) => ({
   workout: one(workouts, { fields: [exerciseEntries.workoutId], references: [workouts.id] }),
   exercise: one(exercises, { fields: [exerciseEntries.exerciseId], references: [exercises.id] }),
+  intervalBlock: one(intervalBlocks, {
+    fields: [exerciseEntries.intervalBlockId],
+    references: [intervalBlocks.id],
+  }),
   sets: many(sets),
   plannedSets: many(plannedSets),
 }));

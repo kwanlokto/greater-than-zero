@@ -67,3 +67,17 @@ Consequences:
 
 - The stepper counts pages: its line reads "3 of 6" rather than "Exercise 3 of 6", as a page may be a Superset.
 - Superset with… is offered on the latest page only, like Switch exercise, and an Exercise with Sets can't join a Superset, so what's done stays where it was done.
+
+## Amendment: Interval blocks, a page run by a clock (#80, 2026-12-12)
+
+An Interval block (HIIT, Tabata, EMOM or AMRAP) is Exercises done against a clock rather than as Sets. It is a page of its own, its Exercises together as a Superset's are, and one step on the stepper. Its Exercises take no Sets: what's done is the block's, so two rules above give way on its page.
+
+- **Done waits for the block, not for a Set.** Done is offered once the block is over, its time up or ended, and a block started counts as done at Finish as a Set does. One never started is left out, as an Exercise with no Set is.
+- **The swipe is held while the clock runs.** The #78 amendment makes the swipe the way back; on a block's page it waits until the block is paused or over, so a stray swipe mid-interval can't take the lifter off the countdown.
+- **Switch exercise is offered on a block's page only before Start.** Once started, Done is the way on.
+- **A block in the Superset's place.** Rejected: a Superset's Exercises are done one Set at a time by the lifter's pace; a block's are paced by its clock, and its reps never become Sets.
+
+Consequences:
+
+- An Exercise in a block is current on its page, so the read stays "one Exercise at a time", but no Set can be logged for it.
+- Block reps stay out of Last time, "Ready to go heavier" and Progress, which read Sets.

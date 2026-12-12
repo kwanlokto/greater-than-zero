@@ -129,6 +129,10 @@ export default function RootLayout() {
                 options={{ title: 'Workout', presentation: 'fullScreenModal' }}
               />
               <Stack.Screen name="workout/choose-exercise" options={{ presentation: 'modal' }} />
+              <Stack.Screen
+                name="workout/interval-block"
+                options={{ title: 'New interval block', presentation: 'modal' }}
+              />
               {/* A finished Workout, opened from History to edit. */}
               <Stack.Screen name="workout/[id]" options={{ title: '' }} />
               <Stack.Screen

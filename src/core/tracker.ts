@@ -11,6 +11,7 @@ import { createBuiltInSplits } from './built-in-splits';
 import { createCategories } from './categories';
 import { createExercises } from './exercises';
 import { createFood, type Meal } from './food';
+import { createIntervalBlocks } from './interval-blocks';
 import { createProgress } from './progress';
 import { createSplits } from './splits';
 import * as schema from './schema';
@@ -47,6 +48,29 @@ export {
   type NewCategory,
 } from './categories';
 export { endsAs, groupsOf, pageHolding, type ExerciseState } from './current-exercise';
+export {
+  problemWithBlock,
+  resultOf,
+  type BlockExercise,
+  type BlockPart,
+  type BlockResult,
+  type BlockSetup,
+  type InBlock,
+  type IntervalBlock,
+  type LastBlockResult,
+} from './interval-blocks';
+export {
+  blockEndsAt,
+  clockNotStarted,
+  getReadyMs,
+  readClock,
+  takesTargets,
+  type BlockClock,
+  type BlockSettings,
+  type ClockReading,
+  type Count,
+  type Phase,
+} from './interval-clock';
 export {
   exerciseNoteLimit,
   problemWithRepRange,
@@ -102,11 +126,17 @@ export {
   type SplitChanges,
   type SplitEntry,
 } from './splits';
-export { type CategoryExercises, type StartsWith } from './starting-exercises';
 export {
+  type CategoryExercises,
+  type StartingExercise,
+  type StartsWith,
+} from './starting-exercises';
+export {
+  intervalFormats,
   muscleGroups,
   trackingTypes,
   weightUnits,
+  type IntervalFormat,
   type MuscleGroup,
   type TrackingType,
   type WeightUnit,
@@ -122,6 +152,7 @@ export {
   type ExerciseEntry,
   type LastTime,
   type NewWorkout,
+  type PlannedBlock,
   type PlannedSet,
   type SetValues,
   type Workout,
@@ -183,6 +214,11 @@ export function createTracker(
     categories: categoryArea,
     reads,
   });
+  const intervalBlockArea = createIntervalBlocks({
+    db,
+    now,
+    workoutEntries: workoutArea.workoutEntries,
+  });
   const foodArea = createFood({ db, now, getMacroTargets: settings.getMacroTargets });
   const bodyWeightArea = createBodyWeight({ db, now, getDisplayUnit });
   const { findWorkouts } = reads;
@@ -193,6 +229,7 @@ export function createTracker(
     ...settings.commands,
     ...createExercises({ db, now }).commands,
     ...workoutArea.commands,
+    ...intervalBlockArea.commands,
     ...categoryArea.commands,
     ...startingExerciseArea.commands,
     ...splitArea.commands,

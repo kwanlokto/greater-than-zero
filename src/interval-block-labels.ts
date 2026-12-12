@@ -1,0 +1,249 @@
+import {
+  clockNotStarted,
+  formatWeight,
+  groupsOf,
+  readClock,
+  resultOf,
+  type BlockResult,
+  type ExerciseEntry,
+  type BlockSettings,
+  type ClockReading,
+  type IntervalBlock,
+  type IntervalFormat,
+  type LastBlockResult,
+  type Phase,
+  type Weight,
+} from '@/core/tracker';
+import { counted } from '@/counted';
+import { formatDuration } from '@/durations';
+
+// What an Interval block's page, Past Workout (S11) and Today's Done card say
+// of a block: its format and length, the phase and how far in it is, and
+// what it came to.
+
+export const formatNames: Record<IntervalFormat, string> = {
+  hiit: 'HIIT',
+  tabata: 'Tabata',
+  emom: 'EMOM',
+  amrap: 'AMRAP',
+};
+
+// What each format is, under its chip on New interval block (S46).
+export const formatAbout: Record<IntervalFormat, string> = {
+  hiit: 'Work and rest for each exercise in turn, round after round.',
+  tabata: 'Short work and rest, the exercises in turn, interval after interval.',
+  emom: "Each period, an exercise's reps, then rest for what's left of it.",
+  amrap: 'As many rounds of the exercises as you can in the time.',
+};
+
+// Whole minutes, rounded up: a Tabata's 3:50 is "4 min".
+function minutes(ms: number): string {
+  return `${Math.max(1, Math.ceil(ms / 60_000))} min`;
+}
+
+// "Tabata · 4 min": the format, and how long the block runs, get-ready left
+// out. What a block is headed wherever it's shown.
+export function blockTitle(settings: BlockSettings, exerciseCount: number): string {
+  const { blockMsLeft } = readClock(settings, exerciseCount, clockNotStarted, new Date(0));
+  return `${formatNames[settings.format]} · ${minutes(blockMsLeft)}`;
+}
+
+// "40 s", "90 s", "1 min", "2:30 min"; "none" for 0.
+function span(seconds: number): string {
+  if (seconds === 0) return 'none';
+  if (seconds < 60 || (seconds < 120 && seconds % 60 !== 0)) return `${seconds} s`;
+  return seconds % 60 === 0 ? `${seconds / 60} min` : `${formatDuration(seconds)} min`;
+}
+
+// The block's numbers in a line, under its title before it starts.
+export function settingsLine(settings: BlockSettings): string {
+  switch (settings.format) {
+    case 'hiit':
+      return [
+        `${span(settings.workSeconds)} work`,
+        `${span(settings.restSeconds)} rest`,
+        counted(settings.rounds, 'round'),
+        `${span(settings.restBetweenSeconds)} between rounds`,
+      ].join(' · ');
+    case 'tabata':
+      return [
+        `${span(settings.workSeconds)} work`,
+        `${span(settings.restSeconds)} rest`,
+        counted(settings.intervals, 'interval'),
+        ...(settings.tabatas > 1
+          ? [
+              counted(settings.tabatas, 'Tabata'),
+              `${span(settings.restBetweenSeconds)} between`,
+            ]
+          : []),
+      ].join(' · ');
+    case 'emom':
+      return `Every ${span(settings.periodSeconds)} for ${span(settings.lengthSeconds)}`;
+    case 'amrap':
+      return `As many rounds as you can in ${span(settings.lengthSeconds)}`;
+  }
+}
+
+// One of the block's Exercises, under its name: "24 kg · 15 reps", its
+// weight and its target, or whichever it has.
+export function partLine(weight: Weight | null, targetReps: number | null): string | undefined {
+  const parts = [weight && formatWeight(weight), targetReps !== null && `${targetReps} reps`];
+  const said = parts.filter(part => typeof part === 'string');
+  return said.length > 0 ? said.join(' · ') : undefined;
+}
+
+// Under an EMOM minute's reps: its Exercise, and the target once the reps
+// differ from it.
+export function periodRepsLine(name: string, reps: number, target: number): string {
+  return reps === target ? name : `${name} · target ${target}`;
+}
+
+// What the large countdown is headed with, read from across the room.
+export function phaseLabel(phase: Phase): string {
+  switch (phase) {
+    case 'not started':
+      return 'READY';
+    case 'get ready':
+      return 'GET READY';
+    case 'work':
+      return 'WORK';
+    case 'rest':
+    case 'round rest':
+      return 'REST';
+    case 'done':
+      return 'DONE';
+  }
+}
+
+// How far in the block is: "Round 2 of 3", "Interval 3 of 8 · Tabata 2 of
+// 2", "Minute 4 of 10", or for an EMOM of other periods "Round 4 of 6". An
+// AMRAP counts its rounds done. Nothing once it's done.
+export function countLine(
+  block: Pick<IntervalBlock, 'settings' | 'roundsDone'>,
+  reading: Pick<ClockReading, 'count' | 'tabata' | 'phase'>,
+): string | undefined {
+  const { settings } = block;
+  if (reading.phase === 'done') return undefined;
+  if (settings.format === 'amrap') return `${counted(block.roundsDone, 'round')} done`;
+  const { count, tabata } = reading;
+  if (!count) return undefined;
+  const of = `${count.at} of ${count.of}`;
+  switch (settings.format) {
+    case 'hiit':
+      return `Round ${of}`;
+    case 'tabata':
+      return tabata ? `Interval ${of} · Tabata ${tabata.at} of ${tabata.of}` : `Interval ${of}`;
+    case 'emom':
+      return periodName(settings, of);
+  }
+}
+
+// What an EMOM's periods are called: minutes, or rounds when they're longer
+// or shorter.
+function periodWord(settings: BlockSettings): string {
+  return settings.format === 'emom' && settings.periodSeconds !== 60 ? 'round' : 'minute';
+}
+
+// "Minute 4", or for an EMOM of other periods "Round 4"; "Minute 4 of 10".
+export function periodName(settings: BlockSettings, which: number | string): string {
+  const word = periodWord(settings);
+  return `${word[0].toUpperCase()}${word.slice(1)} ${which}`;
+}
+
+// The Exercise now and the one next, by name: "Burpee, then Box Jump" in
+// work, "Next: Box Jump" before it. Nothing for an AMRAP, done at the
+// lifter's pace, nor once the block is done.
+export function exerciseLine(
+  names: string[],
+  reading: Pick<ClockReading, 'phase' | 'exercise' | 'next'>,
+): string | undefined {
+  const { phase, exercise, next } = reading;
+  if (exercise === null || phase === 'done') return undefined;
+  const now = names[exercise];
+  const after = next === null ? undefined : names[next];
+  if (phase === 'work') return after ? `${now}, then ${after}` : now;
+  return `Next: ${now}`;
+}
+
+// The countdown: the time left in the phase, as "0:35".
+export function countdown(reading: Pick<ClockReading, 'phaseMsLeft'>): string {
+  return formatDuration(reading.phaseMsLeft / 1000);
+}
+
+// What a block came to in a line: "8 intervals · 2:40 work · 3:50 in all",
+// "10 minutes · 98 reps · 9 of 10 on target", "6 rounds + 4 · 10:00".
+export function resultLine(result: BlockResult, settings: BlockSettings): string {
+  switch (result.format) {
+    case 'hiit':
+    case 'tabata':
+      return [
+        counted(result.intervalsDone, 'interval'),
+        `${formatDuration(result.workMs / 1000)} work`,
+        `${formatDuration(result.totalMs / 1000)} in all`,
+      ].join(' · ');
+    case 'emom':
+      return [
+        counted(result.periodsDone, periodWord(settings)),
+        counted(result.totalReps, 'rep'),
+        `${result.onTarget} of ${result.periodsDone} on target`,
+      ].join(' · ');
+    case 'amrap':
+      return [roundsAndReps(result), formatDuration(result.totalMs / 1000)].join(' · ');
+  }
+}
+
+// "6 rounds + 4", or "6 rounds" with no reps over given.
+function roundsAndReps(result: Extract<BlockResult, { format: 'amrap' }>): string {
+  const rounds = counted(result.rounds, 'round');
+  return result.extraReps ? `${rounds} + ${result.extraReps}` : rounds;
+}
+
+// What a block came to in a few words, to beat: "6 rounds + 4", "98 reps",
+// "8 intervals", or with reps typed "8 intervals · 120 reps".
+export function resultSummary(result: BlockResult): string {
+  switch (result.format) {
+    case 'hiit':
+    case 'tabata': {
+      const typed = result.repsByExercise.filter((reps): reps is number => reps !== null);
+      const reps = typed.reduce((sum, each) => sum + each, 0);
+      const intervals = counted(result.intervalsDone, 'interval');
+      return typed.length > 0 ? `${intervals} · ${counted(reps, 'rep')}` : intervals;
+    }
+    case 'emom':
+      return counted(result.totalReps, 'rep');
+    case 'amrap':
+      return roundsAndReps(result);
+  }
+}
+
+// "Last time: 6 rounds + 4", under the block before it's done again.
+export function lastResultLine(last: LastBlockResult | null): string | undefined {
+  return last ? `Last time: ${resultSummary(last.result)}` : undefined;
+}
+
+// Each Exercise's reps in the block, "Burpee: 30 reps", for EMOM and AMRAP
+// always and for HIIT and Tabata where some were typed.
+export function repsByExerciseLines(result: BlockResult, names: string[]): string[] {
+  return result.repsByExercise.flatMap((reps, index) =>
+    reps === null ? [] : [`${names[index]}: ${counted(reps, 'rep')}`],
+  );
+}
+
+// The Interval blocks the entries are in, each once.
+export function blockIdsOf(entries: Pick<ExerciseEntry, 'inBlock'>[]): Set<string> {
+  return new Set(entries.flatMap(entry => (entry.inBlock ? [entry.inBlock.block.id] : [])));
+}
+
+// Each Interval block of a Workout and what it came to, a line each, under
+// the Workout on Today's Done card: "Tabata · 4 min: 8 intervals · 120 reps".
+export function blockLines(
+  entries: Pick<ExerciseEntry, 'id' | 'supersetId' | 'intervalBlockId' | 'inBlock'>[],
+  now: Date,
+): string[] {
+  return groupsOf(entries).flatMap(group => {
+    const block = group[0].inBlock?.block;
+    if (!block) return [];
+    const result = resultOf(block, group.map(entry => entry.inBlock!), now);
+    return [`${blockTitle(block.settings, group.length)}: ${resultSummary(result)}`];
+  });
+}

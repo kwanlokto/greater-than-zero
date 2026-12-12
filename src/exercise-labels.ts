@@ -11,6 +11,7 @@ export const muscleGroupLabels: Record<MuscleGroup, string> = {
   glutes: 'Glutes',
   calves: 'Calves',
   core: 'Core',
+  'full body': 'Full body',
 };
 
 export const trackingTypeLabels: Record<TrackingType, string> = {

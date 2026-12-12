@@ -21,11 +21,22 @@ import * as currentExercise from './current-exercise';
 import type { ExerciseState, Moved, Standing, TurnFacts } from './current-exercise';
 import { endLoneSupersets, saveOrder } from './exercise-order';
 import type { Exercise } from './exercises';
+import {
+  blockHoldsOn,
+  clockOf,
+  insertBlock,
+  lastResultsOf,
+  type InBlock,
+  type LastBlockResult,
+  type WorkoutEntries,
+} from './interval-blocks';
+import { endClock, type BlockSettings } from './interval-clock';
 import { calendarWeeks, isLocalDate, localDateOf, relativeToToday } from './local-dates';
 import { notDeleted, positionAfterLast, softDelete } from './records';
 import {
   exerciseEntries,
   exercises,
+  intervalBlocks,
   plannedSets,
   sets,
   workouts,
@@ -94,6 +105,11 @@ export type ExerciseEntry = {
   // The Superset it's done in, in turn with the others that share it, which
   // stand next to it in the Workout's order. Null when it's done on its own.
   supersetId: string | null;
+  // The Interval block it's done in, by ID and with its part there, the
+  // others of the block standing next to it. It takes no Sets. Null for an
+  // Exercise done with Sets.
+  intervalBlockId: string | null;
+  inBlock: InBlock | null;
   sets: WorkoutSet[];
   plannedSets: PlannedSet[];
   state: ExerciseState;
@@ -151,12 +167,24 @@ export type NewWorkout = {
 
 // What a new Workout starts with: its Exercises in order, each with the Sets
 // planned for it, and those done together in a Superset sharing a key, which
-// the new Workout gives fresh.
+// the new Workout gives fresh. Those of an Interval block share its key and
+// numbers, and have their parts in it and nothing planned: the new Workout
+// gives each block afresh, not started.
 type WorkoutPlan = {
   exerciseId: string;
   supersetId: string | null;
+  block: PlannedBlock | null;
   sets: Omit<PlannedSet, 'id'>[];
 }[];
+
+// An Exercise's part in a block a new Workout starts with, and the block's.
+export type PlannedBlock = {
+  key: string;
+  settings: BlockSettings;
+  weight: number | null;
+  weightUnit: WeightUnit | null;
+  targetReps: number | null;
+};
 
 // An Exercise entry with what the lifter sees beside it while logging.
 export type EntryToLog = ExerciseEntry & {
@@ -171,6 +199,9 @@ export type EntryToLog = ExerciseEntry & {
   // stored. False otherwise: after a session with no working Set of it, or
   // when it's never been done.
   readyToGoHeavier: boolean;
+  // In an Interval block, the block's last result, to beat; null with none,
+  // and for an Exercise done with Sets.
+  lastBlockResult: LastBlockResult | null;
 };
 
 // A Workout with each entry as it's logged: what the Workout screens show.
@@ -197,11 +228,12 @@ export function problemWithSet(
 }
 
 // A Workout can be finished only once a Set is logged in it, warm-ups
-// included; one with nothing logged is discarded instead, so History never
-// marks a day with nothing done. finishWorkout enforces it; screens use it to
-// decide whether to offer Finish or Discard.
+// included, or an Interval block is started; one with nothing done is
+// discarded instead, so History never marks a day with nothing done.
+// finishWorkout enforces it; screens use it to decide whether to offer Finish
+// or Discard.
 export function canFinishWorkout(workout: Pick<Workout, 'entries'>): boolean {
-  return workout.entries.some(entry => entry.sets.length > 0);
+  return workout.entries.some(entry => currentExercise.endsAs(entry) === 'done');
 }
 
 // A Workout can be added to a date before today's, to backfill a session that
@@ -248,6 +280,13 @@ function dropsFollowing(
     .orderBy(asc(table.position))
     .all();
   return takeWhile(after, each => each.isDrop).map(each => each.id);
+}
+
+// An Exercise's part in a block, and the block's numbers, to start a new
+// Workout with it.
+function plannedBlockOf(inBlock: InBlock): PlannedBlock {
+  const { block, weight, weightUnit, targetReps } = inBlock;
+  return { key: block.id, settings: block.settings, weight, weightUnit, targetReps };
 }
 
 // A planned Set not yet confirmed or dropped, whose Exercise is still in the
@@ -349,6 +388,12 @@ export function createWorkouts({
   // progress only the current Exercise takes one: it gives back that Workout,
   // as it stands. A finished Workout takes one for any Exercise.
   function takeSet(tx: TrackerDatabase, exerciseEntryId: string) {
+    const inBlock = tx
+      .select({ intervalBlockId: exerciseEntries.intervalBlockId })
+      .from(exerciseEntries)
+      .where(eq(exerciseEntries.id, exerciseEntryId))
+      .get()?.intervalBlockId;
+    if (inBlock) throw new Error("An interval block's exercises take no sets");
     const workout = workoutInProgressOf(tx, exerciseEntryId);
     if (workout) currentExercise.logSet(workout, exerciseEntryId);
     return workout;
@@ -482,14 +527,33 @@ export function createWorkouts({
       .where(eq(exerciseEntries.workoutId, workoutId));
   }
 
-  function hasLoggedSet(tx: TrackerDatabase, workoutId: string): boolean {
+  // Whether anything is done in the Workout: a Set logged, or an Interval
+  // block started.
+  function hasSomethingDone(tx: TrackerDatabase, workoutId: string): boolean {
     const logged = tx
       .select({ id: sets.id })
       .from(sets)
       .innerJoin(exerciseEntries, eq(sets.exerciseEntryId, exerciseEntries.id))
       .where(and(eq(exerciseEntries.workoutId, workoutId), setStillLogged()))
       .get();
-    return logged !== undefined;
+    return logged !== undefined || startedBlockEntriesOf(tx, workoutId).length > 0;
+  }
+
+  // The Workout's Exercise entries in an Interval block that's started.
+  function startedBlockEntriesOf(tx: TrackerDatabase, workoutId: string): string[] {
+    return tx
+      .select({ id: exerciseEntries.id })
+      .from(exerciseEntries)
+      .innerJoin(intervalBlocks, eq(exerciseEntries.intervalBlockId, intervalBlocks.id))
+      .where(
+        and(
+          eq(exerciseEntries.workoutId, workoutId),
+          notDeleted(exerciseEntries),
+          isNotNull(intervalBlocks.startedAt),
+        ),
+      )
+      .all()
+      .map(({ id }) => id);
   }
 
   // For a transaction that has just taken Sets from an Exercise entry: throws,
@@ -502,8 +566,10 @@ export function createWorkouts({
       .innerJoin(workouts, eq(exerciseEntries.workoutId, workouts.id))
       .where(and(eq(exerciseEntries.id, exerciseEntryId), finished()))
       .get();
-    if (workout && !hasLoggedSet(tx, workout.id)) {
-      throw new Error('A finished Workout keeps at least one Set: delete the Workout instead');
+    if (workout && !hasSomethingDone(tx, workout.id)) {
+      throw new Error(
+        'A finished Workout keeps a Set or an Interval block: delete the Workout instead',
+      );
     }
   }
 
@@ -541,8 +607,14 @@ export function createWorkouts({
   function entryFactsOf(tx: TrackerDatabase, workoutId: string): TurnFacts[] {
     const inWorkout = and(eq(exerciseEntries.workoutId, workoutId), notDeleted(exerciseEntries));
     const entries = tx
-      .select({ id: exerciseEntries.id, supersetId: exerciseEntries.supersetId })
+      .select({
+        id: exerciseEntries.id,
+        supersetId: exerciseEntries.supersetId,
+        intervalBlockId: exerciseEntries.intervalBlockId,
+        blockStartedAt: intervalBlocks.startedAt,
+      })
       .from(exerciseEntries)
+      .leftJoin(intervalBlocks, eq(exerciseEntries.intervalBlockId, intervalBlocks.id))
       .where(inWorkout)
       .orderBy(asc(exerciseEntries.position))
       .all();
@@ -559,9 +631,10 @@ export function createWorkouts({
       .where(and(inWorkout, notDeleted(plannedSets)))
       .orderBy(asc(plannedSets.position))
       .all();
-    return entries.map(entry =>
+    return entries.map(({ blockStartedAt, ...entry }) =>
       currentExercise.turnFactsOf({
         ...entry,
+        blockStarted: blockStartedAt !== null,
         sets: logged.filter(set => set.entryId === entry.id),
         plannedSets: planned.filter(set => set.entryId === entry.id),
       }),
@@ -648,10 +721,25 @@ export function createWorkouts({
   // Each entry with its Last time and hint, looked back for once for the
   // whole Workout.
   async function toLog(workout: Workout): Promise<WorkoutToLog> {
-    const exerciseIds = workout.entries.map(entry => entry.exercise.id);
+    const exerciseIds = workout.entries
+      .filter(entry => !entry.inBlock)
+      .map(entry => entry.exercise.id);
     const isInProgress = workout.finishedAt === null;
     const before = await history.lookBack(exerciseIds, workout);
+    const blocks = currentExercise
+      .groupsOf(workout.entries)
+      .flatMap(group => {
+        const block = group[0].inBlock?.block;
+        if (!block) return [];
+        const ids = group.map(entry => entry.exercise.id);
+        return [{ id: block.id, format: block.settings.format, exerciseIds: ids }];
+      });
+    const lastResults = await lastResultsOf(db, history, workout, blocks);
     const entries = workout.entries.map((entry): EntryToLog => {
+      if (entry.inBlock) {
+        const lastBlockResult = lastResults.get(entry.inBlock.block.id) ?? null;
+        return { ...entry, lastTime: null, readyToGoHeavier: false, lastBlockResult };
+      }
       const { lastTime = null, latestSession = [] } = before.get(entry.exercise.id) ?? {};
       return {
         ...entry,
@@ -661,6 +749,7 @@ export function createWorkouts({
           isInProgress &&
           latestSession.length > 0 &&
           latestSession.every(set => set.reps >= entry.exercise.maxReps),
+        lastBlockResult: null,
       };
     });
     return { ...workout, entries };
@@ -676,20 +765,32 @@ export function createWorkouts({
   async function repeatPlanOf(workoutId: string) {
     const [source] = await reads.findWorkouts(and(eq(workouts.id, workoutId), finished()));
     if (!source) throw new Error('No such finished Workout');
+    const withSets = source.entries.filter(entry => !entry.inBlock);
     const done = new Set(
-      source.entries.filter(entry => entry.state === 'done').map(entry => entry.exercise.id),
+      withSets.filter(entry => entry.state === 'done').map(entry => entry.exercise.id),
     );
-    const skipped = source.entries
+    const skipped = withSets
       .map(entry => entry.exercise.id)
       .filter(exerciseId => !done.has(exerciseId));
     const lastDone = await history.latestSetsOf(skipped);
     // How many of each skipped Exercise's entries are planned so far.
     const planned = new Map<string, number>();
-    const plan: WorkoutPlan = source.entries.map(({ exercise, supersetId, sets: logged }) => {
+    const plan: WorkoutPlan = source.entries.map(entry => {
+      const { exercise, supersetId, inBlock, sets: logged } = entry;
+      // A block comes back with its numbers and its parts, not its results.
+      if (inBlock) {
+        return {
+          exerciseId: exercise.id,
+          supersetId,
+          block: plannedBlockOf(inBlock),
+          sets: [],
+        };
+      }
       if (done.has(exercise.id)) {
         return {
           exerciseId: exercise.id,
           supersetId,
+          block: null,
           sets: logged.map(({ weight, weightUnit, reps, isWarmUp, isDrop }) => ({
             weight,
             weightUnit,
@@ -701,7 +802,12 @@ export function createWorkouts({
       }
       const nth = planned.get(exercise.id) ?? 0;
       planned.set(exercise.id, nth + 1);
-      return { exerciseId: exercise.id, supersetId, sets: lastDone.get(exercise.id)?.[nth] ?? [] };
+      return {
+        exerciseId: exercise.id,
+        supersetId,
+        block: null,
+        sets: lastDone.get(exercise.id)?.[nth] ?? [],
+      };
     });
     return { categoryId: source.categoryId, plan };
   }
@@ -715,11 +821,13 @@ export function createWorkouts({
   async function startingPlanOf(categoryId: string): Promise<WorkoutPlan> {
     const starting = startsWith(db, categoryId);
     if (starting.from === 'latest workout') return (await repeatPlanOf(starting.workout.id)).plan;
-    const lastDone = await history.latestSetsOf(starting.exercises.map(({ id }) => id));
-    return starting.exercises.map(({ id, supersetId }) => ({
+    const lifted = starting.exercises.filter(exercise => !exercise.inBlock);
+    const lastDone = await history.latestSetsOf(lifted.map(({ id }) => id));
+    return starting.exercises.map(({ id, supersetId, inBlock }) => ({
       exerciseId: id,
       supersetId,
-      sets: lastDone.get(id)?.[0] ?? [],
+      block: inBlock,
+      sets: inBlock ? [] : (lastDone.get(id)?.[0] ?? []),
     }));
   }
 
@@ -779,10 +887,23 @@ export function createWorkouts({
         .get();
       // Each Superset planned gets a fresh key: its first new entry's ID.
       const freshKeys = new Map<string, string>();
-      plan.forEach(({ exerciseId, supersetId, sets: planned }, position) => {
+      // Each block planned is made afresh, by its key.
+      const freshBlocks = new Map<string, string>();
+      plan.forEach(({ exerciseId, supersetId, block, sets: planned }, position) => {
+        const intervalBlockId = block && freshBlockFor(tx, freshBlocks, block);
         const entry = tx
           .insert(exerciseEntries)
-          .values({ workoutId: started.id, exerciseId, position })
+          .values({
+            workoutId: started.id,
+            exerciseId,
+            position,
+            ...(block && {
+              intervalBlockId,
+              blockWeight: block.weight,
+              blockWeightUnit: block.weightUnit,
+              targetReps: block.targetReps,
+            }),
+          })
           .returning({ id: exerciseEntries.id })
           .get();
         if (supersetId !== null) {
@@ -813,6 +934,109 @@ export function createWorkouts({
       saveStanding(tx, started, currentExercise.start(entryFactsOf(tx, started.id)));
       return { id: started.id };
     });
+  }
+
+  // The block made afresh for a block planned by `key`, made once among
+  // `fresh`, a new Workout's blocks by key.
+  function freshBlockFor(tx: TrackerDatabase, fresh: Map<string, string>, block: PlannedBlock) {
+    const made = fresh.get(block.key) ?? insertBlock(tx, block.settings);
+    fresh.set(block.key, made);
+    return made;
+  }
+
+  // Puts new Exercise entries in the Workout, together. In one in progress
+  // they go in at the place reached, the first current and the latest (see
+  // currentExercise.add), or just after the entry `after`, where the Workout
+  // stands not changing. A finished Workout gets them at the end. Gives back
+  // their IDs.
+  function addEntries(
+    tx: TrackerDatabase,
+    workoutId: string,
+    rows: Omit<typeof exerciseEntries.$inferInsert, 'workoutId' | 'position'>[],
+    after?: string,
+  ): string[] {
+    const workout = tx
+      .select({ id: workouts.id, finishedAt: workouts.finishedAt, ...standingColumns })
+      .from(workouts)
+      .where(and(eq(workouts.id, workoutId), notDeleted(workouts)))
+      .get();
+    if (!workout) throw new Error('No such Workout');
+    // At the end first, then moved into their place in a Workout in progress.
+    const first = positionAfterLast(
+      tx,
+      exerciseEntries,
+      exerciseEntries.position,
+      eq(exerciseEntries.workoutId, workoutId),
+    );
+    const ids = rows.map(
+      (row, index) =>
+        tx
+          .insert(exerciseEntries)
+          .values({ ...row, workoutId, position: first + index })
+          .returning({ id: exerciseEntries.id })
+          .get().id,
+    );
+    if (workout.finishedAt !== null) return ids;
+    const entries = entryFactsOf(tx, workoutId);
+    if (after !== undefined) {
+      const others = entries.filter(entry => !ids.includes(entry.id));
+      const place = others.findIndex(entry => entry.id === after) + 1;
+      saveOrder(tx, { workoutId }, currentExercise.orderWith(entries, ids, place));
+      return ids;
+    }
+    const added = currentExercise.add(workout, entries, ids);
+    if (added.order) saveOrder(tx, { workoutId }, added.order);
+    saveStanding(tx, workout, added);
+    return ids;
+  }
+
+  // Soft-deletes these Exercise entries and their Sets, one after another,
+  // taking them out of their Workout. In one in progress, where it stands
+  // moves on as removing each one moves it (see currentExercise.remove).
+  // Refused when it leaves a finished Workout with nothing done.
+  function removeEntries(tx: TrackerDatabase, entryIds: string[]) {
+    let workoutId: string | undefined;
+    for (const entryId of entryIds) {
+      const workout = workoutInProgressOf(tx, entryId);
+      // Read before it goes, for where it stood in the order.
+      const entries = workout ? entryFactsOf(tx, workout.id) : [];
+      const removed = softDelete(tx, exerciseEntries, eq(exerciseEntries.id, entryId), now());
+      if (removed.length === 0) throw new Error('No such Exercise in a Workout');
+      requireFinishedWorkoutKeepsASet(tx, entryId);
+      workoutId = tx
+        .select({ workoutId: exerciseEntries.workoutId })
+        .from(exerciseEntries)
+        .where(eq(exerciseEntries.id, entryId))
+        .get()!.workoutId;
+      if (workout) saveStanding(tx, workout, currentExercise.remove(workout, entries, entryId));
+    }
+    if (workoutId) endLoneSupersets(tx, { workoutId });
+  }
+
+  // Finishing a Workout: each of its blocks still running ends `at`, and
+  // each never started goes. Synchronous, for use in a transaction.
+  function endRunningBlocks(tx: TrackerDatabase, workoutId: string, at: Date) {
+    const blockIds = tx
+      .selectDistinct({ id: exerciseEntries.intervalBlockId })
+      .from(exerciseEntries)
+      .where(and(eq(exerciseEntries.workoutId, workoutId), notDeleted(exerciseEntries)))
+      .all()
+      .flatMap(({ id }) => (id === null ? [] : [id]));
+    const blocks = tx
+      .select()
+      .from(intervalBlocks)
+      .where(and(inArray(intervalBlocks.id, blockIds), notDeleted(intervalBlocks)))
+      .all();
+    for (const block of blocks) {
+      if (!block.startedAt) {
+        softDelete(tx, intervalBlocks, eq(intervalBlocks.id, block.id), at);
+      } else if (!block.endedAt) {
+        tx.update(intervalBlocks)
+          .set(endClock(clockOf(block), at))
+          .where(eq(intervalBlocks.id, block.id))
+          .run();
+      }
+    }
   }
 
   // A logged Set still there.
@@ -867,7 +1091,16 @@ export function createWorkouts({
     // the end with none left. Refused for any other Exercise, so a second tap
     // can't end the next one too, and for one with no Set.
     async endExercise(exerciseEntryId: string): Promise<void> {
-      db.transaction(tx => makeMove(tx, exerciseEntryId, currentExercise.end));
+      const at = now();
+      db.transaction(tx => {
+        const workout = workoutInProgressOf(tx, exerciseEntryId);
+        if (workout && workout.currentEntryId === exerciseEntryId) {
+          const holds = blockHoldsOn(tx, entryFactsOf(tx, workout.id), exerciseEntryId, at);
+          if (holds === 'not started') throw new Error('Start the block before moving on');
+          if (holds === 'running') throw new Error('End the block before moving on');
+        }
+        makeMove(tx, exerciseEntryId, currentExercise.end);
+      });
     },
 
     // Does an Exercise still to do now, out of the Workout's order: it moves to
@@ -904,25 +1137,14 @@ export function createWorkouts({
     // it was, and the next one still to do is the latest when it was.
     async removeExerciseFromWorkout(exerciseEntryId: string): Promise<void> {
       db.transaction(tx => {
-        const workout = workoutInProgressOf(tx, exerciseEntryId);
-        // Read before it goes, for where it stood in the order.
-        const entries = workout ? entryFactsOf(tx, workout.id) : [];
-        const removed = softDelete(
-          tx,
-          exerciseEntries,
-          eq(exerciseEntries.id, exerciseEntryId),
-          now(),
-        );
-        if (removed.length === 0) throw new Error('No such Exercise in a Workout');
-        requireFinishedWorkoutKeepsASet(tx, exerciseEntryId);
-        const { workoutId } = tx
-          .select({ workoutId: exerciseEntries.workoutId })
+        const entry = tx
+          .select({ intervalBlockId: exerciseEntries.intervalBlockId })
           .from(exerciseEntries)
-          .where(eq(exerciseEntries.id, exerciseEntryId))
-          .get()!;
-        endLoneSupersets(tx, { workoutId });
-        if (!workout) return;
-        saveStanding(tx, workout, currentExercise.remove(workout, entries, exerciseEntryId));
+          .where(and(eq(exerciseEntries.id, exerciseEntryId), notDeleted(exerciseEntries)))
+          .get();
+        if (!entry) throw new Error('No such Exercise in a Workout');
+        if (entry.intervalBlockId) throw new Error('Remove the whole interval block instead');
+        removeEntries(tx, [exerciseEntryId]);
       });
     },
 
@@ -1040,32 +1262,8 @@ export function createWorkouts({
     // reached. A finished Workout gets it at the end.
     async addExerciseToWorkout(workoutId: string, exerciseId: string): Promise<{ id: string }> {
       return db.transaction(tx => {
-        const workout = tx
-          .select({ id: workouts.id, finishedAt: workouts.finishedAt, ...standingColumns })
-          .from(workouts)
-          .where(and(eq(workouts.id, workoutId), notDeleted(workouts)))
-          .get();
-        if (!workout) throw new Error('No such Workout');
-        // At the end first, then moved into its place in a Workout in progress.
-        const entry = tx
-          .insert(exerciseEntries)
-          .values({
-            workoutId,
-            exerciseId,
-            position: positionAfterLast(
-              tx,
-              exerciseEntries,
-              exerciseEntries.position,
-              eq(exerciseEntries.workoutId, workoutId),
-            ),
-          })
-          .returning({ id: exerciseEntries.id })
-          .get();
-        if (workout.finishedAt !== null) return entry;
-        const added = currentExercise.add(workout, entryFactsOf(tx, workoutId), entry.id);
-        if (added.order) saveOrder(tx, { workoutId }, added.order);
-        saveStanding(tx, workout, added);
-        return entry;
+        const [id] = addEntries(tx, workoutId, [{ exerciseId }]);
+        return { id };
       });
     },
 
@@ -1269,11 +1467,12 @@ export function createWorkouts({
           .where(and(eq(workouts.id, id), inProgress()))
           .get();
         if (!workout) throw new Error('That Workout is not in progress');
-        if (!hasLoggedSet(tx, id))
-          throw new Error('A Workout needs at least one Set to be finished');
+        if (!hasSomethingDone(tx, id))
+          throw new Error('A Workout needs a Set, or an Interval block started, to be finished');
+        endRunningBlocks(tx, id, finishedAt);
         // Only what was done is recorded: no planned Sets, and no Exercise
-        // with no Set logged, so History and the next repeat leave out what
-        // was skipped (ADR 0003's amendment).
+        // with no Set logged nor in a block started, so History and the next
+        // repeat leave out what was skipped (ADR 0003's amendment).
         softDelete(
           tx,
           plannedSets,
@@ -1284,10 +1483,15 @@ export function createWorkouts({
           .select({ id: sets.exerciseEntryId })
           .from(sets)
           .where(and(inArray(sets.exerciseEntryId, entryIdsOf(tx, id)), notDeleted(sets)));
+        const kept = startedBlockEntriesOf(tx, id);
         softDelete(
           tx,
           exerciseEntries,
-          and(eq(exerciseEntries.workoutId, id), notInArray(exerciseEntries.id, withASet)),
+          and(
+            eq(exerciseEntries.workoutId, id),
+            notInArray(exerciseEntries.id, withASet),
+            notInArray(exerciseEntries.id, kept),
+          ),
           finishedAt,
         );
         endLoneSupersets(tx, { workoutId: id });
@@ -1367,5 +1571,8 @@ export function createWorkouts({
     },
   };
 
-  return { commands };
+  // What the Interval blocks area does to a Workout's entries.
+  const workoutEntries: WorkoutEntries = { addEntries, removeEntries };
+
+  return { commands, workoutEntries };
 }

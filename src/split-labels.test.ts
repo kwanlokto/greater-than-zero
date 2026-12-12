@@ -22,6 +22,8 @@ function exercises(...names: string[]): StartsWith['exercises'] {
     minReps: 8,
     maxReps: 12,
     supersetId: null,
+    intervalBlockId: null,
+    inBlock: null,
   }));
 }
 
