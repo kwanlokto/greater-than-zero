@@ -7,29 +7,65 @@ import {
 } from '@/core/tracker';
 import { formatLocalDate, formatLocalDateWithWeekday, formatTimeOfDay } from '@/dates';
 
-// The mark at the start of each logged Set's row: W for a warm-up, the
-// working Sets numbered among themselves, and a drop D, numbered among the
-// drops of the Set it follows: "1", "D1", "D2", "2".
-export function setLabels(sets: Pick<WorkoutSet, 'isWarmUp' | 'isDrop'>[]): string[] {
-  let working = 0;
-  let drops = 0;
-  return sets.map(set => {
-    if (set.isWarmUp) return 'W';
-    if (set.isDrop) return `D${++drops}`;
-    drops = 0;
-    return String(++working);
+// Where a Set stands among its Exercise's Sets: a warm-up, which takes no
+// number; working Set `set`, the working Sets numbered among themselves; or
+// drop `drop` of working Set `set`, numbered among the drops of the Set it
+// follows.
+export type SetPlace =
+  | { kind: 'warm-up' }
+  | { kind: 'working'; set: number }
+  | { kind: 'drop'; set: number; drop: number };
+
+// Each of an Exercise's Sets' places, in order (see SetPlace): the one rule
+// that numbers Sets, for their labels, History's drops under their Set, and
+// the Next set's heading and Last time. A warm-up doesn't part a Set from
+// its drops.
+export function setPlaces(sets: Pick<WorkoutSet, 'isWarmUp' | 'isDrop'>[]): SetPlace[] {
+  let set = 0;
+  let drop = 0;
+  return sets.map((each): SetPlace => {
+    if (each.isWarmUp) return { kind: 'warm-up' };
+    if (each.isDrop) return { kind: 'drop', set, drop: ++drop };
+    drop = 0;
+    return { kind: 'working', set: ++set };
   });
+}
+
+// The place a Set logged next would take, of this kind (see SetPlace): a
+// warm-up, the next working Set, or the next drop of the last working Set,
+// after its drops so far.
+export function nextPlace(
+  sets: Pick<WorkoutSet, 'isWarmUp' | 'isDrop'>[],
+  kind: SetPlace['kind'],
+): SetPlace {
+  const next = { isWarmUp: kind === 'warm-up', isDrop: kind === 'drop' };
+  return setPlaces([...sets, next])[sets.length];
+}
+
+// The mark a Set's place gives its row: W for a warm-up, a working Set's
+// number, and D and its number for a drop.
+export function placeLabel(place: SetPlace): string {
+  if (place.kind === 'warm-up') return 'W';
+  return place.kind === 'drop' ? `D${place.drop}` : String(place.set);
+}
+
+// The mark at the start of each logged Set's row (see placeLabel): "W", "1",
+// "D1", "D2", "2".
+export function setLabels(sets: Pick<WorkoutSet, 'isWarmUp' | 'isDrop'>[]): string[] {
+  return setPlaces(sets).map(placeLabel);
 }
 
 // Each Set with its label (see setLabels), and under a working Set the drops
 // that follow it, each with its own: how History shows a Set as one effort.
 export function setsWithDrops<S extends Pick<WorkoutSet, 'isWarmUp' | 'isDrop'>>(sets: S[]) {
-  const labels = setLabels(sets);
+  const places = setPlaces(sets);
   const grouped: { set: S; label: string; drops: { set: S; label: string }[] }[] = [];
   sets.forEach((set, index) => {
+    const place = places[index];
+    const label = placeLabel(place);
     const last = grouped[grouped.length - 1];
-    if (set.isDrop && last) last.drops.push({ set, label: labels[index] });
-    else grouped.push({ set, label: labels[index], drops: [] });
+    if (place.kind === 'drop' && last) last.drops.push({ set, label });
+    else grouped.push({ set, label, drops: [] });
   });
   return grouped;
 }

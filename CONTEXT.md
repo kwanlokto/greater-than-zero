@@ -56,7 +56,7 @@ _Avoid_: Cue, tip, instructions; notes on a Workout's Exercise (those were remov
 One Exercise as done in one Workout, holding the Sets logged for it. "Entry" on its own always means this.
 
 **The Workout's order**:
-The order of a Workout's Exercises, which a repeat follows. It becomes the order they were done in: an Exercise done ahead of its place, or added, moves to the place the lifter has reached. A Superset's Exercises stay together in it, in the Superset's order: one joining goes after the last of them, and one taken out goes right after the Superset, or right before it once it has Sets.
+The order of a Workout's Exercises, which a repeat follows. It becomes the order they were done in: an Exercise done ahead of its place, or added, moves to the place the lifter has reached. A Superset's Exercises stay together in it, in the Superset's order: one joining goes after the last of them, and one taken out goes right after the Superset, or right before it once it has Sets. So the order falls into groups, each an Exercise on its own or a Superset's Exercises together, which moves as one (a group of the order, never a Muscle group); a Category's Starting Exercises fall into groups the same way. On the Workout screen a group is a page.
 _Avoid_: Routine (that's a Category)
 
 **Current Exercise**:

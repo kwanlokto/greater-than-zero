@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { groupsOf } from '@/core/tracker';
 import { space, textInset, useAppTheme } from '@/theme';
 
 type Props = {
@@ -33,6 +34,42 @@ export function SupersetGroup({ children, gap, trailing, inCard = false }: Props
         {children}
       </View>
     </View>
+  );
+}
+
+type ListProps<E> = {
+  // In the Workout's order.
+  entries: E[];
+  // The room between the Exercises of a Superset, as between the list's own.
+  gap: number;
+  // Inside a card (see SupersetGroup).
+  inCard?: boolean;
+  // How one Exercise is drawn.
+  renderEntry: (entry: E) => ReactNode;
+};
+
+// A Workout's Exercises in their groups (see groupsOf): each Superset's
+// together under its heading, each other Exercise as it is, among the list's
+// own.
+export function ExercisesBySuperset<E extends { id: string; supersetId: string | null }>({
+  entries,
+  gap,
+  inCard,
+  renderEntry,
+}: ListProps<E>) {
+  return (
+    <>
+      {groupsOf(entries).map(group => {
+        const drawn = group.map(entry => <Fragment key={entry.id}>{renderEntry(entry)}</Fragment>);
+        return group.length > 1 ? (
+          <SupersetGroup key={group[0].id} gap={gap} inCard={inCard}>
+            {drawn}
+          </SupersetGroup>
+        ) : (
+          drawn
+        );
+      })}
+    </>
   );
 }
 

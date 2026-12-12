@@ -46,7 +46,7 @@ export {
   type ChoosingFor,
   type NewCategory,
 } from './categories';
-export { endsAs, pageHolding, pagesOf, type ExerciseState } from './current-exercise';
+export { endsAs, groupsOf, pageHolding, type ExerciseState } from './current-exercise';
 export {
   exerciseNoteLimit,
   problemWithRepRange,

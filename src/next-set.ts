@@ -1,4 +1,5 @@
 import type { EntryToLog, LastTime, PlannedSet, WeightUnit, WorkoutSet } from '@/core/tracker';
+import { nextPlace, placeLabel, setPlaces, type SetPlace } from '@/workout-labels';
 
 // The current Exercise's Next set: the one Set its card shows to be logged,
 // with everything shown around it, worked out from the entry as read.
@@ -54,15 +55,15 @@ export function nextSetOf(
   const isDrop = planned ? planned.isDrop : entry.dropUnderWay;
   const isWarmUp = !isDrop && (planned ? planned.isWarmUp : newSet.isWarmUp);
   const lastWorking = [...sets].reverse().find(set => !set.isWarmUp && !set.isDrop);
-  if (isDrop) {
+  const place = nextPlace(sets, isDrop ? 'drop' : isWarmUp ? 'warm-up' : 'working');
+  if (place.kind === 'drop') {
     // Dropping from the last working Set, after its drops so far.
-    const { set, drop } = placeOfNext(sets);
     const dropFrom = [...sets].reverse().find(each => !each.isWarmUp);
     return {
       planned,
-      heading: `Set ${Math.max(set, 1)} · drop ${drop}`,
-      badge: `D${drop}`,
-      lastTime: matching(entry.lastTime, set, drop),
+      heading: `Set ${Math.max(place.set, 1)} · drop ${place.drop}`,
+      badge: placeLabel(place),
+      lastTime: matching(entry.lastTime, place),
       planDone,
       startsFrom:
         !planned && dropFrom?.weight != null
@@ -71,8 +72,9 @@ export function nextSetOf(
       isSetMore,
     };
   }
-  // Its number among the Sets of its kind.
-  const number = ofKind(isWarmUp, sets) + 1;
+  // Its number among the Sets of its kind: a working Set's place, or how
+  // many warm-ups come before it, as warm-ups take no place of their own.
+  const number = place.kind === 'working' ? place.set : ofKind(true, sets) + 1;
   const kind = isWarmUp ? 'Warm-up' : 'Set';
   return {
     planned,
@@ -81,8 +83,8 @@ export function nextSetOf(
       : isWarmUp
         ? kind
         : `${kind} ${number}`,
-    badge: !planned ? newSetBadge(isWarmUp) : isWarmUp ? 'W' : String(number),
-    lastTime: isWarmUp ? undefined : matching(entry.lastTime, number, 0),
+    badge: planned ? placeLabel(place) : newSetBadge(isWarmUp),
+    lastTime: place.kind === 'working' ? matching(entry.lastTime, place) : undefined,
     planDone,
     startsFrom:
       planDone && lastWorking
@@ -92,35 +94,18 @@ export function nextSetOf(
   };
 }
 
-// Where a drop logged next would stand: the number of the working Set it
-// drops from, and its own number among that Set's drops.
-function placeOfNext(sets: Pick<WorkoutSet, 'isWarmUp' | 'isDrop'>[]) {
-  const placed = placesOf(sets.filter(set => !set.isWarmUp));
-  const last = placed[placed.length - 1];
-  return last ? { set: last.set, drop: last.drop + 1 } : { set: 0, drop: 1 };
-}
-
-// Each working Set's place, in order: the working Set it is or drops from,
-// numbered without drops, and its number among that Set's drops, 0 for the
-// Set itself.
-function placesOf(sets: Pick<WorkoutSet, 'isDrop'>[]): { set: number; drop: number }[] {
-  let set = 0;
-  let drop = 0;
-  return sets.map(each => {
-    if (each.isDrop) drop++;
-    else {
-      set++;
-      drop = 0;
-    }
-    return { set, drop };
+// Last time's Set in this place: the same working Set, or the same drop of it
+// (see setPlaces).
+function matching(lastTime: LastTime | null, place: SetPlace) {
+  if (!lastTime || place.kind === 'warm-up') return undefined;
+  const places = setPlaces(lastTime.sets);
+  return lastTime.sets.find((_, index) => {
+    const each = places[index];
+    // The same label of the same working Set: it, or the same drop of it.
+    return (
+      each.kind !== 'warm-up' && each.set === place.set && placeLabel(each) === placeLabel(place)
+    );
   });
-}
-
-// Last time's working Set in this place, or its drop.
-function matching(lastTime: LastTime | null, set: number, drop: number) {
-  if (!lastTime) return undefined;
-  const places = placesOf(lastTime.sets);
-  return lastTime.sets.find((_, index) => places[index].set === set && places[index].drop === drop);
 }
 
 // Where a drop from a Set starts: 20% lighter, to the nearest 2.5 kg or 5 lb

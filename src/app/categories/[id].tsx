@@ -15,7 +15,7 @@ import { tracker } from '@/database';
 import { runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
 import { startsWithSource } from '@/split-labels';
-import { startingBlocks, startingRuns, type StartingBlock } from '@/starting-blocks';
+import { startingGroups, startingSections, type StartingGroup } from '@/starting-groups';
 import { minTouch, space } from '@/theme';
 import { useToday } from '@/use-today';
 import { useTrackerQuery } from '@/use-tracker-query';
@@ -49,12 +49,12 @@ export default function CategoryExercisesScreen() {
 
   const { name, startsWith } = category;
 
-  // A block moves as one: moving any of its Exercises moves it.
-  const moveBlock = (block: StartingBlock<Exercise>, way: 'up' | 'down') => {
-    const to = way === 'up' ? block.up : block.down;
+  // A group moves as one: moving any of its Exercises moves it.
+  const moveGroup = (group: StartingGroup<Exercise>, way: 'up' | 'down') => {
+    const to = way === 'up' ? group.up : group.down;
     if (to === undefined) return;
     return runOrAlert("Couldn't move the exercise", () =>
-      tracker.moveExerciseInCategory(id, block.exercises[0].id, to),
+      tracker.moveExerciseInCategory(id, group.exercises[0].id, to),
     );
   };
   // Taking one out asks nothing: adding it back is as quick. One taken out
@@ -118,27 +118,29 @@ export default function CategoryExercisesScreen() {
             Your next {name} workout starts with these, each with its sets from last time. Tap
             one to swap it.
           </Note>
-          {/* Runs of Exercises on their own in a group of rows; a Superset
-              in its own, under its heading, which moves it. */}
-          {startingRuns(startingBlocks(startsWith.exercises)).map(run =>
-            run.superset ? (
+          {/* Sections of Exercises on their own in one list of rows; a
+              Superset in its own, under its heading, which moves it. */}
+          {startingSections(startingGroups(startsWith.exercises)).map(section =>
+            section.superset ? (
               <SupersetGroup
-                key={run.blocks[0].exercises[0].id}
+                key={section.groups[0].exercises[0].id}
                 gap={space.sm}
                 trailing={
                   // Lined up with the arrows of the rows on their own.
                   <View style={styles.supersetMoves}>
                     <MoveAndRemoveButtons
                       name="superset"
-                      index={run.index}
-                      isLast={run.blocks[0].down === undefined}
-                      onMove={to => moveBlock(run.blocks[0], to < run.index ? 'up' : 'down')}
+                      index={section.index}
+                      isLast={section.groups[0].down === undefined}
+                      onMove={to =>
+                        moveGroup(section.groups[0], to < section.index ? 'up' : 'down')
+                      }
                     />
                   </View>
                 }
               >
                 <ListGroup>
-                  {run.blocks[0].exercises.map(exercise => (
+                  {section.groups[0].exercises.map(exercise => (
                     <ExerciseRow
                       key={exercise.id}
                       categoryId={id}
@@ -151,10 +153,10 @@ export default function CategoryExercisesScreen() {
                 </ListGroup>
               </SupersetGroup>
             ) : (
-              <ListGroup key={run.blocks[0].exercises[0].id}>
-                {run.blocks.map((block, offset) => {
-                  const [exercise] = block.exercises;
-                  const index = run.index + offset;
+              <ListGroup key={section.groups[0].exercises[0].id}>
+                {section.groups.map((group, offset) => {
+                  const [exercise] = group.exercises;
+                  const index = section.index + offset;
                   return (
                     <ExerciseRow
                       key={exercise.id}
@@ -164,8 +166,8 @@ export default function CategoryExercisesScreen() {
                         <MoveAndRemoveButtons
                           name={exercise.name}
                           index={index}
-                          isLast={block.down === undefined}
-                          onMove={to => moveBlock(block, to < index ? 'up' : 'down')}
+                          isLast={group.down === undefined}
+                          onMove={to => moveGroup(group, to < index ? 'up' : 'down')}
                           onRemove={() => remove(exercise)}
                         />
                       }

@@ -1,4 +1,4 @@
-import { pageHolding, pagesOf, type EntryToLog, type WorkoutToLog } from '@/core/tracker';
+import { groupsOf, pageHolding, type EntryToLog, type WorkoutToLog } from '@/core/tracker';
 import { dropSetOffer, nextSetOf } from '@/next-set';
 import { doneLabel } from '@/workout-labels';
 
@@ -60,7 +60,7 @@ export type WorkoutPages = {
 // a moment later, once the Workout has moved and been read again.
 export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutPages {
   const { currentEntryId, latestEntryId, endReached } = workout;
-  const all = pagesOf(workout.entries);
+  const all = groupsOf(workout.entries);
   const holding = (id: string | null) => all.findIndex(page => page.some(entry => entry.id === id));
   const latest = holding(latestEntryId);
   const current = holding(currentEntryId);

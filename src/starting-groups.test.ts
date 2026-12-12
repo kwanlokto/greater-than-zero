@@ -1,19 +1,19 @@
-import { startingBlocks, startingRuns } from '@/starting-blocks';
+import { startingGroups, startingSections } from '@/starting-groups';
 
 const single = (id: string) => ({ id, supersetId: null });
 const inSuperset = (id: string, supersetId: string) => ({ id, supersetId });
 
-// Where each block's up and down move it to, by the IDs of its Exercises.
+// Where each group's up and down move it to, by the IDs of its Exercises.
 function movesOf(list: { id: string; supersetId: string | null }[]) {
-  return startingBlocks(list).map(block => [
-    block.exercises.map(exercise => exercise.id).join('+'),
-    block.up,
-    block.down,
+  return startingGroups(list).map(group => [
+    group.exercises.map(exercise => exercise.id).join('+'),
+    group.up,
+    group.down,
   ]);
 }
 
-describe("A Category's list in blocks", () => {
-  it('keeps a Superset together, moved a whole block at a time, counted among the others', () => {
+describe("A Category's list in groups", () => {
+  it('keeps a Superset together, moved a whole group at a time, counted among the others', () => {
     // Moving B+C up puts it at 0 among A and D; down, at 2, after D.
     expect(movesOf([single('A'), inSuperset('B', 's'), inSuperset('C', 's'), single('D')])).toEqual([
       ['A', undefined, 2],
@@ -32,7 +32,7 @@ describe("A Category's list in blocks", () => {
 });
 
 describe("A Category's list as it's drawn", () => {
-  it('runs the Exercises on their own together, each Superset apart, counting blocks', () => {
+  it('puts the Exercises on their own together, each Superset apart, counting groups', () => {
     const list = [
       single('A'),
       single('B'),
@@ -44,10 +44,10 @@ describe("A Category's list as it's drawn", () => {
     ];
 
     expect(
-      startingRuns(startingBlocks(list)).map(run => [
-        run.superset,
-        run.index,
-        run.blocks.map(block => block.exercises.map(exercise => exercise.id).join('+')),
+      startingSections(startingGroups(list)).map(section => [
+        section.superset,
+        section.index,
+        section.groups.map(group => group.exercises.map(exercise => exercise.id).join('+')),
       ]),
     ).toEqual([
       [false, 0, ['A', 'B']],

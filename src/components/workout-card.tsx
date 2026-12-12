@@ -3,8 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
-import { SupersetGroup } from '@/components/superset-group';
-import { describeSet, pagesOf, type ExerciseEntry, type Workout } from '@/core/tracker';
+import { ExercisesBySuperset } from '@/components/superset-group';
+import { describeSet, type ExerciseEntry, type Workout } from '@/core/tracker';
 import { radius, space, useAppTheme } from '@/theme';
 import { setsWithDrops, workoutName, workoutTimes } from '@/workout-labels';
 
@@ -34,17 +34,12 @@ export function WorkoutCard({ workout, onPress }: Props) {
         </View>
         <Icon name="chevron_right" color={colors.onSurfaceVariant} />
       </View>
-      {/* A Superset's Exercises together, under its heading. */}
-      {pagesOf(workout.entries).map(page => {
-        const entries = page.map(entry => <RecordedExerciseEntry key={entry.id} entry={entry} />);
-        return page.length > 1 ? (
-          <SupersetGroup key={page[0].id} gap={space.lg} inCard>
-            {entries}
-          </SupersetGroup>
-        ) : (
-          entries
-        );
-      })}
+      <ExercisesBySuperset
+        entries={workout.entries}
+        gap={space.lg}
+        inCard
+        renderEntry={entry => <RecordedExerciseEntry entry={entry} />}
+      />
     </Card>
   );
 }

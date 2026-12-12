@@ -19,6 +19,7 @@ import {
 import type { Categories } from './categories';
 import * as currentExercise from './current-exercise';
 import type { ExerciseState, Moved, Standing, TurnFacts } from './current-exercise';
+import { endLoneSupersets, saveOrder } from './exercise-order';
 import type { Exercise } from './exercises';
 import { calendarWeeks, isLocalDate, localDateOf, relativeToToday } from './local-dates';
 import { notDeleted, positionAfterLast, softDelete } from './records';
@@ -224,6 +225,29 @@ export function restSecondsLeft(restEndsAt: Date | null, now: Date): number {
 function takeWhile<T>(list: T[], keep: (item: T) => boolean): T[] {
   const end = list.findIndex(item => !keep(item));
   return end === -1 ? list : list.slice(0, end);
+}
+
+// The drops right after a Set at `position` in its Exercise entry, logged or
+// planned, by ID: those after it up to the next Set that isn't a drop, which
+// go with it. Synchronous, for use in a transaction.
+function dropsFollowing(
+  tx: TrackerDatabase,
+  table: typeof sets | typeof plannedSets,
+  { entryId, position }: { entryId: string; position: number },
+): string[] {
+  const after = tx
+    .select({ id: table.id, isDrop: table.isDrop })
+    .from(table)
+    .where(
+      and(
+        eq(table.exerciseEntryId, entryId),
+        notDeleted(table),
+        sql`${table.position} > ${position}`,
+      ),
+    )
+    .orderBy(asc(table.position))
+    .all();
+  return takeWhile(after, each => each.isDrop).map(each => each.id);
 }
 
 // A planned Set not yet confirmed or dropped, whose Exercise is still in the
@@ -540,40 +564,6 @@ export function createWorkouts({
     );
   }
 
-  // Puts the Workout's entries in this order, by ID, as a move gave it.
-  function putInOrder(tx: TrackerDatabase, order: string[]) {
-    order.forEach((id, position) => {
-      tx.update(exerciseEntries).set({ position }).where(eq(exerciseEntries.id, id)).run();
-    });
-  }
-
-  // A Superset left with one Exercise, after one is taken out, removed or
-  // left out, stops being a Superset.
-  function endLoneSupersets(tx: TrackerDatabase, workoutId: string) {
-    const lone = tx
-      .select({ supersetId: exerciseEntries.supersetId })
-      .from(exerciseEntries)
-      .where(
-        and(
-          eq(exerciseEntries.workoutId, workoutId),
-          notDeleted(exerciseEntries),
-          isNotNull(exerciseEntries.supersetId),
-        ),
-      )
-      .groupBy(exerciseEntries.supersetId)
-      .having(sql`count(*) = 1`);
-    tx.update(exerciseEntries)
-      .set({ supersetId: null })
-      .where(
-        and(
-          eq(exerciseEntries.workoutId, workoutId),
-          notDeleted(exerciseEntries),
-          inArray(exerciseEntries.supersetId, lone),
-        ),
-      )
-      .run();
-  }
-
   // Saves where a move leaves a Workout: the one place its current and
   // latest entries are written. `workout` is as it stood before, and nothing
   // is written for what the move left as it was. `also` sets more of the
@@ -611,7 +601,7 @@ export function createWorkouts({
     const moved = move(workout, entries, exerciseEntryId);
     if (!workout) return;
     // Brought to the place reached, so the order is the order done in.
-    if (moved.order) putInOrder(tx, moved.order);
+    if (moved.order) saveOrder(tx, { workoutId: workout.id }, moved.order);
     saveStanding(tx, workout, moved);
   }
 
@@ -812,7 +802,7 @@ export function createWorkouts({
             .run();
         }
       });
-      endLoneSupersets(tx, started.id);
+      endLoneSupersets(tx, { workoutId: started.id });
       // One started with Exercises, a repeat or a Category's starting
       // Exercises, opens on its first; an empty Workout has none current
       // until one is added.
@@ -826,29 +816,15 @@ export function createWorkouts({
     return and(eq(sets.id, setId), notDeleted(sets));
   }
 
-  // The drops of a Set that isn't one itself: the drops logged right after
-  // it, up to the next Set that isn't a drop. None for a drop. Synchronous,
-  // for use in a transaction.
-  function dropsAfter(tx: TrackerDatabase, setId: string): { id: string }[] {
+  // The drops of the logged Set `setId`, when it isn't one itself, by ID (see
+  // dropsFollowing). None for a drop. Synchronous, for use in a transaction.
+  function dropsOfSet(tx: TrackerDatabase, setId: string): string[] {
     const set = tx
       .select({ entryId: sets.exerciseEntryId, position: sets.position, isDrop: sets.isDrop })
       .from(sets)
       .where(stillLoggedSet(setId))
       .get();
-    if (!set || set.isDrop) return [];
-    const after = tx
-      .select({ id: sets.id, isDrop: sets.isDrop })
-      .from(sets)
-      .where(
-        and(
-          eq(sets.exerciseEntryId, set.entryId),
-          notDeleted(sets),
-          sql`${sets.position} > ${set.position}`,
-        ),
-      )
-      .orderBy(asc(sets.position))
-      .all();
-    return takeWhile(after, each => each.isDrop);
+    return !set || set.isDrop ? [] : dropsFollowing(tx, sets, set);
   }
 
   const commands = {
@@ -940,7 +916,7 @@ export function createWorkouts({
           .from(exerciseEntries)
           .where(eq(exerciseEntries.id, exerciseEntryId))
           .get()!;
-        endLoneSupersets(tx, workoutId);
+        endLoneSupersets(tx, { workoutId });
         if (!workout) return;
         saveStanding(tx, workout, currentExercise.remove(workout, entries, exerciseEntryId));
       });
@@ -985,8 +961,8 @@ export function createWorkouts({
           .set({ supersetId })
           .where(inArray(exerciseEntries.id, [exerciseEntryId, joiningId]))
           .run();
-        if (moved.order) putInOrder(tx, moved.order);
-        endLoneSupersets(tx, workout.id);
+        if (moved.order) saveOrder(tx, { workoutId: workout.id }, moved.order);
+        endLoneSupersets(tx, { workoutId: workout.id });
         saveStanding(tx, workout, moved);
         return { id: joiningId };
       });
@@ -1004,8 +980,8 @@ export function createWorkouts({
           .set({ supersetId: null })
           .where(eq(exerciseEntries.id, exerciseEntryId))
           .run();
-        if (moved.order) putInOrder(tx, moved.order);
-        endLoneSupersets(tx, workout.id);
+        if (moved.order) saveOrder(tx, { workoutId: workout.id }, moved.order);
+        endLoneSupersets(tx, { workoutId: workout.id });
         saveStanding(tx, workout, moved);
       });
     },
@@ -1083,7 +1059,7 @@ export function createWorkouts({
           .get();
         if (workout.finishedAt !== null) return entry;
         const added = currentExercise.add(workout, entryFactsOf(tx, workoutId), entry.id);
-        if (added.order) putInOrder(tx, added.order);
+        if (added.order) saveOrder(tx, { workoutId }, added.order);
         saveStanding(tx, workout, added);
         return entry;
       });
@@ -1110,7 +1086,7 @@ export function createWorkouts({
             .where(stillLoggedSet(setId))
             .get();
           if (found?.isDrop) throw new Error("A drop set can't be a warm-up");
-          if (dropsAfter(tx, setId).length > 0) {
+          if (dropsOfSet(tx, setId).length > 0) {
             throw new Error("A set with drop sets can't be a warm-up");
           }
         }
@@ -1227,19 +1203,10 @@ export function createWorkouts({
           planned.exerciseEntryId,
           "Only the current Exercise's planned Sets can be skipped",
         );
-        const after = tx
-          .select({ id: plannedSets.id, isDrop: plannedSets.isDrop })
-          .from(plannedSets)
-          .where(
-            and(
-              eq(plannedSets.exerciseEntryId, planned.exerciseEntryId),
-              notDeleted(plannedSets),
-              sql`${plannedSets.position} > ${planned.position}`,
-            ),
-          )
-          .orderBy(asc(plannedSets.position))
-          .all();
-        const drops = takeWhile(after, set => set.isDrop).map(set => set.id);
+        const drops = dropsFollowing(tx, plannedSets, {
+          entryId: planned.exerciseEntryId,
+          position: planned.position,
+        });
         softDelete(tx, plannedSets, inArray(plannedSets.id, [plannedSetId, ...drops]), skippedAt);
         const workout = workoutInProgressOf(tx, planned.exerciseEntryId);
         if (workout) passTurn(tx, workout, planned.exerciseEntryId, planned.isWarmUp);
@@ -1252,7 +1219,7 @@ export function createWorkouts({
     // Set's drops go with it.
     async deleteSet(setId: string): Promise<void> {
       db.transaction(tx => {
-        const drops = dropsAfter(tx, setId).map(drop => drop.id);
+        const drops = dropsOfSet(tx, setId);
         const [deleted] = tx
           .update(sets)
           .set({ deletedAt: now() })
@@ -1319,7 +1286,7 @@ export function createWorkouts({
           and(eq(exerciseEntries.workoutId, id), notInArray(exerciseEntries.id, withASet)),
           finishedAt,
         );
-        endLoneSupersets(tx, id);
+        endLoneSupersets(tx, { workoutId: id });
         // The rest and the current Exercise belong to the Workout in
         // progress, so they end here too.
         saveStanding(tx, workout, currentExercise.finish(), { finishedAt, restEndsAt: null });

@@ -9,10 +9,11 @@
 // stands, make their move and save what it comes to, and workout-reads.ts
 // reads it out through here.
 //
-// The Workout's Exercises fall into pages, which the lifter reaches one at a
-// time: each Exercise on its own, or the Exercises of a Superset, which stand
-// together in the order and are done in turn. Reaching a Superset reaches all
-// of it, and its current Exercise is the one due.
+// The Workout's Exercises fall into groups (see groupsOf), each a page the
+// lifter reaches one at a time: each Exercise on its own, or the Exercises of
+// a Superset, which stand together in the order and are done in turn.
+// Reaching a Superset reaches all of it, and its current Exercise is the one
+// due.
 
 // Where an Exercise stands in a Workout. In one in progress, one Exercise at a
 // time is current: the one on screen, and the only one a Set can be logged
@@ -76,20 +77,22 @@ export type ShownStanding = {
   nextEntryId: string | null;
 };
 
-// The Workout's entries in pages, in its order: the Exercises of a Superset
+// A list of Exercises in groups, in its order: the Exercises of a Superset
 // together, each other Exercise on its own. Entries of a Superset stand next
-// to each other, so a page is a run of them.
-export function pagesOf<E extends Pick<EntryFacts, 'supersetId'>>(entries: E[]): E[][] {
-  const pages: E[][] = [];
+// to each other, so a group is a stretch of them. A Workout's order falls
+// into groups, each a page on its screen, and so does a Category's list of
+// Starting Exercises; either moves a group as one.
+export function groupsOf<E extends Pick<EntryFacts, 'supersetId'>>(entries: E[]): E[][] {
+  const groups: E[][] = [];
   for (const entry of entries) {
-    const last = pages[pages.length - 1];
+    const last = groups[groups.length - 1];
     if (last && entry.supersetId !== null && last[0].supersetId === entry.supersetId) {
       last.push(entry);
     } else {
-      pages.push([entry]);
+      groups.push([entry]);
     }
   }
-  return pages;
+  return groups;
 }
 
 // The Exercise due on a Superset's page as it's come to, from another page or
@@ -190,10 +193,11 @@ function nextToDoAfter(entries: EntryFacts[], index: number): string | null {
   return entries.slice(index + 1).find(entry => !entry.hasSets)?.id ?? null;
 }
 
-// The order with the entries `moving` taken out and put back together at
-// `place` among the rest: how many of the others come before them.
-function orderWith(entries: EntryFacts[], moving: string[], place: number): string[] {
-  const others = entries.map(entry => entry.id).filter(id => !moving.includes(id));
+// A list's order, by ID, with the rows `moving` taken out and put back
+// together at `place` among the rest: how many of the others come before
+// them. A Workout's moves and a Category's both go by it.
+export function orderWith(list: { id: string }[], moving: string[], place: number): string[] {
+  const others = list.map(row => row.id).filter(id => !moving.includes(id));
   return [...others.slice(0, place), ...moving, ...others.slice(place)];
 }
 
@@ -448,7 +452,7 @@ export function dueOnEachPage(
   standing: Pick<Standing, 'currentEntryId'>,
   entries: TurnFacts[],
 ): string[] {
-  return pagesOf(entries).map(
+  return groupsOf(entries).map(
     page => page.find(entry => entry.id === standing.currentEntryId)?.id ?? dueOn(page).id,
   );
 }
