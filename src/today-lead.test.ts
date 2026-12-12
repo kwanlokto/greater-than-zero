@@ -1,6 +1,6 @@
 import type { Workout } from '@/core/tracker';
 
-import { showsWorkoutBar, todayLead } from './today-lead';
+import { showsWorkoutBar, type TodayLead, todayLead } from './today-lead';
 
 // A Workout as Today reads it; only its Category, day and Sets matter here.
 function workoutWith(changes: Partial<Workout>): Workout {
@@ -25,12 +25,39 @@ function workoutWith(changes: Partial<Workout>): Workout {
 const push = { categoryId: 'c1', categoryName: 'Push' };
 const doneToday = workoutWith({ id: 'done', finishedAt: new Date(2026, 11, 10, 7, 0) });
 
+// The active Split as Today reads it; only its name and its Categories, in
+// order, matter here.
+function splitOf(name: string, categoryNames: string[]) {
+  return {
+    name,
+    entries: categoryNames.map(categoryName => ({
+      category: { id: categoryName.toLowerCase(), name: categoryName },
+    })),
+  };
+}
+
+const ppl = splitOf('Push / Pull / Legs', ['Push', 'Pull', 'Legs']);
+const pullNext = { id: 'pull', name: 'Pull' };
+// Following Push / Pull / Legs, with Pull next up.
+const following = { activeSplit: ppl, nextUp: pullNext };
+const nothingStarted = { inProgress: null, doneToday: undefined, startingAnother: false };
+
+// The order line under Next up as it reads, the one next up in [brackets];
+// null with none.
+function orderLineOf(lead: TodayLead): string | null {
+  if (lead.show !== 'start' || !lead.order) return null;
+  return lead.order.pieces
+    .map(({ text, isNext }) => (isNext ? `[${text}]` : text))
+    .join('')
+    .replaceAll('\u00a0', ' ');
+}
+
 describe("Today's lead", () => {
   it('is the Workout in progress, over one done today or Start another, with no way to start another', () => {
     const inProgress = workoutWith(push);
 
     for (const startingAnother of [false, true]) {
-      expect(todayLead({ inProgress, doneToday, startingAnother })).toEqual({
+      expect(todayLead({ inProgress, doneToday, startingAnother, ...following })).toEqual({
         show: 'in progress',
         sectionTitle: "Today's workout",
         title: 'Push',
@@ -45,33 +72,36 @@ describe("Today's lead", () => {
     jest.useFakeTimers({ now: new Date(2026, 11, 10, 9, 0) });
     const inProgress = workoutWith({ ...push, isBackfilled: true, localDate: '2026-12-03' });
 
-    expect(todayLead({ inProgress, doneToday: undefined, startingAnother: false })).toMatchObject({
-      title: 'Workout for 3 Dec',
-    });
+    expect(
+      todayLead({ inProgress, doneToday: undefined, startingAnother: false, ...following }),
+    ).toMatchObject({ title: 'Workout for 3 Dec' });
     jest.useRealTimers();
   });
 
   it('is the Workout done today, until the lifter chooses Start another', () => {
-    expect(todayLead({ inProgress: null, doneToday, startingAnother: false })).toEqual({
+    expect(todayLead({ inProgress: null, doneToday, startingAnother: false, ...following })).toEqual({
       show: 'done',
       sectionTitle: "Today's workout",
       workout: doneToday,
       actions: ['start another', 'splits'],
+      note: 'Next up in Push / Pull / Legs: Pull',
     });
-    expect(todayLead({ inProgress: null, doneToday, startingAnother: true })).toMatchObject({
+    expect(todayLead({ inProgress: null, doneToday, startingAnother: true, ...following })).toMatchObject({
       show: 'start',
       startDisabled: false,
     });
   });
 
   it('is the ways to start one', () => {
-    expect(
-      todayLead({ inProgress: null, doneToday: undefined, startingAnother: false }),
-    ).toEqual({
+    const lead = todayLead({ ...nothingStarted, ...following });
+
+    expect({ ...lead, order: orderLineOf(lead) }).toEqual({
       show: 'start',
-      sectionTitle: 'Start a workout',
+      sectionTitle: 'Push / Pull / Legs',
       actions: ['splits'],
       startDisabled: false,
+      order: 'Push → [Pull] → Legs',
+      note: null,
     });
   });
 
@@ -87,7 +117,7 @@ describe("Today's lead", () => {
     ];
 
     for (const state of states) {
-      expect(todayLead(state).actions.at(-1)).toBe('splits');
+      expect(todayLead({ ...state, ...following }).actions.at(-1)).toBe('splits');
     }
   });
 });
@@ -101,5 +131,81 @@ describe('The Workout bar', () => {
       true,
       true,
     ]);
+  });
+});
+
+describe("Today's lead, with a Split", () => {
+  it('is titled with the active Split', () => {
+    expect(todayLead({ ...nothingStarted, activeSplit: ppl, nextUp: pullNext })).toMatchObject({
+      show: 'start',
+      sectionTitle: 'Push / Pull / Legs',
+    });
+  });
+
+  it("lists the Split's Categories in order under Next up, marking the one next", () => {
+    expect(orderLineOf(todayLead({ ...nothingStarted, ...following }))).toBe(
+      'Push → [Pull] → Legs',
+    );
+    expect(
+      orderLineOf(
+        todayLead({ ...nothingStarted, activeSplit: ppl, nextUp: { id: 'push', name: 'Push' } }),
+      ),
+    ).toBe('[Push] → Pull → Legs');
+  });
+
+  it('comes back with Start another, under the Workout done today', () => {
+    const lead = todayLead({ inProgress: null, doneToday, startingAnother: true, ...following });
+
+    expect(lead).toMatchObject({ show: 'start', sectionTitle: 'Push / Pull / Legs', note: null });
+    expect(orderLineOf(lead)).toBe('Push → [Pull] → Legs');
+  });
+
+  it('says the order line for TalkBack', () => {
+    expect(todayLead({ ...nothingStarted, ...following })).toMatchObject({
+      order: { spoken: 'Push, Pull, Legs. Pull is next.' },
+    });
+  });
+
+  it('has no order line for a Split of one Category', () => {
+    const lead = todayLead({
+      ...nothingStarted,
+      activeSplit: splitOf('Full Body', ['Full Body']),
+      nextUp: { id: 'full body', name: 'Full Body' },
+    });
+
+    expect(lead).toMatchObject({ sectionTitle: 'Full Body', note: null });
+    expect(orderLineOf(lead)).toBeNull();
+  });
+
+  it('says why nothing is next up with no Split switched on, under "Start a workout"', () => {
+    expect(todayLead({ ...nothingStarted, activeSplit: null, nextUp: null })).toMatchObject({
+      show: 'start',
+      sectionTitle: 'Start a workout',
+      order: null,
+      note: "No split active. A split decides what's next up.",
+    });
+  });
+
+  it('says the active Split is empty, under "Start a workout"', () => {
+    expect(
+      todayLead({ ...nothingStarted, activeSplit: splitOf('Arnold', []), nextUp: null }),
+    ).toMatchObject({
+      show: 'start',
+      sectionTitle: 'Start a workout',
+      order: null,
+      note: 'Arnold has no categories yet.',
+    });
+  });
+
+  it('has no note under the Workout done today when nothing is next up', () => {
+    const done = { inProgress: null, doneToday, startingAnother: false };
+
+    expect(todayLead({ ...done, activeSplit: null, nextUp: null })).toMatchObject({
+      show: 'done',
+      note: null,
+    });
+    expect(
+      todayLead({ ...done, activeSplit: splitOf('Arnold', []), nextUp: null }),
+    ).toMatchObject({ show: 'done', note: null });
   });
 });

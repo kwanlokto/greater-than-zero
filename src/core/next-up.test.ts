@@ -337,3 +337,75 @@ describe('Next up', () => {
     });
   });
 });
+
+// The Split Next up comes from, as Today names it: its name and its
+// Categories in order.
+describe('The active Split', () => {
+  async function activeSplitAsToday(tracker: Tracker) {
+    const split = await tracker.getActiveSplit();
+    return split && { name: split.name, order: split.entries.map(({ category }) => category.name) };
+  }
+
+  it('is the one switched on, with its Categories in order', async () => {
+    const tracker = createTracker(createTestDatabase());
+    await createSplitWith(tracker, 'Upper / Lower', ['Upper', 'Lower']);
+    const { split } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
+
+    await tracker.setActiveSplit(split.id);
+
+    expect(await activeSplitAsToday(tracker)).toEqual({
+      name: 'PPL',
+      order: ['Push', 'Pull', 'Legs'],
+    });
+  });
+
+  // Next up is nothing then, so Today tells an empty Split from none by this.
+  it('is there with no Categories', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const split = await tracker.createSplit('Arnold');
+
+    await tracker.setActiveSplit(split.id);
+
+    expect(await activeSplitAsToday(tracker)).toEqual({ name: 'Arnold', order: [] });
+  });
+
+  it('is nothing before any Split, with every one switched off, and once the active one is deleted', async () => {
+    const tracker = createTracker(createTestDatabase());
+    expect(await tracker.getActiveSplit()).toBeNull();
+
+    const { split } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
+    await tracker.setActiveSplit(null);
+    expect(await tracker.getActiveSplit()).toBeNull();
+
+    await tracker.setActiveSplit(split.id);
+    await tracker.deleteSplit(split.id);
+    expect(await tracker.getActiveSplit()).toBeNull();
+  });
+
+  it('follows a switch to another Split, and what Save writes to it', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { split: ppl } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
+    const {
+      split: upperLower,
+      categories: [, lower],
+    } = await createSplitWith(tracker, 'Upper / Lower', ['Upper', 'Lower']);
+    await tracker.setActiveSplit(ppl.id);
+
+    await tracker.setActiveSplit(upperLower.id);
+    expect(await activeSplitAsToday(tracker)).toEqual({
+      name: 'Upper / Lower',
+      order: ['Upper', 'Lower'],
+    });
+
+    // Renamed, Lower moved first and a new Category added, Upper taken out.
+    await tracker.saveSplit(upperLower.id, {
+      name: 'Legs first',
+      isActive: true,
+      categories: [{ id: lower.id }, { name: 'Arms', muscleGroups: ['biceps'] }],
+    });
+    expect(await activeSplitAsToday(tracker)).toEqual({
+      name: 'Legs first',
+      order: ['Lower', 'Arms'],
+    });
+  });
+});

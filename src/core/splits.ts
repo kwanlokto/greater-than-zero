@@ -392,6 +392,13 @@ export function createSplits({
       return split;
     },
 
+    // The Split next up comes from, its Categories in order. Null with none
+    // switched on. Unlike getNextUp, it's there when the Split is empty.
+    async getActiveSplit(): Promise<Split | null> {
+      const [active] = await findSplits(activeSplit());
+      return active ?? null;
+    },
+
     // The Category to do next from the active Split, with what starting it
     // takes (see findNextUp).
     getNextUp(): Promise<NextUp | null> {

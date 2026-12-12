@@ -16,7 +16,7 @@ import type { Workout } from '@/core/tracker';
 import { tracker } from '@/database';
 import { hasMacroTargets } from '@/food-labels';
 import { runOrAlert } from '@/run-or-alert';
-import { nextUpLine } from '@/split-labels';
+import { type NextUpOrder, nextUpLine } from '@/split-labels';
 import { space, useAppTheme } from '@/theme';
 import { type TodayAction, todayLead } from '@/today-lead';
 import { useToday } from '@/use-today';
@@ -33,6 +33,9 @@ export default function TodayScreen() {
   const toRepeat = useTrackerQuery(() => tracker.getWorkoutsToRepeat(), []);
   // Null once loaded with no active Split, or an empty one.
   const nextUp = useTrackerQuery(() => tracker.getNextUp(), []);
+  // Null once loaded with none switched on. Named on Today even when it's
+  // empty, which Next up can't say.
+  const activeSplit = useTrackerQuery(() => tracker.getActiveSplit(), []);
   const today = useToday();
   // What was recorded today. Its Workouts are the finished ones, in the order
   // they were done, so the last is the one just finished.
@@ -53,6 +56,7 @@ export default function TodayScreen() {
     workoutInProgress,
     toRepeat,
     nextUp,
+    activeSplit,
     day,
     dailyTotals,
     weighIn,
@@ -91,11 +95,17 @@ export default function TodayScreen() {
 
   // Once its reads are in: what leads the first section, and how.
   const lead =
-    workoutInProgress !== undefined && toRepeat && nextUp !== undefined && day
+    workoutInProgress !== undefined &&
+    toRepeat &&
+    nextUp !== undefined &&
+    activeSplit !== undefined &&
+    day
       ? todayLead({
           inProgress: workoutInProgress,
           doneToday,
           startingAnother,
+          activeSplit,
+          nextUp,
         })
       : undefined;
   // While a Workout is in progress, the ways to start another are disabled,
@@ -121,7 +131,7 @@ export default function TodayScreen() {
               router.navigate({ pathname: '/workout/[id]', params: { id: lead.workout.id } })
             }
           />
-          {nextUp && <Note>Next up: {nextUp.name}</Note>}
+          {lead.note && <Note>{lead.note}</Note>}
         </Section>
       )}
       {lead && lead.show !== 'done' && toRepeat && (
@@ -137,6 +147,7 @@ export default function TodayScreen() {
             nextUp && (
               <NextUp
                 name={nextUp.name}
+                order={lead.order}
                 detail={nextUpLine(nextUp.startsWith, today)}
                 // Repeats its latest Workout, or starts one with the
                 // Exercises set for it, or empty.
@@ -204,6 +215,8 @@ export default function TodayScreen() {
               />
             </View>
           )}
+          {/* Why nothing is next up: no Split, or an empty one. */}
+          {lead.show === 'start' && lead.note && <Note>{lead.note}</Note>}
         </Section>
       )}
       {dailyTotals && (
@@ -246,6 +259,9 @@ export default function TodayScreen() {
 
 type NextUpProps = {
   name: string;
+  // The active Split's Categories in order, this one marked. None for a
+  // Split of one.
+  order: NextUpOrder | null;
   // What's in it and when it was last done.
   detail: string;
   onStart: () => Promise<void>;
@@ -256,7 +272,7 @@ type NextUpProps = {
 // The active Split's next up, to start with one tap: the card the screen
 // leads with, in the accent's container. Tapping the card anywhere but Start
 // lists the Category's Workouts to choose from.
-function NextUp({ name, detail, onStart, onPress }: NextUpProps) {
+function NextUp({ name, order, detail, onStart, onPress }: NextUpProps) {
   const { colors } = useAppTheme();
   const { content } = cardColors(colors, 'primary');
 
@@ -284,6 +300,26 @@ function NextUp({ name, detail, onStart, onPress }: NextUpProps) {
           onPress={onStart}
         />
       </View>
+      {/* Where it comes in the Split, the whole width, wrapping rather than
+          cut: the one next up in the accent and bold. TalkBack reads it as a
+          sentence, not the arrows. */}
+      {order && (
+        <AppText
+          variant="bodyMedium"
+          accessibilityLabel={order.spoken}
+          style={[styles.order, { color: content }]}
+        >
+          {order.pieces.map(({ text, isNext }, index) =>
+            isNext ? (
+              <AppText key={index} variant="bodyMediumEmphasized" tone="primary">
+                {text}
+              </AppText>
+            ) : (
+              text
+            ),
+          )}
+        </AppText>
+      )}
       {/* On a line of its own, so the list of Exercises has the card's width,
           and the chevron that says the card opens at its end, as on the
           other cards that lead. */}
@@ -393,6 +429,9 @@ const styles = StyleSheet.create({
   },
   detail: {
     flex: 1,
+  },
+  order: {
+    marginTop: space.sm,
   },
   // The label line of a card that leads: an icon, then a word.
   leadLabel: {

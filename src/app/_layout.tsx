@@ -1,5 +1,6 @@
 import { GoogleSansFlex_400Regular } from '@expo-google-fonts/google-sans-flex/400Regular';
 import { GoogleSansFlex_500Medium } from '@expo-google-fonts/google-sans-flex/500Medium';
+import { GoogleSansFlex_700Bold } from '@expo-google-fonts/google-sans-flex/700Bold';
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
 import { useFonts } from 'expo-font';
 import { Stack, ThemeProvider } from 'expo-router';
@@ -39,6 +40,7 @@ export default function RootLayout() {
   const [fontsLoaded, fontsFailed] = useFonts({
     [fonts.regular]: GoogleSansFlex_400Regular,
     [fonts.medium]: GoogleSansFlex_500Medium,
+    [fonts.bold]: GoogleSansFlex_700Bold,
   });
 
   useEffect(() => {

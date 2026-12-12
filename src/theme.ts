@@ -64,10 +64,12 @@ export const maxFontScale = 1.4;
 export const fonts = {
   regular: 'GoogleSansFlex_400Regular',
   medium: 'GoogleSansFlex_500Medium',
+  bold: 'GoogleSansFlex_700Bold',
 } as const;
 
 // Material's type scale: regular for what's read, medium for what's pressed
-// or labels something.
+// or labels something, and bold, Material 3 Expressive's emphasized style,
+// for a word that has to stand out in what's read.
 export const type = StyleSheet.create({
   // One big number, such as the rest countdown.
   displayMedium: { fontFamily: fonts.regular, fontSize: 45, lineHeight: 52 },
@@ -83,6 +85,9 @@ export const type = StyleSheet.create({
   bodyLarge: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 24 },
   // What supports the line above it.
   bodyMedium: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 },
+  // A word in a bodyMedium line that has to stand out: the Category next up,
+  // in its Split's order.
+  bodyMediumEmphasized: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 20 },
   bodySmall: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16 },
   // A button's or a chip's label.
   labelLarge: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 20 },

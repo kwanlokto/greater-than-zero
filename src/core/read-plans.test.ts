@@ -37,6 +37,7 @@ const reads: Record<string, { run(tracker: Tracker): Promise<unknown>; scans?: s
   getWorkoutInProgress: { run: tracker => tracker.getWorkoutInProgress() },
   getWorkoutsToRepeat: { run: tracker => tracker.getWorkoutsToRepeat() },
   getNextUp: { run: tracker => tracker.getNextUp() },
+  getActiveSplit: { run: tracker => tracker.getActiveSplit() },
   getDay: { run: tracker => tracker.getDay(today) },
   getDailyTotals: { run: tracker => tracker.getDailyTotals(today) },
   getMeals: { run: tracker => tracker.getMeals(today) },

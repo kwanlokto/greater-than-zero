@@ -18,10 +18,48 @@ export function describeBuiltInOrder({ name, categories }: BuiltInSplitToPick): 
   return names.length === 1 && names[0] === name ? undefined : inOrder(names);
 }
 
+function inOrder(names: string[]): string {
+  return names.map(unbrokenAnd).join(arrow);
+}
+
 // A no-break space before each arrow and each "&", so a line that wraps
 // never starts with one.
-function inOrder(names: string[]): string {
-  return names.map(name => name.replaceAll(' & ', '\u00a0& ')).join('\u00a0→ ');
+const arrow = '\u00a0→ ';
+
+function unbrokenAnd(name: string): string {
+  return name.replaceAll(' & ', '\u00a0& ');
+}
+
+// The active Split's order line under Next up on Today: in pieces, each a
+// Category's name or the arrow between two, so the one next up can stand
+// out; and the same as TalkBack says it, with no arrows to read out.
+export type NextUpOrder = {
+  pieces: { text: string; isNext: boolean }[];
+  spoken: string;
+};
+
+// It wraps as inOrder does.
+export function nextUpOrder(names: string[], nextIndex: number): NextUpOrder {
+  return {
+    pieces: names.flatMap((name, index) => [
+      ...(index > 0 ? [{ text: arrow, isNext: false }] : []),
+      { text: unbrokenAnd(name), isNext: index === nextIndex },
+    ]),
+    spoken: `${names.join(', ')}. ${names[nextIndex]} is next.`,
+  };
+}
+
+// Under the Workout done today on Today: what's next, and from which Split.
+export function nextUpIn(splitName: string, categoryName: string): string {
+  return `Next up in ${splitName}: ${categoryName}`;
+}
+
+// Under Today's ways to start, when nothing is next up: there's no Split
+// switched on, or the one that is has no Categories.
+export function nothingNextUp(activeSplit: { name: string } | null): string {
+  return activeSplit
+    ? `${activeSplit.name} has no categories yet.`
+    : "No split active. A split decides what's next up.";
 }
 
 // Next up's line on Today: when its latest Workout was done, that the lifter
