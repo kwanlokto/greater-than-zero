@@ -1,0 +1,1 @@
+ALTER TABLE `settings` ADD `rest_timer_on` integer DEFAULT true NOT NULL;

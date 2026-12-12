@@ -179,6 +179,7 @@ export function createTracker(
     now,
     history,
     getFallbackRestSeconds: settings.getFallbackRestSeconds,
+    getRestTimerOn: settings.getRestTimerOn,
     categories: categoryArea,
     reads,
   });

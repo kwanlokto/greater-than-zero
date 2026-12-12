@@ -4,6 +4,7 @@ import { ListGroup, ListRow } from '@/components/list-row';
 import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
+import { Toggle } from '@/components/toggle';
 import { UnitPicker } from '@/components/unit-picker';
 import { tracker } from '@/database';
 import { formatCalories, formatGrams } from '@/food-labels';
@@ -17,12 +18,13 @@ import { useAllLoaded, useRecentRefreshes, useTrackerQuery } from '@/use-tracker
 export default function SettingsScreen() {
   const router = useRouter();
   const displayUnit = useTrackerQuery(() => tracker.getDisplayUnit(), []);
+  const restTimerOn = useTrackerQuery(() => tracker.getRestTimerOn(), []);
   const targets = useTrackerQuery(() => tracker.getMacroTargets(), []);
   const splits = useTrackerQuery(() => tracker.getSplits(), []);
   // Drawn once all of it has loaded, so no row grows a line, pushing the rows
   // under it down, as it arrives. Should a read fail, the rest still shows:
   // Backup is the way out when the data has a problem.
-  const ready = useAllLoaded([displayUnit, targets, splits]);
+  const ready = useAllLoaded([displayUnit, restTimerOn, targets, splits]);
   const activeSplit = splits?.find(split => split.isActive);
 
   const targetSummary =
@@ -67,6 +69,25 @@ export default function SettingsScreen() {
             }
             onPress={() => router.navigate('/splits')}
           />
+          {restTimerOn !== undefined && (
+            <ListRow
+              icon="timer"
+              title="Rest timer"
+              subtitle="Counts down after each set, and tells you when rest is over"
+              trailing={
+                <Toggle
+                  accessibilityLabel="Rest timer"
+                  value={restTimerOn}
+                  onValueChange={on =>
+                    runOrAlert(
+                      on ? "Couldn't turn the rest timer on" : "Couldn't turn the rest timer off",
+                      () => tracker.setRestTimerOn(on),
+                    )
+                  }
+                />
+              }
+            />
+          )}
           <ListRow
             icon="fitness_center"
             title="Exercise library"

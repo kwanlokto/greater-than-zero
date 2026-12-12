@@ -194,3 +194,72 @@ describe('Rest lengths', () => {
     );
   });
 });
+
+describe('The rest timer, switched in Settings', () => {
+  it('is on on a fresh install', async () => {
+    const tracker = createTracker(createTestDatabase());
+
+    expect(await tracker.getRestTimerOn()).toBe(true);
+  });
+
+  it('switched off, starts no rest when a Set is logged', async () => {
+    const tracker = createTracker(createTestDatabase());
+    await tracker.setRestTimerOn(false);
+    const { workout, entry } = await startWorkoutWith(tracker, 'Bench Press');
+
+    await tracker.logSet(entry.id, { weight: 60, reps: 8 }, 'kg');
+    await tracker.logSameAsLastSet(entry.id);
+
+    expect(await tracker.getRestTimerOn()).toBe(false);
+    expect((await tracker.getWorkout(workout.id))?.restEndsAt).toBeNull();
+  });
+
+  it('switched off, ends the rest already running', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout, entry } = await startWorkoutWith(tracker, 'Bench Press');
+    await tracker.logSet(entry.id, { weight: 60, reps: 8 }, 'kg');
+
+    await tracker.setRestTimerOn(false);
+
+    expect((await tracker.getWorkout(workout.id))?.restEndsAt).toBeNull();
+  });
+
+  it('switched off, starts no rest when a drop set is cancelled', async () => {
+    const tracker = createTracker(createTestDatabase());
+    await tracker.setRestTimerOn(false);
+    const { workout, entry } = await startWorkoutWith(tracker, 'Bench Press');
+    await tracker.logSet(entry.id, { weight: 100, reps: 8 }, 'kg');
+    await tracker.startDropSet(entry.id);
+
+    await tracker.cancelDropSet(entry.id);
+
+    expect((await tracker.getWorkout(workout.id))?.restEndsAt).toBeNull();
+  });
+
+  it('switched back on, starts a rest from the next Set logged, and none before', async () => {
+    const clock = clockAt('2026-09-13T18:00:00-04:00');
+    const tracker = createTracker(createTestDatabase(), { now: clock.now });
+    await tracker.setRestTimerOn(false);
+    const { workout, entry } = await startWorkoutWith(tracker, 'Bench Press');
+    await tracker.logSet(entry.id, { weight: 60, reps: 8 }, 'kg');
+    const restEndsAt = async () => (await tracker.getWorkout(workout.id))?.restEndsAt;
+
+    await tracker.setRestTimerOn(true);
+    expect(await restEndsAt()).toBeNull();
+
+    clock.setTime('2026-09-13T18:03:00-04:00');
+    await tracker.logSet(entry.id, { weight: 60, reps: 7 }, 'kg');
+    expect(await restEndsAt()).toEqual(new Date('2026-09-13T18:05:00-04:00'));
+  });
+
+  it("switched off, leaves each Exercise's rest length as it was", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const benchPress = await findExerciseByName(tracker, 'Bench Press');
+    await tracker.setExerciseDefaultRest(benchPress.id, 180);
+
+    await tracker.setRestTimerOn(false);
+
+    expect((await tracker.getExercise(benchPress.id))?.defaultRestSeconds).toBe(180);
+    expect(await tracker.getFallbackRestSeconds()).toBe(120);
+  });
+});

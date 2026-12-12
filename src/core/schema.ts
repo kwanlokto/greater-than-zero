@@ -44,6 +44,9 @@ export const settings = sqliteTable('settings', {
   displayUnit: text('display_unit', { enum: weightUnits }).notNull().default('kg'),
   // The rest after a Set, for Exercises without their own.
   defaultRestSeconds: integer('default_rest_seconds').notNull().default(120),
+  // Whether a logged Set starts a rest: switched off, no rest runs, so
+  // there's no countdown and no rest-end notification.
+  restTimerOn: integer('rest_timer_on', { mode: 'boolean' }).notNull().default(true),
   // The Macro targets: how much to eat in a day, in calories and grams. Each
   // is empty until the lifter sets it.
   caloriesTarget: real('calories_target'),

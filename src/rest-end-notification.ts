@@ -61,8 +61,8 @@ export function createRestEndNotification(notifier: Notifier, now: () => Date = 
   }
 
   return {
-    // Called with the Workout in progress, or null with none, whenever it
-    // changes. Permission is asked when a Workout starts and notifications
+    // Called with the Workout in progress, or null with none or while the
+    // rest timer is switched off, whenever it changes. Permission is asked when a Workout starts and notifications
     // aren't allowed, once a launch. One notification stays scheduled for the
     // end of its rest, moved with it, and none once the rest is over or the
     // Workout is finished or discarded. Changes are handled one at a time, so

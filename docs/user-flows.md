@@ -72,7 +72,7 @@ A screen opened for a record that's gone (a deleted Meal, Split, Category or Wor
 | D14 | Delete *Split*? | S33, Delete split | Delete: back. |
 | D16 | Hide *Exercise*? | S37, Hide exercise | Hide: back. |
 | D17 | Replace all your data? | S24, Import, after a file is picked | Replace: the Backup replaces everything. |
-| D18 | Notification permission (Android) | a Workout starts while notifications aren't allowed, once a launch | Allow or Don't allow; the in-app rest timer works either way. Android stops showing it after two declines. |
+| D18 | Notification permission (Android) | a Workout starts, or the rest timer is switched on during one, while notifications aren't allowed: once a launch, and never with the rest timer off | Allow or Don't allow; the in-app rest timer works either way. Android stops showing it after two declines. |
 | D19 | Share sheet (Android) | S24, Export | Save or send the Backup file. |
 | D20 | File picker (Android) | S24, Import | Pick a Backup file: D17. |
 | D21 | Time picker (Android) | S13, Eaten at | Moves the Meal within its day. |
@@ -277,7 +277,7 @@ flowchart LR
   D16 -->|Hide| S35
 ```
 
-S25 returns to whichever screen opened it: S05 or S24. S36 opened from S10, while choosing an Exercise for a Workout, puts the new one in that Workout and returns there instead of to S35. If the new Exercise is made but can't be put in the Workout, S36 closes onto S10 after the alert, where it's now listed to pick. S37 opened from a Workout, by an Exercise's name, D06 or the "Ready to go heavier" chip, returns to that Workout on Save and after D16's Hide, instead of to S35. Changing the weight unit, and an Exercise's note, rest length and rep range, happen on the screen itself.
+S25 returns to whichever screen opened it: S05 or S24. S36 opened from S10, while choosing an Exercise for a Workout, puts the new one in that Workout and returns there instead of to S35. If the new Exercise is made but can't be put in the Workout, S36 closes onto S10 after the alert, where it's now listed to pick. S37 opened from a Workout, by an Exercise's name, D06 or the "Ready to go heavier" chip, returns to that Workout on Save and after D16's Hide, instead of to S35. Changing the weight unit, switching the rest timer on or off, and an Exercise's note, rest length and rep range, happen on the screen itself.
 
 ### Categories and Splits
 

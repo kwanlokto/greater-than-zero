@@ -19,9 +19,15 @@ import { createTracker, type Tracker } from './tracker';
 const growing = ['sets', 'exercise_entries', 'planned_sets', 'food_items', 'meals'];
 
 // Where the reads that never go away are mounted: the four tabs, the Workout
-// screen over them, and the Workout in progress they share. Each runs again
-// after every change to the database, whichever screen is showing.
-const alwaysMounted = ['app/(tabs)', 'app/workout/index.tsx', 'use-workout-in-progress.ts'];
+// screen over them, the Workout in progress they share, and the rest-end
+// notification at the root. Each runs again after every change to the
+// database, whichever screen is showing.
+const alwaysMounted = [
+  'app/(tabs)',
+  'app/workout/index.tsx',
+  'use-workout-in-progress.ts',
+  'components/rest-notification-sync.tsx',
+];
 
 const today = '2026-11-04';
 
@@ -36,6 +42,7 @@ const reads: Record<string, { run(tracker: Tracker): Promise<unknown>; scans?: s
   getMeals: { run: tracker => tracker.getMeals(today) },
   getWeighIn: { run: tracker => tracker.getWeighIn(today) },
   getDisplayUnit: { run: tracker => tracker.getDisplayUnit() },
+  getRestTimerOn: { run: tracker => tracker.getRestTimerOn() },
   getTrainingDays: { run: tracker => tracker.getTrainingDays(today.slice(0, 7)) },
   getBodyWeightTrend: { run: tracker => tracker.getBodyWeightTrend() },
   // The Exercises with a Set in any finished Workout: every Set is looked at.

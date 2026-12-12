@@ -1,8 +1,11 @@
-// The lifter's settings: the display unit, the default rest and the Macro
-// targets. One row, which a migration inserts.
+// The lifter's settings: the display unit, the rest timer, the default rest
+// and the Macro targets. One row, which a migration inserts.
+
+import { and, isNotNull } from 'drizzle-orm';
 
 import { requireValidMacroTargets, type MacroTargets } from './food';
-import { settings, type WeightUnit } from './schema';
+import { settings, workouts, type WeightUnit } from './schema';
+import { inProgress } from './session-history';
 import type { TrackerDatabase } from './tracker';
 
 export function createSettings(db: TrackerDatabase) {
@@ -11,6 +14,11 @@ export function createSettings(db: TrackerDatabase) {
       .select({ defaultRestSeconds: settings.defaultRestSeconds })
       .from(settings);
     return row.defaultRestSeconds;
+  }
+
+  async function getRestTimerOn(): Promise<boolean> {
+    const [row] = await db.select({ restTimerOn: settings.restTimerOn }).from(settings);
+    return row.restTimerOn;
   }
 
   async function getMacroTargets(): Promise<MacroTargets> {
@@ -40,6 +48,24 @@ export function createSettings(db: TrackerDatabase) {
       await db.update(settings).set({ displayUnit: unit });
     },
 
+    // Whether a logged Set starts a rest. On until the lifter switches it off.
+    getRestTimerOn,
+
+    // Switched off, a logged Set starts no rest, and the rest running in the
+    // Workout in progress ends now, taking its countdown and notification
+    // with it. Switched on, nothing starts until the next Set is logged. The
+    // rest lengths stay as they were either way.
+    async setRestTimerOn(on: boolean): Promise<void> {
+      db.transaction(tx => {
+        tx.update(settings).set({ restTimerOn: on }).run();
+        if (on) return;
+        tx.update(workouts)
+          .set({ restEndsAt: null })
+          .where(and(inProgress(), isNotNull(workouts.restEndsAt)))
+          .run();
+      });
+    },
+
     getMacroTargets,
 
     // Replaces all four; null leaves one unset. Enforces problemWithMacroTargets.
@@ -54,5 +80,5 @@ export function createSettings(db: TrackerDatabase) {
     },
   };
 
-  return { commands, getDisplayUnit, getFallbackRestSeconds, getMacroTargets };
+  return { commands, getDisplayUnit, getFallbackRestSeconds, getRestTimerOn, getMacroTargets };
 }

@@ -48,6 +48,9 @@ _Avoid_: Circuit, giant set, pair
 A Set marked as a drop of the Set before it, logged straight after with no rest between, at a lighter weight. It belongs to the nearest Set before it that isn't a drop, is shown under it, and goes with it when that Set is deleted or its plan skipped. Drops count as Sets everywhere but "Ready to go heavier", and number apart from the working Sets: "Set 3 · drop 1". Pressing Drop set after a Set puts a drop of it under way: the Workout keeps it as the Next set, even with Notch closed, until the drop is logged, the lifter cancels it, which starts the rest the Set held back, or another Exercise is current.
 _Avoid_: Drop, strip set, descending set (in the code and docs; "drop" alone is fine once Drop set has been said)
 
+**Rest**:
+The break after a logged Set, counted down at the foot of the Workout screen, with a notification when it's over. It lasts the Exercise's own rest length, or 2 minutes, and a Set logged replaces the one running. With the rest timer switched off in Settings, no rest starts and one running ends; the rest lengths stay for when it's back on.
+
 **Exercise note**:
 The lifter's own reminder of how to do an Exercise, such as a machine setting or a form cue. An Exercise has one or none, built-in Exercises included, and it is the same in every Workout: changing it changes it everywhere. It shows under the Exercise's name while it's current.
 _Avoid_: Cue, tip, instructions; notes on a Workout's Exercise (those were removed)

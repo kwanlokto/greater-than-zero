@@ -288,6 +288,13 @@
       "when": 1797055977798,
       "tag": "0040_drop_set_under_way",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1797056975215,
+      "tag": "0041_rest_timer_switch",
+      "breakpoints": true
     }
   ]
 }

@@ -282,6 +282,7 @@ type WorkoutDependencies = {
   now: () => Date;
   history: SessionHistory;
   getFallbackRestSeconds: () => Promise<number>;
+  getRestTimerOn: () => Promise<boolean>;
   categories: Pick<Categories, 'requireCategory'>;
   reads: WorkoutReads;
 };
@@ -291,6 +292,7 @@ export function createWorkouts({
   now,
   history,
   getFallbackRestSeconds,
+  getRestTimerOn,
   categories,
   reads,
 }: WorkoutDependencies) {
@@ -427,10 +429,12 @@ export function createWorkouts({
   // Exercise's own rest length or the default from Settings. In a Superset
   // only the Set that ends a round does, the turn coming back round, and its
   // rest lasts the longest of its Exercises'. A Set with a drop planned next
-  // starts none: the drop follows straight on. Either way, no rest runs on
-  // from before.
+  // starts none: the drop follows straight on. Nor does any Set while the
+  // rest timer is switched off in Settings. Either way, no rest runs on from
+  // before.
   async function startRest(exerciseEntryId: string, loggedAt: Date) {
     const fallbackSeconds = await getFallbackRestSeconds();
+    const timerOn = await getRestTimerOn();
     db.transaction(tx => {
       // Only during a Workout: Sets added to a finished one don't start a
       // rest.
@@ -447,7 +451,7 @@ export function createWorkouts({
       const page = currentExercise.pageHolding(entries, exerciseEntryId);
       const logged = page.findIndex(entry => entry.id === exerciseEntryId);
       const turnedTo = page.findIndex(entry => entry.id === workout.currentEntryId);
-      const rests = !page[logged]?.dropPlannedNext && !(turnedTo > logged);
+      const rests = timerOn && !page[logged]?.dropPlannedNext && !(turnedTo > logged);
       const restSeconds = rests
         ? Math.max(...restLengthsOf(tx, page.map(entry => entry.id), fallbackSeconds))
         : 0;
