@@ -252,46 +252,70 @@ function isWhole(value: number, least: number, most: number): boolean {
   return Number.isInteger(value) && value >= least && value <= most;
 }
 
+// What's wrong with one of a block's numbers, named and measured as its box
+// on S46 is: seconds, lengths in minutes, and counts.
+function problemWithSeconds(value: number, least: 0 | 1, what: string): string | undefined {
+  if (!Number.isInteger(value)) return `${what} must be a whole number of seconds`;
+  if (value < 0) return `${what} can't be negative`;
+  if (value < least) return `${what} must be at least ${least} s`;
+  if (value > limits.seconds) return `${what} must be at most 24 hours`;
+  return undefined;
+}
+
+function problemWithLength(value: number): string | undefined {
+  if (!Number.isInteger(value)) return 'Length must come to a whole number of seconds';
+  if (value < 1) return 'Length must be more than 0 min';
+  if (value > limits.seconds) return 'Length must be at most 24 hours';
+  return undefined;
+}
+
+function problemWithCount(value: number, what: string): string | undefined {
+  if (!Number.isInteger(value) || value < 1) return `${what} must be a whole number, at least 1`;
+  if (value > limits.count) return `${what} must be at most ${limits.count}`;
+  return undefined;
+}
+
+// Why a format's numbers can't be a block's, or undefined when they can:
+// the first of problemWithBlock's checks, which S46 makes before its
+// Exercises are filled in too.
+export function problemWithSettings(settings: BlockSettings): string | undefined {
+  switch (settings.format) {
+    case 'hiit':
+      return (
+        problemWithSeconds(settings.workSeconds, 1, 'Work') ??
+        problemWithSeconds(settings.restSeconds, 0, 'Rest') ??
+        problemWithCount(settings.rounds, 'Rounds') ??
+        problemWithSeconds(settings.restBetweenSeconds, 0, 'Rest between rounds')
+      );
+    case 'tabata':
+      return (
+        problemWithSeconds(settings.workSeconds, 1, 'Work') ??
+        problemWithSeconds(settings.restSeconds, 0, 'Rest') ??
+        problemWithCount(settings.intervals, 'Intervals') ??
+        problemWithCount(settings.tabatas, 'Tabatas') ??
+        problemWithSeconds(settings.restBetweenSeconds, 0, 'Rest between Tabatas')
+      );
+    case 'emom':
+      return (
+        problemWithSeconds(settings.periodSeconds, 1, 'Every') ??
+        problemWithLength(settings.lengthSeconds) ??
+        (settings.lengthSeconds % settings.periodSeconds === 0 &&
+        settings.lengthSeconds >= settings.periodSeconds
+          ? undefined
+          : `Length must be a multiple of Every (${settings.periodSeconds} s)`)
+      );
+    case 'amrap':
+      return problemWithLength(settings.lengthSeconds);
+  }
+}
+
 // Why a block can't be set up so, or undefined when it can. The core
 // refuses what this says; S46 shows it before Add block.
 export function problemWithBlock(
   { settings, exercises: chosen }: { settings: BlockSettings; exercises: BlockExercise[] },
   trackingTypes: TrackingType[],
 ): string | undefined {
-  const time = (value: number, least: number, what: string) =>
-    isWhole(value, least, limits.seconds) ? undefined : `${what} must be a whole number of seconds`;
-  const count = (value: number, what: string) =>
-    isWhole(value, 1, limits.count) ? undefined : `${what} must be a whole number, at least 1`;
-  const problem = (() => {
-    switch (settings.format) {
-      case 'hiit':
-        return (
-          time(settings.workSeconds, 1, 'Work') ??
-          time(settings.restSeconds, 0, 'Rest') ??
-          count(settings.rounds, 'Rounds') ??
-          time(settings.restBetweenSeconds, 0, 'Rest between rounds')
-        );
-      case 'tabata':
-        return (
-          time(settings.workSeconds, 1, 'Work') ??
-          time(settings.restSeconds, 0, 'Rest') ??
-          count(settings.intervals, 'Intervals') ??
-          count(settings.tabatas, 'Tabatas') ??
-          time(settings.restBetweenSeconds, 0, 'Rest between Tabatas')
-        );
-      case 'emom':
-        return (
-          time(settings.periodSeconds, 1, 'Every') ??
-          time(settings.lengthSeconds, 1, 'The length') ??
-          (settings.lengthSeconds % settings.periodSeconds === 0 &&
-          settings.lengthSeconds >= settings.periodSeconds
-            ? undefined
-            : 'The length must be a whole number of periods')
-        );
-      case 'amrap':
-        return time(settings.lengthSeconds, 1, 'The length');
-    }
-  })();
+  const problem = problemWithSettings(settings);
   if (problem) return problem;
   if (chosen.length === 0) return 'An interval block needs at least one exercise';
   const targeted = takesTargets(settings.format);
@@ -740,9 +764,18 @@ export function createIntervalBlocks({ db, now, workoutEntries }: IntervalBlockD
       });
     },
 
-    // End block: the block stops now, keeping what was done.
+    // End block: the block stops now, keeping what was done. One already
+    // over is left as it is: the lifter is asked first (D25), and the clock
+    // runs on meanwhile, so its time can be up by the answer.
     async endIntervalBlock(blockId: string): Promise<void> {
-      await changeClock(blockId, (_settings, _count, clock, at) => endClock(clock, at));
+      const at = now();
+      db.transaction(tx => {
+        const found = requireBlock(tx, blockId);
+        const { settings, entries, clock } = found;
+        if (clock.startedAt && isOver(settings, entries.length, clock, at)) return;
+        requireRunning(found, at);
+        saveClock(tx, blockId, endClock(clock, at));
+      });
     },
 
     // Round done, in an AMRAP while its clock runs: one more round counted.

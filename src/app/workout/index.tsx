@@ -70,7 +70,7 @@ export default function WorkoutScreen() {
   };
 
   const confirmFinish = async () => {
-    await finishWorkout(tracker, alertPrompter, workout, close);
+    await finishWorkout(tracker, alertPrompter, workout, new Date(), close);
   };
 
   const confirmDiscard = async () => {
@@ -175,6 +175,8 @@ function WorkoutBody({
   // Once the Workout has moved, or moved elsewhere, the swipe is done with.
   if (swipe && swipe.from !== pages[shown]?.key) setSwipe(null);
 
+  // Whether a swipe has another page to go to, once a block lets it.
+  const otherPages = pages.length > 1;
   const renderPage = useCallback(
     (page: WorkoutPage) => {
       // Once a Set is logged, Discard leaves the bar for the foot of each page.
@@ -187,6 +189,7 @@ function WorkoutBody({
             <IntervalBlockPage
               page={page}
               workoutId={workout.id}
+              otherPages={otherPages}
               renderDone={done => <Done entryId={page.key} done={done} />}
             />
             {discard}
@@ -211,7 +214,16 @@ function WorkoutBody({
         </ScreenPage>
       );
     },
-    [canFinish, displayUnit, onDiscard, onFinish, onChooseNext, onCallOffMoveOn, workout.id],
+    [
+      canFinish,
+      displayUnit,
+      onDiscard,
+      onFinish,
+      onChooseNext,
+      onCallOffMoveOn,
+      otherPages,
+      workout.id,
+    ],
   );
 
   // A swipe makes its page's Exercise the current one, or reaches the end.

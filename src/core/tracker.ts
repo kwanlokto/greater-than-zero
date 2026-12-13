@@ -50,6 +50,7 @@ export {
 export { endsAs, groupsOf, pageHolding, type ExerciseState } from './current-exercise';
 export {
   problemWithBlock,
+  problemWithSettings,
   resultOf,
   type BlockExercise,
   type BlockPart,

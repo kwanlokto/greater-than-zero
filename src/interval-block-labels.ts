@@ -48,11 +48,21 @@ export function blockTitle(settings: BlockSettings, exerciseCount: number): stri
   return `${formatNames[settings.format]} · ${minutes(blockMsLeft)}`;
 }
 
-// "40 s", "90 s", "1 min", "2:30 min"; "none" for 0.
+// "40 s", "90 s", "1 min", "2:30 min".
 function span(seconds: number): string {
-  if (seconds === 0) return 'none';
   if (seconds < 60 || (seconds < 120 && seconds % 60 !== 0)) return `${seconds} s`;
   return seconds % 60 === 0 ? `${seconds / 60} min` : `${formatDuration(seconds)} min`;
+}
+
+// "20 s rest", or "no rest" for none.
+function rest(seconds: number): string {
+  return seconds === 0 ? 'no rest' : `${span(seconds)} rest`;
+}
+
+// "1 min between rounds"; nothing for none, as the clock then rests between
+// them as between intervals (see lineOf).
+function restBetween(seconds: number, said: 'between rounds' | 'between'): string[] {
+  return seconds === 0 ? [] : [`${span(seconds)} ${said}`];
 }
 
 // The block's numbers in a line, under its title before it starts.
@@ -61,20 +71,17 @@ export function settingsLine(settings: BlockSettings): string {
     case 'hiit':
       return [
         `${span(settings.workSeconds)} work`,
-        `${span(settings.restSeconds)} rest`,
+        rest(settings.restSeconds),
         counted(settings.rounds, 'round'),
-        `${span(settings.restBetweenSeconds)} between rounds`,
+        ...restBetween(settings.restBetweenSeconds, 'between rounds'),
       ].join(' · ');
     case 'tabata':
       return [
         `${span(settings.workSeconds)} work`,
-        `${span(settings.restSeconds)} rest`,
+        rest(settings.restSeconds),
         counted(settings.intervals, 'interval'),
         ...(settings.tabatas > 1
-          ? [
-              counted(settings.tabatas, 'Tabata'),
-              `${span(settings.restBetweenSeconds)} between`,
-            ]
+          ? [counted(settings.tabatas, 'Tabata'), ...restBetween(settings.restBetweenSeconds, 'between')]
           : []),
       ].join(' · ');
     case 'emom':
@@ -92,10 +99,10 @@ export function partLine(weight: Weight | null, targetReps: number | null): stri
   return said.length > 0 ? said.join(' · ') : undefined;
 }
 
-// Under an EMOM minute's reps: its Exercise, and the target once the reps
-// differ from it.
+// Under an EMOM minute's reps: its Exercise, and the target before it once
+// the reps differ from it, so a long name loses its end, not the target.
 export function periodRepsLine(name: string, reps: number, target: number): string {
-  return reps === target ? name : `${name} · target ${target}`;
+  return reps === target ? name : `Target ${target} · ${name}`;
 }
 
 // What the large countdown is headed with, read from across the room.
@@ -115,27 +122,33 @@ export function phaseLabel(phase: Phase): string {
   }
 }
 
-// How far in the block is: "Round 2 of 3", "Interval 3 of 8 · Tabata 2 of
-// 2", "Minute 4 of 10", or for an EMOM of other periods "Round 4 of 6". An
-// AMRAP counts its rounds done. Nothing once it's done.
+// How far in the block is: "Round 2 of 3", "Interval 3 of 8", "Minute 4 of
+// 10", or for an EMOM of other periods "Round 4 of 6". An AMRAP counts its
+// rounds done. Nothing once it's done. Which Tabata is tabataLine's.
 export function countLine(
   block: Pick<IntervalBlock, 'settings' | 'roundsDone'>,
-  reading: Pick<ClockReading, 'count' | 'tabata' | 'phase'>,
+  reading: Pick<ClockReading, 'count' | 'phase'>,
 ): string | undefined {
   const { settings } = block;
   if (reading.phase === 'done') return undefined;
   if (settings.format === 'amrap') return `${counted(block.roundsDone, 'round')} done`;
-  const { count, tabata } = reading;
+  const { count } = reading;
   if (!count) return undefined;
   const of = `${count.at} of ${count.of}`;
   switch (settings.format) {
     case 'hiit':
       return `Round ${of}`;
     case 'tabata':
-      return tabata ? `Interval ${of} · Tabata ${tabata.at} of ${tabata.of}` : `Interval ${of}`;
+      return `Interval ${of}`;
     case 'emom':
       return periodName(settings, of);
   }
+}
+
+// "Tabata 2 of 3", under the count, for a block of more than one Tabata.
+export function tabataLine(reading: Pick<ClockReading, 'tabata'>): string | undefined {
+  const { tabata } = reading;
+  return tabata ? `Tabata ${tabata.at} of ${tabata.of}` : undefined;
 }
 
 // What an EMOM's periods are called: minutes, or rounds when they're longer
@@ -150,19 +163,26 @@ export function periodName(settings: BlockSettings, which: number | string): str
   return `${word[0].toUpperCase()}${word.slice(1)} ${which}`;
 }
 
-// The Exercise now and the one next, by name: "Burpee, then Box Jump" in
-// work, "Next: Box Jump" before it. Nothing for an AMRAP, done at the
-// lifter's pace, nor once the block is done.
-export function exerciseLine(
+// The Exercise being done, by name, or in a rest or the get-ready "Next: Box
+// Jump", the one coming. Nothing for an AMRAP, done at the lifter's pace,
+// nor once the block is done.
+export function exerciseNow(
+  names: string[],
+  reading: Pick<ClockReading, 'phase' | 'exercise'>,
+): string | undefined {
+  const { phase, exercise } = reading;
+  if (exercise === null || phase === 'done') return undefined;
+  return phase === 'work' ? names[exercise] : `Next: ${names[exercise]}`;
+}
+
+// Under exerciseNow's, the Exercise after it, "Then Burpee", or "Last one".
+export function exerciseAfter(
   names: string[],
   reading: Pick<ClockReading, 'phase' | 'exercise' | 'next'>,
 ): string | undefined {
   const { phase, exercise, next } = reading;
   if (exercise === null || phase === 'done') return undefined;
-  const now = names[exercise];
-  const after = next === null ? undefined : names[next];
-  if (phase === 'work') return after ? `${now}, then ${after}` : now;
-  return `Next: ${now}`;
+  return next === null ? 'Last one' : `Then ${names[next]}`;
 }
 
 // The countdown: the time left in the phase, as "0:35".

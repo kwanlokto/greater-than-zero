@@ -1,6 +1,6 @@
 import type { Tracker, Workout } from '@/core/tracker';
 import { confirmAndRun, type Prompter } from '@/prompter';
-import { exercisesLeftOut } from '@/workout-labels';
+import { finishingMessage } from '@/workout-labels';
 
 // Where the lifter lands once a Workout closes: Today, or for a backfilled
 // Workout the Day it was added to.
@@ -13,19 +13,22 @@ function landingAfter(workout: Pick<Workout, 'isBackfilled' | 'localDate'>): Lan
 // Finishing the Workout in progress, from the Workout screen, after asking.
 // The screen offers it once a Set is logged; before that the core refuses, as
 // there's nothing to record. Once it's finished, `closeWorkout` closes the
-// screen. Nothing is asked afterwards. Says how it ended.
+// screen. Nothing is asked afterwards. Says how it ended. `now` is when it's
+// asked, to tell whether an Interval block is under way.
 export async function finishWorkout(
   tracker: Tracker,
   prompter: Prompter,
   workout: Pick<Workout, 'id' | 'entries' | 'isBackfilled' | 'localDate'>,
+  now: Date,
   closeWorkout: (landing: Landing) => void,
 ): Promise<'finished' | 'kept'> {
   const finished = await confirmAndRun(
     prompter,
     {
       title: 'Finish workout?',
-      // Exercises with no Set are left out of it, so say so first.
-      message: exercisesLeftOut(workout),
+      // Exercises with no Set are left out of it, and a block running ends,
+      // so say so first.
+      message: finishingMessage(workout, now),
       decline: 'Cancel',
       accept: 'Finish',
     },

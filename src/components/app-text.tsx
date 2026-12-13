@@ -1,3 +1,4 @@
+import type { ComponentRef, Ref } from 'react';
 import { Text, type TextProps } from 'react-native';
 
 import { maxFontScale, type, useAppTheme, type Palette, type TextVariant } from '@/theme';
@@ -9,6 +10,8 @@ export type TextTone = 'default' | 'muted' | 'primary' | 'done' | 'danger';
 type Props = TextProps & {
   variant?: TextVariant;
   tone?: TextTone;
+  // The text on screen, to move TalkBack's focus to it.
+  ref?: Ref<ComponentRef<typeof Text>>;
 };
 
 function toneColor(colors: Palette, tone: TextTone): string {

@@ -151,7 +151,35 @@ describe('Adding an Interval block', () => {
         workout.id,
         await setUp(tracker, { ...emom, periodSeconds: 90 }, ['Burpee'], 10),
       ),
-    ).rejects.toThrow('The length must be a whole number of periods');
+    ).rejects.toThrow('Length must be a multiple of Every (90 s)');
+    expect(await shapeOf(tracker, workout.id)).toEqual(['Squat']);
+  });
+
+  it("is refused for a number out of bounds, said in its box's words and unit", async () => {
+    const { tracker } = fresh();
+    const { workout } = await startWorkoutWith(tracker, 'Squat');
+    const add = async (settings: BlockSettings) =>
+      tracker.addIntervalBlock(workout.id, await setUp(tracker, settings, ['Burpee'], 10));
+
+    await expect(add({ ...hiit, workSeconds: 0 })).rejects.toThrow('Work must be at least 1 s');
+    await expect(add({ ...hiit, workSeconds: 2.5 })).rejects.toThrow(
+      'Work must be a whole number of seconds',
+    );
+    await expect(add({ ...hiit, restSeconds: -5 })).rejects.toThrow("Rest can't be negative");
+    await expect(add({ ...tabata, restBetweenSeconds: 90_000 })).rejects.toThrow(
+      'Rest between Tabatas must be at most 24 hours',
+    );
+    await expect(add({ ...hiit, rounds: 0 })).rejects.toThrow(
+      'Rounds must be a whole number, at least 1',
+    );
+    await expect(add({ ...hiit, rounds: 1000 })).rejects.toThrow('Rounds must be at most 999');
+    await expect(add({ format: 'amrap', lengthSeconds: 0 })).rejects.toThrow(
+      'Length must be more than 0 min',
+    );
+    await expect(add({ ...emom, periodSeconds: 0 })).rejects.toThrow('Every must be at least 1 s');
+    await expect(add({ ...emom, periodSeconds: 120, lengthSeconds: 60 })).rejects.toThrow(
+      'Length must be a multiple of Every (120 s)',
+    );
     expect(await shapeOf(tracker, workout.id)).toEqual(['Squat']);
   });
 
@@ -301,6 +329,22 @@ describe("A block's clock", () => {
       intervalsDone: 0,
     });
     await expect(tracker.pauseIntervalBlock(block.id)).rejects.toThrow('That block is over');
+  });
+
+  it('leaves a block whose time is up as it is at End block, asked before it was up', async () => {
+    const { tracker, clock } = fresh();
+    const workout = await tracker.startWorkout();
+    const block = await tracker.addIntervalBlock(
+      workout.id,
+      await setUp(tracker, amrap, ['Burpee'], 10),
+    );
+    const pass = await runTo(tracker, clock, block.id);
+    pass(10 + 600 + 5);
+    const before = (await blockIn(tracker, workout.id, block.id)).block;
+
+    await tracker.endIntervalBlock(block.id);
+
+    expect((await blockIn(tracker, workout.id, block.id)).block).toEqual(before);
   });
 
   it('gives when its time is up, for the end notification', async () => {

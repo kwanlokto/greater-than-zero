@@ -13,7 +13,7 @@ import { SupersetGroup } from '@/components/superset-group';
 import type { StartingExercise } from '@/core/tracker';
 import { tracker } from '@/database';
 import { blockTitle, partLine } from '@/interval-block-labels';
-import { runOrAlert } from '@/run-or-alert';
+import { confirmThenRun, runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
 import { startsWithSource } from '@/split-labels';
 import { startingGroups, startingSections, type StartingGroup } from '@/starting-groups';
@@ -69,9 +69,19 @@ export default function CategoryExercisesScreen() {
     runOrAlert("Couldn't remove the exercise", () =>
       tracker.removeExerciseFromCategory(id, exercise.id),
     );
+  // A block is asked about: it can't be added back here, as the chooser
+  // adds Exercises only.
   const removeBlock = (blockId: string) =>
-    runOrAlert("Couldn't remove the block", () =>
-      tracker.removeIntervalBlockFromCategory(id, blockId),
+    confirmThenRun(
+      {
+        title: 'Remove this interval block?',
+        message: 'Its settings and exercises go with it.',
+        decline: 'Cancel',
+        accept: 'Remove',
+        destructive: true,
+      },
+      "Couldn't remove the block",
+      () => tracker.removeIntervalBlockFromCategory(id, blockId),
     );
 
   // navigate, not push, so a double tap opens the chooser once.
@@ -226,7 +236,7 @@ function BlockSection({ group, index, onMove, onRemove }: BlockSectionProps) {
       title={title}
       gap={space.sm}
       trailing={
-        <View style={styles.supersetMoves}>
+        <View style={styles.blockMoves}>
           <MoveAndRemoveButtons
             name={title}
             index={index}
@@ -293,5 +303,9 @@ const styles = StyleSheet.create({
   // A row's own padding, and the room its remove button takes.
   supersetMoves: {
     marginRight: space.lg + minTouch,
+  },
+  // A row's own padding: a block's heading has a remove button too.
+  blockMoves: {
+    marginRight: space.lg,
   },
 });

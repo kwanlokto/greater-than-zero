@@ -1,5 +1,10 @@
 import { createTestDatabase } from '@/core/test-database';
-import { clockAt, doWorkoutWithEach, startWorkoutWith } from '@/core/test-helpers';
+import {
+  clockAt,
+  doWorkoutWithEach,
+  findExerciseByName,
+  startWorkoutWith,
+} from '@/core/test-helpers';
 import { createTracker, type Tracker } from '@/core/tracker';
 import { discardWorkout, finishWorkout } from '@/leave-workout';
 import type { Prompter } from '@/prompter';
@@ -29,9 +34,8 @@ describe('Finishing a Workout', () => {
     const { prompter, asked, told } = scriptedPrompter([true]);
     const closeWorkout = jest.fn();
 
-    expect(
-      await finishWorkout(tracker, prompter, await workoutInProgress(tracker), closeWorkout),
-    ).toBe('kept');
+    const workout = await workoutInProgress(tracker);
+    expect(await finishWorkout(tracker, prompter, workout, new Date(), closeWorkout)).toBe('kept');
     expect(asked.map(question => question.title)).toEqual(['Finish workout?']);
     expect(told).toEqual([
       {
@@ -49,9 +53,8 @@ describe('Finishing a Workout', () => {
     await tracker.logSet(entry.id, { weight: 100, reps: 5 }, 'kg');
     const { prompter, asked } = scriptedPrompter([false]);
 
-    expect(
-      await finishWorkout(tracker, prompter, await workoutInProgress(tracker), jest.fn()),
-    ).toBe('kept');
+    const workout = await workoutInProgress(tracker);
+    expect(await finishWorkout(tracker, prompter, workout, new Date(), jest.fn())).toBe('kept');
     // With every Exercise done, the question says it all.
     expect(asked).toEqual([expect.objectContaining({ title: 'Finish workout?', message: undefined })]);
     expect(await tracker.getWorkoutInProgress()).not.toBeNull();
@@ -68,6 +71,7 @@ describe('Finishing a Workout', () => {
       tracker,
       recording(prompter, events),
       await workoutInProgress(tracker),
+      new Date(),
       () => events.push('closed'),
     );
 
@@ -84,13 +88,40 @@ describe('Finishing a Workout', () => {
     await tracker.confirmPlannedSet(squat.plannedSets[0].id, { weight: 100, reps: 5 });
     const { prompter, asked } = scriptedPrompter([true]);
 
-    await finishWorkout(tracker, prompter, await workoutInProgress(tracker), jest.fn());
+    await finishWorkout(tracker, prompter, await workoutInProgress(tracker), new Date(), jest.fn());
 
     expect(asked).toEqual([
       expect.objectContaining({
         title: 'Finish workout?',
         message: '2 exercises with no sets will be left out.',
       }),
+    ]);
+  });
+
+  it('says first that an Interval block under way will end, until it is over', async () => {
+    const clock = clockAt('2026-12-12T18:00:00-05:00');
+    const tracker = createTracker(createTestDatabase(), clock);
+    const workout = await tracker.startWorkout();
+    const burpee = await findExerciseByName(tracker, 'Burpee');
+    const block = await tracker.addIntervalBlock(workout.id, {
+      settings: { format: 'amrap', lengthSeconds: 600 },
+      exercises: [{ exerciseId: burpee.id, weight: null, weightUnit: 'kg', targetReps: 10 }],
+    });
+    await tracker.startIntervalBlock(block.id);
+    const { prompter, asked } = scriptedPrompter([false, false]);
+    const finishAt = async (time: string) => {
+      clock.setTime(time);
+      const workout = await workoutInProgress(tracker);
+      await finishWorkout(tracker, prompter, workout, clock.now(), jest.fn());
+    };
+
+    await finishAt('2026-12-12T18:01:00-05:00');
+    // Its 10 s get-ready and 10 minutes are up.
+    await finishAt('2026-12-12T18:10:10-05:00');
+
+    expect(asked.map(question => question.message)).toEqual([
+      'The interval block under way will end, keeping what was done.',
+      undefined,
     ]);
   });
 
@@ -102,7 +133,7 @@ describe('Finishing a Workout', () => {
     await tracker.confirmPlannedSet(squat.plannedSets[0].id, { weight: 100, reps: 5 });
     const { prompter, asked } = scriptedPrompter([true]);
 
-    await finishWorkout(tracker, prompter, await workoutInProgress(tracker), jest.fn());
+    await finishWorkout(tracker, prompter, await workoutInProgress(tracker), new Date(), jest.fn());
 
     expect(asked).toEqual([
       expect.objectContaining({
@@ -122,6 +153,7 @@ describe('Finishing a Workout', () => {
       tracker,
       scriptedPrompter([true]).prompter,
       await workoutInProgress(tracker),
+      new Date(),
       closeWorkout,
     );
 
@@ -138,6 +170,7 @@ describe('Finishing a Workout', () => {
       tracker,
       scriptedPrompter([true]).prompter,
       await workoutInProgress(tracker),
+      new Date(),
       closeWorkout,
     );
 
@@ -154,7 +187,7 @@ describe('Finishing a Workout', () => {
     const { prompter, told } = scriptedPrompter([true]);
     const closeWorkout = jest.fn();
 
-    expect(await finishWorkout(tracker, prompter, workout, closeWorkout)).toBe('kept');
+    expect(await finishWorkout(tracker, prompter, workout, new Date(), closeWorkout)).toBe('kept');
     expect(told).toEqual([
       { title: "Couldn't finish the workout", message: 'That Workout is not in progress' },
     ]);

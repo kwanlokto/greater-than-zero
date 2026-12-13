@@ -1,5 +1,6 @@
 import {
   problemWithBlock,
+  problemWithSettings,
   takesTargets,
   type BlockExercise,
   type BlockSettings,
@@ -198,24 +199,44 @@ function numberIn(typed: string | undefined): number | null {
   return typedNumberIn(typed ?? '');
 }
 
-// What the draft comes to (see Reading): the block to add once every box it
-// needs is filled, a weighted Exercise's weight and EMOM's and AMRAP's
-// targets among them, or the problem the core would refuse it for.
+// The first of the format's number boxes left blank.
+function blankBox(draft: IntervalBlockDraft): NumberField | undefined {
+  const typed = draft.numbers[draft.format];
+  return fieldsOf(draft.format).find(field => numberIn(typed[field.key]) === null);
+}
+
+// What's still to fill in before the draft can be added, the first from the
+// top: a box of its format's numbers, an Exercise, a weighted Exercise's
+// weight, or EMOM's and AMRAP's targets. Nothing once it's all filled in.
+// Said under Add block in place of a problem, as nothing is wrong yet.
+export function stillToFill(draft: IntervalBlockDraft): string | undefined {
+  const { format, exercises } = draft;
+  const blank = blankBox(draft);
+  if (blank) return `Fill in ${blank.label}`;
+  if (exercises.length === 0) return 'Add at least one exercise';
+  if (exercises.some(each => each.trackingType === 'weighted' && numberIn(each.weight) === null)) {
+    return "Fill in each weighted exercise's weight";
+  }
+  if (takesTargets(format) && exercises.some(each => numberIn(each.targetReps) === null)) {
+    return "Fill in each exercise's target reps";
+  }
+  return undefined;
+}
+
+// What the draft comes to (see Reading), top down: nothing while a box of
+// its numbers is blank, then what's wrong with them, whether or not its
+// Exercises are filled in; nothing while they're still to fill in; then the
+// block to add, or the problem the core would refuse it for.
 export function readDraft(draft: IntervalBlockDraft): Reading<BlockSetup> {
   const { format } = draft;
   const typed = draft.numbers[format];
-  const numbers = fieldsOf(format).map(field => numberIn(typed[field.key]));
-  const targeted = takesTargets(format);
-  const blank =
-    numbers.includes(null) ||
-    draft.exercises.some(
-      each =>
-        (each.trackingType === 'weighted' && numberIn(each.weight) === null) ||
-        (targeted && numberIn(each.targetReps) === null),
-    );
-  if (blank) return {};
+  if (blankBox(draft)) return {};
   const value = (key: NumberKey) => numberIn(typed[key]) ?? Number.NaN;
   const settings = settingsFrom(format, value);
+  const wrong = problemWithSettings(settings);
+  if (wrong) return { problem: wrong };
+  if (stillToFill(draft) !== undefined) return {};
+  const targeted = takesTargets(format);
   const exercises: BlockExercise[] = draft.exercises.map(each => ({
     exerciseId: each.id,
     weight: numberIn(each.weight),

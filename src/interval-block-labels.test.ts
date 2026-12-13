@@ -6,7 +6,8 @@ import {
   blockLines,
   blockTitle,
   countLine,
-  exerciseLine,
+  exerciseAfter,
+  exerciseNow,
   lastResultLine,
   partLine,
   periodRepsLine,
@@ -15,6 +16,7 @@ import {
   resultLine,
   resultSummary,
   settingsLine,
+  tabataLine,
 } from './interval-block-labels';
 
 const hiit: BlockSettings = {
@@ -47,10 +49,19 @@ describe("A block's title", () => {
 describe("A block's numbers", () => {
   it('are said in a line for each format', () => {
     expect(settingsLine(hiit)).toBe('40 s work · 20 s rest · 3 rounds · 1 min between rounds');
-    expect(settingsLine({ ...hiit, restBetweenSeconds: 0 })).toContain('none between rounds');
+    // With none between rounds, the rest between them is the usual one.
+    expect(settingsLine({ ...hiit, restBetweenSeconds: 0 })).toBe(
+      '40 s work · 20 s rest · 3 rounds',
+    );
+    expect(settingsLine({ ...hiit, restSeconds: 0, restBetweenSeconds: 0 })).toBe(
+      '40 s work · no rest · 3 rounds',
+    );
     expect(settingsLine(tabata)).toBe('20 s work · 10 s rest · 8 intervals');
     expect(settingsLine({ ...tabata, tabatas: 3 })).toBe(
       '20 s work · 10 s rest · 8 intervals · 3 Tabatas · 1 min between',
+    );
+    expect(settingsLine({ ...tabata, tabatas: 2, restBetweenSeconds: 0 })).toBe(
+      '20 s work · 10 s rest · 8 intervals · 2 Tabatas',
     );
     expect(settingsLine(emom)).toBe('Every 1 min for 10 min');
     expect(settingsLine({ ...emom, periodSeconds: 90, lengthSeconds: 540 })).toBe(
@@ -74,19 +85,16 @@ describe('The running block', () => {
     expect(phaseLabel('get ready')).toBe('GET READY');
   });
 
-  it("names an EMOM minute's Exercise, and its target once the reps differ from it", () => {
+  it("names an EMOM minute's Exercise, and its target first once the reps differ from it", () => {
     expect(periodRepsLine('Burpee', 10, 10)).toBe('Burpee');
-    expect(periodRepsLine('Burpee', 8, 10)).toBe('Burpee · target 10');
+    expect(periodRepsLine('Burpee', 8, 10)).toBe('Target 10 · Burpee');
   });
 
   it('says how far in it is, for each format', () => {
     const at = { at: 2, of: 3 };
-    const reading = { phase: 'work' as const, count: at, tabata: null };
+    const reading = { phase: 'work' as const, count: at };
     expect(countLine({ settings: hiit, roundsDone: 0 }, reading)).toBe('Round 2 of 3');
     expect(countLine({ settings: tabata, roundsDone: 0 }, reading)).toBe('Interval 2 of 3');
-    expect(
-      countLine({ settings: tabata, roundsDone: 0 }, { ...reading, tabata: { at: 1, of: 2 } }),
-    ).toBe('Interval 2 of 3 · Tabata 1 of 2');
     expect(countLine({ settings: emom, roundsDone: 0 }, reading)).toBe('Minute 2 of 3');
     expect(countLine({ settings: { ...emom, periodSeconds: 90 }, roundsDone: 0 }, reading)).toBe(
       'Round 2 of 3',
@@ -96,14 +104,26 @@ describe('The running block', () => {
     );
   });
 
-  it('names the Exercise now and next, or the one coming in a rest', () => {
+  it('says which Tabata, on a line of its own, when there are more than one', () => {
+    expect(tabataLine({ tabata: { at: 1, of: 2 } })).toBe('Tabata 1 of 2');
+    expect(tabataLine({ tabata: null })).toBeUndefined();
+  });
+
+  it('names the Exercise being done, or the one coming in a rest', () => {
     const names = ['Burpee', 'Box Jump'];
-    expect(exerciseLine(names, { phase: 'work', exercise: 0, next: 1 })).toBe(
-      'Burpee, then Box Jump',
-    );
-    expect(exerciseLine(names, { phase: 'work', exercise: 1, next: null })).toBe('Box Jump');
-    expect(exerciseLine(names, { phase: 'rest', exercise: 1, next: 0 })).toBe('Next: Box Jump');
-    expect(exerciseLine(names, { phase: 'work', exercise: null, next: null })).toBeUndefined();
+    expect(exerciseNow(names, { phase: 'work', exercise: 0 })).toBe('Burpee');
+    expect(exerciseNow(names, { phase: 'rest', exercise: 1 })).toBe('Next: Box Jump');
+    expect(exerciseNow(names, { phase: 'get ready', exercise: 0 })).toBe('Next: Burpee');
+    expect(exerciseNow(names, { phase: 'work', exercise: null })).toBeUndefined();
+    expect(exerciseNow(names, { phase: 'done', exercise: null })).toBeUndefined();
+  });
+
+  it('names the Exercise after that one, or says it is the last', () => {
+    const names = ['Burpee', 'Box Jump'];
+    expect(exerciseAfter(names, { phase: 'work', exercise: 0, next: 1 })).toBe('Then Box Jump');
+    expect(exerciseAfter(names, { phase: 'rest', exercise: 1, next: 0 })).toBe('Then Burpee');
+    expect(exerciseAfter(names, { phase: 'work', exercise: 1, next: null })).toBe('Last one');
+    expect(exerciseAfter(names, { phase: 'work', exercise: null, next: null })).toBeUndefined();
   });
 });
 

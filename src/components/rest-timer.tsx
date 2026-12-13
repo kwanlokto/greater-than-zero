@@ -1,4 +1,5 @@
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -22,9 +23,10 @@ type Props = {
 export function RestTimer({ workoutId, restEndsAt }: Props) {
   const { colors } = useAppTheme();
   const now = useNowUntil(restEndsAt);
+  const secondsLeft = restEndsAt ? restSecondsLeft(restEndsAt, new Date(now)) : 0;
+  useSayingRestOver(restEndsAt !== null && secondsLeft <= 0);
   if (!restEndsAt) return null;
 
-  const secondsLeft = restSecondsLeft(restEndsAt, new Date(now));
   const move = async (seconds: number) => {
     await runOrAlert("Couldn't move the end of the rest", () =>
       tracker.moveRestEnd(workoutId, seconds),
@@ -53,8 +55,9 @@ export function RestTimer({ workoutId, restEndsAt }: Props) {
         <AppText variant="labelMedium" tone="muted">
           Rest
         </AppText>
+        {/* Read when touched: as it changes every second, TalkBack would
+            otherwise say it over everything else. */}
         <AppText
-          accessibilityLiveRegion="polite"
           accessibilityLabel={`Rest ${formatDuration(secondsLeft)}`}
           variant="displayMedium"
           // Equal-width digits, so the time doesn't shift as it counts down.
@@ -72,6 +75,16 @@ export function RestTimer({ workoutId, restEndsAt }: Props) {
       />
     </View>
   );
+}
+
+// TalkBack says "Rest over" as the rest ends, while the Workout screen is
+// open, a screen over it or not; not when it opens on a rest already over.
+function useSayingRestOver(over: boolean) {
+  const wasOver = useRef(over);
+  useEffect(() => {
+    if (over && !wasOver.current) AccessibilityInfo.announceForAccessibility('Rest over');
+    wasOver.current = over;
+  }, [over]);
 }
 
 const styles = StyleSheet.create({

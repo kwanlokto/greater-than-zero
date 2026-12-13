@@ -5,6 +5,7 @@ import {
   fieldsOf,
   newDraft,
   readDraft,
+  stillToFill,
   withExerciseAdded,
   withExerciseBox,
   withExerciseMoved,
@@ -92,10 +93,32 @@ describe('New interval block (S46)', () => {
     draft = withExerciseBox(draft, 0, 'targetReps', '10');
     draft = withNumber(draft, 'every', '90');
 
-    expect(readDraft(draft).problem).toBe('The length must be a whole number of periods');
-    expect(readDraft(withNumber(newDraft(), 'rounds', '3')).problem).toBe(
-      'An interval block needs at least one exercise',
+    expect(readDraft(draft).problem).toBe('Length must be a multiple of Every (90 s)');
+    expect(readDraft(withNumber(draft, 'every', '0')).problem).toBe('Every must be at least 1 s');
+    // Before any Exercise is added, as the boxes come first.
+    expect(readDraft(withNumber(newDraft(), 'work', '0')).problem).toBe(
+      'Work must be at least 1 s',
     );
+  });
+
+  it("says what's still to fill in, top to bottom, without calling it wrong", () => {
+    let draft = withNumber(newDraft(), 'rest', '');
+    expect(readDraft(draft)).toEqual({});
+    expect(stillToFill(draft)).toBe('Fill in Rest');
+
+    draft = withNumber(draft, 'rest', '20');
+    expect(readDraft(draft)).toEqual({});
+    expect(stillToFill(draft)).toBe('Add at least one exercise');
+
+    draft = withExerciseAdded(draft, swing, 'kg');
+    expect(stillToFill(draft)).toBe("Fill in each weighted exercise's weight");
+
+    draft = withFormat(withExerciseBox(draft, 0, 'weight', '16'), 'amrap');
+    expect(stillToFill(draft)).toBe("Fill in each exercise's target reps");
+
+    draft = withExerciseBox(draft, 0, 'targetReps', '15');
+    expect(stillToFill(draft)).toBeUndefined();
+    expect(readDraft(draft).values).toBeDefined();
   });
 
   it('adds, moves and removes its Exercises', () => {

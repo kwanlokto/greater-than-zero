@@ -129,7 +129,9 @@ function CountStepper({ label, value, onChange }: CountStepperProps) {
         disabled={value === 0}
         onPress={() => onChange(value - 1)}
       />
-      <AppText variant="titleMedium" style={styles.count}>
+      {/* Said by TalkBack after One less or One more, which say nothing
+          themselves. */}
+      <AppText variant="titleMedium" accessibilityLiveRegion="polite" style={styles.count}>
         {value}
       </AppText>
       <IconButton

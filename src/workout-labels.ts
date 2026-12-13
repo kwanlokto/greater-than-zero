@@ -1,6 +1,8 @@
 import {
   dayNumberOf,
   endsAs,
+  groupsOf,
+  readClock,
   type ExerciseEntry,
   type Workout,
   type WorkoutSet,
@@ -157,6 +159,22 @@ export function exercisesLeftOut(workout: Pick<Workout, 'entries'>): string | un
   ];
   if (parts.length === 0) return undefined;
   return `${parts.join(' and ')} will be left out.`;
+}
+
+// What Finish workout? (D01) says first: what finishing leaves out (see
+// exercisesLeftOut), and that the Interval block under way at `now`, started
+// and not over, ends with it. Undefined when there's neither.
+export function finishingMessage(workout: Pick<Workout, 'entries'>, now: Date): string | undefined {
+  const underWay = groupsOf(workout.entries).some(group => {
+    const block = group[0].inBlock?.block;
+    if (!block?.clock.startedAt) return false;
+    return readClock(block.settings, group.length, block.clock, now).phase !== 'done';
+  });
+  const parts = [
+    exercisesLeftOut(workout),
+    underWay ? 'The interval block under way will end, keeping what was done.' : undefined,
+  ].filter(part => part !== undefined);
+  return parts.length > 0 ? parts.join(' ') : undefined;
 }
 
 // The button that moves on from the latest page, naming the Exercise it

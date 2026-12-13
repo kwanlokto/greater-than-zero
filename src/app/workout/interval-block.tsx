@@ -22,6 +22,7 @@ import {
   fieldsOf,
   newDraft,
   readDraft,
+  stillToFill,
   withExerciseBox,
   withExerciseMoved,
   withExerciseRemoved,
@@ -92,6 +93,7 @@ export default function IntervalBlockScreen() {
     blockDrafts.change(key, edit);
   const reading = readDraft(draft);
   const setup = reading.values;
+  const toFill = stillToFill(draft);
 
   async function save() {
     if (!setup || saving.current) return;
@@ -174,16 +176,20 @@ export default function IntervalBlockScreen() {
         size="large"
         label={blockId === undefined ? 'Add block' : 'Save block'}
         disabled={!setup}
+        // Why it can't be pressed yet, for TalkBack, which reads the line
+        // under it only after.
+        accessibilityHint={reading.problem ?? toFill}
         onPress={save}
       />
       {/* Under the button, which stays put: how long the block runs once it
-          can be added, or what's in the way until then. */}
-      {setup ? (
-        <AppText variant="bodyMedium" tone="muted" style={styles.length}>
-          {blockTitle(setup.settings, setup.exercises.length)}
-        </AppText>
+          can be added; until then what's wrong, or what's still to fill in,
+          which isn't. */}
+      {reading.problem ? (
+        <ProblemLine problem={reading.problem} inset />
       ) : (
-        reading.problem && <ProblemLine problem={reading.problem} inset />
+        <AppText variant="bodyMedium" tone="muted" style={styles.length}>
+          {setup ? blockTitle(setup.settings, setup.exercises.length) : toFill}
+        </AppText>
       )}
     </Screen>
   );
