@@ -5,6 +5,7 @@ import Animated, {
   Easing,
   useAnimatedStyle,
   useSharedValue,
+  withSpring,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -51,10 +52,45 @@ const flingSpeed = 500;
 // then springs back.
 const edgeGive = 0.2;
 
+// A page the app moves slides in from rest, on Material's curve.
 const slideTiming = {
   duration: motion.duration,
   easing: Easing.bezier(...motion.easing),
 };
+
+// A page a finger lets go of carries on at the finger's speed and settles
+// without a bounce: the curve above starts from rest, so the page would stop
+// under the finger before sliding on. The spring is critically damped, and
+// this stiff (its rate, a second) so that from rest Reanimated stops it,
+// once all but 6e-9 of its energy is spent, about 12.37 time constants on:
+// when a slide would land.
+const settleEnergy = 6e-9;
+const settleRate = 12.37 / (motion.duration / 1000);
+
+// Toward where it's going, no faster than reaches it without passing it: a
+// spring that can't overshoot ends where it would, at full speed, and ends
+// at once if it sets off the other way, so a finger moving away lets go from
+// rest.
+function settle(from: number, to: number, velocity: number, done?: () => void) {
+  'worklet';
+  const distance = to - from;
+  const toward =
+    Math.sign(velocity) === Math.sign(distance)
+      ? Math.sign(distance) * Math.min(Math.abs(velocity), settleRate * Math.abs(distance))
+      : 0;
+  return withSpring(
+    to,
+    {
+      mass: 1,
+      stiffness: settleRate ** 2,
+      damping: 2 * settleRate,
+      overshootClamping: true,
+      energyThreshold: settleEnergy,
+      velocity: toward,
+    },
+    done,
+  );
+}
 
 // Pages side by side, swiped between, one on screen at a time; any change of
 // the page shown slides it in the same way.
@@ -85,6 +121,9 @@ export function Pager<P extends Page>({
   const [centerSlot, setCenterSlot] = useState(1);
   // While a swipe's last stretch plays out, before React hears of it.
   const settling = useSharedValue(false);
+  // Where the finger would be for the pages to stand where a swipe took hold
+  // of them: past nothing, unless it caught them springing back.
+  const grabbed = useSharedValue(0);
   // After a swipe, until the data has moved: the page the data showed before.
   const [awaiting, setAwaiting] = useState<string | null>(null);
   const [displayed, setDisplayed] = useState(shownKey);
@@ -180,33 +219,35 @@ export function Pager<P extends Page>({
       .activeOffsetX([-swipeSlop, swipeSlop])
       .failOffsetY([-scrollSlop, scrollSlop])
       .onStart(() => {
+        // Caught springing back, the pages stay where they are.
+        const at = ready.value && !settling.value ? drag.value : 0;
+        grabbed.value = (at < 0 ? !canForward.value : !canBack.value) ? at / edgeGive : at;
         if (ready.value) scheduleOnRN(start);
       })
       .onUpdate(event => {
         if (!ready.value || settling.value) return;
-        const x = event.translationX;
+        const x = grabbed.value + event.translationX;
         const blocked = x < 0 ? !canForward.value : !canBack.value;
         drag.value = blocked ? x * edgeGive : x;
       })
       .onEnd((event, finished) => {
         if (!ready.value || settling.value) return;
-        if (!finished) {
-          // Cut short.
-          drag.value = withTiming(0, slideTiming);
-          return;
-        }
-        const x = event.translationX;
+        const x = grabbed.value + event.translationX;
         const dir = x < 0 ? 1 : -1;
         const allowed = dir === 1 ? canForward.value : canBack.value;
+        // How fast the page moves: as fast as the finger, or slower where it
+        // only gives.
+        const speed = allowed ? event.velocityX : event.velocityX * edgeGive;
         const flung =
           Math.abs(event.velocityX) > flingSpeed && Math.sign(event.velocityX) === Math.sign(x);
-        if (!allowed || (Math.abs(x) < width.value * turnShare && !flung)) {
-          drag.value = withTiming(0, slideTiming);
+        if (!finished || !allowed || (Math.abs(x) < width.value * turnShare && !flung)) {
+          // Cut short, or not far enough: back to the page it left.
+          drag.value = settle(drag.value, 0, speed);
           return;
         }
         settling.value = true;
         scheduleOnRN(turn, dir);
-        drag.value = withTiming(-dir * width.value, slideTiming, () => {
+        drag.value = settle(drag.value, -dir * width.value, speed, () => {
           center.value = (center.value + dir + 3) % 3;
           drag.value = 0;
           settling.value = false;

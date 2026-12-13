@@ -35,4 +35,4 @@ Three passes over every screen, on 2026-12-05, found the screens had drifted apa
 
 - The Workout screen's stepper (#78) is drawn as Material's linear progress indicator, `progressThickness` thick, in one segment for each Exercise, `space.xs` apart. A segment still to do takes `outlineVariant`, not the indicator's `secondaryContainer` track: the bar shows three states, and green, the accent and a blue track would read as two.
 - "Back to …" is gone with #78. The row it shared now holds the stepper's line, as tall with Switch exercise as without.
-- Pages slide with Material's standard motion, `motion` in `theme.ts`.
+- Pages slide with Material's standard motion, `motion` in `theme.ts`. A page a swipe lets go of settles on a spring instead, critically damped and landing in the same time: the standard curve starts from rest, and would stop the page under the finger. (2026-12-13)
