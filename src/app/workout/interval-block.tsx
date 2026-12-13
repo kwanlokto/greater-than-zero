@@ -202,7 +202,9 @@ type DraftExerciseCardProps = {
 
 // One of the block's Exercises: its name, buttons to move it and to take it
 // out, and its boxes: the one weight it's done at, when it's weighted, and
-// the reps it aims at each period or round, in an EMOM or AMRAP.
+// the reps it aims at each period or round, in an EMOM or AMRAP. As a Set's
+// boxes, they have no label in their outline, being in a card (see Input):
+// each says what it is by its unit, and by a word while it's blank.
 function DraftExerciseCard({
   exercise,
   index,
@@ -232,7 +234,8 @@ function DraftExerciseCard({
         <View style={styles.boxes}>
           {weighted && (
             <Input
-              label="Weight"
+              accessibilityLabel={`Weight, ${exercise.name}`}
+              placeholder="weight"
               value={exercise.weight}
               onChangeText={typed => onBox('weight', typed)}
               suffix={exercise.weightUnit}
@@ -244,9 +247,11 @@ function DraftExerciseCard({
           )}
           {targeted && (
             <Input
-              label="Target reps"
+              accessibilityLabel={`Target reps, ${exercise.name}`}
+              placeholder="target"
               value={exercise.targetReps}
               onChangeText={typed => onBox('targetReps', typed)}
+              suffix="reps"
               keyboardType="number-pad"
               returnKeyType="done"
               compact

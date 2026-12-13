@@ -166,6 +166,21 @@ function Running({ block, entries, reading }: PartProps & { reading: ClockReadin
   const { format } = block.settings;
   const doing = exerciseLine(names, reading);
   const count = countLine(block, reading);
+  const pause = (
+    <Button
+      variant="tonal"
+      icon="pause"
+      label="Pause"
+      onPress={pressing("Couldn't pause the block", () => tracker.pauseIntervalBlock(blockId))}
+    />
+  );
+  const resume = (
+    <Button
+      icon="play_arrow"
+      label="Resume"
+      onPress={pressing("Couldn't resume the block", () => tracker.resumeIntervalBlock(blockId))}
+    />
+  );
 
   return (
     <>
@@ -195,7 +210,12 @@ function Running({ block, entries, reading }: PartProps & { reading: ClockReadin
           </AppText>
         )}
         {count && (
-          <AppText variant="bodyLarge" numberOfLines={1} style={{ color: content }}>
+          <AppText
+            variant="bodyLarge"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={[styles.centred, { color: content }]}
+          >
             {count}
           </AppText>
         )}
@@ -222,25 +242,10 @@ function Running({ block, entries, reading }: PartProps & { reading: ClockReadin
           disabled={reading.phase !== 'work'}
         />
       )}
-      <ButtonGroup>
-        {reading.paused ? (
-          <Button
-            icon="play_arrow"
-            label="Resume"
-            onPress={pressing("Couldn't resume the block", () =>
-              tracker.resumeIntervalBlock(blockId),
-            )}
-          />
-        ) : (
-          <Button
-            variant="tonal"
-            icon="pause"
-            label="Pause"
-            onPress={pressing("Couldn't pause the block", () =>
-              tracker.pauseIntervalBlock(blockId),
-            )}
-          />
-        )}
+      {/* Laid out for Resume as well as Pause, so the buttons stay put as
+          one takes the other's place. */}
+      <ButtonGroup alternates={reading.paused ? pause : resume}>
+        {reading.paused ? resume : pause}
         {format !== 'amrap' && (
           <Button
             variant="tonal"
@@ -290,9 +295,26 @@ function PeriodReps({
       />
       <View style={styles.periodReps}>
         <AppText variant="headlineSmall">{`${reps} reps`}</AppText>
-        <AppText variant="bodySmall" tone="muted">
-          {periodRepsLine(exercise.exercise.name, reps, target)}
-        </AppText>
+        {/* Room for two lines whether the Exercise's takes one or two, as it
+            changes each period: Pause and Skip under it stay put. */}
+        <View style={styles.periodLine}>
+          <AppText
+            variant="bodySmall"
+            importantForAccessibility="no"
+            accessibilityElementsHidden
+            style={styles.room}
+          >
+            {'A\nA'}
+          </AppText>
+          <AppText
+            variant="bodySmall"
+            tone="muted"
+            numberOfLines={2}
+            style={[StyleSheet.absoluteFill, styles.centred]}
+          >
+            {periodRepsLine(exercise.exercise.name, reps, target)}
+          </AppText>
+        </View>
       </View>
       <Button
         variant="tonal"
@@ -336,5 +358,12 @@ const styles = StyleSheet.create({
   periodReps: {
     flex: 1,
     alignItems: 'center',
+  },
+  periodLine: {
+    alignSelf: 'stretch',
+  },
+  // Hidden, holding the line's room.
+  room: {
+    opacity: 0,
   },
 });

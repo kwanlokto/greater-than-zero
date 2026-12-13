@@ -150,7 +150,9 @@ type RepsBoxProps = {
 };
 
 // Reps typed after the block, saved as the box is left. A refusal is told,
-// and the box goes back to what's saved.
+// and the box goes back to what's saved. Laid out as a CountStepper is, its
+// label before it: a box in a card has no label in its outline (see Input),
+// and an Exercise's name there would be cut short.
 function RepsBox({ label, value, onSave }: RepsBoxProps) {
   const [text, setText] = useState(() => typedBoxOf(value));
 
@@ -162,14 +164,28 @@ function RepsBox({ label, value, onSave }: RepsBoxProps) {
   }
 
   return (
-    <Input
-      label={label}
-      value={text}
-      onChangeText={setText}
-      onEndEditing={() => void save()}
-      keyboardType="number-pad"
-      returnKeyType="done"
-    />
+    <View style={[styles.stepper, styles.boxRow]}>
+      <AppText
+        variant="bodyLarge"
+        // The box says it, as its own label.
+        importantForAccessibility="no"
+        accessibilityElementsHidden
+        style={styles.stepperLabel}
+      >
+        {label}
+      </AppText>
+      <Input
+        accessibilityLabel={label}
+        value={text}
+        onChangeText={setText}
+        onEndEditing={() => void save()}
+        keyboardType="number-pad"
+        returnKeyType="done"
+        align="center"
+        compact
+        style={styles.box}
+      />
+    </View>
   );
 }
 
@@ -189,5 +205,13 @@ const styles = StyleSheet.create({
     minWidth: minTouch,
     textAlign: 'center',
     fontVariant: ['tabular-nums'],
+  },
+  // A label's room from the box, as a stepper's from its first button's icon.
+  boxRow: {
+    gap: space.md,
+  },
+  // Under a stepper's buttons and count, edge to edge.
+  box: {
+    width: minTouch * 3,
   },
 });
