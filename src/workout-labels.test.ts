@@ -198,6 +198,24 @@ describe('Workout labels', () => {
     expect(loggedSetsOf((await tracker.getWorkout(workout.id))!)).toBe('3 sets logged');
   });
 
+  it('counts the Interval blocks started too, so a Workout of blocks reads as begun', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await tracker.startWorkout();
+    const block = await addBurpeeBlock(tracker, workout.id);
+    expect(loggedSetsOf(await read(tracker, workout.id))).toBe('No sets logged yet');
+
+    await tracker.startIntervalBlock(block.id);
+    expect(loggedSetsOf(await read(tracker, workout.id))).toBe('1 interval block started');
+
+    await tracker.endIntervalBlock(block.id);
+    const bench = await findExerciseByName(tracker, 'Bench Press');
+    const entry = await tracker.addExerciseToWorkout(workout.id, bench.id);
+    await tracker.logSet(entry.id, { weight: 60, reps: 8 }, 'kg');
+    expect(loggedSetsOf(await read(tracker, workout.id))).toBe(
+      '1 set logged · 1 interval block started',
+    );
+  });
+
   it('says how many Exercises finishing leaves out, and nothing when they all have a Set', async () => {
     const tracker = createTracker(createTestDatabase());
     const done = await doWorkoutWithEach(tracker, ['Squat', 'Lunge', 'Leg Press']);

@@ -8,6 +8,7 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { AssistChip, Chip } from '@/components/chip';
+import { DoneLine } from '@/components/done-line';
 import { Icon, type IconName } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import { ProblemLine } from '@/components/problem-line';
@@ -317,7 +318,8 @@ export function ExerciseEntryCard({
           beside={dropButton}
         />
       )}
-      {nextSet?.planDone && <PlanDoneLine />}
+      {/* Above the row for a Set more: what's left is a Set more, or Done. */}
+      {nextSet?.planDone && <DoneLine label="All planned sets done" />}
       {!showsNewRow ? null : addRowFolded ? (
         <Button
           variant="text"
@@ -710,21 +712,6 @@ function SetEditor({ set, trackingType, onDone }: SetEditorProps) {
   );
 }
 
-// Above the row for a Set more, once the current Exercise's plan is done (see
-// NextSet.planDone): what's left is a Set more, or Done.
-function PlanDoneLine() {
-  const { colors } = useAppTheme();
-
-  return (
-    <View style={styles.planDone}>
-      <Icon name="check_circle" filled size={18} color={colors.tertiary} />
-      <AppText variant="labelLarge" tone="done">
-        All planned sets done
-      </AppText>
-    </View>
-  );
-}
-
 // The Exercise's note, under its name while it's being logged: two lines at
 // most, ending in "…" when there's more, which a tap shows and another hides.
 // It starts with two lines for each Exercise that comes up (see
@@ -911,11 +898,6 @@ const styles = StyleSheet.create({
     right: 0,
     opacity: 0,
     pointerEvents: 'none',
-  },
-  planDone: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
   },
   // Level with the first line of the text beside it: an 18 icon in its line.
   lineIcon: {

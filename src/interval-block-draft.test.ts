@@ -93,7 +93,9 @@ describe('New interval block (S46)', () => {
     draft = withExerciseBox(draft, 0, 'targetReps', '10');
     draft = withNumber(draft, 'every', '90');
 
-    expect(readDraft(draft).problem).toBe('Length must be a multiple of Every (90 s)');
+    expect(readDraft(draft).problem).toBe(
+      'Length must be a whole number of 90 s periods, such as 9 or 12 min',
+    );
     expect(readDraft(withNumber(draft, 'every', '0')).problem).toBe('Every must be at least 1 s');
     // Before any Exercise is added, as the boxes come first.
     expect(readDraft(withNumber(newDraft(), 'work', '0')).problem).toBe(

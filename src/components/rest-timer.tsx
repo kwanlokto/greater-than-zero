@@ -47,7 +47,7 @@ export function RestTimer({ workoutId, restEndsAt }: Props) {
       <Button
         variant="tonal"
         label="−15 s"
-        accessibilityLabel="15 seconds less rest"
+        accessibilityLabel="−15 s rest"
         onPress={() => move(-15)}
         style={styles.move}
       />
@@ -69,7 +69,7 @@ export function RestTimer({ workoutId, restEndsAt }: Props) {
       <Button
         variant="tonal"
         label="+15 s"
-        accessibilityLabel="15 seconds more rest"
+        accessibilityLabel="+15 s rest"
         onPress={() => move(15)}
         style={styles.move}
       />

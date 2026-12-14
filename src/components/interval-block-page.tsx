@@ -6,15 +6,18 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { ButtonGroup } from '@/components/button-group';
 import { Card } from '@/components/card';
+import { DoneLine } from '@/components/done-line';
 import { IntervalBlockResult, LastTimeLine } from '@/components/interval-block-result';
 import { ListGroup, ListRow } from '@/components/list-row';
 import { Section } from '@/components/section';
 import {
+  blockLimits,
   type ClockReading,
   type EntryToLog,
   type IntervalBlock,
 } from '@/core/tracker';
 import { tracker } from '@/database';
+import { counted } from '@/counted';
 import { formatDuration } from '@/durations';
 import {
   blockTitle,
@@ -70,6 +73,7 @@ export function IntervalBlockPage({ page, workoutId, otherPages, renderDone }: P
           <AppText ref={heading} variant="titleLarge">
             {blockTitle(block.settings, entries.length)}
           </AppText>
+          <DoneLine label="Block done" />
           <IntervalBlockResult block={block} entries={entries} now={now} />
           <LastTimeLine entries={entries} />
         </Card>
@@ -242,16 +246,19 @@ function Running({ block, entries, reading, heading, otherPages }: RunningProps)
       <View style={[styles.clock, { backgroundColor: container }]}>
         <AppText
           ref={heading}
-          variant="titleMedium"
+          variant="headlineSmall"
           accessibilityLiveRegion="polite"
           style={{ color: content }}
         >
-          {reading.paused ? `${phaseLabel(reading.phase)} · PAUSED` : phaseLabel(reading.phase)}
+          {/* PAUSED alone, short enough for one line at any text size: that
+              it's paused matters more than in which phase, and the countdown
+              still says what's left of it. */}
+          {reading.paused ? 'PAUSED' : phaseLabel(reading.phase)}
         </AppText>
         <AppText
           variant="displayLarge"
           // Equal-width digits, so the time doesn't shift as it counts down.
-          style={[styles.countdown, { color: content }]}
+          style={[styles.tabular, { color: content }]}
         >
           {countdown(reading)}
         </AppText>
@@ -282,17 +289,23 @@ function Running({ block, entries, reading, heading, otherPages }: RunningProps)
             {after}
           </AppText>
         )}
+        {/* An AMRAP's rounds are said as Round done counts one, as nothing
+            else on the clock changes. */}
         {count && (
-          <AppText variant="bodyLarge" style={[styles.centred, { color: content }]}>
+          <AppText
+            variant="bodyLarge"
+            accessibilityLiveRegion={format === 'amrap' ? 'polite' : 'none'}
+            style={[styles.centred, styles.tabular, { color: content }]}
+          >
             {count}
           </AppText>
         )}
         {tabata && (
-          <AppText variant="bodyLarge" style={[styles.centred, { color: content }]}>
+          <AppText variant="bodyLarge" style={[styles.centred, styles.tabular, { color: content }]}>
             {tabata}
           </AppText>
         )}
-        <AppText variant="bodyMedium" style={{ color: content }}>
+        <AppText variant="bodyMedium" style={[styles.tabular, { color: content }]}>
           {`${formatDuration(reading.blockMsLeft / 1000)} left in the block`}
         </AppText>
       </View>
@@ -329,6 +342,9 @@ function Running({ block, entries, reading, heading, otherPages }: RunningProps)
           />
         )}
       </ButtonGroup>
+      {/* Every Exercise's name in full, with its weight and target, which
+          the clock's lines can't always hold; an AMRAP's clock names none. */}
+      <BlockExercises entries={entries} />
       <Button
         variant="text"
         icon="stop"
@@ -344,9 +360,6 @@ function Running({ block, entries, reading, heading, otherPages }: RunningProps)
           Swiping to another exercise works while paused.
         </AppText>
       )}
-      {/* An AMRAP's clock doesn't follow the Exercises: a round is each of
-          them once, at its target. */}
-      {format === 'amrap' && <BlockExercises entries={entries} />}
     </>
   );
 }
@@ -372,42 +385,51 @@ function PeriodReps({
     pressing("Couldn't change the reps", () => tracker.setPeriodReps(block.id, period, changed));
 
   return (
-    <View style={styles.period}>
-      <Button
-        variant="tonal"
-        label="−1"
-        accessibilityLabel="One rep less"
-        disabled={disabled || reps === 0}
-        onPress={set(reps - 1)}
-      />
-      <View style={styles.periodReps}>
-        {/* Said by TalkBack after −1 or +1, which say nothing themselves. */}
-        <AppText variant="headlineSmall" accessibilityLiveRegion="polite">
-          {`${reps} reps`}
+    <View style={styles.periodBox}>
+      <View style={styles.period}>
+        <Button
+          variant="tonal"
+          label="−1"
+          accessibilityLabel="−1 rep"
+          disabled={disabled || reps === 0}
+          onPress={set(reps - 1)}
+          style={styles.step}
+        />
+        {/* One line, so −1 and +1 beside it never move. Said by TalkBack
+            after either, which say nothing of the count themselves. */}
+        <AppText
+          variant="headlineSmall"
+          accessibilityLiveRegion="polite"
+          numberOfLines={1}
+          style={[styles.periodCount, styles.centred, styles.tabular]}
+        >
+          {counted(reps, 'rep')}
         </AppText>
-        {/* Room for two lines whether the Exercise's takes one or two, as it
-            changes each period: Pause and Skip under it stay put. */}
-        <View style={styles.periodLine}>
-          <AppText variant="bodySmall" {...roomOnly} style={styles.room}>
-            {'A\nA'}
-          </AppText>
-          <AppText
-            variant="bodySmall"
-            tone="muted"
-            numberOfLines={2}
-            style={[StyleSheet.absoluteFill, styles.centred]}
-          >
-            {periodRepsLine(exercise.exercise.name, reps, target)}
-          </AppText>
-        </View>
+        <Button
+          variant="tonal"
+          label="+1"
+          accessibilityLabel="+1 rep"
+          disabled={disabled || reps >= blockLimits.count}
+          onPress={set(reps + 1)}
+          style={styles.step}
+        />
       </View>
-      <Button
-        variant="tonal"
-        label="+1"
-        accessibilityLabel="One rep more"
-        disabled={disabled}
-        onPress={set(reps + 1)}
-      />
+      {/* Under the row, its full width, with room for two lines whether the
+          Exercise's takes one or two, as it changes each period: Pause and
+          Skip under it stay put. */}
+      <View>
+        <AppText variant="bodySmall" {...roomOnly} style={styles.room}>
+          {'A\nA'}
+        </AppText>
+        <AppText
+          variant="bodySmall"
+          tone="muted"
+          numberOfLines={2}
+          style={[StyleSheet.absoluteFill, styles.centred]}
+        >
+          {periodRepsLine(exercise.exercise.name, reps, target)}
+        </AppText>
+      </View>
     </View>
   );
 }
@@ -430,23 +452,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     borderRadius: radius.xl,
   },
-  countdown: {
+  // Equal-width digits, for numbers that change as the lifter looks on.
+  tabular: {
     fontVariant: ['tabular-nums'],
   },
   centred: {
     textAlign: 'center',
+  },
+  periodBox: {
+    gap: space.xs,
   },
   period: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
   },
-  periodReps: {
+  periodCount: {
     flex: 1,
-    alignItems: 'center',
   },
-  periodLine: {
-    alignSelf: 'stretch',
+  // Narrower than a button's own padding, leaving the count more room, as
+  // the rest timer's ±15 s do.
+  step: {
+    paddingHorizontal: space.lg,
   },
   twoLines: {
     alignSelf: 'stretch',

@@ -371,7 +371,9 @@ function InProgress({ title, sets, onPress }: InProgressProps) {
         <AppText variant="headlineSmall" numberOfLines={1} style={{ color: content }}>
           {title}
         </AppText>
-        <AppText variant="bodyMedium" numberOfLines={1} style={{ color: content }}>
+        {/* Wrapping: with a block started it says more ("4 sets logged · 1
+            interval block started"), and changes only while S09 is open. */}
+        <AppText variant="bodyMedium" style={{ color: content }}>
           {sets}
         </AppText>
       </View>
@@ -407,13 +409,9 @@ function DoneToday({ workout, onPress }: { workout: Workout; onPress: () => void
         <AppText variant="bodyMedium" numberOfLines={1} style={{ color: content }}>
           {doneWorkoutSummary(workout)}
         </AppText>
+        {/* Wrapping, as the result comes last on the line. */}
         {blockLines(workout.entries, new Date()).map((line, index) => (
-          <AppText
-            key={index}
-            variant="bodyMedium"
-            numberOfLines={1}
-            style={{ color: content }}
-          >
+          <AppText key={index} variant="bodyMedium" style={{ color: content }}>
             {line}
           </AppText>
         ))}

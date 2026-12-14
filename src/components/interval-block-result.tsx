@@ -5,6 +5,7 @@ import { AppText } from '@/components/app-text';
 import { IconButton } from '@/components/icon-button';
 import { Input } from '@/components/input';
 import {
+  blockLimits,
   resultOf,
   type EntryToLog,
   type ExerciseEntry,
@@ -52,6 +53,7 @@ export function IntervalBlockResult({ block, entries, now }: Props) {
         <>
           <CountStepper
             label="Rounds"
+            unit="round"
             value={result.rounds}
             onChange={rounds =>
               runOrAlert("Couldn't change the rounds", () =>
@@ -60,7 +62,7 @@ export function IntervalBlockResult({ block, entries, now }: Props) {
             }
           />
           <RepsBox
-            label="Reps in the last round"
+            label="Reps in the unfinished round"
             value={block.extraReps}
             onSave={extraReps =>
               runOrAlert("Couldn't save the reps", () =>
@@ -75,6 +77,8 @@ export function IntervalBlockResult({ block, entries, now }: Props) {
           <CountStepper
             key={period}
             label={`${periodName(block.settings, period + 1)} · ${names[exercise]}`}
+            unit="rep"
+            of={periodName(block.settings, period + 1)}
             value={reps}
             onChange={changed =>
               runOrAlert("Couldn't change the reps", () =>
@@ -111,12 +115,18 @@ export function LastTimeLine({ entries }: { entries: EntryToLog[] }) {
 
 type CountStepperProps = {
   label: string;
+  // What a step counts, for its buttons' names: "−1 round", "+1 rep, Minute 3".
+  unit: 'round' | 'rep';
+  // What it's a count of, when the label says more than the name needs.
+  of?: string;
   value: number;
   onChange: (value: number) => Promise<unknown>;
 };
 
 // A count changed a step at a time, never below 0.
-function CountStepper({ label, value, onChange }: CountStepperProps) {
+function CountStepper({ label, unit, of, value, onChange }: CountStepperProps) {
+  const named = (step: string) => (of ? `${step} ${unit}, ${of}` : `${step} ${unit}`);
+
   return (
     <View style={styles.stepper}>
       <AppText variant="bodyLarge" style={styles.stepperLabel}>
@@ -124,20 +134,21 @@ function CountStepper({ label, value, onChange }: CountStepperProps) {
       </AppText>
       <IconButton
         icon="remove"
-        label={`One less: ${label}`}
+        label={named('−1')}
         tone="muted"
         disabled={value === 0}
         onPress={() => onChange(value - 1)}
       />
-      {/* Said by TalkBack after One less or One more, which say nothing
+      {/* Said by TalkBack after −1 or +1, which say nothing of the count
           themselves. */}
       <AppText variant="titleMedium" accessibilityLiveRegion="polite" style={styles.count}>
         {value}
       </AppText>
       <IconButton
         icon="add"
-        label={`One more: ${label}`}
+        label={named('+1')}
         tone="muted"
+        disabled={value >= blockLimits.count}
         onPress={() => onChange(value + 1)}
       />
     </View>

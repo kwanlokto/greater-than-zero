@@ -49,6 +49,7 @@ export {
 } from './categories';
 export { endsAs, groupsOf, pageHolding, type ExerciseState } from './current-exercise';
 export {
+  blockLimits,
   problemWithBlock,
   problemWithSettings,
   resultOf,

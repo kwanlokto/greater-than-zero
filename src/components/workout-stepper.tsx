@@ -12,6 +12,13 @@ type Props = {
   line: string;
   // At the end of the line, e.g. Switch exercise.
   action?: ReactNode;
+  // Turn the page, as a swipe does, for TalkBack and Switch Access, which
+  // can't swipe: the line is adjustable, up a page or down. Each is left out
+  // where there's no page that way, or while a block's clock holds the page
+  // from others (`held`, which says so).
+  onBack?: () => void;
+  onForward?: () => void;
+  held?: boolean;
 };
 
 function stepColor(colors: Palette, step: Step): string {
@@ -29,8 +36,12 @@ function stepColor(colors: Palette, step: Step): string {
 // drawn as Material's linear progress indicator, in one segment for each
 // Exercise, green once it's done, in the accent for the one on screen, and in
 // an outline's colour while it's to do. Under it, the same in words.
-export function WorkoutStepper({ steps, line, action }: Props) {
+export function WorkoutStepper({ steps, line, action, onBack, onForward, held = false }: Props) {
   const { colors } = useAppTheme();
+  const turns = [
+    ...(onForward ? [{ name: 'increment', label: 'Next exercise' }] : []),
+    ...(onBack ? [{ name: 'decrement', label: 'Previous exercise' }] : []),
+  ];
 
   return (
     <View style={styles.stepper}>
@@ -50,7 +61,21 @@ export function WorkoutStepper({ steps, line, action }: Props) {
       {/* As tall with its action as without, so the action's coming and
           going moves nothing under it. */}
       <View style={styles.row}>
-        <AppText variant="labelLarge" tone="muted" numberOfLines={1} style={styles.line}>
+        {/* Said again once a turn lands, as the page under it changes. */}
+        <AppText
+          variant="labelLarge"
+          tone="muted"
+          numberOfLines={1}
+          accessibilityRole={turns.length > 0 || held ? 'adjustable' : undefined}
+          accessibilityValue={{ text: line }}
+          accessibilityLiveRegion="polite"
+          accessibilityActions={turns}
+          onAccessibilityAction={({ nativeEvent }) =>
+            nativeEvent.actionName === 'increment' ? onForward?.() : onBack?.()
+          }
+          accessibilityHint={held ? 'Pause the block to move to another exercise' : undefined}
+          style={styles.line}
+        >
           {line}
         </AppText>
         {action}

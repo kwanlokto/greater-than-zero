@@ -141,9 +141,16 @@ export function loggedSetCount(sets: number): string {
   return sets === 0 ? 'No sets logged yet' : `${setCount(sets)} logged`;
 }
 
-// The same, for every Set logged in a Workout.
+// The same, for every Set logged in a Workout, with the Interval blocks
+// started, whose work isn't Sets: "4 sets logged · 1 interval block started".
 export function loggedSetsOf(workout: Pick<Workout, 'entries'>): string {
-  return loggedSetCount(workout.entries.reduce((count, entry) => count + entry.sets.length, 0));
+  const sets = workout.entries.reduce((count, entry) => count + entry.sets.length, 0);
+  const started = blockIdsOf(
+    workout.entries.filter(entry => entry.inBlock?.block.clock.startedAt),
+  ).size;
+  if (started === 0) return loggedSetCount(sets);
+  const blocks = `${counted(started, 'interval block')} started`;
+  return sets === 0 ? blocks : `${loggedSetCount(sets)} · ${blocks}`;
 }
 
 // What finishing a Workout leaves out, for the lifter to hear first: the

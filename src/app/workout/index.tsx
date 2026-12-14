@@ -236,6 +236,15 @@ function WorkoutBody({
     return moved !== undefined;
   };
   const held = useSwipesHeld(pages[shown]);
+  // The stepper turns the page as a swipe would, for those who can't swipe;
+  // one at a time, so a second turn goes on from where the first landed.
+  const turnTo = (page: WorkoutPage | undefined) =>
+    page && !held && !swipe
+      ? () => {
+          onCallOffMoveOn();
+          void goTo(page);
+        }
+      : undefined;
 
   return shown === -1 ? (
     <Screen>
@@ -253,6 +262,9 @@ function WorkoutBody({
         <WorkoutStepper
           steps={steps}
           line={stepLine}
+          onBack={turnTo(pages[shown - 1])}
+          onForward={turnTo(pages[shown + 1])}
+          held={held && pages.length > 1}
           action={
             showsSwitch && (
               // Puts the latest Exercise off for another, or chooses

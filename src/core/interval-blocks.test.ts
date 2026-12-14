@@ -142,16 +142,22 @@ describe('Adding an Interval block', () => {
         settings: hiit,
         exercises: [{ exerciseId: swing.id, weight: null, weightUnit: 'kg', targetReps: null }],
       }),
-    ).rejects.toThrow('Give each weighted exercise its weight');
+    ).rejects.toThrow("Fill in each weighted exercise's weight");
     await expect(
       tracker.addIntervalBlock(workout.id, await setUp(tracker, emom, ['Burpee'])),
-    ).rejects.toThrow('Give each exercise its target reps');
+    ).rejects.toThrow("Fill in each exercise's target reps");
+    // A target typed, but out of bounds, says the bounds.
+    for (const target of [0, 1000, 2.5]) {
+      await expect(
+        tracker.addIntervalBlock(workout.id, await setUp(tracker, emom, ['Burpee'], target)),
+      ).rejects.toThrow('Target reps must be a whole number from 1 to 999');
+    }
     await expect(
       tracker.addIntervalBlock(
         workout.id,
         await setUp(tracker, { ...emom, periodSeconds: 90 }, ['Burpee'], 10),
       ),
-    ).rejects.toThrow('Length must be a multiple of Every (90 s)');
+    ).rejects.toThrow('Length must be a whole number of 90 s periods, such as 9 or 12 min');
     expect(await shapeOf(tracker, workout.id)).toEqual(['Squat']);
   });
 
@@ -178,7 +184,11 @@ describe('Adding an Interval block', () => {
     );
     await expect(add({ ...emom, periodSeconds: 0 })).rejects.toThrow('Every must be at least 1 s');
     await expect(add({ ...emom, periodSeconds: 120, lengthSeconds: 60 })).rejects.toThrow(
-      'Length must be a multiple of Every (120 s)',
+      'Length must be a whole number of 120 s periods, such as 2 min',
+    );
+    // Only lengths it would take: none past 24 hours.
+    await expect(add({ ...emom, periodSeconds: 7, lengthSeconds: 1439 * 60 })).rejects.toThrow(
+      'Length must be a whole number of 7 s periods, such as 1435 min',
     );
     expect(await shapeOf(tracker, workout.id)).toEqual(['Squat']);
   });
@@ -444,6 +454,12 @@ describe("A block's results", () => {
     await tracker.finishAmrapRound(block.id);
     await tracker.endIntervalBlock(block.id);
     await expect(tracker.finishAmrapRound(block.id)).rejects.toThrow('That block is over');
+    await expect(tracker.setAmrapResult(block.id, { rounds: 1000, extraReps: 14 })).rejects.toThrow(
+      'Rounds must be a whole number from 0 to 999',
+    );
+    await expect(tracker.setAmrapResult(block.id, { rounds: 2, extraReps: -1 })).rejects.toThrow(
+      'Reps must be a whole number from 0 to 999',
+    );
     await tracker.setAmrapResult(block.id, { rounds: 2, extraReps: 14 });
 
     const { block: read, entries } = await blockIn(tracker, workout.id, block.id);

@@ -246,7 +246,8 @@ export function blockPartOf(
   };
 }
 
-const limits = { seconds: 24 * 60 * 60, count: 999 };
+// The most a block's times may be, and its counts: rounds, intervals, reps.
+export const blockLimits = { seconds: 24 * 60 * 60, count: 999 };
 
 function isWhole(value: number, least: number, most: number): boolean {
   return Number.isInteger(value) && value >= least && value <= most;
@@ -258,20 +259,37 @@ function problemWithSeconds(value: number, least: 0 | 1, what: string): string |
   if (!Number.isInteger(value)) return `${what} must be a whole number of seconds`;
   if (value < 0) return `${what} can't be negative`;
   if (value < least) return `${what} must be at least ${least} s`;
-  if (value > limits.seconds) return `${what} must be at most 24 hours`;
+  if (value > blockLimits.seconds) return `${what} must be at most 24 hours`;
   return undefined;
 }
 
 function problemWithLength(value: number): string | undefined {
   if (!Number.isInteger(value)) return 'Length must come to a whole number of seconds';
   if (value < 1) return 'Length must be more than 0 min';
-  if (value > limits.seconds) return 'Length must be at most 24 hours';
+  if (value > blockLimits.seconds) return 'Length must be at most 24 hours';
   return undefined;
+}
+
+// An EMOM's length must be whole periods. Said with lengths that are, in
+// whole minutes as Length is typed: those either side of the one typed.
+function problemWithPeriods(lengthSeconds: number, periodSeconds: number): string | undefined {
+  if (lengthSeconds % periodSeconds === 0 && lengthSeconds >= periodSeconds) return undefined;
+  const step = lcm(periodSeconds, 60);
+  const below = Math.floor(lengthSeconds / step) * step;
+  const near = [below, below + step].filter(each => each > 0 && each <= blockLimits.seconds);
+  const said = `Length must be a whole number of ${periodSeconds} s periods`;
+  if (near.length === 0) return said;
+  return `${said}, such as ${near.map(each => each / 60).join(' or ')} min`;
+}
+
+function lcm(a: number, b: number): number {
+  const gcd = (x: number, y: number): number => (y === 0 ? x : gcd(y, x % y));
+  return (a / gcd(a, b)) * b;
 }
 
 function problemWithCount(value: number, what: string): string | undefined {
   if (!Number.isInteger(value) || value < 1) return `${what} must be a whole number, at least 1`;
-  if (value > limits.count) return `${what} must be at most ${limits.count}`;
+  if (value > blockLimits.count) return `${what} must be at most ${blockLimits.count}`;
   return undefined;
 }
 
@@ -299,10 +317,7 @@ export function problemWithSettings(settings: BlockSettings): string | undefined
       return (
         problemWithSeconds(settings.periodSeconds, 1, 'Every') ??
         problemWithLength(settings.lengthSeconds) ??
-        (settings.lengthSeconds % settings.periodSeconds === 0 &&
-        settings.lengthSeconds >= settings.periodSeconds
-          ? undefined
-          : `Length must be a multiple of Every (${settings.periodSeconds} s)`)
+        problemWithPeriods(settings.lengthSeconds, settings.periodSeconds)
       );
     case 'amrap':
       return problemWithLength(settings.lengthSeconds);
@@ -321,14 +336,17 @@ export function problemWithBlock(
   const targeted = takesTargets(settings.format);
   for (const [index, exercise] of chosen.entries()) {
     const { weight, targetReps } = exercise;
-    if (weight === null ? trackingTypes[index] === 'weighted' : !Number.isFinite(weight)) {
-      return 'Give each weighted exercise its weight';
+    if (weight === null && trackingTypes[index] === 'weighted') {
+      return "Fill in each weighted exercise's weight";
     }
+    if (weight !== null && !Number.isFinite(weight)) return 'Each weight must be a number';
     if (weight !== null && weight < 0 && trackingTypes[index] === 'weighted') {
       return 'Only a bodyweight exercise can have a negative weight';
     }
-    if (targeted && (targetReps === null || !isWhole(targetReps, 1, limits.count))) {
-      return 'Give each exercise its target reps';
+    if (!targeted) continue;
+    if (targetReps === null) return "Fill in each exercise's target reps";
+    if (!isWhole(targetReps, 1, blockLimits.count)) {
+      return `Target reps must be a whole number from 1 to ${blockLimits.count}`;
     }
   }
   return undefined;
@@ -798,11 +816,11 @@ export function createIntervalBlocks({ db, now, workoutEntries }: IntervalBlockD
       blockId: string,
       { rounds, extraReps }: { rounds: number; extraReps: number | null },
     ): Promise<void> {
-      if (!isWhole(rounds, 0, limits.count)) {
-        throw new Error('Rounds must be a whole number, at least 0');
+      if (!isWhole(rounds, 0, blockLimits.count)) {
+        throw new Error(`Rounds must be a whole number from 0 to ${blockLimits.count}`);
       }
-      if (extraReps !== null && !isWhole(extraReps, 0, limits.count)) {
-        throw new Error('Reps must be a whole number, at least 0');
+      if (extraReps !== null && !isWhole(extraReps, 0, blockLimits.count)) {
+        throw new Error(`Reps must be a whole number from 0 to ${blockLimits.count}`);
       }
       db.transaction(tx => {
         const found = requireBlock(tx, blockId);
@@ -818,8 +836,8 @@ export function createIntervalBlocks({ db, now, workoutEntries }: IntervalBlockD
     // An EMOM period's reps, by its place from 0, when they weren't its
     // target: one begun, during the Workout or after.
     async setPeriodReps(blockId: string, period: number, reps: number): Promise<void> {
-      if (!isWhole(reps, 0, limits.count)) {
-        throw new Error('Reps must be a whole number, at least 0');
+      if (!isWhole(reps, 0, blockLimits.count)) {
+        throw new Error(`Reps must be a whole number from 0 to ${blockLimits.count}`);
       }
       const at = now();
       db.transaction(tx => {
@@ -846,8 +864,8 @@ export function createIntervalBlocks({ db, now, workoutEntries }: IntervalBlockD
     // The reps the lifter did of an Exercise in a HIIT or Tabata, typed
     // afterwards if they like; null to take them away.
     async setBlockReps(exerciseEntryId: string, reps: number | null): Promise<void> {
-      if (reps !== null && !isWhole(reps, 0, limits.count)) {
-        throw new Error('Reps must be a whole number, at least 0');
+      if (reps !== null && !isWhole(reps, 0, blockLimits.count)) {
+        throw new Error(`Reps must be a whole number from 0 to ${blockLimits.count}`);
       }
       db.transaction(tx => {
         const entry = tx

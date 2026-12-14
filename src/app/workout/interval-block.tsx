@@ -129,6 +129,11 @@ export default function IntervalBlockScreen() {
         <Input
           key={`${draft.format} ${field.key}`}
           label={field.label}
+          // The unit in words, as Length (minutes) and Every (seconds) sit
+          // side by side.
+          accessibilityLabel={
+            field.unit ? `${field.label}, in ${unitWords[field.unit]}` : undefined
+          }
           value={draft.numbers[draft.format][field.key] ?? ''}
           onChangeText={typed => change(editing => withNumber(editing, field.key, typed))}
           suffix={field.unit || undefined}
@@ -195,6 +200,8 @@ export default function IntervalBlockScreen() {
   );
 }
 
+const unitWords = { s: 'seconds', min: 'minutes' } as const;
+
 type DraftExerciseCardProps = {
   exercise: DraftExercise;
   index: number;
@@ -240,7 +247,7 @@ function DraftExerciseCard({
         <View style={styles.boxes}>
           {weighted && (
             <Input
-              accessibilityLabel={`Weight, ${exercise.name}`}
+              accessibilityLabel={`Weight in ${exercise.weightUnit}, ${exercise.name}`}
               placeholder="weight"
               value={exercise.weight}
               onChangeText={typed => onBox('weight', typed)}
