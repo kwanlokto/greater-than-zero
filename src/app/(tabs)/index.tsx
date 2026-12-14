@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { alertPrompter } from '@/alert-prompter';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { ButtonGroup } from '@/components/button-group';
@@ -16,6 +17,7 @@ import type { Workout } from '@/core/tracker';
 import { tracker } from '@/database';
 import { hasMacroTargets } from '@/food-labels';
 import { blockLines } from '@/interval-block-labels';
+import { discardWorkout } from '@/leave-workout';
 import { runOrAlert } from '@/run-or-alert';
 import { type NextUpOrder, nextUpLine } from '@/split-labels';
 import { space, useAppTheme } from '@/theme';
@@ -86,6 +88,12 @@ export default function TodayScreen() {
   // navigate, not push, so a double tap opens the list once.
   const openRepeat = () => router.navigate('/workout/repeat');
 
+  // The Workout in progress, from its card, after asking. Today stays, as
+  // there's no Workout screen to close, a backfilled one's included.
+  async function discard(workout: Workout) {
+    await discardWorkout(tracker, alertPrompter, workout, () => {});
+  }
+
   // The links beside the first section's title.
   const actions: Record<TodayAction, SectionAction> = {
     'start another': { label: 'Start another', onPress: () => setStartingAnother(true) },
@@ -143,6 +151,7 @@ export default function TodayScreen() {
               sets={lead.sets}
               // navigate, not push, so a double tap opens it once.
               onPress={() => router.navigate('/workout')}
+              onDiscard={() => discard(lead.workout)}
             />
           ) : (
             nextUp && (
@@ -339,17 +348,19 @@ function NextUp({ name, order, detail, onStart, onPress }: NextUpProps) {
 }
 
 // The Workout in progress, in Next up's place and in the Workout bar's colour
-// (the bar isn't on Today), laid out like the Done card. Tapping it returns
-// to the Workout.
+// (the bar isn't on Today), laid out like Next up, with Discard where Start
+// is. Tapping the card anywhere but Discard returns to the Workout.
 type InProgressProps = {
   // Its name, or its day when it's backfilled.
   title: string;
   // How many Sets are logged.
   sets: string;
   onPress: () => void;
+  // Asks first.
+  onDiscard: () => Promise<void>;
 };
 
-function InProgress({ title, sets, onPress }: InProgressProps) {
+function InProgress({ title, sets, onPress, onDiscard }: InProgressProps) {
   const { colors } = useAppTheme();
   const { content } = cardColors(colors, 'inProgress');
 
@@ -359,25 +370,39 @@ function InProgress({ title, sets, onPress }: InProgressProps) {
       prominent
       onPress={onPress}
       accessibilityHint="Returns to the workout in progress"
-      style={styles.lead}
     >
-      <View style={styles.leadText}>
-        <View style={styles.leadLabel}>
-          <Icon name="timer" size={18} color={content} />
-          <AppText variant="labelLarge" style={{ color: content }}>
-            In progress
+      <View style={styles.lead}>
+        <View style={styles.leadText}>
+          <View style={styles.leadLabel}>
+            <Icon name="timer" size={18} color={content} />
+            <AppText variant="labelLarge" style={{ color: content }}>
+              In progress
+            </AppText>
+          </View>
+          <AppText variant="headlineSmall" numberOfLines={1} style={{ color: content }}>
+            {title}
           </AppText>
         </View>
-        <AppText variant="headlineSmall" numberOfLines={1} style={{ color: content }}>
-          {title}
-        </AppText>
-        {/* Wrapping: with a block started it says more ("4 sets logged · 1
-            interval block started"), and changes only while S09 is open. */}
-        <AppText variant="bodyMedium" style={{ color: content }}>
+        {/* Tonal, for the red of what would be lost: red text wouldn't
+            stand out from the accent the card is drawn in. */}
+        <Button
+          variant="tonal"
+          destructive
+          size="small"
+          label="Discard"
+          accessibilityLabel="Discard workout"
+          onPress={onDiscard}
+        />
+      </View>
+      {/* Wrapping: with a block started it says more ("4 sets logged · 1
+          interval block started"), and changes only while S09 is open. The
+          chevron that says the card opens at its end, as on Next up. */}
+      <View style={styles.detailLine}>
+        <AppText variant="bodyMedium" style={[styles.detail, { color: content }]}>
           {sets}
         </AppText>
+        <Icon name="chevron_right" color={content} />
       </View>
-      <Icon name="chevron_right" color={content} />
     </Card>
   );
 }

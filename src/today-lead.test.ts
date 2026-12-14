@@ -60,6 +60,7 @@ describe("Today's lead", () => {
       expect(todayLead({ inProgress, doneToday, startingAnother, ...following })).toEqual({
         show: 'in progress',
         sectionTitle: "Today's workout",
+        workout: inProgress,
         title: 'Push',
         sets: 'No sets logged yet',
         actions: ['splits'],

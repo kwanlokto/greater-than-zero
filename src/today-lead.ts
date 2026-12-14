@@ -14,6 +14,7 @@ export type TodayLead =
   | {
       show: 'in progress';
       sectionTitle: string;
+      workout: Workout;
       title: string;
       sets: string;
       actions: TodayAction[];
@@ -64,6 +65,7 @@ export function todayLead({
     return {
       show: 'in progress',
       sectionTitle: "Today's workout",
+      workout: inProgress,
       title: inProgressTitle(inProgress),
       sets: loggedSetsOf(inProgress),
       // Changing a Split starts nothing, so it stays.

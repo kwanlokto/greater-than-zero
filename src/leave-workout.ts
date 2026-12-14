@@ -40,9 +40,10 @@ export async function finishWorkout(
   return 'finished';
 }
 
-// Discarding the Workout in progress, from the Workout screen, after asking.
-// A discarded Workout is never recorded, so it won't appear in History. Once
-// it's gone, `closeWorkout` closes the screen. Says how it ended.
+// Discarding the Workout in progress, from the Workout screen or Today's In
+// progress card, after asking. A discarded Workout is never recorded, so it
+// won't appear in History. Once it's gone, `closeWorkout` closes the Workout
+// screen, where there's one to close. Says how it ended.
 export async function discardWorkout(
   tracker: Tracker,
   prompter: Prompter,
