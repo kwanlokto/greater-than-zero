@@ -4,6 +4,7 @@ import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
+import { useKeypadOpen } from '@/components/keypad';
 import { restSecondsLeft } from '@/core/tracker';
 import { tracker } from '@/database';
 import { formatDuration } from '@/durations';
@@ -19,12 +20,14 @@ type Props = {
 // Counts down to the end of the current rest, asking the core for the time
 // left on every tick, so it's right after the app has been in the background.
 // It sits in the panel at the foot of the Workout, with the time large enough
-// to read from the floor and the ±15 s buttons under a thumb.
+// to read from the floor and the ±15 s buttons under a thumb. While the number
+// keypad covers the panel, it's one slim line along the keypad's top edge.
 export function RestTimer({ workoutId, restEndsAt }: Props) {
   const { colors } = useAppTheme();
   const now = useNowUntil(restEndsAt);
   const secondsLeft = restEndsAt ? restSecondsLeft(restEndsAt, new Date(now)) : 0;
   useSayingRestOver(restEndsAt !== null && secondsLeft <= 0);
+  const slim = useKeypadOpen();
   if (!restEndsAt) return null;
 
   const move = async (seconds: number) => {
@@ -35,9 +38,32 @@ export function RestTimer({ workoutId, restEndsAt }: Props) {
 
   if (secondsLeft <= 0) {
     return (
-      <View style={styles.over}>
-        <Icon name="check_circle" filled color={colors.tertiary} />
+      <View style={[styles.line, slim && styles.slim]}>
+        <Icon name="check_circle" filled color={colors.tertiary} size={slim ? 20 : 24} />
         <AppText variant="titleMedium">Rest over</AppText>
+      </View>
+    );
+  }
+
+  if (slim) {
+    return (
+      <View style={[styles.line, styles.slim]}>
+        {/* The time says it, to TalkBack. */}
+        <AppText
+          variant="titleMedium"
+          tone="muted"
+          importantForAccessibility="no"
+          accessibilityElementsHidden
+        >
+          Rest
+        </AppText>
+        <AppText
+          accessibilityLabel={`Rest ${formatDuration(secondsLeft)}`}
+          variant="titleMedium"
+          style={styles.time}
+        >
+          {formatDuration(secondsLeft)}
+        </AppText>
       </View>
     );
   }
@@ -105,11 +131,16 @@ const styles = StyleSheet.create({
   time: {
     fontVariant: ['tabular-nums'],
   },
-  over: {
+  // One line across the panel: "Rest over", or the slim countdown.
+  line: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.sm,
     minHeight: minTouch,
+  },
+  // One line, as short as its text.
+  slim: {
+    minHeight: 0,
   },
 });

@@ -44,10 +44,9 @@ export function PortionForm({ savedFood, onSubmit }: Props) {
           label="Amount"
           value={quantity}
           onChangeText={setQuantity}
-          keyboardType="decimal-pad"
+          keypad="decimal"
           accessibilityLabel={`Amount in ${servingUnit}`}
           autoFocus
-          selectTextOnFocus
           suffix={servingUnit}
           align="right"
           numeral

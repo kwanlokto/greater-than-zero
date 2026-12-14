@@ -42,6 +42,10 @@ export const minTouch = 48;
 // control points, quick to start and gentle to settle.
 export const motion = { duration: 300, easing: [0.2, 0, 0, 1] } as const;
 
+// The same curve, quicker, for a small part of the screen coming in or going,
+// such as the number keypad: Material's short duration.
+export const quickMotion = { duration: 200, easing: motion.easing } as const;
+
 // How thick a progress bar is drawn, as Material's linear progress indicator
 // is: the Workout's stepper.
 export const progressThickness = 4;

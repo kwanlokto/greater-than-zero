@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/empty-state';
 import { ExerciseEntryCard } from '@/components/exercise-entry-card';
 import { IconButton } from '@/components/icon-button';
 import { IntervalBlockPage } from '@/components/interval-block-page';
+import { useCloseKeypad } from '@/components/keypad';
 import { Pager } from '@/components/pager';
 import { RestTimer } from '@/components/rest-timer';
 import { Screen, ScreenPage } from '@/components/screen';
@@ -174,6 +175,12 @@ function WorkoutBody({
   const { showsSwitch, steps, stepLine } = swipe ? workoutPages(workout, swipe.to) : read;
   // Once the Workout has moved, or moved elsewhere, the swipe is done with.
   if (swipe && swipe.from !== pages[shown]?.key) setSwipe(null);
+
+  // The number keypad closes as the page turns, however it's turned: the box
+  // it was typing into has gone off screen.
+  const closeKeypad = useCloseKeypad();
+  const shownKey = pages[shown]?.key;
+  useEffect(() => closeKeypad(), [shownKey, closeKeypad]);
 
   // Whether a swipe has another page to go to, once a block lets it.
   const otherPages = pages.length > 1;

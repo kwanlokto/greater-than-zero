@@ -192,8 +192,7 @@ function RepsBox({ label, value, onSave }: RepsBoxProps) {
         value={text}
         onChangeText={setText}
         onEndEditing={() => void save()}
-        keyboardType="number-pad"
-        returnKeyType="done"
+        keypad="whole"
         align="center"
         compact
         style={styles.box}

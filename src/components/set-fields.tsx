@@ -1,15 +1,16 @@
 import { useState } from 'react';
-import { StyleSheet, type KeyboardTypeOptions } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Input } from '@/components/input';
+import { KeypadForm, type NumberKind } from '@/components/keypad';
 
 import type { TrackingType, WeightUnit, WorkoutSet } from '@/core/tracker';
 import { readSet, setBoxesOf, type SetBoxes } from '@/form-values';
 
 type SetPresentation = {
   weightField: (unit: WeightUnit) => {
-    keyboardType: KeyboardTypeOptions;
+    keypad: NumberKind;
     placeholder: string;
     // In a Set's own box, where there's only room for a word.
     shortPlaceholder: string;
@@ -24,7 +25,7 @@ type SetPresentation = {
 export const setPresentationFor: Record<TrackingType, SetPresentation> = {
   weighted: {
     weightField: unit => ({
-      keyboardType: 'decimal-pad',
+      keypad: 'decimal',
       placeholder: '0',
       shortPlaceholder: '0',
       unitLabel: unit,
@@ -33,8 +34,8 @@ export const setPresentationFor: Record<TrackingType, SetPresentation> = {
   },
   bodyweight: {
     weightField: unit => ({
-      // The numeric keyboard has a minus key, for assisted Sets.
-      keyboardType: 'numeric',
+      // With a minus key on the keypad, for assisted Sets.
+      keypad: 'signed',
       placeholder: 'none',
       shortPlaceholder: '+0',
       unitLabel: `${unit} added`,
@@ -85,7 +86,9 @@ type Props = {
 
 // Weight and reps boxes for a Set, read as "60 kg × 8", their figures large
 // enough to read from the floor. They share whatever room the row has, so
-// they fit beside a Set's number and its Log button on a narrow phone.
+// they fit beside a Set's number and its Log button on a narrow phone. The
+// two are a form of their own, so the keypad's Next goes from weight to reps
+// and no further: the Set is logged or saved with its own button.
 export function SetFields({
   trackingType,
   unit,
@@ -97,34 +100,32 @@ export function SetFields({
   const weightField = setPresentationFor[trackingType].weightField(unit);
 
   return (
-    <>
+    <KeypadForm>
       <Input
         value={weight}
         onChangeText={onChangeWeight}
-        keyboardType={weightField.keyboardType}
+        keypad={weightField.keypad}
         placeholder={weightField.shortPlaceholder}
         accessibilityLabel={weightField.accessibilityLabel}
         suffix={unit}
         align="right"
         numeral
         compact
-        selectTextOnFocus
         style={styles.weight}
       />
       <AppText tone="muted">×</AppText>
       <Input
         value={reps}
         onChangeText={onChangeReps}
-        keyboardType="number-pad"
+        keypad="whole"
         placeholder="reps"
         accessibilityLabel="Reps"
         align="center"
         numeral
         compact
-        selectTextOnFocus
         style={styles.reps}
       />
-    </>
+    </KeypadForm>
   );
 }
 

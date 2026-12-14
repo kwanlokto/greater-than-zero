@@ -12,6 +12,7 @@ import {
 
 import { AppText } from '@/components/app-text';
 import { Icon, type IconName } from '@/components/icon';
+import { useNumberBox, type NumberKind } from '@/components/keypad';
 import { ProblemLine } from '@/components/problem-line';
 import {
   alpha,
@@ -50,6 +51,9 @@ type Props = Omit<TextInputProps, 'style'> & {
   compact?: boolean;
   // A search bar: a filled pill, with no outline.
   search?: boolean;
+  // A box for a number, and which kind: typed from Notch's own keypad rather
+  // than the phone's keyboard.
+  keypad?: NumberKind;
   // The box's place among its neighbours: its width or how it flexes.
   style?: StyleProp<ViewStyle>;
   // The text box inside, e.g. to focus it once its screen has come in.
@@ -70,6 +74,7 @@ export function Input({
   numeral = false,
   compact = false,
   search = false,
+  keypad,
   style,
   ref,
   ...props
@@ -78,17 +83,19 @@ export function Input({
   const input = useRef<TextInput>(null);
   useImperativeHandle(ref, () => input.current as TextInput, []);
   const [focused, setFocused] = useState(false);
+  const numberBox = useNumberBox(keypad, input, props);
   const ring = focused && !search;
   // The outline's and the label's colour: the warning's while what's typed is
   // refused, the accent's while it's typed in.
   const accent = error ? colors.error : ring ? colors.primary : undefined;
 
   return (
-    <View style={[label !== undefined && styles.labelled, style]}>
+    // All of it is the box to the number keypad, label and help line too.
+    <View ref={numberBox?.outline} style={[label !== undefined && styles.labelled, style]}>
       <Pressable
         // The text box inside is what screen readers land on.
         accessible={false}
-        onPress={() => input.current?.focus()}
+        onPress={numberBox?.press ?? (() => input.current?.focus())}
         style={[
           styles.box,
           search
@@ -108,14 +115,17 @@ export function Input({
           selectionColor={colors.primary}
           cursorColor={colors.primary}
           {...props}
+          {...numberBox?.textInput}
           // Its label names it, unless it's given a fuller name of its own.
           accessibilityLabel={props.accessibilityLabel ?? label}
           onFocus={event => {
             setFocused(true);
+            numberBox?.focused();
             props.onFocus?.(event);
           }}
           onBlur={event => {
             setFocused(false);
+            numberBox?.blurred();
             props.onBlur?.(event);
           }}
           style={[

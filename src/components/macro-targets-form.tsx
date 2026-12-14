@@ -35,7 +35,7 @@ export function MacroTargetsForm({ initial, submitLabel, onSubmit }: Props) {
       label={label}
       value={text[macro]}
       onChangeText={value => setText(current => ({ ...current, [macro]: value }))}
-      keyboardType="decimal-pad"
+      keypad="decimal"
       accessibilityLabel={`${macroNames[macro]} target in ${macroUnits[macro] === 'g' ? 'grams' : 'calories'}`}
       placeholder="None"
       suffix={macroUnits[macro]}

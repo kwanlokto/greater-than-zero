@@ -50,7 +50,8 @@ type Props = {
 
 type Tint = { container: string; content: string; outline: string };
 
-function tintFor(colors: Palette, variant: Variant, destructive: boolean): Tint {
+// A button's colours, by its variant: shared with the number keypad's keys.
+export function tintFor(colors: Palette, variant: Variant, destructive: boolean): Tint {
   switch (variant) {
     case 'filled':
       return destructive
@@ -85,7 +86,7 @@ function tintFor(colors: Palette, variant: Variant, destructive: boolean): Tint 
 
 // One that can't be pressed: its text at 38% of the text colour, on 12% of it
 // where the button is filled.
-function disabledTint(colors: Palette, variant: Variant): Tint {
+export function disabledTint(colors: Palette, variant: Variant): Tint {
   const faint = alpha(colors.onSurface, 0.12);
   return {
     container: variant === 'filled' || variant === 'tonal' ? faint : 'transparent',

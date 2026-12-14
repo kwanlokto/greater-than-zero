@@ -4,6 +4,7 @@ import { ScrollView as PageScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fabClearance } from '@/components/fab';
+import { KeypadScreen, useKeypadOpen } from '@/components/keypad';
 import { radius, space, useAppTheme } from '@/theme';
 
 type Props = {
@@ -29,14 +30,17 @@ type Props = {
 const PageContent = createContext<StyleProp<ViewStyle>>(undefined);
 
 // The space to leave at the bottom of a screen that isn't on a tab, so
-// nothing sits under Android's navigation bar.
+// nothing sits under Android's navigation bar. The number keypad, while it's
+// open, stands between them.
 export function useBottomInset(onTab = false): number {
   const insets = useSafeAreaInsets();
-  return onTab ? 0 : insets.bottom;
+  const keypadOpen = useKeypadOpen();
+  return onTab || keypadOpen ? 0 : insets.bottom;
 }
 
 // A screen's frame: the surface, even padding, content that scrolls and
-// stays clear of the system bar, and an optional docked panel.
+// stays clear of the system bar, and an optional docked panel. Its number
+// boxes are one form, for the keypad's Next.
 export function Screen({
   children,
   onTab = false,
@@ -48,6 +52,8 @@ export function Screen({
 }: Props) {
   const { colors } = useAppTheme();
   const bottomInset = useBottomInset(onTab);
+  // The keypad covers the panel, but for a slim line along its top edge.
+  const keypadOpen = useKeypadOpen();
   // The footer keeps itself clear of the system bar; content above it needn't.
   const bottomSpace = (fab ? fabClearance : space.xl) + (footer ? 0 : bottomInset);
   const content = [
@@ -59,32 +65,35 @@ export function Screen({
   ];
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.surface }]}>
-      {top !== undefined && <View style={styles.top}>{top}</View>}
-      {paged ? (
-        <PageContent.Provider value={content}>
-          <View style={styles.pages}>{children}</View>
-        </PageContent.Provider>
-      ) : (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={content}>
-          {children}
-        </ScrollView>
-      )}
-      {footer && (
-        <View
-          style={[
-            styles.footer,
-            {
-              backgroundColor: colors.surfaceContainer,
-              paddingBottom: space.lg + bottomInset,
-            },
-          ]}
-        >
-          {footer}
-        </View>
-      )}
-      {fab}
-    </View>
+    <KeypadScreen>
+      <View style={[styles.screen, { backgroundColor: colors.surface }]}>
+        {top !== undefined && <View style={styles.top}>{top}</View>}
+        {paged ? (
+          <PageContent.Provider value={content}>
+            <View style={styles.pages}>{children}</View>
+          </PageContent.Provider>
+        ) : (
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={content}>
+            {children}
+          </ScrollView>
+        )}
+        {footer && (
+          <View
+            style={[
+              styles.footer,
+              keypadOpen && styles.slimFooter,
+              {
+                backgroundColor: colors.surfaceContainer,
+                paddingBottom: (keypadOpen ? space.sm : space.lg) + bottomInset,
+              },
+            ]}
+          >
+            {footer}
+          </View>
+        )}
+        {fab}
+      </View>
+    </KeypadScreen>
   );
 }
 
@@ -125,5 +134,8 @@ const styles = StyleSheet.create({
     gap: space.sm,
     borderTopLeftRadius: radius.xxl,
     borderTopRightRadius: radius.xxl,
+  },
+  slimFooter: {
+    paddingTop: space.sm,
   },
 });

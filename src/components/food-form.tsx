@@ -76,7 +76,7 @@ export function FoodForm({
           <Input
             label={amountLabel}
             {...box('amount')}
-            keyboardType="decimal-pad"
+            keypad="decimal"
             align="right"
             style={styles.amount}
           />
@@ -98,7 +98,7 @@ export function FoodForm({
         label="Calories"
         hint="Leave blank to work them out from the macros."
         {...box('calories')}
-        keyboardType="decimal-pad"
+        keypad="decimal"
         placeholder={workedOut === undefined ? '' : formatCalories(workedOut)}
         suffix="kcal"
         align="right"
@@ -109,7 +109,7 @@ export function FoodForm({
             key={key}
             label={label}
             {...box(key)}
-            keyboardType="decimal-pad"
+            keypad="decimal"
             accessibilityLabel={`${label} in grams`}
             placeholder="0"
             suffix="g"

@@ -5,6 +5,7 @@ import { View, type ColorValue } from 'react-native';
 import { AppBar } from '@/components/app-bar';
 import { Icon, type IconName } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
+import { useKeypadOpen } from '@/components/keypad';
 import { NavBar } from '@/components/nav-bar';
 import { WorkoutBar } from '@/components/workout-bar';
 import { formatLocalDateWithWeekday } from '@/dates';
@@ -21,10 +22,13 @@ function tabIcon(name: IconName) {
 }
 
 // The Workout bar sits just above the tabs, so it shows on every tab but
-// Today, where the In progress card leads instead.
+// Today, where the In progress card leads instead. The number keypad covers
+// both while it's open.
 function TabBarWithWorkout(props: BottomTabBarProps) {
   const { colors } = useAppTheme();
+  const keypadOpen = useKeypadOpen();
   const tab = props.state.routes[props.state.index].name;
+  if (keypadOpen) return null;
 
   return (
     <View style={{ backgroundColor: colors.surface }}>

@@ -34,12 +34,11 @@ export function RepRangePicker({ exercise }: { exercise: Exercise }) {
             value={boxes.minReps}
             onChangeText={minReps => setBoxes(current => ({ ...current, minReps }))}
             onEndEditing={save}
-            keyboardType="number-pad"
+            keypad="whole"
             accessibilityLabel="Fewest reps"
             align="center"
             numeral
             compact
-            selectTextOnFocus
             style={styles.box}
           />
           <AppText tone="muted">to</AppText>
@@ -47,12 +46,11 @@ export function RepRangePicker({ exercise }: { exercise: Exercise }) {
             value={boxes.maxReps}
             onChangeText={maxReps => setBoxes(current => ({ ...current, maxReps }))}
             onEndEditing={save}
-            keyboardType="number-pad"
+            keypad="whole"
             accessibilityLabel="Most reps"
             align="center"
             numeral
             compact
-            selectTextOnFocus
             style={styles.box}
           />
           <AppText tone="muted">reps</AppText>

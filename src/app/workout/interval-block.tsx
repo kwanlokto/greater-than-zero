@@ -137,8 +137,7 @@ export default function IntervalBlockScreen() {
           value={draft.numbers[draft.format][field.key] ?? ''}
           onChangeText={typed => change(editing => withNumber(editing, field.key, typed))}
           suffix={field.unit || undefined}
-          keyboardType="number-pad"
-          returnKeyType="done"
+          keypad="whole"
         />
       ))}
       <Section title="Exercises, in turn">
@@ -252,8 +251,7 @@ function DraftExerciseCard({
               value={exercise.weight}
               onChangeText={typed => onBox('weight', typed)}
               suffix={exercise.weightUnit}
-              keyboardType="decimal-pad"
-              returnKeyType="done"
+              keypad="decimal"
               compact
               style={styles.box}
             />
@@ -265,8 +263,7 @@ function DraftExerciseCard({
               value={exercise.targetReps}
               onChangeText={typed => onBox('targetReps', typed)}
               suffix="reps"
-              keyboardType="number-pad"
-              returnKeyType="done"
+              keypad="whole"
               compact
               style={styles.box}
             />

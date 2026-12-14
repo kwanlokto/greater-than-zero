@@ -59,7 +59,7 @@ export function WeighInCard({ weighIn, displayUnit, onSave }: Props) {
         <Input
           value={text}
           onChangeText={setText}
-          keyboardType="decimal-pad"
+          keypad="decimal"
           accessibilityLabel={`Body weight in ${displayUnit}`}
           placeholder={weighIn ? String(weighIn.displayWeight.value) : 'e.g. 82.4'}
           suffix={displayUnit}
