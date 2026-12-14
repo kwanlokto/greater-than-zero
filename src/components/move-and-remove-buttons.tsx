@@ -34,21 +34,27 @@ export function MoveAndRemoveButtons({ name, index, isLast, onMove, onRemove }: 
         disabled={isLast}
         onPress={() => onMove(index + 1)}
       />
-      {onRemove && <RemoveButton name={name} onRemove={onRemove} />}
+      {onRemove && <RemoveIcon name={name} onRemove={onRemove} />}
     </View>
   );
 }
 
-// Remove on its own, for a row that's moved with others.
-export function RemoveButton({
-  name,
-  onRemove,
-}: Pick<Props, 'name'> & { onRemove: NonNullable<Props['onRemove']> }) {
+type RemoveProps = Pick<Props, 'name'> & { onRemove: NonNullable<Props['onRemove']> };
+
+// Remove on its own, for a row that's moved with others: at the row's end as
+// the buttons above end it.
+export function RemoveButton({ name, onRemove }: RemoveProps) {
   return (
     <View style={styles.buttons}>
-      <IconButton icon="delete" label={`Remove ${name}`} tone="muted" onPress={onRemove} />
+      <RemoveIcon name={name} onRemove={onRemove} />
     </View>
   );
+}
+
+// The button alone, without the pull to the row's edge, which the buttons
+// around it already have: given twice, it drew the icon too near the edge.
+function RemoveIcon({ name, onRemove }: RemoveProps) {
+  return <IconButton icon="delete" label={`Remove ${name}`} tone="muted" onPress={onRemove} />;
 }
 
 const styles = StyleSheet.create({
