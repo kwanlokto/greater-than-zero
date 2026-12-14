@@ -32,7 +32,7 @@ export const formatNames: Record<IntervalFormat, string> = {
 export const formatAbout: Record<IntervalFormat, string> = {
   hiit: 'Work and rest for each exercise in turn, round after round.',
   tabata: 'Short work and rest, the exercises in turn, interval after interval.',
-  emom: "Each period, an exercise's reps, then rest for what's left of it.",
+  emom: "Each period, an exercise's reps, then rest until the next.",
   amrap: 'As many rounds of the exercises as you can in the time.',
 };
 

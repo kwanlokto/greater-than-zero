@@ -1,15 +1,16 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { ActionSheet, type SheetAction } from '@/components/action-sheet';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
-import { Chip } from '@/components/chip';
 import { EmptyState } from '@/components/empty-state';
 import { Field } from '@/components/field';
+import { IconButton } from '@/components/icon-button';
 import { Input } from '@/components/input';
-import { MoveAndRemoveButtons } from '@/components/move-and-remove-buttons';
+import { OptionPicker } from '@/components/option-picker';
 import { ProblemLine } from '@/components/problem-line';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
@@ -19,6 +20,7 @@ import {
   blockDraftKey,
   blockDrafts,
   draftOf,
+  fieldName,
   fieldsOf,
   newDraft,
   readDraft,
@@ -114,31 +116,37 @@ export default function IntervalBlockScreen() {
     <Screen>
       <Stack.Screen options={{ title }} />
       <Field label="Format" hint={formatAbout[draft.format]}>
-        <View style={styles.chips}>
-          {intervalFormats.map(format => (
-            <Chip
-              key={format}
-              label={formatNames[format]}
-              selected={format === draft.format}
-              onPress={() => change(editing => withFormat(editing, format))}
+        <OptionPicker
+          options={intervalFormats}
+          labels={formatNames}
+          value={draft.format}
+          accessibilityLabel="Format"
+          onChange={format => change(editing => withFormat(editing, format))}
+        />
+      </Field>
+      {/* The format's numbers two to a row: each is a few figures, and a box
+          the screen's width for each pushed the Exercises off it. */}
+      {pairs(fieldsOf(draft.format)).map(pair => (
+        <View key={`${draft.format} ${pair[0].key}`} style={styles.numbers}>
+          {pair.map(field => (
+            <Input
+              key={field.key}
+              label={field.label}
+              // Its name in full, and the unit in words, as Length (minutes)
+              // and Every (seconds) sit side by side.
+              accessibilityLabel={
+                field.unit ? `${fieldName(field)}, in ${unitWords[field.unit]}` : fieldName(field)
+              }
+              value={draft.numbers[draft.format][field.key] ?? ''}
+              onChangeText={typed => change(editing => withNumber(editing, field.key, typed))}
+              suffix={field.unit || undefined}
+              keypad="whole"
+              style={styles.number}
             />
           ))}
+          {/* A box on its own keeps half the width, in line with those above. */}
+          {pair.length === 1 && <View style={styles.number} />}
         </View>
-      </Field>
-      {fieldsOf(draft.format).map(field => (
-        <Input
-          key={`${draft.format} ${field.key}`}
-          label={field.label}
-          // The unit in words, as Length (minutes) and Every (seconds) sit
-          // side by side.
-          accessibilityLabel={
-            field.unit ? `${field.label}, in ${unitWords[field.unit]}` : undefined
-          }
-          value={draft.numbers[draft.format][field.key] ?? ''}
-          onChangeText={typed => change(editing => withNumber(editing, field.key, typed))}
-          suffix={field.unit || undefined}
-          keypad="whole"
-        />
       ))}
       <Section title="Exercises, in turn">
         {draft.exercises.length === 0 ? (
@@ -150,18 +158,23 @@ export default function IntervalBlockScreen() {
             />
           </Card>
         ) : (
-          draft.exercises.map((exercise, index) => (
-            <DraftExerciseCard
-              key={`${exercise.id} ${index}`}
-              exercise={exercise}
-              index={index}
-              isLast={index === draft.exercises.length - 1}
-              targeted={takesTargets(draft.format)}
-              onBox={(box, typed) => change(editing => withExerciseBox(editing, index, box, typed))}
-              onMove={toIndex => change(editing => withExerciseMoved(editing, index, toIndex))}
-              onRemove={() => change(editing => withExerciseRemoved(editing, index))}
-            />
-          ))
+          // One card for the block's Exercises, a line or two each.
+          <Card style={styles.exercises}>
+            {draft.exercises.map((exercise, index) => (
+              <DraftExerciseLine
+                key={`${exercise.id} ${index}`}
+                exercise={exercise}
+                index={index}
+                isLast={index === draft.exercises.length - 1}
+                targeted={takesTargets(draft.format)}
+                onBox={(box, typed) =>
+                  change(editing => withExerciseBox(editing, index, box, typed))
+                }
+                onMove={toIndex => change(editing => withExerciseMoved(editing, index, toIndex))}
+                onRemove={() => change(editing => withExerciseRemoved(editing, index))}
+              />
+            ))}
+          </Card>
         )}
       </Section>
       <Button
@@ -201,7 +214,12 @@ export default function IntervalBlockScreen() {
 
 const unitWords = { s: 'seconds', min: 'minutes' } as const;
 
-type DraftExerciseCardProps = {
+// The boxes two by two, in order.
+function pairs<T>(items: T[]): T[][] {
+  return items.flatMap((item, index) => (index % 2 === 0 ? [items.slice(index, index + 2)] : []));
+}
+
+type DraftExerciseLineProps = {
   exercise: DraftExercise;
   index: number;
   isLast: boolean;
@@ -212,12 +230,15 @@ type DraftExerciseCardProps = {
   onRemove: () => void;
 };
 
-// One of the block's Exercises: its name, buttons to move it and to take it
-// out, and its boxes: the one weight it's done at, when it's weighted, and
-// the reps it aims at each period or round, in an EMOM or AMRAP. As a Set's
+// One of the block's Exercises: its name, its boxes, and a menu to move it or
+// take it out. The boxes are the one weight it's done at, when it's weighted,
+// and the reps it aims at each period or round, in an EMOM or AMRAP. Without
+// a target, the weight shares the name's line, half of it; with one, weight
+// and target go on a line of their own under the name, half each. As a Set's
 // boxes, they have no label in their outline, being in a card (see Input):
-// each says what it is by its unit, and by a word while it's blank.
-function DraftExerciseCard({
+// each says what it is by its unit, and on a line of two by a word while
+// it's blank.
+function DraftExerciseLine({
   exercise,
   index,
   isLast,
@@ -225,74 +246,104 @@ function DraftExerciseCard({
   onBox,
   onMove,
   onRemove,
-}: DraftExerciseCardProps) {
+}: DraftExerciseLineProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
   const weighted = exercise.trackingType === 'weighted';
+  const weightBox = weighted && (
+    <Input
+      accessibilityLabel={`Weight in ${exercise.weightUnit}, ${exercise.name}`}
+      // Beside the name, its unit says what it is, with no room for a word
+      // as well at a large font size.
+      placeholder={targeted ? 'weight' : undefined}
+      value={exercise.weight}
+      onChangeText={typed => onBox('weight', typed)}
+      suffix={exercise.weightUnit}
+      keypad="decimal"
+      compact
+      style={styles.half}
+    />
+  );
+  const actions: SheetAction[] = [
+    ...(index > 0
+      ? [{ label: 'Move up', icon: 'arrow_upward' as const, onPress: () => onMove(index - 1) }]
+      : []),
+    ...(!isLast
+      ? [{ label: 'Move down', icon: 'arrow_downward' as const, onPress: () => onMove(index + 1) }]
+      : []),
+    { label: 'Remove', icon: 'delete', onPress: onRemove },
+  ];
 
   return (
-    <Card>
-      <View style={styles.heading}>
-        <AppText variant="titleMedium" style={styles.name}>
+    <View style={styles.exercise}>
+      <View style={styles.line}>
+        <AppText variant="titleMedium" style={styles.half}>
           {exercise.name}
         </AppText>
-        <MoveAndRemoveButtons
-          name={exercise.name}
-          index={index}
-          isLast={isLast}
-          onMove={onMove}
-          onRemove={onRemove}
+        {!targeted && weightBox}
+        <IconButton
+          icon="more_vert"
+          label={`More for ${exercise.name}`}
+          tone="muted"
+          onPress={() => setMenuOpen(true)}
+          style={styles.more}
         />
       </View>
-      {(weighted || targeted) && (
-        <View style={styles.boxes}>
-          {weighted && (
-            <Input
-              accessibilityLabel={`Weight in ${exercise.weightUnit}, ${exercise.name}`}
-              placeholder="weight"
-              value={exercise.weight}
-              onChangeText={typed => onBox('weight', typed)}
-              suffix={exercise.weightUnit}
-              keypad="decimal"
-              compact
-              style={styles.box}
-            />
-          )}
-          {targeted && (
-            <Input
-              accessibilityLabel={`Target reps, ${exercise.name}`}
-              placeholder="target"
-              value={exercise.targetReps}
-              onChangeText={typed => onBox('targetReps', typed)}
-              suffix="reps"
-              keypad="whole"
-              compact
-              style={styles.box}
-            />
-          )}
+      {/* With a target, the boxes take a line of their own, weight then
+          target, so each target lines up with the others even where
+          there's no weight. */}
+      {targeted && (
+        <View style={styles.line}>
+          {weightBox || <View style={styles.half} />}
+          <Input
+            accessibilityLabel={`Target reps, ${exercise.name}`}
+            placeholder="target"
+            value={exercise.targetReps}
+            onChangeText={typed => onBox('targetReps', typed)}
+            suffix="reps"
+            keypad="whole"
+            compact
+            style={styles.half}
+          />
         </View>
       )}
-    </Card>
+      <ActionSheet
+        visible={menuOpen}
+        title={exercise.name}
+        actions={actions}
+        onClose={() => setMenuOpen(false)}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    columnGap: space.sm,
-  },
-  heading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  name: {
-    flex: 1,
-  },
-  boxes: {
+  numbers: {
     flexDirection: 'row',
     gap: space.md,
   },
-  box: {
+  number: {
     flex: 1,
+  },
+  // Each Exercise a group of its own: 16 between them, 8 within.
+  exercises: {
+    gap: space.lg,
+  },
+  exercise: {
+    gap: space.sm,
+  },
+  line: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+  },
+  // The name and the weight, or the weight and the target, share a line
+  // half and half.
+  half: {
+    flex: 1,
+  },
+  // Its touch area to the card's edge, as the end of a row's is.
+  more: {
+    marginRight: -space.md,
   },
   // Centred under the button, as its label is.
   length: {

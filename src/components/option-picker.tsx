@@ -58,9 +58,12 @@ export function OptionPicker<T extends string>({
               selected && { backgroundColor: colors.secondaryContainer },
             ]}
           >
+            {/* A label a little too long for its share, at a large font
+                size, shrinks to fit rather than losing its end. */}
             <Text
               maxFontSizeMultiplier={maxFontScale}
               numberOfLines={1}
+              adjustsFontSizeToFit
               style={[type.labelLarge, styles.label, { color: content }]}
             >
               {labels[option]}

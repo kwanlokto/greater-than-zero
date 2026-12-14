@@ -26,8 +26,17 @@ describe('New interval block (S46)', () => {
       ['Work', '40'],
       ['Rest', '20'],
       ['Rounds', '3'],
-      ['Rest between rounds', '60'],
+      ['Between rounds', '60'],
     ]);
+  });
+
+  it('names a box whose label leans on its neighbours in full when it asks for it', () => {
+    const draft = withNumber(newDraft(), 'restBetween', '');
+
+    expect(stillToFill(draft)).toBe('Fill in Rest between rounds');
+    expect(stillToFill(withNumber(withFormat(draft, 'tabata'), 'restBetween', ''))).toBe(
+      'Fill in Rest between Tabatas',
+    );
   });
 
   it('starts each format at its own numbers', () => {

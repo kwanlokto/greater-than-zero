@@ -28,22 +28,33 @@ export type NumberKey =
   | 'every';
 
 // A box for one of a format's numbers: what it's labelled, and the unit it's
-// typed in.
-export type NumberField = { key: NumberKey; label: string; unit: 's' | 'min' | '' };
+// typed in. A label short enough for half a line, which leans on the boxes
+// beside it, has a name in full for where it's said on its own.
+export type NumberField = {
+  key: NumberKey;
+  label: string;
+  name?: string;
+  unit: 's' | 'min' | '';
+};
+
+// What a box is called on its own, as in "Fill in Rest between rounds".
+export function fieldName(field: NumberField): string {
+  return field.name ?? field.label;
+}
 
 const fields: Record<IntervalFormat, NumberField[]> = {
   hiit: [
     { key: 'work', label: 'Work', unit: 's' },
     { key: 'rest', label: 'Rest', unit: 's' },
     { key: 'rounds', label: 'Rounds', unit: '' },
-    { key: 'restBetween', label: 'Rest between rounds', unit: 's' },
+    { key: 'restBetween', label: 'Between rounds', name: 'Rest between rounds', unit: 's' },
   ],
   tabata: [
     { key: 'work', label: 'Work', unit: 's' },
     { key: 'rest', label: 'Rest', unit: 's' },
     { key: 'intervals', label: 'Intervals', unit: '' },
     { key: 'tabatas', label: 'Tabatas', unit: '' },
-    { key: 'restBetween', label: 'Rest between Tabatas', unit: 's' },
+    { key: 'restBetween', label: 'Between Tabatas', name: 'Rest between Tabatas', unit: 's' },
   ],
   emom: [
     { key: 'length', label: 'Length', unit: 'min' },
@@ -212,7 +223,7 @@ function blankBox(draft: IntervalBlockDraft): NumberField | undefined {
 export function stillToFill(draft: IntervalBlockDraft): string | undefined {
   const { format, exercises } = draft;
   const blank = blankBox(draft);
-  if (blank) return `Fill in ${blank.label}`;
+  if (blank) return `Fill in ${fieldName(blank)}`;
   if (exercises.length === 0) return 'Add at least one exercise';
   if (exercises.some(each => each.trackingType === 'weighted' && numberIn(each.weight) === null)) {
     return "Fill in each weighted exercise's weight";
