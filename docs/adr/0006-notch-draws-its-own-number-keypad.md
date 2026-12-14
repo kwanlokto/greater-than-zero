@@ -22,3 +22,7 @@ The keypad has 1–9, then ".", 0 and delete, and a column with Next and Done. "
 - TalkBack reads every key as a button by name ("7", "Decimal point", "Minus", "Delete", "Next", "Done").
 - The keypad follows ADR 0004: Material 3's colour roles in light and dark, with Done filled in the accent.
 - A comma typed with a hardware keyboard still reads as a decimal point (`src/form-values.ts`), and the keypad types ".".
+
+## Amendment: delete at the top right (2026-12-14)
+
+Delete moved from the end of the bottom row to the top of the side column, above Next and Done. "−" took its place at the end of the bottom row, after "." and 0, and stays an empty place on a box that doesn't take it. Done, two rows tall, has rounded corners rather than the round ends of the other keys, which on a key that tall made a long pill.

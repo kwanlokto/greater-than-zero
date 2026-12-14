@@ -403,9 +403,9 @@ type PanelProps = {
   onDone: () => void;
 };
 
-// Four rows of keys: 1–9 as a phone's, then ".", 0 and delete, with "−",
-// Next and Done down the side. A key the box doesn't take leaves its place
-// empty, so the keypad keeps its shape from box to box.
+// Four rows of keys: 1–9 as a phone's, then ".", 0 and "−", with delete at
+// the top right and Next and Done below it. A key the box doesn't take leaves
+// its place empty, so the keypad keeps its shape from box to box.
 function KeypadPanel({ kind, hasNext, onKey, onNext, onDone }: PanelProps) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -445,21 +445,25 @@ function KeypadPanel({ kind, hasNext, onKey, onNext, onDone }: PanelProps) {
             <View style={[styles.key, styles.cell]} />
           )}
           <Key label="0" onPress={() => onKey('0')} style={styles.cell} />
-          <Key
-            icon="backspace"
-            accessibilityLabel="Delete"
-            onPress={() => onKey('delete')}
-            onLongPress={() => onKey('clear')}
-            style={styles.cell}
-          />
+          {shown.minus ? (
+            <Key
+              label="−"
+              accessibilityLabel="Minus"
+              onPress={() => onKey('−')}
+              style={styles.cell}
+            />
+          ) : (
+            <View style={[styles.key, styles.cell]} />
+          )}
         </View>
       </View>
       <View style={styles.side}>
-        {shown.minus ? (
-          <Key label="−" accessibilityLabel="Minus" onPress={() => onKey('−')} />
-        ) : (
-          <View style={styles.key} />
-        )}
+        <Key
+          icon="backspace"
+          accessibilityLabel="Delete"
+          onPress={() => onKey('delete')}
+          onLongPress={() => onKey('clear')}
+        />
         <Key label="Next" tone="next" disabled={!hasNext} onPress={onNext} />
         <Key label="Done" tone="done" tall onPress={onDone} />
       </View>
@@ -569,7 +573,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     overflow: 'hidden',
   },
+  // Rounded corners rather than round ends, which on a key this tall make a
+  // long pill.
   tall: {
     height: keyHeight * 2 + keyGap,
+    borderRadius: radius.lg,
   },
 });
