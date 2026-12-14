@@ -577,6 +577,6 @@ const styles = StyleSheet.create({
   // long pill.
   tall: {
     height: keyHeight * 2 + keyGap,
-    borderRadius: radius.lg,
+    borderRadius: radius.xxl,
   },
 });
