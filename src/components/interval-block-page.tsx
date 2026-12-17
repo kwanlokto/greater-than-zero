@@ -434,9 +434,10 @@ function PeriodReps({
   );
 }
 
-// Work in the accent itself, as a Workout in progress is drawn, and the
-// get-ready, a rest or a pause in a plain container, so the two are told
-// apart from across the room in either theme: green is kept for what's done.
+// Work in the blue of what's under way, and the get-ready, a rest or a pause
+// in a plain container: green is kept for what's done. Work is the one status
+// drawn solid, not in its pale container, as it must be told from a rest
+// across the room, and the two pale ones are too alike for that.
 function phaseColors(colors: Palette, reading: ClockReading) {
   if (reading.phase === 'work' && !reading.paused) {
     return { container: colors.primary, content: colors.onPrimary };
