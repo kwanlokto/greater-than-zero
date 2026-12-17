@@ -1,6 +1,9 @@
-import type { Workout } from '@/core/tracker';
+import { createTestDatabase } from '@/core/test-database';
+import { clockAt, findExerciseByName, startWorkoutWith } from '@/core/test-helpers';
+import { createTracker, type Workout } from '@/core/tracker';
+import { doneWorkoutSummary } from '@/workout-labels';
 
-import { showsWorkoutBar, type TodayLead, todayLead } from './today-lead';
+import { doneTodayLine, showsWorkoutBar, type TodayLead, todayLead } from './today-lead';
 
 // A Workout as Today reads it; only its Category, day and Sets matter here.
 function workoutWith(changes: Partial<Workout>): Workout {
@@ -29,6 +32,7 @@ const doneToday = workoutWith({ id: 'done', finishedAt: new Date(2026, 11, 10, 7
 // order, matter here.
 function splitOf(name: string, categoryNames: string[]) {
   return {
+    id: name.toLowerCase(),
     name,
     entries: categoryNames.map(categoryName => ({
       category: { id: categoryName.toLowerCase(), name: categoryName },
@@ -102,7 +106,7 @@ describe("Today's lead", () => {
       actions: ['splits'],
       startDisabled: false,
       order: 'Push → [Pull] → Legs',
-      note: null,
+      nothingNextUp: null,
     });
   });
 
@@ -120,6 +124,38 @@ describe("Today's lead", () => {
     for (const state of states) {
       expect(todayLead({ ...state, ...following }).actions.at(-1)).toBe('splits');
     }
+  });
+});
+
+describe("The Done card's line", () => {
+  it("is what each Interval block came to, then the Workout's times and counts", async () => {
+    const clock = clockAt('2026-12-12T18:00:00-05:00');
+    const tracker = createTracker(createTestDatabase(), clock);
+    const { workout, entry: squat } = await startWorkoutWith(tracker, 'Squat');
+    await tracker.logSet(squat.id, { weight: 100, reps: 5 }, 'kg');
+    await tracker.endExercise(squat.id);
+    const { id: burpee } = await findExerciseByName(tracker, 'Burpee');
+    const block = await tracker.addIntervalBlock(workout.id, {
+      settings: { format: 'amrap', lengthSeconds: 600 },
+      exercises: [{ exerciseId: burpee, weight: null, weightUnit: 'kg', targetReps: 10 }],
+    });
+    await tracker.startIntervalBlock(block.id);
+    clock.setTime('2026-12-12T18:11:00-05:00');
+    await tracker.setAmrapResult(block.id, { rounds: 6, extraReps: 4 });
+    await tracker.finishWorkout(workout.id);
+
+    const done = (await tracker.getWorkout(workout.id))!;
+
+    expect(doneTodayLine(done, clock.now())).toBe(
+      `AMRAP · 10 min: 6 rounds + 4 · ${doneWorkoutSummary(done)}`,
+    );
+    expect(doneWorkoutSummary(done)).toContain('1 exercise');
+  });
+
+  it('is the times and counts alone with no Interval block', () => {
+    expect(doneTodayLine(doneToday, new Date(2026, 11, 10, 9, 0))).toBe(
+      doneWorkoutSummary(doneToday),
+    );
   });
 });
 
@@ -157,7 +193,11 @@ describe("Today's lead, with a Split", () => {
   it('comes back with Start another, under the Workout done today', () => {
     const lead = todayLead({ inProgress: null, doneToday, startingAnother: true, ...following });
 
-    expect(lead).toMatchObject({ show: 'start', sectionTitle: 'Push / Pull / Legs', note: null });
+    expect(lead).toMatchObject({
+      show: 'start',
+      sectionTitle: 'Push / Pull / Legs',
+      nothingNextUp: null,
+    });
     expect(orderLineOf(lead)).toBe('Push → [Pull] → Legs');
   });
 
@@ -174,27 +214,36 @@ describe("Today's lead, with a Split", () => {
       nextUp: { id: 'full body', name: 'Full Body' },
     });
 
-    expect(lead).toMatchObject({ sectionTitle: 'Full Body', note: null });
+    expect(lead).toMatchObject({ sectionTitle: 'Full Body', nothingNextUp: null });
     expect(orderLineOf(lead)).toBeNull();
   });
 
-  it('says why nothing is next up with no Split switched on, under "Start a workout"', () => {
+  // The card's own label says "Start a workout", so the section doesn't.
+  it('says why nothing is next up with no Split switched on, opening Splits', () => {
     expect(todayLead({ ...nothingStarted, activeSplit: null, nextUp: null })).toMatchObject({
       show: 'start',
-      sectionTitle: 'Start a workout',
+      sectionTitle: "Today's workout",
       order: null,
-      note: "No split active. A split decides what's next up.",
+      nothingNextUp: {
+        title: 'No split active',
+        detail: "A split decides what's next up",
+        emptySplitId: null,
+      },
     });
   });
 
-  it('says the active Split is empty, under "Start a workout"', () => {
+  it('says the active Split is empty, opening it', () => {
     expect(
       todayLead({ ...nothingStarted, activeSplit: splitOf('Arnold', []), nextUp: null }),
     ).toMatchObject({
       show: 'start',
-      sectionTitle: 'Start a workout',
+      sectionTitle: "Today's workout",
       order: null,
-      note: 'Arnold has no categories yet.',
+      nothingNextUp: {
+        title: 'Arnold is empty',
+        detail: 'Add categories to have one next up',
+        emptySplitId: 'arnold',
+      },
     });
   });
 

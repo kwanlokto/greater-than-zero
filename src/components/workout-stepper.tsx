@@ -28,14 +28,14 @@ function stepColor(colors: Palette, step: Step): string {
     case 'here':
       return colors.primary;
     default:
-      return colors.outlineVariant;
+      return colors.notStarted;
   }
 }
 
 // How far into the Workout the lifter is, at the top of its screen: a bar
 // drawn as Material's linear progress indicator, in one segment for each
-// Exercise, green once it's done, in the accent for the one on screen, and in
-// an outline's colour while it's to do. Under it, the same in words.
+// Exercise in the status colours (see palette.ts): green once it's done, blue
+// for the one on screen, and slate while it's to do. Under it, the same in words.
 export function WorkoutStepper({ steps, line, action, onBack, onForward, held = false }: Props) {
   const { colors } = useAppTheme();
   const turns = [

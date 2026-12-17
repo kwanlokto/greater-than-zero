@@ -1,6 +1,12 @@
 // The app's colours, as Material 3 colour roles for light and dark. A role
 // says what a colour is for, and every "on" role is the text and icons that go
 // on the role it's named after. palette.test.ts holds them to WCAG AA.
+//
+// Status colours: what has a status (a Workout, an Exercise in a Workout, a
+// Set, a day) is slate while it hasn't started, blue while it's under way and
+// green once it's done, always with an icon or a word as well. Controls keep
+// the accent whatever they're on: it's blue too, but a button never stands
+// for a status.
 
 export type Palette = {
   // The screen itself, then the tonal containers that sit on it: cards and
@@ -20,12 +26,17 @@ export type Palette = {
   // The accent: main buttons, links, what's selected.
   primary: string;
   onPrimary: string;
-  // Next up and the floating button.
+  // What's under way: the Workout in progress, on Today and in the Workout
+  // bar, and an Interval block's clock while it runs. And the floating button.
   primaryContainer: string;
   onPrimaryContainer: string;
   // Quieter filled controls: tonal buttons, the open tab, a chosen chip.
   secondaryContainer: string;
   onSecondaryContainer: string;
+  // What hasn't started: Next up, the card to start a Workout, an Exercise
+  // still to do.
+  notStarted: string;
+  onNotStarted: string;
   // What's done: a trained day, a logged Set, a finished Workout.
   tertiary: string;
   onTertiary: string;
@@ -43,8 +54,8 @@ export type Palette = {
 };
 
 // Tones of four palettes: a vivid blue (hue 270), a cool blue-grey for
-// surfaces and text (hue 250), a green for what's done (hue 150) and
-// Material's error red.
+// surfaces and text (hue 250), with a deeper slate of it for what hasn't
+// started, a green for what's done (hue 150) and Material's error red.
 export const light: Palette = {
   surface: '#FFFFFF',
   surfaceContainerLow: '#F0F4FC',
@@ -61,6 +72,8 @@ export const light: Palette = {
   onPrimaryContainer: '#001847',
   secondaryContainer: '#CFE5FF',
   onSecondaryContainer: '#001D34',
+  notStarted: '#C4CFDD',
+  onNotStarted: '#121C28',
   tertiary: '#2F6A39',
   onTertiary: '#FFFFFF',
   tertiaryContainer: '#C0EEC8',
@@ -89,6 +102,8 @@ export const dark: Palette = {
   onPrimaryContainer: '#D6E3FF',
   secondaryContainer: '#20496D',
   onSecondaryContainer: '#CFE5FF',
+  notStarted: '#434F61',
+  onNotStarted: '#D9E1EC',
   tertiary: '#A5D1AD',
   onTertiary: '#0E381E',
   tertiaryContainer: '#274F33',

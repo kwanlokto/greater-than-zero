@@ -1,6 +1,7 @@
 import type { Workout } from '@/core/tracker';
+import { blockLines } from '@/interval-block-labels';
 import { nextUpIn, type NextUpOrder, nextUpOrder, nothingNextUp } from '@/split-labels';
-import { inProgressTitle, loggedSetsOf } from '@/workout-labels';
+import { doneWorkoutSummary, inProgressTitle, loggedSetsOf } from '@/workout-labels';
 
 // A link beside the first section's title. Splits is always there, last, so
 // it's in the same place whatever leads.
@@ -35,12 +36,17 @@ export type TodayLead =
       startDisabled: false;
       // Under Next up: the Split's Categories in order, the next one marked.
       order: NextUpOrder | null;
-      // Under the ways to start, when nothing is next up: why.
-      note: string | null;
+      // In place of Next up, when nothing is: why, on a card that opens the
+      // Splits, or the empty one that's switched on.
+      nothingNextUp: { title: string; detail: string; emptySplitId: string | null } | null;
     };
 
 // The active Split, as Today reads it: its name and its Categories in order.
-type ActiveSplit = { name: string; entries: { category: { id: string; name: string } }[] };
+type ActiveSplit = {
+  id: string;
+  name: string;
+  entries: { category: { id: string; name: string } }[];
+};
 
 type TodayState = {
   inProgress: Workout | null;
@@ -84,11 +90,12 @@ export function todayLead({
   }
   const categories = activeSplit?.entries.map(({ category }) => category) ?? [];
   const nextIndex = categories.findIndex(({ id }) => id === nextUp?.id);
-  // The section is the Split's while it has Categories to suggest.
+  // The section is the Split's while it has Categories to suggest. Otherwise
+  // the card says "Start a workout", so the section doesn't.
   const following = activeSplit && categories.length > 0;
   return {
     show: 'start',
-    sectionTitle: following ? activeSplit.name : 'Start a workout',
+    sectionTitle: following ? activeSplit.name : "Today's workout",
     actions: ['splits'],
     startDisabled: false,
     // A Split of one Category has no order to show.
@@ -96,8 +103,17 @@ export function todayLead({
       categories.length < 2 || nextIndex === -1
         ? null
         : nextUpOrder(categories.map(({ name }) => name), nextIndex),
-    note: following ? null : nothingNextUp(activeSplit),
+    nothingNextUp: following
+      ? null
+      : { ...nothingNextUp(activeSplit), emptySplitId: activeSplit?.id ?? null },
   };
+}
+
+// The line on the card of the Workout done today: what each Interval block
+// came to, then its times and counts, all on one line. It's cut short at the
+// end, so a result, which matters more, comes first.
+export function doneTodayLine(workout: Workout, now: Date): string {
+  return [...blockLines(workout.entries, now), doneWorkoutSummary(workout)].join(' · ');
 }
 
 // Today's tab, by its route's name.

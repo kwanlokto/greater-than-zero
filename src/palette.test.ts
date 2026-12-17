@@ -16,11 +16,12 @@ const surfaces: Role[] = [
 const textRoles: Role[] = ['onSurface', 'onSurfaceVariant', 'primary', 'tertiary', 'error'];
 
 // Each "on" role with the role it's drawn on, then the accent as a label on
-// the containers, as "Next up" is.
+// the containers.
 const pairs: [Role, Role][] = [
   ['onPrimary', 'primary'],
   ['onPrimaryContainer', 'primaryContainer'],
   ['onSecondaryContainer', 'secondaryContainer'],
+  ['onNotStarted', 'notStarted'],
   ['onTertiary', 'tertiary'],
   ['onTertiaryContainer', 'tertiaryContainer'],
   ['onError', 'error'],
@@ -50,6 +51,11 @@ describe.each([
 
   it("reads on each role's own colour, at 4.5 to 1", () => {
     expect(tooFaint(palette, pairs, 4.5)).toEqual([]);
+  });
+
+  // Start, filled in the accent, on the Next up card.
+  it('sets a filled button apart from what has not started, at 3 to 1', () => {
+    expect(contrast(palette.primary, palette.notStarted)).toBeGreaterThanOrEqual(3);
   });
 
   it("draws a control's outline at 3 to 1 on the screen and on the containers", () => {

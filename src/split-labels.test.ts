@@ -165,8 +165,14 @@ describe("Today's notes about the Split", () => {
     expect(nextUpIn('Push / Pull / Legs', 'Pull')).toBe('Next up in Push / Pull / Legs: Pull');
   });
 
-  it('says why nothing is next up: no Split switched on, or an empty one', () => {
-    expect(nothingNextUp(null)).toBe("No split active. A split decides what's next up.");
-    expect(nothingNextUp({ name: 'Arnold' })).toBe('Arnold has no categories yet.');
+  it('says why nothing is next up, and what to do: no Split switched on, or an empty one', () => {
+    expect(nothingNextUp(null)).toEqual({
+      title: 'No split active',
+      detail: "A split decides what's next up",
+    });
+    expect(nothingNextUp({ name: 'Arnold' })).toEqual({
+      title: 'Arnold is empty',
+      detail: 'Add categories to have one next up',
+    });
   });
 });

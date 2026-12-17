@@ -8,8 +8,7 @@ import { backfillTitle, loggedSetsOf, workoutName } from '@/workout-labels';
 
 // Shown on the tabs but Today while a Workout is in progress (see
 // showsWorkoutBar); tapping it returns there.
-// It's the one bar in the accent itself, so it's never missed, as Today's In
-// progress card is.
+// In the colour of what's under way, as Today's In progress card is.
 export function WorkoutBar() {
   const router = useRouter();
   const { colors } = useAppTheme();
@@ -24,26 +23,26 @@ export function WorkoutBar() {
         accessibilityLabel="Return to workout in progress"
         // navigate, not push, so a double tap can't open the Workout twice.
         onPress={() => router.navigate('/workout')}
-        android_ripple={ripple(colors.onPrimary)}
-        style={[styles.bar, { backgroundColor: colors.primary }]}
+        android_ripple={ripple(colors.onPrimaryContainer)}
+        style={[styles.bar, { backgroundColor: colors.primaryContainer }]}
       >
-        <Icon name="fitness_center" color={colors.onPrimary} />
+        <Icon name="fitness_center" color={colors.onPrimaryContainer} />
         <View style={styles.text}>
           <Text
             maxFontSizeMultiplier={maxFontScale}
             numberOfLines={1}
-            style={[type.titleSmall, { color: colors.onPrimary }]}
+            style={[type.titleSmall, { color: colors.onPrimaryContainer }]}
           >
             {backfillTitle(workout) ?? `${workoutName(workout)} in progress`}
           </Text>
           <Text
             maxFontSizeMultiplier={maxFontScale}
-            style={[type.bodySmall, { color: colors.onPrimary }]}
+            style={[type.bodySmall, { color: colors.onPrimaryContainer }]}
           >
             {loggedSetsOf(workout)}
           </Text>
         </View>
-        <Icon name="keyboard_arrow_up" color={colors.onPrimary} />
+        <Icon name="keyboard_arrow_up" color={colors.onPrimaryContainer} />
       </Pressable>
     </View>
   );

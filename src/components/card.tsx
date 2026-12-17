@@ -3,10 +3,10 @@ import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'rea
 
 import { radius, ripple, space, useAppTheme, type Palette } from '@/theme';
 
-// surface: a card like any other. primary: what to do next. inProgress: the
-// Workout in progress, in the accent itself like the Workout bar. done:
-// what's been finished.
-export type CardTone = 'surface' | 'primary' | 'inProgress' | 'done';
+// surface: a card like any other. The others are the status colours (see
+// palette.ts): notStarted, what's yet to start; inProgress, the Workout in
+// progress; done, what's been finished.
+export type CardTone = 'surface' | 'notStarted' | 'inProgress' | 'done';
 
 type Props = {
   children: ReactNode;
@@ -28,10 +28,10 @@ export function cardColors(
   tone: CardTone,
 ): { container: string; content: string } {
   switch (tone) {
-    case 'primary':
-      return { container: colors.primaryContainer, content: colors.onPrimaryContainer };
+    case 'notStarted':
+      return { container: colors.notStarted, content: colors.onNotStarted };
     case 'inProgress':
-      return { container: colors.primary, content: colors.onPrimary };
+      return { container: colors.primaryContainer, content: colors.onPrimaryContainer };
     case 'done':
       return { container: colors.tertiaryContainer, content: colors.onTertiaryContainer };
     default:

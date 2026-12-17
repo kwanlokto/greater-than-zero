@@ -54,12 +54,16 @@ export function nextUpIn(splitName: string, categoryName: string): string {
   return `Next up in ${splitName}: ${categoryName}`;
 }
 
-// Under Today's ways to start, when nothing is next up: there's no Split
-// switched on, or the one that is has no Categories.
-export function nothingNextUp(activeSplit: { name: string } | null): string {
+// The title and the line of Today's Start a workout card, when nothing is
+// next up: there's no Split switched on, or the one that is has no
+// Categories; and what to do about it, which tapping the card opens.
+export function nothingNextUp(activeSplit: { name: string } | null): {
+  title: string;
+  detail: string;
+} {
   return activeSplit
-    ? `${activeSplit.name} has no categories yet.`
-    : "No split active. A split decides what's next up.";
+    ? { title: `${activeSplit.name} is empty`, detail: 'Add categories to have one next up' }
+    : { title: 'No split active', detail: "A split decides what's next up" };
 }
 
 // Next up's line on Today: when its latest Workout was done, that the lifter
