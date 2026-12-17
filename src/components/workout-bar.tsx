@@ -23,26 +23,26 @@ export function WorkoutBar() {
         accessibilityLabel="Return to workout in progress"
         // navigate, not push, so a double tap can't open the Workout twice.
         onPress={() => router.navigate('/workout')}
-        android_ripple={ripple(colors.onPrimaryContainer)}
-        style={[styles.bar, { backgroundColor: colors.primaryContainer }]}
+        android_ripple={ripple(colors.onInProgress)}
+        style={[styles.bar, { backgroundColor: colors.inProgress }]}
       >
-        <Icon name="fitness_center" color={colors.onPrimaryContainer} />
+        <Icon name="fitness_center" color={colors.onInProgress} />
         <View style={styles.text}>
           <Text
             maxFontSizeMultiplier={maxFontScale}
             numberOfLines={1}
-            style={[type.titleSmall, { color: colors.onPrimaryContainer }]}
+            style={[type.titleSmall, { color: colors.onInProgress }]}
           >
             {backfillTitle(workout) ?? `${workoutName(workout)} in progress`}
           </Text>
           <Text
             maxFontSizeMultiplier={maxFontScale}
-            style={[type.bodySmall, { color: colors.onPrimaryContainer }]}
+            style={[type.bodySmall, { color: colors.onInProgress }]}
           >
             {loggedSetsOf(workout)}
           </Text>
         </View>
-        <Icon name="keyboard_arrow_up" color={colors.onPrimaryContainer} />
+        <Icon name="keyboard_arrow_up" color={colors.onInProgress} />
       </Pressable>
     </View>
   );

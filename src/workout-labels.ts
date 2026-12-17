@@ -96,10 +96,6 @@ export function inProgressTitle(workout: Workout): string {
   return backfillTitle(workout) ?? workoutName(workout);
 }
 
-// While a Workout is in progress, what TalkBack says of a way to start
-// another, which is disabled. Nothing on screen says it.
-export const startDisabledHint = 'Finish or discard the workout in progress first';
-
 // What a Workout is called, wherever it's shown: its Category, e.g. "Push", or
 // "Workout" when it has none.
 export function workoutName(workout: Pick<Workout, 'categoryName'>): string {

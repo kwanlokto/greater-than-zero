@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { alertPrompter } from '@/alert-prompter';
-import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { ButtonGroup } from '@/components/button-group';
 import { DailyTotalsCard } from '@/components/daily-totals-card';
@@ -18,13 +17,13 @@ import { tracker } from '@/database';
 import { hasMacroTargets } from '@/food-labels';
 import { discardWorkout } from '@/leave-workout';
 import { runOrAlert } from '@/run-or-alert';
-import { type NextUpOrder, nextUpLine } from '@/split-labels';
-import { space, textInset } from '@/theme';
+import { nextUpLine } from '@/split-labels';
+import { space } from '@/theme';
 import { doneTodayLine, type TodayAction, todayLead } from '@/today-lead';
 import { useToday } from '@/use-today';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
-import { startDisabledHint, workoutName } from '@/workout-labels';
+import { workoutName } from '@/workout-labels';
 
 // Today at a glance, on one screen: what to train, what's been eaten against
 // the day's targets, and today's weight.
@@ -116,12 +115,6 @@ export default function TodayScreen() {
           nextUp,
         })
       : undefined;
-  // While a Workout is in progress, the ways to start another are disabled,
-  // TalkBack saying why.
-  const startState =
-    lead && lead.show !== 'done' && lead.startDisabled
-      ? { disabled: true, accessibilityHint: startDisabledHint }
-      : {};
   // In Next up's place when nothing is: why, with Start for an empty Workout.
   const startCard = lead?.show === 'start' ? lead.nothingNextUp : null;
 
@@ -195,8 +188,7 @@ export default function TodayScreen() {
             />
           ) : (
             nextUp && (
-              <>
-                <LeadCard
+              <LeadCard
                   status="notStarted"
                   label="Next up"
                   title={nextUp.name}
@@ -223,25 +215,25 @@ export default function TodayScreen() {
                       params: { categoryId: nextUp.id },
                     })
                   }
-                />
-                {lead.order && <OrderLine order={lead.order} />}
-              </>
+              />
             )
           )}
-          {/* The other ways to start, small under the card, sharing its
-              width. On a narrow phone the second goes under the first. With
-              nothing next up, the card's Start is the empty Workout. Nothing
-              to repeat until a Workout has been finished. */}
-          {(toRepeat.length > 0 || !startCard) && (
+          {/* The other ways to start, small under the card, side by side on
+              every phone: "Repeat" is short for that, TalkBack saying it
+              whole. With nothing next up, the card's Start is the empty
+              Workout. Nothing to repeat until a Workout has been finished,
+              and none while one is in progress, so Today fits a small
+              phone. */}
+          {lead.show === 'start' && (toRepeat.length > 0 || !startCard) && (
             <ButtonGroup>
               {toRepeat.length > 0 && (
                 <Button
                   variant="tonal"
                   size="small"
                   icon="repeat"
-                  label="Repeat a workout"
+                  label="Repeat"
+                  accessibilityLabel="Repeat a workout"
                   onPress={openRepeat}
-                  {...startState}
                 />
               )}
               {!startCard && (
@@ -252,7 +244,6 @@ export default function TodayScreen() {
                   label="Empty workout"
                   accessibilityLabel="Start empty workout"
                   onPress={() => start()}
-                  {...startState}
                 />
               )}
             </ButtonGroup>
@@ -297,36 +288,8 @@ export default function TodayScreen() {
   );
 }
 
-// Where Next up comes in the active Split, under its card, wrapping rather
-// than cut: the one next up in bold, in the text's own colour, as blue is
-// kept for what's in progress. TalkBack reads it as a sentence, not the
-// arrows.
-function OrderLine({ order }: { order: NextUpOrder }) {
-  return (
-    <AppText
-      variant="bodyMedium"
-      tone="muted"
-      accessibilityLabel={order.spoken}
-      style={styles.order}
-    >
-      {order.pieces.map(({ text, isNext }, index) =>
-        isNext ? (
-          <AppText key={index} variant="bodyMediumEmphasized">
-            {text}
-          </AppText>
-        ) : (
-          text
-        ),
-      )}
-    </AppText>
-  );
-}
-
 const styles = StyleSheet.create({
   // Starting where a section's title and a note do.
-  order: {
-    paddingHorizontal: textInset,
-  },
   // In the card's top right corner: pulled out by the room around the icon,
   // so the icon itself lines up with the card's text above and its chevron
   // below.

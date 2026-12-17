@@ -26,8 +26,7 @@ export type Palette = {
   // The accent: main buttons, links, what's selected.
   primary: string;
   onPrimary: string;
-  // What's under way: the Workout in progress, on Today and in the Workout
-  // bar, and an Interval block's clock while it runs. And the floating button.
+  // The accent's container: the floating button, a switch's handle.
   primaryContainer: string;
   onPrimaryContainer: string;
   // Quieter filled controls: tonal buttons, the open tab, a chosen chip.
@@ -37,6 +36,11 @@ export type Palette = {
   // still to do.
   notStarted: string;
   onNotStarted: string;
+  // What's under way: the Workout in progress, on Today and in the Workout
+  // bar. The accent's container in light; in dark a quieter blue, as strong as
+  // the slate and the green beside it.
+  inProgress: string;
+  onInProgress: string;
   // What's done: a trained day, a logged Set, a finished Workout.
   tertiary: string;
   onTertiary: string;
@@ -74,6 +78,8 @@ export const light: Palette = {
   onSecondaryContainer: '#001D34',
   notStarted: '#C4CFDD',
   onNotStarted: '#121C28',
+  inProgress: '#D6E3FF',
+  onInProgress: '#001847',
   tertiary: '#2F6A39',
   onTertiary: '#FFFFFF',
   tertiaryContainer: '#C0EEC8',
@@ -104,6 +110,8 @@ export const dark: Palette = {
   onSecondaryContainer: '#CFE5FF',
   notStarted: '#434F61',
   onNotStarted: '#D9E1EC',
+  inProgress: '#2C4777',
+  onInProgress: '#D6E3FF',
   tertiary: '#A5D1AD',
   onTertiary: '#0E381E',
   tertiaryContainer: '#274F33',

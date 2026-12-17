@@ -31,7 +31,7 @@ export function cardColors(
     case 'notStarted':
       return { container: colors.notStarted, content: colors.onNotStarted };
     case 'inProgress':
-      return { container: colors.primaryContainer, content: colors.onPrimaryContainer };
+      return { container: colors.inProgress, content: colors.onInProgress };
     case 'done':
       return { container: colors.tertiaryContainer, content: colors.onTertiaryContainer };
     default:

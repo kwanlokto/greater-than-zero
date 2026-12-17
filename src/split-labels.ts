@@ -30,25 +30,6 @@ function unbrokenAnd(name: string): string {
   return name.replaceAll(' & ', '\u00a0& ');
 }
 
-// The active Split's order line under Next up on Today: in pieces, each a
-// Category's name or the arrow between two, so the one next up can stand
-// out; and the same as TalkBack says it, with no arrows to read out.
-export type NextUpOrder = {
-  pieces: { text: string; isNext: boolean }[];
-  spoken: string;
-};
-
-// It wraps as inOrder does.
-export function nextUpOrder(names: string[], nextIndex: number): NextUpOrder {
-  return {
-    pieces: names.flatMap((name, index) => [
-      ...(index > 0 ? [{ text: arrow, isNext: false }] : []),
-      { text: unbrokenAnd(name), isNext: index === nextIndex },
-    ]),
-    spoken: `${names.join(', ')}. ${names[nextIndex]} is next.`,
-  };
-}
-
 // Under the Workout done today on Today: what's next, and from which Split.
 export function nextUpIn(splitName: string, categoryName: string): string {
   return `Next up in ${splitName}: ${categoryName}`;
@@ -62,7 +43,8 @@ export function nothingNextUp(activeSplit: { name: string } | null): {
   detail: string;
 } {
   return activeSplit
-    ? { title: `${activeSplit.name} is empty`, detail: 'Add categories to have one next up' }
+    ? // The Split's name on the line that's cut short, so the title's whole.
+      { title: 'Split is empty', detail: `Add categories to ${activeSplit.name}` }
     : { title: 'No split active', detail: "A split decides what's next up" };
 }
 

@@ -3,7 +3,7 @@ import { clockAt, findExerciseByName, startWorkoutWith } from '@/core/test-helpe
 import { createTracker, type Workout } from '@/core/tracker';
 import { doneWorkoutSummary } from '@/workout-labels';
 
-import { doneTodayLine, showsWorkoutBar, type TodayLead, todayLead } from './today-lead';
+import { doneTodayLine, showsWorkoutBar, todayLead } from './today-lead';
 
 // A Workout as Today reads it; only its Category, day and Sets matter here.
 function workoutWith(changes: Partial<Workout>): Workout {
@@ -46,16 +46,6 @@ const pullNext = { id: 'pull', name: 'Pull' };
 const following = { activeSplit: ppl, nextUp: pullNext };
 const nothingStarted = { inProgress: null, doneToday: undefined, startingAnother: false };
 
-// The order line under Next up as it reads, the one next up in [brackets];
-// null with none.
-function orderLineOf(lead: TodayLead): string | null {
-  if (lead.show !== 'start' || !lead.order) return null;
-  return lead.order.pieces
-    .map(({ text, isNext }) => (isNext ? `[${text}]` : text))
-    .join('')
-    .replaceAll('\u00a0', ' ');
-}
-
 describe("Today's lead", () => {
   it('is the Workout in progress, over one done today or Start another, with no way to start another', () => {
     const inProgress = workoutWith(push);
@@ -68,7 +58,6 @@ describe("Today's lead", () => {
         title: 'Push',
         sets: 'No sets logged yet',
         actions: ['splits'],
-        startDisabled: true,
       });
     }
   });
@@ -93,19 +82,14 @@ describe("Today's lead", () => {
     });
     expect(todayLead({ inProgress: null, doneToday, startingAnother: true, ...following })).toMatchObject({
       show: 'start',
-      startDisabled: false,
     });
   });
 
   it('is the ways to start one', () => {
-    const lead = todayLead({ ...nothingStarted, ...following });
-
-    expect({ ...lead, order: orderLineOf(lead) }).toEqual({
+    expect(todayLead({ ...nothingStarted, ...following })).toEqual({
       show: 'start',
       sectionTitle: 'Push / Pull / Legs',
       actions: ['splits'],
-      startDisabled: false,
-      order: 'Push → [Pull] → Legs',
       nothingNextUp: null,
     });
   });
@@ -179,35 +163,15 @@ describe("Today's lead, with a Split", () => {
     });
   });
 
-  it("lists the Split's Categories in order under Next up, marking the one next", () => {
-    expect(orderLineOf(todayLead({ ...nothingStarted, ...following }))).toBe(
-      'Push → [Pull] → Legs',
-    );
-    expect(
-      orderLineOf(
-        todayLead({ ...nothingStarted, activeSplit: ppl, nextUp: { id: 'push', name: 'Push' } }),
-      ),
-    ).toBe('[Push] → Pull → Legs');
-  });
-
   it('comes back with Start another, under the Workout done today', () => {
-    const lead = todayLead({ inProgress: null, doneToday, startingAnother: true, ...following });
-
-    expect(lead).toMatchObject({
+    expect(todayLead({ inProgress: null, doneToday, startingAnother: true, ...following })).toMatchObject({
       show: 'start',
       sectionTitle: 'Push / Pull / Legs',
       nothingNextUp: null,
     });
-    expect(orderLineOf(lead)).toBe('Push → [Pull] → Legs');
   });
 
-  it('says the order line for TalkBack', () => {
-    expect(todayLead({ ...nothingStarted, ...following })).toMatchObject({
-      order: { spoken: 'Push, Pull, Legs. Pull is next.' },
-    });
-  });
-
-  it('has no order line for a Split of one Category', () => {
+  it('is titled with a Split of one Category too', () => {
     const lead = todayLead({
       ...nothingStarted,
       activeSplit: splitOf('Full Body', ['Full Body']),
@@ -215,7 +179,6 @@ describe("Today's lead, with a Split", () => {
     });
 
     expect(lead).toMatchObject({ sectionTitle: 'Full Body', nothingNextUp: null });
-    expect(orderLineOf(lead)).toBeNull();
   });
 
   // The card's own label says "Start a workout", so the section doesn't.
@@ -223,7 +186,6 @@ describe("Today's lead, with a Split", () => {
     expect(todayLead({ ...nothingStarted, activeSplit: null, nextUp: null })).toMatchObject({
       show: 'start',
       sectionTitle: "Today's workout",
-      order: null,
       nothingNextUp: {
         title: 'No split active',
         detail: "A split decides what's next up",
@@ -238,10 +200,9 @@ describe("Today's lead, with a Split", () => {
     ).toMatchObject({
       show: 'start',
       sectionTitle: "Today's workout",
-      order: null,
       nothingNextUp: {
-        title: 'Arnold is empty',
-        detail: 'Add categories to have one next up',
+        title: 'Split is empty',
+        detail: 'Add categories to Arnold',
         emptySplitId: 'arnold',
       },
     });
