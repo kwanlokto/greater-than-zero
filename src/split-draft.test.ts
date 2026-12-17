@@ -158,7 +158,7 @@ describe('Save', () => {
   it('stays when refused, telling the lifter why', async () => {
     const tracker = createTracker(createTestDatabase());
     const split = await pplSplit(tracker);
-    await tracker.createSplit('Arnold');
+    // Taken by the built-in Arnold.
     const { prompter, told } = scriptedPrompter();
     const leave = jest.fn();
 

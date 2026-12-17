@@ -102,3 +102,13 @@ The Library tab (S47) lists the lifter's Splits and, under "Built-in splits", th
 - Built-in means the five to pick from, read-only. Every Split the lifter has is their own, to change and delete, whether they named it or it came from a built-in Split, as before. Notch still doesn't remember which built-in Split a Split came from.
 - "Use this split" puts the lifter's Split in the preview's place, so going back from it returns to the Library.
 - The Splits screen (S31) is gone with Today's Splits link: the Library's Splits tab is the one list of Splits.
+
+## Amendment: built-in Splits are used as they are (2026-12-17)
+
+A built-in Split is switched on and off as it is, never copied (#89). S42 has an Active switch, saved by Save, and "Use this split" is gone. This reverses "using one makes the lifter's own Split" above, and #88's "every Split you have is theirs; built-in ones are only to pick from". The lifter wanted to follow Push / Pull / Legs, and got a Split that only looked like it, could drift from what Notch ships, and took the built-in Split's place in the Library.
+
+- A built-in Split's name, Categories and their order are Notch's and never change, and it can't be deleted. To change one, the lifter makes their own Split.
+- At most one Split is active, the lifter's or built-in. The active built-in Split is kept on the settings row, so the catalogue stays written only by migrations, and switching any Split on switches the other kind off in the same transaction.
+- Every phone has a Category of each name the built-in Splits use, the 12 of the five, made by migration 0044 with the built-in Category's IDs, Muscle groups and a fixed time, unless the lifter has one of that name, whatever its capitals, which is kept as it is. So a built-in Split always runs the lifter's Categories by name, and Workouts started from it count toward History and Next up like any others. A migration that adds a built-in Split makes its Categories the same way.
+- A Split "Use this split" made before stays the lifter's own, keeps its name and still hides the built-in Split of that name; reached anyway, S42's switch switches theirs. A new Split, or one renamed, can't take a built-in Split's name, whatever its capitals.
+- A Split the lifter makes is active at once only when no Split of either kind is.

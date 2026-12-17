@@ -33,7 +33,7 @@ async function withPushPullLegs() {
   const db = createTestDatabase();
   const tracker = createTracker(db, clock);
   const pushPullLegs = await findBuiltInSplit(tracker, 'Push / Pull / Legs');
-  const split = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
+  await tracker.switchOnBuiltInSplit(pushPullLegs.id);
   const ids = new Map((await tracker.getCategories()).map(({ id, name }) => [name, id]));
   const exercisesSetFor: [string, string[]][] = [
     ['Push', pushExercises],
@@ -50,7 +50,7 @@ async function withPushPullLegs() {
     db,
     tracker,
     clock,
-    split,
+    pushPullLegs,
     push: ids.get('Push')!,
     pull: ids.get('Pull')!,
     legs: ids.get('Legs')!,
@@ -279,14 +279,17 @@ describe("A Category's Exercises, as the lifter sets them", () => {
   });
 
   it('are the same whichever Split the Category is in is active', async () => {
-    const { tracker, split, push } = await withPushPullLegs();
+    const { tracker, pushPullLegs, push } = await withPushPullLegs();
     const other = await tracker.createSplit('Push Twice');
     await tracker.addCategoryToSplit(other.id, { id: push });
 
     await tracker.addExerciseToCategory(push, await idOf(tracker, 'Dip'));
 
-    for (const { id } of [other, split]) {
-      await tracker.setActiveSplit(id);
+    for (const switchOn of [
+      () => tracker.setActiveSplit(other.id),
+      () => tracker.switchOnBuiltInSplit(pushPullLegs.id),
+    ]) {
+      await switchOn();
       const nextUp = await tracker.getNextUp();
       expect(nextUp).toMatchObject({ name: 'Push', startsWith: { from: 'edit' } });
       expect(names(nextUp?.startsWith.exercises ?? [])).toEqual([...pushExercises, 'Dip']);

@@ -11,11 +11,11 @@ import {
 } from './test-helpers';
 import { createTracker, type Tracker } from './tracker';
 
-// A tracker with Push / Pull / Legs picked from the built-in Splits.
+// A tracker with the built-in Push / Pull / Legs switched on.
 async function withPushPullLegs(tracker: Tracker = createTracker(createTestDatabase())) {
   const pushPullLegs = await findBuiltInSplit(tracker, 'Push / Pull / Legs');
-  const split = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
-  return { tracker, split };
+  await tracker.switchOnBuiltInSplit(pushPullLegs.id);
+  return { tracker };
 }
 
 // Starts what's next up, adds these Exercises to it, logs a Set of the first

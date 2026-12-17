@@ -1,6 +1,6 @@
 import type { NewCategory, Split, SplitChanges, Tracker } from '@/core/tracker';
 import { createDraftStore } from '@/draft-store';
-import { runOrTell, type Prompter } from '@/prompter';
+import { runOrTell, type Prompter, type Question } from '@/prompter';
 
 // A Split as the lifter is editing it on its screen (S33), saved only by
 // Save. Add category (S34) and New category (S44) add to it, so it's kept
@@ -134,11 +134,17 @@ export async function mayLeaveDraft(
   draft: SplitDraft,
 ): Promise<boolean> {
   if (!isChanged(draft, split)) return true;
-  return prompter.ask({
+  return prompter.ask(discardChanges(split.name));
+}
+
+// D23, asked on leaving a Split's screen with changes not saved: S33's, or a
+// built-in Split's (S42).
+export function discardChanges(splitName: string): Question {
+  return {
     title: 'Discard changes?',
-    message: `Your changes to ${split.name} haven't been saved.`,
+    message: `Your changes to ${splitName} haven't been saved.`,
     decline: 'Keep editing',
     accept: 'Discard',
     destructive: true,
-  });
+  };
 }

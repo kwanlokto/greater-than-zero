@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { categories, categoryExercises, splitEntries, workouts } from './schema';
+import { categories, categoryExercises, splitEntries, splits, workouts } from './schema';
 import type {
   FoodItemValues,
   NewWorkout,
@@ -11,6 +11,27 @@ import type {
 
 export function names(items: { name: string }[]) {
   return items.map(item => item.name);
+}
+
+// The Categories of the built-in Splits, which every phone has (#89).
+export const builtInSplitCategoryNames = [
+  'Arms',
+  'Back',
+  'Chest',
+  'Chest & Back',
+  'Full Body',
+  'Legs',
+  'Lower',
+  'Pull',
+  'Push',
+  'Shoulders',
+  'Shoulders & Arms',
+  'Upper',
+];
+
+// The Categories the lifter made, leaving out those every phone has.
+export function withoutBuiltIn<T extends { name: string }>(categories: T[]) {
+  return categories.filter(({ name }) => !builtInSplitCategoryNames.includes(name));
 }
 
 // What starting the Category brings, as its own Exercises (S43) show it:
@@ -146,9 +167,12 @@ export function weightsAndReps(loggedSets: { weight: number | null; reps: number
   return loggedSets.map(set => [set.weight, set.reps]);
 }
 
-// A new Category, for a test its muscle groups don't matter to.
-export function createCategoryCalled(tracker: Tracker, name: string) {
-  return tracker.createCategory(name, ['chest']);
+// The lifter's Category of this name, for a test its muscle groups don't
+// matter to: made, unless it's one of the built-in Splits' Categories every
+// phone has (#89).
+export async function createCategoryCalled(tracker: Tracker, name: string) {
+  const had = (await tracker.getCategories()).find(category => category.name === name);
+  return had ?? tracker.createCategory(name, ['chest']);
 }
 
 // The built-in Split of this name, as New split lists it.
@@ -226,6 +250,13 @@ export const granola: FoodItemValues = {
 // Categories can't be deleted any more, but a phone or Backup file from an
 // older app may hold one that was: marked deleted along with its places in
 // Splits and the Exercises set for it, its Workouts left in no Category.
+// A Split of the lifter's own with a built-in Split's name, as "Use this
+// split" made before built-in Splits were switched on as they are (#89): no
+// command makes one now. Not active.
+export function createSplitAsOlderAppsDid(db: TrackerDatabase, name: string) {
+  return db.insert(splits).values({ name }).returning({ id: splits.id }).get();
+}
+
 export function deleteCategoryAsOlderAppsDid(db: TrackerDatabase, id: string) {
   const deletedAt = new Date();
   db.transaction(tx => {

@@ -40,8 +40,6 @@ async function phoneWithData() {
     muscleGroup: 'shoulders',
   });
   await tracker.hideExercise(landmine.id);
-  const arnold = await findBuiltInSplit(tracker, 'Arnold');
-  await tracker.createSplitFromBuiltIn(arnold.id);
   const { split, categories } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull']);
   await tracker.setActiveSplit(split.id);
   await doCategoryWorkout(tracker, categories[0].id);
@@ -99,14 +97,16 @@ describe('Backup import', () => {
     expect((await newPhone.getNextUp())?.name).toBe('Pull');
   });
 
-  it("brings in a built-in Split's Categories starting empty, as built-in Categories bring no Exercises", async () => {
+  it('brings in the active built-in Split, its Categories starting empty, as built-in Categories bring no Exercises', async () => {
     const oldPhone = await phoneWithData();
+    await oldPhone.switchOnBuiltInSplit((await findBuiltInSplit(oldPhone, 'Arnold')).id);
     const newPhone = createTracker(createTestDatabase(), { openScratchDatabase });
 
     await newPhone.importBackup(await oldPhone.exportBackup('1.2.3'));
 
-    const [arnold] = (await newPhone.getSplits()).filter(each => each.name === 'Arnold');
-    const chestAndBack = (await newPhone.getSplit(arnold.id))?.entries[0].category;
+    const arnold = await newPhone.getActiveSplit();
+    expect(arnold).toMatchObject({ name: 'Arnold', builtIn: true });
+    const chestAndBack = arnold?.entries[0].category;
     expect(chestAndBack?.name).toBe('Chest & Back');
     expect(await startsWithOf(newPhone, chestAndBack!.id)).toEqual({ from: 'nothing', names: [] });
   });

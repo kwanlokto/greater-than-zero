@@ -1,0 +1,1 @@
+ALTER TABLE `settings` ADD `active_built_in_split_id` text REFERENCES built_in_splits(id);

@@ -11,9 +11,12 @@ export function categoryOrderLine(names: string[]): string {
   return names.length === 0 ? 'No categories yet' : inOrder(names);
 }
 
-// The same, under a built-in Split's name in the list to pick from. None for
-// a Split whose one Category has its name, such as Full Body.
-export function describeBuiltInOrder({ name, categories }: BuiltInSplitToPick): string | undefined {
+// The same, under a built-in Split's name in the Library. None for a Split
+// whose one Category has its name, such as Full Body.
+export function describeBuiltInOrder({
+  name,
+  categories,
+}: Pick<BuiltInSplitToPick, 'name' | 'categories'>): string | undefined {
   const names = categories.map(category => category.name);
   return names.length === 1 && names[0] === name ? undefined : inOrder(names);
 }

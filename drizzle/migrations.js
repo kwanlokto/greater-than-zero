@@ -44,6 +44,8 @@ import m0039 from './0039_supersets_and_drop_sets.sql';
 import m0040 from './0040_drop_set_under_way.sql';
 import m0041 from './0041_rest_timer_switch.sql';
 import m0042 from './0042_interval_blocks.sql';
+import m0043 from './0043_active_built_in_split.sql';
+import m0044 from './0044_built_in_categories.sql';
 
   export default {
     journal,
@@ -90,7 +92,9 @@ m0038,
 m0039,
 m0040,
 m0041,
-m0042
+m0042,
+m0043,
+m0044
     }
   }
   

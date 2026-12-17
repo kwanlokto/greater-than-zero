@@ -30,10 +30,11 @@ const doneToday = workoutWith({ id: 'done', finishedAt: new Date(2026, 11, 10, 7
 
 // The active Split as Today reads it; only its name and its Categories, in
 // order, matter here.
-function splitOf(name: string, categoryNames: string[]) {
+function splitOf(name: string, categoryNames: string[], builtIn = false) {
   return {
     id: name.toLowerCase(),
     name,
+    builtIn,
     entries: categoryNames.map(categoryName => ({
       category: { id: categoryName.toLowerCase(), name: categoryName },
     })),
@@ -205,6 +206,14 @@ describe("Today's lead, with a Split", () => {
         emptySplitId: 'arnold',
       },
     });
+  });
+
+  // Only the lifter's own Splits open on S33. A built-in one always has its
+  // Categories, but should one be found empty, the card opens the Library.
+  it('opens the Library for an empty built-in Split, which S33 can\'t open', () => {
+    expect(
+      todayLead({ ...nothingStarted, activeSplit: splitOf('Arnold', [], true), nextUp: null }),
+    ).toMatchObject({ nothingNextUp: { title: 'Split is empty', emptySplitId: null } });
   });
 
   it('has no note under the Workout done today when nothing is next up', () => {

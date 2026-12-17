@@ -5,6 +5,7 @@ import {
   deleteCategoryAsOlderAppsDid,
   findBuiltInSplit,
   names,
+  withoutBuiltIn,
 } from './test-helpers';
 import { canAddToSplit, createTracker, type Split, type Tracker } from './tracker';
 
@@ -47,33 +48,33 @@ describe('Splits', () => {
 
   it("can't be made with a name in use, whatever its capitals, until that Split is deleted", async () => {
     const tracker = createTracker(createTestDatabase());
-    const arnold = await tracker.createSplit('Arnold');
+    const arnold = await tracker.createSplit('Bro Split');
 
-    await expect(tracker.createSplit('arnold')).rejects.toThrow(
-      "There's already a Split called Arnold",
+    await expect(tracker.createSplit('bro split')).rejects.toThrow(
+      "There's already a Split called Bro Split",
     );
-    await expect(tracker.createSplit('  ARNOLD ')).rejects.toThrow(
-      "There's already a Split called Arnold",
+    await expect(tracker.createSplit('  BRO SPLIT ')).rejects.toThrow(
+      "There's already a Split called Bro Split",
     );
-    expect(names(await tracker.getSplits())).toEqual(['Arnold']);
+    expect(names(await tracker.getSplits())).toEqual(['Bro Split']);
 
     await tracker.deleteSplit(arnold.id);
-    await tracker.createSplit('arnold');
-    expect(names(await tracker.getSplits())).toEqual(['arnold']);
+    await tracker.createSplit('bro split');
+    expect(names(await tracker.getSplits())).toEqual(['bro split']);
   });
 
   it("can't be renamed to another Split's name, but can change its own name's capitals", async () => {
     const tracker = createTracker(createTestDatabase());
-    await tracker.createSplit('Arnold');
+    await tracker.createSplit('Bro Split');
     const ppl = await tracker.createSplit('PPL');
 
-    await expect(tracker.renameSplit(ppl.id, 'ARNOLD')).rejects.toThrow(
-      "There's already a Split called Arnold",
+    await expect(tracker.renameSplit(ppl.id, 'BRO SPLIT')).rejects.toThrow(
+      "There's already a Split called Bro Split",
     );
-    expect(names(await tracker.getSplits())).toEqual(['Arnold', 'PPL']);
+    expect(names(await tracker.getSplits())).toEqual(['Bro Split', 'PPL']);
 
     await tracker.renameSplit(ppl.id, 'ppl');
-    expect(names(await tracker.getSplits())).toEqual(['Arnold', 'ppl']);
+    expect(names(await tracker.getSplits())).toEqual(['Bro Split', 'ppl']);
   });
 
   it('can have Categories removed, keeping the rest in order', async () => {
@@ -177,8 +178,8 @@ describe('Splits', () => {
 
     await tracker.deleteSplit(ppl.id);
     await tracker.setActiveSplit(null);
-    await tracker.createSplit('Full Body');
-    expect(await activeSplitNames(tracker)).toEqual(['Full Body']);
+    await tracker.createSplit('Whole Body');
+    expect(await activeSplitNames(tracker)).toEqual(['Whole Body']);
   });
 
   it('have at most one active', async () => {
@@ -247,29 +248,31 @@ describe('Splits', () => {
     const tracker = createTracker(createTestDatabase());
     const split = await tracker.createSplit('PPL');
 
-    await tracker.addCategoryToSplit(split.id, { name: 'Push', muscleGroups: ['chest'] });
-    await tracker.addCategoryToSplit(split.id, { name: ' Pull ', muscleGroups: ['back', 'biceps'] });
+    await tracker.addCategoryToSplit(split.id, { name: 'Bench Day', muscleGroups: ['chest'] });
+    await tracker.addCategoryToSplit(split.id, { name: ' Row Day ', muscleGroups: ['back', 'biceps'] });
 
-    expect(categoryNamesOf(await tracker.getSplit(split.id))).toEqual(['Push', 'Pull']);
-    expect(await tracker.getCategories()).toMatchObject([
-      { name: 'Pull', muscleGroups: ['back', 'biceps'] },
-      { name: 'Push', muscleGroups: ['chest'] },
+    expect(categoryNamesOf(await tracker.getSplit(split.id))).toEqual(['Bench Day', 'Row Day']);
+    expect(withoutBuiltIn(await tracker.getCategories())).toEqual([
+      { id: expect.any(String), name: 'Bench Day', muscleGroups: ['chest'] },
+      { id: expect.any(String), name: 'Row Day', muscleGroups: ['back', 'biceps'] },
     ]);
     await tracker.setActiveSplit(split.id);
-    expect((await tracker.getNextUp())?.name).toBe('Push');
+    expect((await tracker.getNextUp())?.name).toBe('Bench Day');
   });
 
   it("don't make a Category by a name in use, whatever its capitals", async () => {
     const tracker = createTracker(createTestDatabase());
-    await tracker.createCategory('Legs', ['quads']);
+    await tracker.createCategory('Leg Day', ['quads']);
     const split = await tracker.createSplit('PPL');
 
     await expect(
-      tracker.addCategoryToSplit(split.id, { name: 'legs', muscleGroups: ['back'] }),
-    ).rejects.toThrow("There's already a Category called Legs");
+      tracker.addCategoryToSplit(split.id, { name: 'leg day', muscleGroups: ['back'] }),
+    ).rejects.toThrow("There's already a Category called Leg Day");
 
     expect((await tracker.getSplit(split.id))?.entries).toEqual([]);
-    expect(await tracker.getCategories()).toMatchObject([{ name: 'Legs', muscleGroups: ['quads'] }]);
+    expect(withoutBuiltIn(await tracker.getCategories())).toMatchObject([
+      { name: 'Leg Day', muscleGroups: ['quads'] },
+    ]);
   });
 
   it("don't take a new Category with no name or no muscle group, and none is made", async () => {
@@ -282,10 +285,10 @@ describe('Splits', () => {
     await expect(tracker.addCategoryToSplit(split.id, { name: 'Abs', muscleGroups: [] })).rejects.toThrow(
       'A Category needs at least one muscle group',
     );
-    await expect(tracker.addCategoryToSplit('no-such', { name: 'Push', muscleGroups: ['chest'] })).rejects.toThrow(
+    await expect(tracker.addCategoryToSplit('no-such', { name: 'Bench Day', muscleGroups: ['chest'] })).rejects.toThrow(
       'No such Split',
     );
-    expect(await tracker.getCategories()).toEqual([]);
+    expect(withoutBuiltIn(await tracker.getCategories())).toEqual([]);
   });
 
   it("can't take a Category an older app deleted, or go in a deleted Split", async () => {
@@ -308,8 +311,9 @@ describe('Splits', () => {
 
   it('read one as the list of Splits has it: its Categories in order, and nothing of their Exercises', async () => {
     const tracker = createTracker(createTestDatabase());
-    const pushPullLegs = await findBuiltInSplit(tracker, 'Push / Pull / Legs');
-    const { id } = await tracker.createSplitFromBuiltIn(pushPullLegs.id);
+    const { id } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']).then(
+      ({ split }) => split,
+    );
     await tracker.addCategoryToSplit(id, { name: 'Abs', muscleGroups: ['chest'] });
 
     const split = await tracker.getSplit(id);
@@ -329,7 +333,7 @@ describe('Saving a Split as it was edited', () => {
     const tracker = createTracker(createTestDatabase());
     const { split, categories } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
     const [push, pull] = categories;
-    const other = await tracker.createSplit('Arnold');
+    const other = await tracker.createSplit('Bro Split');
     await tracker.setActiveSplit(other.id);
 
     await tracker.saveSplit(split.id, {
@@ -380,18 +384,18 @@ describe('Saving a Split as it was edited', () => {
     const tracker = createTracker(createTestDatabase());
     const { split, categories } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull']);
     const [push, pull] = categories;
-    await tracker.createSplit('Arnold');
+    await tracker.createSplit('Bro Split');
     const save = (changes: Partial<Parameters<Tracker['saveSplit']>[1]>) =>
       tracker.saveSplit(split.id, {
         name: 'Renamed',
         isActive: true,
-        categories: [{ name: 'Legs', muscleGroups: ['quads'] }, { id: push.id }],
+        categories: [{ name: 'Leg Day', muscleGroups: ['quads'] }, { id: push.id }],
         ...changes,
       });
 
     await expect(save({ name: ' ' })).rejects.toThrow('A Split needs a name');
-    await expect(save({ name: 'arnold' })).rejects.toThrow("There's already a Split called Arnold");
-    const legs = { name: 'Legs', muscleGroups: ['quads' as const] };
+    await expect(save({ name: 'bro split' })).rejects.toThrow("There's already a Split called Bro Split");
+    const legs = { name: 'Leg Day', muscleGroups: ['quads' as const] };
     await expect(save({ categories: [legs, { id: push.id }, { id: push.id }] })).rejects.toThrow(
       'Push is in the Split twice',
     );
@@ -403,7 +407,7 @@ describe('Saving a Split as it was edited', () => {
       name: 'PPL',
       entries: [{ category: { id: push.id } }, { category: { id: pull.id } }],
     });
-    expect(await tracker.getCategoryCalled('Legs')).toBeUndefined();
+    expect(await tracker.getCategoryCalled('Leg Day')).toBeUndefined();
   });
 
   it('is refused for a deleted Split', async () => {

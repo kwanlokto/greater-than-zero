@@ -53,6 +53,10 @@ export const settings = sqliteTable('settings', {
   proteinTarget: real('protein_target'),
   carbsTarget: real('carbs_target'),
   fatTarget: real('fat_target'),
+  // The built-in Split next up comes from, when it's one of those: switched
+  // on as it is, never copied. At most one Split is active, this or one of
+  // the lifter's (see splits.isActive), which the core enforces.
+  activeBuiltInSplitId: text('active_built_in_split_id').references(() => builtInSplits.id),
 });
 
 // How an Exercise's Sets are recorded. Stored as plain text with no CHECK
@@ -99,7 +103,7 @@ export const exercises = sqliteTable('exercises', {
   note: text('note'),
 });
 
-// The Splits Notch comes with, to pick from. Only migrations write the three
+// The Splits Notch comes with, switched on and off as they are. Only migrations write the three
 // built-in tables, with fixed IDs and timestamps, so they're the same on every
 // install and in every Backup file. A later change updates their rows in
 // place, never deletes and re-inserts them, so each ID always means the same

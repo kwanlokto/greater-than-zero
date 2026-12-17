@@ -1,16 +1,43 @@
-// What the Library lists, on its two tabs: the lifter's Splits and the
+// What the Library lists, on its two tabs: the Splits, the lifter's and the
 // built-in ones, and the Exercise library.
 
-export const splitsTitles = { yours: 'Your splits', builtIn: 'Built-in splits' } as const;
+export const splitsTitles = {
+  active: 'Active split',
+  yours: 'Your splits',
+  builtIn: 'Built-in splits',
+} as const;
 
-// The lifter's Splits, every one theirs to change, whether they named it or
-// it came from a built-in Split: the active one first, as it decides what's
-// next up, then the others in the order given.
-export function yourSplits<S extends { isActive: boolean }>(splits: S[]): S[] {
-  return [
-    ...splits.filter(({ isActive }) => isActive),
-    ...splits.filter(({ isActive }) => !isActive),
-  ];
+export const splitsLines = {
+  active: "The active split decides what's next up on Today.",
+  noneActive: "No split active. Open one and switch it on to see what's next up on Today.",
+  noneYours: 'Splits you make yourself show here.',
+} as const;
+
+// The Splits tab's sections: the active Split on its own, the lifter's or a
+// built-in one, as it decides what's next up; then the lifter's other Splits
+// and the other built-in ones, each in the order given.
+export type SplitsSections<Own, BuiltIn> = {
+  // Null with none switched on.
+  active: { kind: 'yours'; split: Own } | { kind: 'builtIn'; split: BuiltIn } | null;
+  yours: Own[];
+  builtIn: BuiltIn[];
+};
+
+export function splitsSections<
+  Own extends { isActive: boolean },
+  BuiltIn extends { isActive: boolean },
+>(yours: Own[], builtIn: BuiltIn[]): SplitsSections<Own, BuiltIn> {
+  const own = yours.find(({ isActive }) => isActive);
+  const offered = builtIn.find(({ isActive }) => isActive);
+  return {
+    active: own
+      ? { kind: 'yours', split: own }
+      : offered
+        ? { kind: 'builtIn', split: offered }
+        : null,
+    yours: yours.filter(split => split !== own),
+    builtIn: builtIn.filter(split => split !== offered),
+  };
 }
 
 export type ExerciseSection<E> = { title: string; exercises: E[] };

@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 
-import { createTestDatabaseBefore, migrateToLatest } from './test-database';
+import { createTestDatabase, createTestDatabaseBefore, migrateToLatest } from './test-database';
 import { findExerciseByName, startsWithOf } from './test-helpers';
 import { createTracker } from './tracker';
 
@@ -21,6 +21,16 @@ function addBenchWorkout(db: OldDatabase) {
   db.run(sql`INSERT INTO sets (id, exercise_entry_id, position, weight, weight_unit, reps, logged_at)
              VALUES ('set-1', 'entry-1', 0, 60, 'kg', 10, 1790636500000),
                     ('set-2', 'entry-1', 1, 60, 'kg', 8, 1790636700000)`);
+}
+
+// The lifter's own Categories among `categories`, leaving out the built-in
+// Splits' ones every phone is given by `0044`, whose IDs are the built-in
+// Categories' own.
+function theirs<T extends { id: string }>(db: OldDatabase, categories: T[]) {
+  const builtIn = new Set(
+    db.all<{ id: string }>(sql`SELECT id FROM built_in_categories`).map(({ id }) => id),
+  );
+  return categories.filter(({ id }) => !builtIn.has(id));
 }
 
 function columnsOf(db: OldDatabase, table: string) {
@@ -248,7 +258,7 @@ describe('Migrations', () => {
       migrateToLatest(db);
 
       const tracker = createTracker(db);
-      expect((await tracker.getCategories()).map(({ name }) => name)).toEqual([
+      expect(theirs(db, await tracker.getCategories()).map(({ name }) => name)).toEqual([
         'Lower',
         'Pull',
         'Push',
@@ -378,7 +388,7 @@ describe('Migrations', () => {
         name: 'Pull',
         startsWith: { from: 'nothing', exercises: [] },
       });
-      expect((await tracker.getCategories()).map(({ name }) => name)).toEqual([
+      expect(theirs(db, await tracker.getCategories()).map(({ name }) => name)).toEqual([
         'Chest & Back',
         'Legs',
         'Lower',
@@ -522,7 +532,7 @@ describe('Migrations', () => {
 
       migrateToLatest(db);
 
-      const categories = await createTracker(db).getCategories();
+      const categories = theirs(db, await createTracker(db).getCategories());
       expect(categories.map(({ name, muscleGroups }) => [name, muscleGroups])).toEqual([
         ['Bench Day', ['chest', 'biceps']],
         ['Leg Day', ['quads']],
@@ -671,5 +681,49 @@ describe('Migrations', () => {
       db.all(sql`SELECT id FROM exercise_entries
                  WHERE deleted_at IS NOT NULL AND updated_at = deleted_at ORDER BY id`),
     ).toEqual([{ id: 'entry-2' }, { id: 'entry-3' }]);
+  });
+
+  it("give every phone the built-in Splits' Categories, keeping the lifter's of a name", async () => {
+    const db = createTestDatabaseBefore('0044_built_in_categories');
+    // The lifter's own Push, in their capitals and with their muscle groups,
+    // and a Legs an older app deleted.
+    db.run(sql`INSERT INTO categories (id, name) VALUES ('theirs', 'push')`);
+    db.run(sql`INSERT INTO category_muscle_groups (id, category_id, muscle_group)
+               VALUES ('theirs-chest', 'theirs', 'chest')`);
+    db.run(sql`INSERT INTO categories (id, name, deleted_at)
+               VALUES ('gone', 'Legs', 1790637000000)`);
+
+    migrateToLatest(db);
+
+    const categories = await createTracker(db).getCategories();
+    expect(categories.map(({ name }) => name).sort()).toEqual(
+      [
+        'Arms',
+        'Back',
+        'Chest',
+        'Chest & Back',
+        'Full Body',
+        'Legs',
+        'Lower',
+        'Pull',
+        'push',
+        'Shoulders',
+        'Shoulders & Arms',
+        'Upper',
+      ].sort(),
+    );
+    const called = (name: string) => categories.find(category => category.name === name);
+    expect(called('push')).toEqual({ id: 'theirs', name: 'push', muscleGroups: ['chest'] });
+    expect(called('Legs')?.id).not.toBe('gone');
+    expect(called('Legs')?.muscleGroups).toEqual(['quads', 'hamstrings', 'glutes', 'calves', 'core']);
+    expect(called('Chest & Back')?.muscleGroups).toEqual(['chest', 'back']);
+  });
+
+  it('make the same built-in Categories on every phone', () => {
+    const rowsOf = (db: ReturnType<typeof createTestDatabase>) =>
+      db.all(sql`SELECT id, name, created_at, updated_at FROM categories ORDER BY id`);
+
+    expect(rowsOf(createTestDatabase())).toEqual(rowsOf(createTestDatabase()));
+    expect(rowsOf(createTestDatabase())).toHaveLength(12);
   });
 });

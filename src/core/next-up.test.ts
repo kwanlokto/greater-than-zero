@@ -348,7 +348,7 @@ describe('The active Split', () => {
 
   it('is the one switched on, with its Categories in order', async () => {
     const tracker = createTracker(createTestDatabase());
-    await createSplitWith(tracker, 'Upper / Lower', ['Upper', 'Lower']);
+    await createSplitWith(tracker, 'Upper & Lower', ['Upper', 'Lower']);
     const { split } = await createSplitWith(tracker, 'PPL', ['Push', 'Pull', 'Legs']);
 
     await tracker.setActiveSplit(split.id);
@@ -362,11 +362,11 @@ describe('The active Split', () => {
   // Next up is nothing then, so Today tells an empty Split from none by this.
   it('is there with no Categories', async () => {
     const tracker = createTracker(createTestDatabase());
-    const split = await tracker.createSplit('Arnold');
+    const split = await tracker.createSplit('Bro Split');
 
     await tracker.setActiveSplit(split.id);
 
-    expect(await activeSplitAsToday(tracker)).toEqual({ name: 'Arnold', order: [] });
+    expect(await activeSplitAsToday(tracker)).toEqual({ name: 'Bro Split', order: [] });
   });
 
   it('is nothing before any Split, with every one switched off, and once the active one is deleted', async () => {
@@ -388,12 +388,12 @@ describe('The active Split', () => {
     const {
       split: upperLower,
       categories: [, lower],
-    } = await createSplitWith(tracker, 'Upper / Lower', ['Upper', 'Lower']);
+    } = await createSplitWith(tracker, 'Upper & Lower', ['Upper', 'Lower']);
     await tracker.setActiveSplit(ppl.id);
 
     await tracker.setActiveSplit(upperLower.id);
     expect(await activeSplitAsToday(tracker)).toEqual({
-      name: 'Upper / Lower',
+      name: 'Upper & Lower',
       order: ['Upper', 'Lower'],
     });
 
@@ -401,11 +401,11 @@ describe('The active Split', () => {
     await tracker.saveSplit(upperLower.id, {
       name: 'Legs first',
       isActive: true,
-      categories: [{ id: lower.id }, { name: 'Arms', muscleGroups: ['biceps'] }],
+      categories: [{ id: lower.id }, { name: 'Curls', muscleGroups: ['biceps'] }],
     });
     expect(await activeSplitAsToday(tracker)).toEqual({
       name: 'Legs first',
-      order: ['Lower', 'Arms'],
+      order: ['Lower', 'Curls'],
     });
   });
 });

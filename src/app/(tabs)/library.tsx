@@ -10,7 +10,7 @@ import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { TabRow } from '@/components/tab-row';
 import { tracker } from '@/database';
-import { splitsTitles, yourSplits } from '@/library-lists';
+import { splitsLines, splitsSections, splitsTitles } from '@/library-lists';
 import { describeBuiltInOrder, describeCategoryOrder } from '@/split-labels';
 import { useAppTheme } from '@/theme';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
@@ -58,62 +58,89 @@ export default function LibraryScreen() {
   );
 }
 
-// The lifter's Splits, the active one first, each opening to change or delete
-// it; then the built-in Splits they have none of the name of, each opening a
-// preview to use it from.
+// The active Split first, the lifter's or a built-in one, as it decides
+// what's next up; then the lifter's other Splits, each opening to change or
+// delete it; then the built-in Splits they have none of the name of, each
+// opening to switch it on or off.
 function SplitsTab() {
   const router = useRouter();
   const splits = useTrackerQuery(() => tracker.getSplits(), []);
   const builtIn = useTrackerQuery(() => tracker.getBuiltInSplitsToPick(), []);
-  // Drawn once both are there, so the built-in Splits don't arrive late
-  // under the lifter's own.
+  // Drawn once both are there, so neither section arrives late, and the
+  // active Split is found in whichever list has it.
   const ready = useAllLoaded([splits, builtIn]);
+
+  function openYours(id: string) {
+    router.push({ pathname: '/splits/[id]', params: { id } });
+  }
+  function openBuiltIn(id: string) {
+    // navigate, not push, so a double tap opens it once.
+    router.navigate({ pathname: '/splits/built-in', params: { id } });
+  }
+
+  const sections = ready && splits && builtIn ? splitsSections(splits, builtIn) : undefined;
+  const active = sections?.active;
 
   return (
     <Screen
       onTab
       fab={<Fab label="New split" onTab onPress={() => router.push('/splits/new')} />}
     >
-      {ready && splits && (
-        <Section title={splitsTitles.yours}>
-          {splits.length === 0 ? (
-            <Note>
-              No splits yet. A split runs your categories in turn, e.g. Push → Pull → Legs, so
-              Today knows what's next. Start from one of Notch's, or make your own.
-            </Note>
-          ) : (
+      {sections && (
+        <Section title={splitsTitles.active}>
+          {active ? (
             <>
-              <Note>The active split decides what's next up on Today.</Note>
+              <Note>{splitsLines.active}</Note>
               <ListGroup>
-                {yourSplits(splits).map(split => (
+                {active.kind === 'yours' ? (
                   <ListRow
-                    key={split.id}
-                    title={split.name}
-                    subtitle={describeCategoryOrder(split)}
-                    value={split.isActive ? 'Active' : undefined}
-                    highlighted={split.isActive}
-                    onPress={() =>
-                      router.push({ pathname: '/splits/[id]', params: { id: split.id } })
-                    }
+                    title={active.split.name}
+                    subtitle={describeCategoryOrder(active.split)}
+                    highlighted
+                    onPress={() => openYours(active.split.id)}
                   />
-                ))}
+                ) : (
+                  <ListRow
+                    title={active.split.name}
+                    subtitle={describeBuiltInOrder(active.split)}
+                    highlighted
+                    onPress={() => openBuiltIn(active.split.id)}
+                  />
+                )}
               </ListGroup>
             </>
+          ) : (
+            <Note>{splitsLines.noneActive}</Note>
           )}
         </Section>
       )}
-      {ready && builtIn && builtIn.length > 0 && (
+      {sections && (
+        <Section title={splitsTitles.yours}>
+          {sections.yours.length === 0 ? (
+            <Note>{splitsLines.noneYours}</Note>
+          ) : (
+            <ListGroup>
+              {sections.yours.map(split => (
+                <ListRow
+                  key={split.id}
+                  title={split.name}
+                  subtitle={describeCategoryOrder(split)}
+                  onPress={() => openYours(split.id)}
+                />
+              ))}
+            </ListGroup>
+          )}
+        </Section>
+      )}
+      {sections && sections.builtIn.length > 0 && (
         <Section title={splitsTitles.builtIn}>
           <ListGroup>
-            {builtIn.map(split => (
+            {sections.builtIn.map(split => (
               <ListRow
                 key={split.id}
                 title={split.name}
                 subtitle={describeBuiltInOrder(split)}
-                // navigate, not push, so a double tap opens it once.
-                onPress={() =>
-                  router.navigate({ pathname: '/splits/built-in', params: { id: split.id } })
-                }
+                onPress={() => openBuiltIn(split.id)}
               />
             ))}
           </ListGroup>

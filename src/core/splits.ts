@@ -3,25 +3,30 @@
 import { and, asc, eq, notInArray, sql, type SQL } from 'drizzle-orm';
 
 import { moveInList, notDeleted, positionAfterLast, softDelete, stillThere } from './records';
-import type { BuiltInSplits } from './built-in-splits';
+import type { BuiltInSplit, BuiltInSplits } from './built-in-splits';
 import { inLibraryOrder, type Categories, type Category, type NewCategory } from './categories';
-import { categoryMuscleGroups, splitEntries, splits } from './schema';
+import { categoryMuscleGroups, settings, splitEntries, splits } from './schema';
 import type { SessionHistory } from './session-history';
 import { withStartsWith, type CategoryExercises } from './starting-exercises';
 import type { TrackerDatabase } from './tracker';
 
 // Categories done in turn, e.g. Push → Pull → Legs. The active one decides
-// which Category is next up.
+// which Category is next up. It's the lifter's own, or a built-in one (see
+// built-in-splits.ts), switched on as it is.
 export type Split = {
+  // A built-in one's is the built-in Split's.
   id: string;
   name: string;
   isActive: boolean;
+  // Notch's, whose name and Categories never change, or the lifter's own.
+  builtIn: boolean;
   // In the order they come up.
   entries: SplitEntry[];
 };
 
 // A Category at its place in a Split.
 export type SplitEntry = {
+  // In a built-in Split, the built-in Category's.
   id: string;
   category: Category;
 };
@@ -46,15 +51,31 @@ export function canAddToSplit(split: Pick<Split, 'entries'>, categoryId: string)
   return split.entries.every(({ category }) => category.id !== categoryId);
 }
 
-// The Split next up comes from.
+// The lifter's Split next up comes from, when it's one of theirs.
 function activeSplit() {
   return and(eq(splits.isActive, true), notDeleted(splits));
 }
 
-// Leaves no Split active, before another is switched on: there's never more
-// than one.
+// Leaves no Split active, the lifter's or built-in, before another is
+// switched on: there's never more than one.
 function switchOffActive(tx: TrackerDatabase): void {
   tx.update(splits).set({ isActive: false }).where(eq(splits.isActive, true)).run();
+  tx.update(settings).set({ activeBuiltInSplitId: null }).run();
+}
+
+// The built-in Split as the Split it runs, each Category the lifter's of its
+// name. One with none of a name, which a migration sees never happens, is
+// left out.
+function asSplit(builtIn: BuiltInSplit): Split {
+  return {
+    id: builtIn.id,
+    name: builtIn.name,
+    isActive: builtIn.isActive,
+    builtIn: true,
+    entries: builtIn.categories.flatMap(({ id, name, muscleGroups, theirs }) =>
+      theirs ? [{ id, category: { id: theirs, name, muscleGroups } }] : [],
+    ),
+  };
 }
 
 // The lifter's Split called `name`, whatever its capitals ("arnold" is
@@ -63,7 +84,7 @@ function switchOffActive(tx: TrackerDatabase): void {
 export function findSplitCalled(
   q: TrackerDatabase,
   name: string,
-): Omit<Split, 'entries'> | undefined {
+): Pick<Split, 'id' | 'name' | 'isActive'> | undefined {
   return q
     .select({ id: splits.id, name: splits.name, isActive: splits.isActive })
     .from(splits)
@@ -77,21 +98,15 @@ function requireSplitName(typed: string): string {
   return name;
 }
 
-// Refuses a name another Split has. `renamingId` is the Split being renamed,
-// which may change its own name's capitals.
-function refuseTaken(tx: TrackerDatabase, name: string, renamingId?: string): void {
-  const taken = findSplitCalled(tx, name);
-  if (taken && taken.id !== renamingId) {
-    throw new Error(`There's already a Split called ${taken.name}`);
-  }
-}
-
 type SplitDependencies = {
   db: TrackerDatabase;
   now: () => Date;
   history: Pick<SessionHistory, 'lastDoneAmong'>;
   categories: Pick<Categories, 'requireCategory' | 'create'>;
-  builtInSplits: Pick<BuiltInSplits, 'requireBuiltInSplit'>;
+  builtInSplits: Pick<
+    BuiltInSplits,
+    'requireBuiltInSplit' | 'findActiveBuiltInSplitId' | 'findBuiltInSplitCalled'
+  >;
 };
 
 export type Splits = ReturnType<typeof createSplits>;
@@ -101,8 +116,27 @@ export function createSplits({
   now,
   history,
   categories,
-  builtInSplits: { requireBuiltInSplit },
+  builtInSplits: { requireBuiltInSplit, findActiveBuiltInSplitId, findBuiltInSplitCalled },
 }: SplitDependencies) {
+  // Refuses a name another Split has, the lifter's or built-in, whatever its
+  // capitals. `renamingId` is the Split being renamed, which may change its
+  // own name's capitals, and keeps a built-in Split's name it took before
+  // (#89).
+  function refuseTaken(tx: TrackerDatabase, name: string, renamingId?: string): void {
+    const taken = findSplitCalled(tx, name);
+    if (taken && taken.id !== renamingId) {
+      throw new Error(`There's already a Split called ${taken.name}`);
+    }
+    const builtIn = findBuiltInSplitCalled(tx, name);
+    if (builtIn && !taken) throw new Error(`There's already a Split called ${builtIn.name}`);
+  }
+
+  // Whether a Split is active, the lifter's or built-in.
+  function anyActive(tx: TrackerDatabase): boolean {
+    const own = tx.select({ id: splits.id }).from(splits).where(activeSplit()).get();
+    return own !== undefined || findActiveBuiltInSplitId(tx) !== null;
+  }
+
   // The Splits matching `where`, by name, each with its Categories in order.
   // Deleted Splits and removed Categories are left out.
   async function findSplits(where: SQL | undefined): Promise<Split[]> {
@@ -131,6 +165,7 @@ export function createSplits({
     });
     return found.map(split => ({
       ...split,
+      builtIn: false,
       entries: split.entries.map(({ id, category: { muscleGroups, ...category } }) => ({
         id,
         category: {
@@ -139,6 +174,15 @@ export function createSplits({
         },
       })),
     }));
+  }
+
+  // The Split next up comes from, the lifter's or built-in. Null with none
+  // switched on.
+  async function findActiveSplit(): Promise<Split | null> {
+    const [own] = await findSplits(activeSplit());
+    if (own) return own;
+    const builtInId = findActiveBuiltInSplitId(db);
+    return builtInId ? asSplit(requireBuiltInSplit(db, builtInId)) : null;
   }
 
   // The Category to do next from the active Split: the one after the
@@ -150,7 +194,7 @@ export function createSplits({
   // with the Exercises set for it, if they're newer, or empty (see
   // StartsWith and startCategory).
   async function findNextUp(): Promise<NextUp | null> {
-    const [active] = await findSplits(activeSplit());
+    const active = await findActiveSplit();
     if (!active || active.entries.length === 0) return null;
     const lastDone = await history.lastDoneAmong(active.entries.map(({ category }) => category.id));
     // -1 when none has been done, so the first one.
@@ -159,56 +203,48 @@ export function createSplits({
   }
 
   const commands = {
-    // A Split made while none is active is the active one at once, so next
-    // up shows without the lifter finding a switch. A name another Split has,
-    // whatever its capitals, is refused.
+    // A Split made while none is active, the lifter's or built-in, is the
+    // active one at once, so next up shows without the lifter finding a
+    // switch. A name another Split has, built-in ones too, whatever its
+    // capitals, is refused.
     async createSplit(name: string): Promise<{ id: string }> {
       const wanted = requireSplitName(name);
       // Checked and inserted together, so there's never more than one active,
       // or two of one name.
       return db.transaction(tx => {
         refuseTaken(tx, wanted);
-        const active = tx.select({ id: splits.id }).from(splits).where(activeSplit()).get();
         return tx
           .insert(splits)
-          .values({ name: wanted, isActive: !active })
+          .values({ name: wanted, isActive: !anyActive(tx) })
           .returning({ id: splits.id })
           .get();
       });
     },
 
-    // The lifter's Split of a built-in one's name, whatever its capitals, as
-    // they left it: a name is one Split. With none, a new one: its name, and
-    // its Categories in order, each the lifter's Category of that name,
-    // whatever its capitals, or a new one with the built-in Category's muscle
-    // groups. Built-in Categories bring no Exercises, so each starts as the
-    // lifter's Category of that name would: from its latest Workout, the
-    // Exercises the lifter set, or empty (see StartsWith). Picking it is
-    // choosing to follow it, so it's the active one, in place of any other.
-    async createSplitFromBuiltIn(builtInSplitId: string): Promise<{ id: string }> {
-      // Together, so a failure leaves no Split or Categories behind, and a
-      // double tap finds the Split the first one made.
-      return db.transaction(tx => {
+    // Makes the built-in Split the active one, as it is, in place of any
+    // other. One the lifter has a Split of the name of, whatever its capitals,
+    // which the Library hides, switches theirs on instead: a name is one
+    // Split.
+    async switchOnBuiltInSplit(builtInSplitId: string): Promise<void> {
+      // Together, so there's never more than one active, or none after a
+      // failure.
+      db.transaction(tx => {
         const builtIn = requireBuiltInSplit(tx, builtInSplitId);
         const theirs = findSplitCalled(tx, builtIn.name);
-        // Already the active one, it's left as it is.
-        if (theirs?.isActive) return { id: theirs.id };
         switchOffActive(tx);
         if (theirs) {
           tx.update(splits).set({ isActive: true }).where(eq(splits.id, theirs.id)).run();
-          return { id: theirs.id };
+        } else {
+          tx.update(settings).set({ activeBuiltInSplitId: builtIn.id }).run();
         }
-        const split = tx
-          .insert(splits)
-          .values({ name: builtIn.name, isActive: true })
-          .returning({ id: splits.id })
-          .get();
-        // Each as the preview showed it (see BuiltInCategory).
-        builtIn.categories.forEach((category, position) => {
-          const categoryId = category.theirs ?? categories.create(tx, category).id;
-          tx.insert(splitEntries).values({ splitId: split.id, categoryId, position }).run();
-        });
-        return split;
+      });
+    },
+
+    // Leaves no Split active, when the built-in Split is the active one (or,
+    // as above, the lifter's Split of its name). Otherwise changes nothing.
+    async switchOffBuiltInSplit(builtInSplitId: string): Promise<void> {
+      db.transaction(tx => {
+        if (requireBuiltInSplit(tx, builtInSplitId).isActive) switchOffActive(tx);
       });
     },
 
@@ -392,11 +428,11 @@ export function createSplits({
       return split;
     },
 
-    // The Split next up comes from, its Categories in order. Null with none
-    // switched on. Unlike getNextUp, it's there when the Split is empty.
-    async getActiveSplit(): Promise<Split | null> {
-      const [active] = await findSplits(activeSplit());
-      return active ?? null;
+    // The Split next up comes from, the lifter's or built-in, its Categories
+    // in order. Null with none switched on. Unlike getNextUp, it's there when
+    // the Split is empty.
+    getActiveSplit(): Promise<Split | null> {
+      return findActiveSplit();
     },
 
     // The Category to do next from the active Split, with what starting it

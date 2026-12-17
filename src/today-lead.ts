@@ -34,14 +34,17 @@ export type TodayLead =
       sectionTitle: string;
       actions: TodayAction[];
       // In place of Next up, when nothing is: why, on a card that opens the
-      // empty Split that's switched on, or with none the Library's Splits.
+      // empty Split that's switched on, when it's the lifter's own, or else the
+      // Library's Splits.
       nothingNextUp: { title: string; detail: string; emptySplitId: string | null } | null;
     };
 
-// The active Split, as Today reads it: its name and its Categories in order.
+// The active Split, as Today reads it: its name and its Categories in order,
+// and whether it's a built-in one, which S33 doesn't open.
 type ActiveSplit = {
   id: string;
   name: string;
+  builtIn: boolean;
   entries: { category: { id: string; name: string } }[];
 };
 
@@ -93,7 +96,10 @@ export function todayLead({
     actions: [],
     nothingNextUp: following
       ? null
-      : { ...nothingNextUp(activeSplit), emptySplitId: activeSplit?.id ?? null },
+      : {
+          ...nothingNextUp(activeSplit),
+          emptySplitId: activeSplit && !activeSplit.builtIn ? activeSplit.id : null,
+        },
   };
 }
 

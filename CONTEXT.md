@@ -17,11 +17,11 @@ The Category the active Split suggests doing next: the one after the Category of
 _Avoid_: Next workout (it's a Category)
 
 **Split**:
-An ordered cycle of Categories, such as Push → Pull → Legs, done in turn whatever the weekday. The lifter keeps several, and the active one decides Next up. A name is one Split, whatever its capitals.
+An ordered cycle of Categories, such as Push → Pull → Legs, done in turn whatever the weekday. The lifter keeps several, and the active one, theirs or a Built-in Split, decides Next up. A name is one Split, whatever its capitals, Built-in Splits included.
 _Avoid_: Rotation, routine, program, schedule
 
 **Built-in Split**:
-A Split Notch comes with, to pick from: its Categories by name, in order, each with its Muscle groups and no Exercises. Using one makes the lifter's own Split, which is theirs to change, or switches on the one they already have by its name, as they left it.
+A Split Notch comes with, switched on and off as it is and never copied: its name and its Categories in order never change. Its Categories are the lifter's of those names, which every phone has, each made with its Muscle groups and no Exercises. A Split the lifter made from one before keeps its name, and takes the Built-in Split's place.
 _Avoid_: Template, preset, program
 
 **Starting Exercises**:

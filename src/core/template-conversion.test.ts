@@ -6,6 +6,7 @@ import {
   migrateToLatest,
   schemaVersionBefore,
 } from './test-database';
+import { builtInSplitCategoryNames } from './test-helpers';
 import { createTracker } from './tracker';
 
 type OldDatabase = ReturnType<typeof createTestDatabaseBefore>;
@@ -67,11 +68,10 @@ describe('Templates becoming Categories', () => {
     const tracker = createTracker(db);
     const categoryOf = async (date: string) =>
       (await tracker.getDay(date)).workouts.map(workout => workout.categoryName);
-    expect((await tracker.getCategories()).map(category => category.name)).toEqual([
-      'Legs',
-      'Pull',
-      'Push',
-    ]);
+    // With the built-in Splits' other Categories, which every phone has.
+    expect((await tracker.getCategories()).map(category => category.name)).toEqual(
+      builtInSplitCategoryNames,
+    );
     expect(await categoryOf('2026-11-02')).toEqual(['Push']);
     expect(await categoryOf('2026-11-08')).toEqual([null]);
   });

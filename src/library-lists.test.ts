@@ -1,23 +1,49 @@
-import { exerciseSections, yourSplits } from '@/library-lists';
+import { exerciseSections, splitsSections, type SplitsSections } from '@/library-lists';
 
 const split = (name: string, isActive = false) => ({ name, isActive });
 const names = (listed: { name: string }[]) => listed.map(({ name }) => name);
 
-describe("The Library's Your splits", () => {
-  it('puts the active Split first, the others in the order given', () => {
-    const splits = [split('Arnold'), split('Push / Pull / Legs', true), split('Upper / Lower')];
-
-    expect(names(yourSplits(splits))).toEqual(['Push / Pull / Legs', 'Arnold', 'Upper / Lower']);
+describe("The Library's Splits", () => {
+  const builtIn = (name: string, isActive = false) => ({ name, isActive, builtIn: true });
+  type Named = { name: string; isActive: boolean };
+  const listed = (sections: SplitsSections<Named, Named>) => ({
+    active: sections.active && {
+      kind: sections.active.kind,
+      name: sections.active.split.name,
+    },
+    yours: names(sections.yours),
+    builtIn: names(sections.builtIn),
   });
 
-  it('keeps the order given with none active', () => {
-    const splits = [split('Arnold'), split('Home gym'), split('Upper / Lower')];
+  it("takes the lifter's active Split out of Your splits, into its own section", () => {
+    const yours = [split('Arnold Mine'), split('Home gym', true), split('PPL')];
+    const offered = [builtIn('Full Body'), builtIn('Upper / Lower')];
 
-    expect(names(yourSplits(splits))).toEqual(['Arnold', 'Home gym', 'Upper / Lower']);
+    expect(listed(splitsSections(yours, offered))).toEqual({
+      active: { kind: 'yours', name: 'Home gym' },
+      yours: ['Arnold Mine', 'PPL'],
+      builtIn: ['Full Body', 'Upper / Lower'],
+    });
   });
 
-  it('is empty with no Splits', () => {
-    expect(yourSplits([])).toEqual([]);
+  it('takes an active built-in Split out of Built-in splits, into the same section', () => {
+    const yours = [split('Home gym'), split('PPL')];
+    const offered = [builtIn('Full Body'), builtIn('Upper / Lower', true), builtIn('Arnold')];
+
+    expect(listed(splitsSections(yours, offered))).toEqual({
+      active: { kind: 'builtIn', name: 'Upper / Lower' },
+      yours: ['Home gym', 'PPL'],
+      builtIn: ['Full Body', 'Arnold'],
+    });
+  });
+
+  it('has no active Split with none switched on, and lists the rest as given', () => {
+    expect(listed(splitsSections([split('PPL'), split('Home gym')], [builtIn('Arnold')]))).toEqual({
+      active: null,
+      yours: ['PPL', 'Home gym'],
+      builtIn: ['Arnold'],
+    });
+    expect(listed(splitsSections([], []))).toEqual({ active: null, yours: [], builtIn: [] });
   });
 });
 

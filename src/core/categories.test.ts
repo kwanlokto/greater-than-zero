@@ -1,11 +1,13 @@
 import { createTestDatabase } from './test-database';
 import {
+  builtInSplitCategoryNames,
   createCategoryCalled,
   deleteCategoryAsOlderAppsDid,
   doCategoryWorkout,
   doWorkout,
   findExerciseByName,
   names,
+  withoutBuiltIn,
   startTestWorkout,
   startWorkoutWith,
 } from './test-helpers';
@@ -16,6 +18,21 @@ async function categoryNameOf(tracker: Tracker, workoutId: string) {
 }
 
 describe('Categories', () => {
+  it("start as the built-in Splits' ones, so any of those Splits can be switched on as it is", async () => {
+    const tracker = createTracker(createTestDatabase());
+
+    expect(await tracker.getCategories()).toEqual(
+      builtInSplitCategoryNames.map(name => ({
+        id: expect.any(String),
+        name,
+        muscleGroups: expect.any(Array),
+      })),
+    );
+    expect(await tracker.getCategoryCalled('Legs')).toMatchObject({
+      muscleGroups: ['quads', 'hamstrings', 'glutes', 'calves', 'core'],
+    });
+  });
+
   it('are given to a Workout by name, which makes one when there is none called that', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workout } = await startWorkoutWith(tracker, 'Bench Press');
@@ -25,13 +42,13 @@ describe('Categories', () => {
     });
 
     await tracker.setWorkoutCategory(workout.id, {
-      name: '  Push ',
+      name: '  Bench Day ',
       muscleGroups: ['triceps', 'chest', 'shoulders'],
     });
 
-    expect(await categoryNameOf(tracker, workout.id)).toBe('Push');
-    expect(await tracker.getCategories()).toEqual([
-      { id: expect.any(String), name: 'Push', muscleGroups: ['chest', 'shoulders', 'triceps'] },
+    expect(await categoryNameOf(tracker, workout.id)).toBe('Bench Day');
+    expect(withoutBuiltIn(await tracker.getCategories())).toEqual([
+      { id: expect.any(String), name: 'Bench Day', muscleGroups: ['chest', 'shoulders', 'triceps'] },
     ]);
   });
 
@@ -39,40 +56,40 @@ describe('Categories', () => {
     const tracker = createTracker(createTestDatabase());
     const first = await doWorkout(tracker, 'Bench Press', [{ weight: 60, reps: 10 }]);
     const second = await doWorkout(tracker, 'Bench Press', [{ weight: 60, reps: 10 }]);
-    await tracker.setWorkoutCategory(first.id, { name: 'Push', muscleGroups: ['chest'] });
+    await tracker.setWorkoutCategory(first.id, { name: 'Bench Day', muscleGroups: ['chest'] });
 
     await expect(
-      tracker.setWorkoutCategory(second.id, { name: 'push', muscleGroups: ['back'] }),
-    ).rejects.toThrow("There's already a Category called Push");
+      tracker.setWorkoutCategory(second.id, { name: 'bench day', muscleGroups: ['back'] }),
+    ).rejects.toThrow("There's already a Category called Bench Day");
 
-    expect(await tracker.getCategories()).toMatchObject([
-      { name: 'Push', muscleGroups: ['chest'] },
+    expect(withoutBuiltIn(await tracker.getCategories())).toMatchObject([
+      { name: 'Bench Day', muscleGroups: ['chest'] },
     ]);
     expect(await categoryNameOf(tracker, second.id)).toBeNull();
   });
 
   it('are given to a Workout in progress or a finished one, by picking one there already', async () => {
     const tracker = createTracker(createTestDatabase());
-    const pull = await createCategoryCalled(tracker, 'Pull');
+    const pull = await createCategoryCalled(tracker, 'Row Day');
     const finished = await doWorkout(tracker, 'Barbell Row', [{ weight: 60, reps: 10 }]);
     const { workout: inProgress } = await startWorkoutWith(tracker, 'Barbell Row');
 
     await tracker.setWorkoutCategory(finished.id, { id: pull.id });
     await tracker.setWorkoutCategory(inProgress.id, { id: pull.id });
 
-    expect(await categoryNameOf(tracker, finished.id)).toBe('Pull');
-    expect(await categoryNameOf(tracker, inProgress.id)).toBe('Pull');
+    expect(await categoryNameOf(tracker, finished.id)).toBe('Row Day');
+    expect(await categoryNameOf(tracker, inProgress.id)).toBe('Row Day');
   });
 
   it('can be taken off a Workout again', async () => {
     const tracker = createTracker(createTestDatabase());
-    const push = await createCategoryCalled(tracker, 'Push');
+    const push = await createCategoryCalled(tracker, 'Bench Day');
     const { workout } = await doCategoryWorkout(tracker, push.id);
 
     await tracker.setWorkoutCategory(workout.id, null);
 
     expect(await categoryNameOf(tracker, workout.id)).toBeNull();
-    expect(names(await tracker.getCategories())).toEqual(['Push']);
+    expect(names(withoutBuiltIn(await tracker.getCategories()))).toEqual(['Bench Day']);
   });
 
   it("aren't given without a name or a muscle group, to a Workout that isn't there, or from one that isn't", async () => {
@@ -83,27 +100,27 @@ describe('Categories', () => {
       tracker.setWorkoutCategory(workout.id, { name: '  ', muscleGroups: ['chest'] }),
     ).rejects.toThrow('A Category needs a name');
     await expect(
-      tracker.setWorkoutCategory(workout.id, { name: 'Push', muscleGroups: [] }),
+      tracker.setWorkoutCategory(workout.id, { name: 'Bench Day', muscleGroups: [] }),
     ).rejects.toThrow('A Category needs at least one muscle group');
     await expect(tracker.setWorkoutCategory(workout.id, { id: 'no-such' })).rejects.toThrow(
       'No such Category',
     );
     await expect(
-      tracker.setWorkoutCategory('no-such', { name: 'Push', muscleGroups: ['chest'] }),
+      tracker.setWorkoutCategory('no-such', { name: 'Bench Day', muscleGroups: ['chest'] }),
     ).rejects.toThrow('No such Workout');
     // Nothing is left behind by the one that failed.
-    expect(await tracker.getCategories()).toEqual([]);
+    expect(withoutBuiltIn(await tracker.getCategories())).toEqual([]);
   });
 
   it('start a Workout in one, empty when it starts with no Exercises', async () => {
     const tracker = createTracker(createTestDatabase());
-    const legs = await createCategoryCalled(tracker, 'Legs');
+    const legs = await createCategoryCalled(tracker, 'Leg Day');
 
     const workout = await tracker.startCategory(legs.id);
 
     expect(await tracker.getWorkout(workout.id)).toMatchObject({
       categoryId: legs.id,
-      categoryName: 'Legs',
+      categoryName: 'Leg Day',
       entries: [],
     });
     await tracker.discardWorkout(workout.id);
@@ -115,52 +132,58 @@ describe('Categories', () => {
 
   it('are listed by name', async () => {
     const tracker = createTracker(createTestDatabase());
-    for (const name of ['pull', 'Legs', 'Push']) await createCategoryCalled(tracker, name);
+    for (const name of ['row day', 'Leg Day', 'Squat Day']) await createCategoryCalled(tracker, name);
 
-    expect(names(await tracker.getCategories())).toEqual(['Legs', 'pull', 'Push']);
+    expect(names(withoutBuiltIn(await tracker.getCategories()))).toEqual([
+      'Leg Day',
+      'row day',
+      'Squat Day',
+    ]);
   });
 
   it('need a name no other Category has', async () => {
     const tracker = createTracker(createTestDatabase());
-    await createCategoryCalled(tracker, 'Push');
+    await createCategoryCalled(tracker, 'Bench Day');
 
     await expect(tracker.createCategory(' ', ['chest'])).rejects.toThrow('A Category needs a name');
-    await expect(tracker.createCategory('PUSH', ['chest'])).rejects.toThrow(
-      "There's already a Category called Push",
+    await expect(tracker.createCategory('BENCH DAY', ['chest'])).rejects.toThrow(
+      "There's already a Category called Bench Day",
     );
   });
 
   it("have muscle groups, each once, in the library's order", async () => {
     const tracker = createTracker(createTestDatabase());
 
-    const pull = await tracker.createCategory('Pull', ['biceps', 'back', 'biceps']);
+    const pull = await tracker.createCategory('Row Day', ['biceps', 'back', 'biceps']);
 
     expect(pull.muscleGroups).toEqual(['back', 'biceps']);
-    expect(await tracker.getCategories()).toMatchObject([
-      { name: 'Pull', muscleGroups: ['back', 'biceps'] },
+    expect(withoutBuiltIn(await tracker.getCategories())).toMatchObject([
+      { name: 'Row Day', muscleGroups: ['back', 'biceps'] },
     ]);
   });
 
   it('need at least one muscle group', async () => {
     const tracker = createTracker(createTestDatabase());
 
-    await expect(tracker.createCategory('Push', [])).rejects.toThrow(
+    await expect(tracker.createCategory('Bench Day', [])).rejects.toThrow(
       'A Category needs at least one muscle group',
     );
-    expect(await tracker.getCategories()).toEqual([]);
+    expect(withoutBuiltIn(await tracker.getCategories())).toEqual([]);
   });
 
   it('have their muscle groups changed, a group taken out coming back when picked again', async () => {
     const tracker = createTracker(createTestDatabase());
-    const pull = await tracker.createCategory('Pull', ['back', 'biceps']);
+    const pull = await tracker.createCategory('Row Day', ['back', 'biceps']);
 
     await tracker.setCategoryMuscleGroups(pull.id, ['back']);
-    expect(await tracker.getCategories()).toMatchObject([{ muscleGroups: ['back'] }]);
+    expect(withoutBuiltIn(await tracker.getCategories())).toMatchObject([
+      { muscleGroups: ['back'] },
+    ]);
 
     await tracker.setCategoryMuscleGroups(pull.id, ['shoulders', 'biceps', 'back']);
     expect(await tracker.getCategory(pull.id)).toEqual({
       id: pull.id,
-      name: 'Pull',
+      name: 'Row Day',
       muscleGroups: ['back', 'shoulders', 'biceps'],
     });
     expect(await tracker.getCategory('no-such')).toBeUndefined();
@@ -168,7 +191,7 @@ describe('Categories', () => {
 
   it("can't have their muscle groups taken away, or changed once they're not there", async () => {
     const tracker = createTracker(createTestDatabase());
-    const pull = await tracker.createCategory('Pull', ['back', 'biceps']);
+    const pull = await tracker.createCategory('Row Day', ['back', 'biceps']);
 
     await expect(tracker.setCategoryMuscleGroups(pull.id, [])).rejects.toThrow(
       'A Category needs at least one muscle group',
@@ -176,34 +199,36 @@ describe('Categories', () => {
     await expect(tracker.setCategoryMuscleGroups('no-such', ['back'])).rejects.toThrow(
       'No such Category',
     );
-    expect(await tracker.getCategories()).toMatchObject([{ muscleGroups: ['back', 'biceps'] }]);
+    expect(withoutBuiltIn(await tracker.getCategories())).toMatchObject([
+      { muscleGroups: ['back', 'biceps'] },
+    ]);
   });
 
   it('are found by a typed name, whatever its capitals', async () => {
     const tracker = createTracker(createTestDatabase());
-    const push = await tracker.createCategory('Push', ['chest']);
+    const push = await tracker.createCategory('Bench Day', ['chest']);
 
-    expect(await tracker.getCategoryCalled('  pUSH ')).toEqual(push);
-    expect(await tracker.getCategoryCalled('Pull')).toBeUndefined();
+    expect(await tracker.getCategoryCalled('  bENCH dAY ')).toEqual(push);
+    expect(await tracker.getCategoryCalled('Row Day')).toBeUndefined();
   });
 
   it("deleted by an older app aren't listed, and their names are free again", async () => {
     const db = createTestDatabase();
     const tracker = createTracker(db);
-    const push = await createCategoryCalled(tracker, 'Push');
+    const push = await createCategoryCalled(tracker, 'Bench Day');
 
     deleteCategoryAsOlderAppsDid(db, push.id);
 
-    expect(await tracker.getCategories()).toEqual([]);
-    expect(await tracker.getCategoryCalled('Push')).toBeUndefined();
-    expect(await createCategoryCalled(tracker, 'Push')).toMatchObject({ name: 'Push' });
+    expect(withoutBuiltIn(await tracker.getCategories())).toEqual([]);
+    expect(await tracker.getCategoryCalled('Bench Day')).toBeUndefined();
+    expect(await createCategoryCalled(tracker, 'Bench Day')).toMatchObject({ name: 'Bench Day' });
   });
 });
 
 describe('The Category that narrows Choose exercise', () => {
   it("is the Workout's, in progress or finished, the swapped Exercise's Workout's, or the Category itself", async () => {
     const tracker = createTracker(createTestDatabase());
-    const pull = await tracker.createCategory('Pull', ['back', 'biceps']);
+    const pull = await tracker.createCategory('Row Day', ['back', 'biceps']);
     const { workout: finished } = await doCategoryWorkout(tracker, pull.id);
     const inProgress = await startTestWorkout(tracker, { categoryId: pull.id });
     const row = await findExerciseByName(tracker, 'Barbell Row');

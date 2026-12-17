@@ -87,11 +87,10 @@ describe("Where a Category's Exercises come from, under them as the lifter edits
   });
 });
 
-describe('A built-in Split in the list to pick from', () => {
+describe('A built-in Split in the Library', () => {
   it('shows its Categories in order', () => {
     expect(
       describeBuiltInOrder({
-        id: 'ppl',
         name: 'Push / Pull / Legs',
         categories: [
           { id: 'push', name: 'Push' },
@@ -106,7 +105,6 @@ describe('A built-in Split in the list to pick from', () => {
   it('never starts a wrapped line with an arrow or an ampersand', () => {
     expect(
       describeBuiltInOrder({
-        id: 'push-pull',
         name: 'Push / Pull',
         categories: [
           { id: 'push', name: 'Push & Quads' },
@@ -119,7 +117,6 @@ describe('A built-in Split in the list to pick from', () => {
   it("shows none when it would only say the Split's name again", () => {
     expect(
       describeBuiltInOrder({
-        id: 'full-body',
         name: 'Full Body',
         categories: [{ id: 'full-body', name: 'Full Body' }],
       }),
