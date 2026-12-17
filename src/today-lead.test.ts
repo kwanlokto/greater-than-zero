@@ -57,7 +57,7 @@ describe("Today's lead", () => {
         workout: inProgress,
         title: 'Push',
         sets: 'No sets logged yet',
-        actions: ['splits'],
+        actions: [],
       });
     }
   });
@@ -77,7 +77,7 @@ describe("Today's lead", () => {
       show: 'done',
       sectionTitle: "Today's workout",
       workout: doneToday,
-      actions: ['start another', 'splits'],
+      actions: ['start another'],
       note: 'Next up in Push / Pull / Legs: Pull',
     });
     expect(todayLead({ inProgress: null, doneToday, startingAnother: true, ...following })).toMatchObject({
@@ -89,14 +89,13 @@ describe("Today's lead", () => {
     expect(todayLead({ ...nothingStarted, ...following })).toEqual({
       show: 'start',
       sectionTitle: 'Push / Pull / Legs',
-      actions: ['splits'],
+      actions: [],
       nothingNextUp: null,
     });
   });
 
-  // Splits lives on Today, not in Settings: always beside the section's
-  // title, and last, so it doesn't move as what leads changes.
-  it('always offers Splits, last', () => {
+  // The Splits are in the Library, a tab of their own.
+  it('never offers Splits', () => {
     const inProgress = workoutWith(push);
     const states = [
       { inProgress, doneToday, startingAnother: false },
@@ -106,7 +105,7 @@ describe("Today's lead", () => {
     ];
 
     for (const state of states) {
-      expect(todayLead({ ...state, ...following }).actions.at(-1)).toBe('splits');
+      expect(todayLead({ ...state, ...following }).actions).not.toContain('splits');
     }
   });
 });
@@ -182,7 +181,7 @@ describe("Today's lead, with a Split", () => {
   });
 
   // The card's own label says "Start a workout", so the section doesn't.
-  it('says why nothing is next up with no Split switched on, opening Splits', () => {
+  it("says why nothing is next up with no Split switched on, opening the Library's Splits", () => {
     expect(todayLead({ ...nothingStarted, activeSplit: null, nextUp: null })).toMatchObject({
       show: 'start',
       sectionTitle: "Today's workout",

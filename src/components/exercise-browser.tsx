@@ -14,6 +14,7 @@ import { tracker } from '@/database';
 import { exerciseDetails, otherGroupsLine } from '@/exercise-labels';
 import { exerciseList, type ListedEntry, type ListFor } from '@/exercise-list';
 import { narrowingFor, narrowsByCategory, startingGroupFor } from '@/exercise-narrowing';
+import { exerciseSections } from '@/library-lists';
 import { space, useAppTheme } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 
@@ -21,6 +22,8 @@ type Props = {
   renderExercise: (exercise: Exercise) => ReactElement;
   // Room to leave under the last row, e.g. for a floating button.
   bottomSpace?: number;
+  // On a tab, whose bar already keeps the list clear of the system bar.
+  onTab?: boolean;
   // Offers a new Exercise, from a floating button and when nothing matches,
   // handing over what's typed in the search box as its name, and the muscle
   // group the list is narrowed to, if it's one.
@@ -38,22 +41,31 @@ type Props = {
   // Rows above everything the list holds, such as Interval block on the
   // Workout's chooser.
   header?: ReactNode;
+  // The library split into the lifter's own Exercises and Notch's, under a
+  // title each (see exerciseSections), as the Library lists it. A chooser
+  // keeps one list, so what's looked for isn't pushed down.
+  sectioned?: boolean;
 };
+
+// A row of the library's list: an Exercise, or the title of a section.
+type LibraryRow = { title: string } | { exercise: Exercise };
 
 // The Exercise library with a search bar and muscle-group chips, its rows
 // running the width of the screen. A search looks within the chip picked.
 export function ExerciseBrowser({
   renderExercise,
   bottomSpace = 0,
+  onTab = false,
   onNewExercise,
   listFor = { kind: 'library' },
   onChooseEntry,
   entryIcon = 'arrow_circle_right',
   narrowTo = null,
   header,
+  sectioned = false,
 }: Props) {
   const { colors } = useAppTheme();
-  const bottomInset = useBottomInset();
+  const bottomInset = useBottomInset(onTab);
   const [query, setQuery] = useState('');
   const narrowing = useMemo(() => narrowingFor(narrowTo), [narrowTo]);
   const [chipKey, setChipKey] = useState(narrowing.firstKey);
@@ -85,6 +97,13 @@ export function ExerciseBrowser({
       listFor,
     });
   const allChip = narrowing.chips.find(({ muscleGroups }) => muscleGroups === undefined);
+  const library = list?.library ?? [];
+  const rows: LibraryRow[] = sectioned
+    ? exerciseSections(library).flatMap(({ title, exercises: inIt }) => [
+        { title },
+        ...inIt.map(exercise => ({ exercise })),
+      ])
+    : library.map(exercise => ({ exercise }));
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surface }]}>
@@ -117,8 +136,8 @@ export function ExerciseBrowser({
       </ScrollView>
       <FlatList
         style={styles.list}
-        data={list?.library ?? []}
-        keyExtractor={exercise => exercise.id}
+        data={rows}
+        keyExtractor={row => ('title' in row ? `title ${row.title}` : row.exercise.id)}
         ListHeaderComponent={
           list && (
             <>
@@ -169,7 +188,9 @@ export function ExerciseBrowser({
         }
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        renderItem={({ item }) => renderExercise(item)}
+        renderItem={({ item }) =>
+          'title' in item ? <GroupTitle title={item.title} /> : renderExercise(item.exercise)
+        }
         contentContainerStyle={{
           paddingBottom: bottomInset + bottomSpace + (newExercise ? fabClearance : 0),
         }}
@@ -234,12 +255,15 @@ type RowProps = {
   onPress?: () => void;
   // What pressing it does: a chevron opens it, anything else acts on it.
   icon?: IconName;
+  // False under a section's title that says so already.
+  marksCustom?: boolean;
 };
 
-export function ExerciseRow({ exercise, onPress, icon }: RowProps) {
-  const details = exercise.isCustom
-    ? `${exerciseDetails(exercise)} · Custom`
-    : exerciseDetails(exercise);
+export function ExerciseRow({ exercise, onPress, icon, marksCustom = true }: RowProps) {
+  const details =
+    exercise.isCustom && marksCustom
+      ? `${exerciseDetails(exercise)} · Custom`
+      : exerciseDetails(exercise);
 
   return (
     <ListRow

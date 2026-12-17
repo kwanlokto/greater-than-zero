@@ -17,7 +17,7 @@ import { useTrackerQuery } from '@/use-tracker-query';
 // A built-in Split before it's used: its Categories in order, by name and the
 // muscle groups each trains (the lifter's own for a name they have, as using
 // it keeps theirs), as built-in Categories bring no Exercises. "Use this split" makes it the
-// lifter's own, switched on, and opens it. New split lists only the ones the
+// lifter's own, switched on, and opens it. The Library lists only the ones the
 // lifter has no Split of the name of; reached for one anyway, from a link, it
 // switches theirs on instead, as they left it.
 export default function BuiltInSplitScreen() {
@@ -38,9 +38,8 @@ export default function BuiltInSplitScreen() {
       using.current = false;
       return;
     }
-    // The Split takes the place of this preview and of New split under it,
-    // so going back from it returns to where New split was opened.
-    router.dismiss();
+    // The Split takes the preview's place, so going back from it returns to
+    // the Library.
     router.replace({ pathname: '/splits/[id]', params: { id: made.result.id } });
   }
 

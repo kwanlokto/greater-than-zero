@@ -72,17 +72,6 @@ export default function TodayScreen() {
     if (started) router.push('/workout');
   }
 
-  // To New split when there are none yet, to pick a built-in one or name one;
-  // the list otherwise, to switch one on, change one or make another.
-  async function openSplits() {
-    const splits = await runOrAlert("Couldn't open your splits", () =>
-      tracker.getSplits(),
-    );
-    if (!splits) return;
-    // navigate, not push, so a double tap opens it once.
-    router.navigate(splits.result.length === 0 ? '/splits/new' : '/splits');
-  }
-
   // navigate, not push, so a double tap opens the list once.
   const openRepeat = () => router.navigate('/workout/repeat');
 
@@ -95,7 +84,6 @@ export default function TodayScreen() {
   // The links beside the first section's title.
   const actions: Record<TodayAction, SectionAction> = {
     'start another': { label: 'Start another', onPress: () => setStartingAnother(true) },
-    splits: { label: 'Splits', onPress: openSplits },
   };
 
   if (!ready) return null;
@@ -121,10 +109,9 @@ export default function TodayScreen() {
   return (
     <Screen onTab>
       {/* Only one Workout can be in progress: while one is, its card leads,
-          and the ways to start another stay, disabled. Once one's finished
-          today, it takes the Start section's place, which "Start another"
-          brings back. Splits, beside the title whatever leads, is where the
-          lifter's Splits are kept. */}
+          and the ways to start another go. Once one's finished today, it
+          takes the Start section's place, which "Start another" brings
+          back. The lifter's Splits are kept in the Library. */}
       {lead?.show === 'done' && (
         <Section title={lead.sectionTitle} action={lead.actions.map(each => actions[each])}>
           <LeadCard
@@ -178,12 +165,12 @@ export default function TodayScreen() {
               }
               accessibilityHint={startCard.emptySplitId ? 'Opens the split' : 'Opens your splits'}
               // The empty Split that's switched on, to add Categories to; or
-              // the Splits, to make or switch one on. navigate, not push, so
-              // a double tap opens it once.
+              // the Library's Splits, to make or switch one on. navigate, not
+              // push, so a double tap opens it once.
               onPress={() => {
                 const id = startCard.emptySplitId;
                 if (id) router.navigate({ pathname: '/splits/[id]', params: { id } });
-                else void openSplits();
+                else router.navigate({ pathname: '/library', params: { tab: 'splits' } });
               }}
             />
           ) : (

@@ -3,9 +3,9 @@ import { blockLines } from '@/interval-block-labels';
 import { nextUpIn, nothingNextUp } from '@/split-labels';
 import { doneWorkoutSummary, inProgressTitle, loggedSetsOf } from '@/workout-labels';
 
-// A link beside the first section's title. Splits is always there, last, so
-// it's in the same place whatever leads.
-export type TodayAction = 'start another' | 'splits';
+// A link beside the first section's title. The Splits aren't one: they're in
+// the Library, a tab of their own.
+export type TodayAction = 'start another';
 
 // What leads Today, in its first section: the Workout in progress, the one
 // finished today, or the ways to start one. `actions` are the section's own.
@@ -34,7 +34,7 @@ export type TodayLead =
       sectionTitle: string;
       actions: TodayAction[];
       // In place of Next up, when nothing is: why, on a card that opens the
-      // Splits, or the empty one that's switched on.
+      // empty Split that's switched on, or with none the Library's Splits.
       nothingNextUp: { title: string; detail: string; emptySplitId: string | null } | null;
     };
 
@@ -71,8 +71,7 @@ export function todayLead({
       workout: inProgress,
       title: inProgressTitle(inProgress),
       sets: loggedSetsOf(inProgress),
-      // Changing a Split starts nothing, so it stays.
-      actions: ['splits'],
+      actions: [],
     };
   }
   if (doneToday && !startingAnother) {
@@ -80,18 +79,18 @@ export function todayLead({
       show: 'done',
       sectionTitle: "Today's workout",
       workout: doneToday,
-      actions: ['start another', 'splits'],
+      actions: ['start another'],
       note: activeSplit && nextUp ? nextUpIn(activeSplit.name, nextUp.name) : null,
     };
   }
   // The section is the Split's while it has Categories to suggest. Otherwise
   // the card says "Start a workout", so the section doesn't. The Split's
-  // order isn't on Today, for room: it's under Splits.
+  // order isn't on Today, for room: it's on the Library's Splits.
   const following = activeSplit && activeSplit.entries.length > 0;
   return {
     show: 'start',
     sectionTitle: following ? activeSplit.name : "Today's workout",
-    actions: ['splits'],
+    actions: [],
     nothingNextUp: following
       ? null
       : { ...nothingNextUp(activeSplit), emptySplitId: activeSplit?.id ?? null },

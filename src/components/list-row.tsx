@@ -30,6 +30,10 @@ type RowProps = {
   // One of a list to choose one from: a radio button at the far end, filled
   // for the one that's chosen.
   selected?: boolean;
+  // The one that stands for what's in use, such as the active Split:
+  // Material's selected list item, in the secondary container. Say which in
+  // words too, as `value` does, so the colour isn't the only cue.
+  highlighted?: boolean;
   onPress?: () => void | Promise<void>;
   // False when pressing it does something here rather than opening a screen,
   // so it gets no chevron.
@@ -54,6 +58,7 @@ export function ListRow({
   trailing,
   action,
   selected,
+  highlighted = false,
   onPress,
   opens = true,
   accessibilityLabel,
@@ -69,10 +74,13 @@ export function ListRow({
   const endIcon =
     trailingIcon ?? (choice ? radio : onPress && opens ? 'chevron_right' : undefined);
   const endTone = choice ? (selected ? 'primary' : 'muted') : trailingIconTone;
+  // Everything on a highlighted row takes its container's own text colour.
+  const onHighlight = highlighted ? { color: colors.onSecondaryContainer } : undefined;
   const look = [
     styles.row,
     subtitle !== undefined && styles.twoLines,
     inGroup && [styles.inGroup, { backgroundColor: colors.surfaceContainerLow }],
+    highlighted && { backgroundColor: colors.secondaryContainer },
   ];
 
   const content = (
@@ -84,15 +92,15 @@ export function ListRow({
         </View>
       )}
       <View style={styles.text}>
-        <AppText>{title}</AppText>
+        <AppText style={onHighlight}>{title}</AppText>
         {subtitle !== undefined && (
-          <AppText variant="bodyMedium" tone="muted" numberOfLines={2}>
+          <AppText variant="bodyMedium" tone="muted" numberOfLines={2} style={onHighlight}>
             {subtitle}
           </AppText>
         )}
       </View>
       {value !== undefined && (
-        <AppText variant="labelLarge" tone={valueTone}>
+        <AppText variant="labelLarge" tone={valueTone} style={onHighlight}>
           {value}
         </AppText>
       )}
@@ -101,7 +109,10 @@ export function ListRow({
         (endIcon && (
           <Icon
             name={endIcon}
-            color={endTone === 'primary' ? colors.primary : colors.onSurfaceVariant}
+            color={
+              onHighlight?.color ??
+              (endTone === 'primary' ? colors.primary : colors.onSurfaceVariant)
+            }
           />
         ))}
     </>

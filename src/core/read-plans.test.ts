@@ -26,7 +26,7 @@ const growing = [
   'meals',
 ];
 
-// Where the reads that never go away are mounted: the four tabs, the Workout
+// Where the reads that never go away are mounted: the five tabs, the Workout
 // screen over them, the Workout in progress they share, and the rest-end
 // notification at the root. Each runs again after every change to the
 // database, whichever screen is showing.
@@ -46,6 +46,9 @@ const reads: Record<string, { run(tracker: Tracker): Promise<unknown>; scans?: s
   getWorkoutsToRepeat: { run: tracker => tracker.getWorkoutsToRepeat() },
   getNextUp: { run: tracker => tracker.getNextUp() },
   getActiveSplit: { run: tracker => tracker.getActiveSplit() },
+  // The Library's Splits tab.
+  getSplits: { run: tracker => tracker.getSplits() },
+  getBuiltInSplitsToPick: { run: tracker => tracker.getBuiltInSplitsToPick() },
   getDay: { run: tracker => tracker.getDay(today) },
   getDailyTotals: { run: tracker => tracker.getDailyTotals(today) },
   getMeals: { run: tracker => tracker.getMeals(today) },

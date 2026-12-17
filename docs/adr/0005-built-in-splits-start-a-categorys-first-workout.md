@@ -94,3 +94,11 @@ New split offers five built-in Splits again: Full Body, Upper / Lower, Push / Pu
 - This narrows "every common split": Full Body and Upper / Lower, which that amendment brought back, stay. Push / Pull / Legs + Upper / Lower and Chest & Triceps / Back & Biceps / Legs & Shoulders, two of the five from #69, go.
 - The retired Splits' rows stay, deleted, so their IDs are never used for another. Their Categories stay as they are: a Category the lifter names like one of them, such as Torso, still starts with its muscle groups.
 - A Split the lifter made from a retired one is their own and stays as it is, as does every Category it brought.
+
+## Amendment: the built-in Splits are listed in the Library (2026-12-17)
+
+The Library tab (S47) lists the lifter's Splits and, under "Built-in splits", the built-in Splits they have no Split of the name of, by #72's match, each opening its preview (S42) (#88). New split (S32) asks only for a name: everything above that says New split lists or offers the built-in Splits now means the Library. Picking a built-in Split was mixed up with naming one, and the lifter looked for what Notch offers beside their own Splits rather than inside a form for making one.
+
+- Built-in means the five to pick from, read-only. Every Split the lifter has is their own, to change and delete, whether they named it or it came from a built-in Split, as before. Notch still doesn't remember which built-in Split a Split came from.
+- "Use this split" puts the lifter's Split in the preview's place, so going back from it returns to the Library.
+- The Splits screen (S31) is gone with Today's Splits link: the Library's Splits tab is the one list of Splits.

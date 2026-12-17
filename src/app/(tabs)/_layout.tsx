@@ -57,6 +57,10 @@ export default function TabsLayout() {
         options={{ title: 'Today', header: () => <TodayAppBar />, tabBarIcon: tabIcon('today') }}
       />
       <Tabs.Screen
+        name="library"
+        options={{ title: 'Library', tabBarIcon: tabIcon('library_books') }}
+      />
+      <Tabs.Screen
         name="history"
         options={{ title: 'History', tabBarIcon: tabIcon('calendar_month') }}
       />

@@ -57,7 +57,7 @@ export default function SettingsScreen() {
           }
         />
       </ListGroup>
-      {/* Splits are kept on Today, beside the Start section's title. */}
+      {/* Splits and the Exercise library are on the Library tab. */}
       <Section title="Training">
         <ListGroup>
           {restTimerOn !== undefined && (
@@ -79,12 +79,6 @@ export default function SettingsScreen() {
               }
             />
           )}
-          <ListRow
-            icon="fitness_center"
-            title="Exercise library"
-            subtitle="Rest times and your own exercises"
-            onPress={() => router.navigate('/exercises')}
-          />
         </ListGroup>
       </Section>
       <Section title="Food">

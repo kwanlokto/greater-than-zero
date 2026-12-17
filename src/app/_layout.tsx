@@ -93,7 +93,6 @@ export default function RootLayout() {
                 <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
                 <Stack.Screen name="settings" options={{ title: 'Settings' }} />
                 <Stack.Screen name="macro-targets" options={{ title: 'Macro targets' }} />
-                <Stack.Screen name="exercises/index" options={{ title: 'Exercise library' }} />
                 <Stack.Screen name="exercises/new" options={{ title: 'New exercise' }} />
                 {/* A screen named after what it opens, here and below, has a blank
                     title until that's loaded, so no stand-in word shows first. */}
@@ -101,7 +100,6 @@ export default function RootLayout() {
                 <Stack.Screen name="categories/[id]" options={{ title: '' }} />
                 <Stack.Screen name="categories/new" options={{ title: 'New category' }} />
                 <Stack.Screen name="categories/muscle-groups" options={{ title: '' }} />
-                <Stack.Screen name="splits/index" options={{ title: 'Splits' }} />
                 <Stack.Screen name="splits/new" options={{ title: 'New split' }} />
                 <Stack.Screen name="splits/built-in" options={{ title: 'Built-in split' }} />
                 <Stack.Screen name="splits/[id]" options={{ title: '' }} />
