@@ -25,7 +25,8 @@ type Props = {
   title: string;
   // One line, cut short with "…": the first part is what matters most.
   detail: string;
-  // At the right of the label and the title, such as Start or Discard.
+  // At the right of the label and the title, such as Start or the trash icon
+  // that discards.
   action?: ReactNode;
   onPress: () => void;
   accessibilityHint: string;

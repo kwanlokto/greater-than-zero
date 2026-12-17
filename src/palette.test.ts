@@ -58,6 +58,11 @@ describe.each([
     expect(contrast(palette.primary, palette.notStarted)).toBeGreaterThanOrEqual(3);
   });
 
+  // The trash icon, red with no circle, on the In progress card.
+  it('draws a red icon on what is in progress, at 3 to 1', () => {
+    expect(contrast(palette.error, palette.primaryContainer)).toBeGreaterThanOrEqual(3);
+  });
+
   it("draws a control's outline at 3 to 1 on the screen and on the containers", () => {
     const outlines = surfaces.map((surface): [Role, Role] => ['outline', surface]);
 

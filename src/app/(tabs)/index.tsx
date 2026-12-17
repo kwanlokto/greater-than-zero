@@ -7,6 +7,7 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { ButtonGroup } from '@/components/button-group';
 import { DailyTotalsCard } from '@/components/daily-totals-card';
+import { IconButton } from '@/components/icon-button';
 import { LeadCard } from '@/components/lead-card';
 import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
@@ -18,7 +19,7 @@ import { hasMacroTargets } from '@/food-labels';
 import { discardWorkout } from '@/leave-workout';
 import { runOrAlert } from '@/run-or-alert';
 import { type NextUpOrder, nextUpLine } from '@/split-labels';
-import { textInset } from '@/theme';
+import { space, textInset } from '@/theme';
 import { doneTodayLine, type TodayAction, todayLead } from '@/today-lead';
 import { useToday } from '@/use-today';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
@@ -156,13 +157,12 @@ export default function TodayScreen() {
               title={lead.title}
               detail={lead.sets}
               action={
-                <Button
-                  variant="tonal"
-                  destructive
-                  size="small"
-                  label="Discard"
-                  accessibilityLabel="Discard workout"
+                <IconButton
+                  icon="delete"
+                  label="Discard workout"
+                  tone="danger"
                   onPress={() => discard(lead.workout)}
+                  style={styles.corner}
                 />
               }
               accessibilityHint="Returns to the workout in progress"
@@ -326,5 +326,13 @@ const styles = StyleSheet.create({
   // Starting where a section's title and a note do.
   order: {
     paddingHorizontal: textInset,
+  },
+  // In the card's top right corner: pulled out by the room around the icon,
+  // so the icon itself lines up with the card's text above and its chevron
+  // below.
+  corner: {
+    alignSelf: 'flex-start',
+    marginTop: -space.md,
+    marginRight: -space.md,
   },
 });
