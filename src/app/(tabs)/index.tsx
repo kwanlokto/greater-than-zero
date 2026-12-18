@@ -21,9 +21,10 @@ import { nextUpLine } from '@/split-labels';
 import { space } from '@/theme';
 import { doneTodayLine, type TodayAction, todayLead } from '@/today-lead';
 import { useToday } from '@/use-today';
+import { useCountingUp } from '@/use-counting-up';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
-import { workoutName } from '@/workout-labels';
+import { inProgressLine, workoutName } from '@/workout-labels';
 
 // Today at a glance, on one screen: what to train, what's been eaten against
 // the day's targets, and today's weight.
@@ -131,23 +132,10 @@ export default function TodayScreen() {
       {lead && lead.show !== 'done' && toRepeat && (
         <Section title={lead.sectionTitle} action={lead.actions.map(each => actions[each])}>
           {lead.show === 'in progress' ? (
-            <LeadCard
-              status="inProgress"
-              label="In progress"
+            <InProgressCard
+              workout={lead.workout}
               title={lead.title}
-              detail={lead.sets}
-              action={
-                <IconButton
-                  icon="delete"
-                  label="Discard workout"
-                  tone="danger"
-                  onPress={() => discard(lead.workout)}
-                  style={styles.corner}
-                />
-              }
-              accessibilityHint="Returns to the workout in progress"
-              // navigate, not push, so a double tap opens it once.
-              onPress={() => router.navigate('/workout')}
+              onDiscard={() => discard(lead.workout)}
             />
           ) : startCard ? (
             <LeadCard
@@ -272,6 +260,40 @@ export default function TodayScreen() {
         </Section>
       )}
     </Screen>
+  );
+}
+
+type InProgressCardProps = {
+  workout: Workout;
+  title: string;
+  onDiscard: () => void;
+};
+
+// The Workout in progress, leading Today: how long it has run, counting up,
+// and what's logged. A component of its own so the time, which changes every
+// second, draws this card again and not the whole of Today.
+function InProgressCard({ workout, title, onDiscard }: InProgressCardProps) {
+  const router = useRouter();
+  const now = useCountingUp(workout.isBackfilled ? null : workout.startedAt);
+  return (
+    <LeadCard
+      status="inProgress"
+      label="In progress"
+      title={title}
+      detail={inProgressLine(workout, now)}
+      action={
+        <IconButton
+          icon="delete"
+          label="Discard workout"
+          tone="danger"
+          onPress={onDiscard}
+          style={styles.corner}
+        />
+      }
+      accessibilityHint="Returns to the workout in progress"
+      // navigate, not push, so a double tap opens it once.
+      onPress={() => router.navigate('/workout')}
+    />
   );
 }
 

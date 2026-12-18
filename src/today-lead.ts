@@ -1,7 +1,7 @@
 import type { Workout } from '@/core/tracker';
 import { blockLines } from '@/interval-block-labels';
 import { nextUpIn, nothingNextUp } from '@/split-labels';
-import { doneWorkoutSummary, inProgressTitle, loggedSetsOf } from '@/workout-labels';
+import { doneWorkoutSummary, inProgressTitle } from '@/workout-labels';
 
 // A link beside the first section's title. The Splits aren't one: they're in
 // the Library, a tab of their own.
@@ -10,7 +10,8 @@ export type TodayAction = 'start another';
 // What leads Today, in its first section: the Workout in progress, the one
 // finished today, or the ways to start one. `actions` are the section's own.
 export type TodayLead =
-  // Its name, or its day when it's backfilled, and how many Sets are logged.
+  // Its name, or its day when it's backfilled. The line under it, which
+  // counts the time up, is the screen's (see inProgressLine).
   // The ways to start another go, so Today fits a small phone: only one
   // Workout can be in progress.
   | {
@@ -18,7 +19,6 @@ export type TodayLead =
       sectionTitle: string;
       workout: Workout;
       title: string;
-      sets: string;
       actions: TodayAction[];
     }
   | {
@@ -73,7 +73,6 @@ export function todayLead({
       sectionTitle: "Today's workout",
       workout: inProgress,
       title: inProgressTitle(inProgress),
-      sets: loggedSetsOf(inProgress),
       actions: [],
     };
   }

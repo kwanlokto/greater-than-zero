@@ -23,6 +23,7 @@ import {
   doneWorkoutSummary,
   exercisesLeftOut,
   finishedWorkoutWhen,
+  inProgressLine,
   inProgressTitle,
   lastDone,
   loggedSetCount,
@@ -421,6 +422,22 @@ describe('Workout labels', () => {
     expect(inProgressTitle(workoutWith({ ...push, isBackfilled: true }))).toBe('Workout for 12 Sep');
     expect(inProgressTitle(workoutWith(push))).toBe('Push');
     expect(inProgressTitle(workoutWith({}))).toBe('Workout');
+  });
+
+  it('leads the line of a Workout in progress with how long it has run', () => {
+    const started = workoutWith({ ...push, finishedAt: null });
+    const at = (minutes: number, seconds = 0) =>
+      new Date(started.startedAt.getTime() + (minutes * 60 + seconds) * 1000);
+
+    expect(inProgressLine(started, at(0))).toBe('0:00 · No sets logged yet');
+    expect(inProgressLine(started, at(12, 34))).toBe('12:34 · No sets logged yet');
+    expect(inProgressLine(started, at(65, 9))).toBe('1:05:09 · No sets logged yet');
+  });
+
+  it("gives a backfilled Workout in progress no time, as its times are only when it's typed in", () => {
+    const backfilled = workoutWith({ ...push, isBackfilled: true, finishedAt: null });
+
+    expect(inProgressLine(backfilled, new Date(2026, 8, 12, 18, 30))).toBe('No sets logged yet');
   });
 
   it('names the day a backfilled Workout is for', () => {

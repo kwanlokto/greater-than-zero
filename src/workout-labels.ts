@@ -9,6 +9,7 @@ import {
 } from '@/core/tracker';
 import { counted } from '@/counted';
 import { formatLocalDate, formatLocalDateWithWeekday, formatTimeOfDay } from '@/dates';
+import { formatElapsed } from '@/durations';
 import { blockIdsOf, formatNames } from '@/interval-block-labels';
 
 // Where a Set stands among its Exercise's Sets: a warm-up, which takes no
@@ -147,6 +148,20 @@ export function loggedSetsOf(workout: Pick<Workout, 'entries'>): string {
   if (started === 0) return loggedSetCount(sets);
   const blocks = `${counted(started, 'interval block')} started`;
   return sets === 0 ? blocks : `${loggedSetCount(sets)} · ${blocks}`;
+}
+
+// How long a Workout in progress has run, "12:34": none for a backfilled one,
+// whose times are only when it was typed in.
+export function workoutElapsed(workout: Workout, now: Date): string | undefined {
+  if (workout.isBackfilled) return undefined;
+  return formatElapsed((now.getTime() - workout.startedAt.getTime()) / 1000);
+}
+
+// A Workout in progress in a line, on the Workout bar and Today's card: how
+// long it has run, then what's logged, "12:34 · 4 sets logged".
+export function inProgressLine(workout: Workout, now: Date): string {
+  const elapsed = workoutElapsed(workout, now);
+  return [...(elapsed ? [elapsed] : []), loggedSetsOf(workout)].join(' · ');
 }
 
 // What finishing a Workout leaves out, for the lifter to hear first: the

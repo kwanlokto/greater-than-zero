@@ -3,16 +3,19 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { maxFontScale, radius, ripple, space, type, useAppTheme } from '@/theme';
+import { useCountingUp } from '@/use-counting-up';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
-import { backfillTitle, loggedSetsOf, workoutName } from '@/workout-labels';
+import { backfillTitle, inProgressLine, workoutName } from '@/workout-labels';
 
 // Shown on the tabs but Today while a Workout is in progress (see
-// showsWorkoutBar); tapping it returns there.
+// showsWorkoutBar); tapping it returns there. Under its name, how long it
+// has run, counting up, and what's logged.
 // In the colour of what's under way, as Today's In progress card is.
 export function WorkoutBar() {
   const router = useRouter();
   const { colors } = useAppTheme();
   const workout = useWorkoutInProgress();
+  const now = useCountingUp(workout && !workout.isBackfilled ? workout.startedAt : null);
 
   if (!workout) return null;
 
@@ -37,9 +40,11 @@ export function WorkoutBar() {
           </Text>
           <Text
             maxFontSizeMultiplier={maxFontScale}
-            style={[type.bodySmall, { color: colors.onInProgress }]}
+            numberOfLines={1}
+            // Equal-width digits, so the line doesn't shift as the time counts.
+            style={[type.bodySmall, styles.counting, { color: colors.onInProgress }]}
           >
-            {loggedSetsOf(workout)}
+            {inProgressLine(workout, now)}
           </Text>
         </View>
         <Icon name="keyboard_arrow_up" color={colors.onInProgress} />
@@ -66,5 +71,8 @@ const styles = StyleSheet.create({
   },
   text: {
     flex: 1,
+  },
+  counting: {
+    fontVariant: ['tabular-nums'],
   },
 });

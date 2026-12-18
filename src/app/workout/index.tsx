@@ -14,6 +14,7 @@ import { useCloseKeypad } from '@/components/keypad';
 import { Pager } from '@/components/pager';
 import { RestTimer } from '@/components/rest-timer';
 import { Screen, ScreenPage } from '@/components/screen';
+import { WorkoutClock } from '@/components/workout-clock';
 import { WorkoutStepper } from '@/components/workout-stepper';
 import { WorkoutTitle } from '@/components/workout-title';
 import {
@@ -87,6 +88,28 @@ export default function WorkoutScreen() {
   const chooseNext = () =>
     router.navigate({ pathname: '/workout/choose-exercise', params: { nextIn: workout.id } });
 
+  // Tonal, so the screen's one filled button is what's to do next.
+  const exit = canFinish ? (
+    <Button
+      variant="tonal"
+      size="small"
+      label="Finish"
+      accessibilityLabel="Finish workout"
+      onPress={confirmFinish}
+      style={styles.exit}
+    />
+  ) : (
+    <Button
+      variant="text"
+      destructive
+      size="small"
+      label="Discard"
+      accessibilityLabel="Discard workout"
+      onPress={confirmDiscard}
+      style={styles.exit}
+    />
+  );
+
   return (
     <>
       <Stack.Screen
@@ -105,30 +128,16 @@ export default function WorkoutScreen() {
               onPress={() => router.back()}
             />
           ),
-          // The exit that works now: one started by mistake is discarded from
+          // How long the Workout has run, beside the bar's title rather than
+          // under it, so the bar stays one line high at any font size. Then
+          // the exit that works now: one started by mistake is discarded from
           // here, and once a Set is logged it's finished from here.
-          headerRight: () =>
-            // Tonal, so the screen's one filled button is what's to do next.
-            canFinish ? (
-              <Button
-                variant="tonal"
-                size="small"
-                label="Finish"
-                accessibilityLabel="Finish workout"
-                onPress={confirmFinish}
-                style={styles.exit}
-              />
-            ) : (
-              <Button
-                variant="text"
-                destructive
-                size="small"
-                label="Discard"
-                accessibilityLabel="Discard workout"
-                onPress={confirmDiscard}
-                style={styles.exit}
-              />
-            ),
+          headerRight: () => (
+            <View style={styles.headerRight}>
+              <WorkoutClock workout={workout} />
+              {exit}
+            </View>
+          ),
         }}
       />
       <WorkoutBody
@@ -491,6 +500,11 @@ function EndPage({ canFinish, onFinish, onAdd }: EndPageProps) {
 
 const styles = StyleSheet.create({
   // Clear of the bar's edge, where an icon button would bring its own room.
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+  },
   exit: {
     marginRight: space.sm,
   },

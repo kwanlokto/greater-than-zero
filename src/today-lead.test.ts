@@ -57,7 +57,6 @@ describe("Today's lead", () => {
         sectionTitle: "Today's workout",
         workout: inProgress,
         title: 'Push',
-        sets: 'No sets logged yet',
         actions: [],
       });
     }

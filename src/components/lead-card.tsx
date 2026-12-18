@@ -70,7 +70,11 @@ export function LeadCard({
         {action}
       </View>
       <View style={styles.detail}>
-        <AppText variant="bodyMedium" numberOfLines={1} style={[styles.grow, { color: content }]}>
+        <AppText
+          variant="bodyMedium"
+          numberOfLines={1}
+          style={[styles.grow, styles.digits, { color: content }]}
+        >
           {detail}
         </AppText>
         <Icon name="chevron_right" color={content} />
@@ -92,6 +96,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
+  },
+  // Equal-width digits, so the In progress card's line doesn't shift as its
+  // time counts up.
+  digits: {
+    fontVariant: ['tabular-nums'],
   },
   detail: {
     flexDirection: 'row',
