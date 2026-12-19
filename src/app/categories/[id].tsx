@@ -20,6 +20,7 @@ import { startingGroups, startingSections, type StartingGroup } from '@/starting
 import { minTouch, space } from '@/theme';
 import { useToday } from '@/use-today';
 import { useTrackerQuery } from '@/use-tracker-query';
+import { usuallyTakes } from '@/workout-labels';
 
 // The Exercises a Category's next Workout starts with, to change and start
 // it from: in order, each to move, swap or take out, and more to add; a
@@ -32,11 +33,14 @@ import { useTrackerQuery } from '@/use-tracker-query';
 export default function CategoryExercisesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  // Null once there's no such Category, e.g. after it's deleted.
-  const category = useTrackerQuery(
-    async () => (await tracker.getCategoryExercises(id)) ?? null,
-    [id],
-  );
+  // The Category, null once there's no such Category, e.g. after it's
+  // deleted, with about how long its next Workout takes: read together, so
+  // the line under the list never arrives after it.
+  const found = useTrackerQuery(async () => {
+    const category = (await tracker.getCategoryExercises(id)) ?? null;
+    return { category, usualLength: category && (await tracker.getStartingUsualLength(id)) };
+  }, [id]);
+  const category = found?.category;
   const today = useToday();
 
   if (category === undefined) return null;
@@ -50,6 +54,7 @@ export default function CategoryExercisesScreen() {
   }
 
   const { name, startsWith } = category;
+  const usually = usuallyTakes(found?.usualLength, name);
 
   // A group moves as one: moving any of its Exercises moves it, and a block
   // is moved by its own.
@@ -206,9 +211,10 @@ export default function CategoryExercisesScreen() {
               </ListGroup>
             ),
           )}
-          {/* Under the list, as it changes with the first change: nothing
-              above what's being pressed moves. */}
+          {/* Under the list, as they change with the first change and with
+              every one: nothing above what's being pressed moves. */}
           <Note small>{startsWithSource(startsWith, today)}</Note>
+          {usually && <Note small>{usually}</Note>}
         </>
       )}
     </Screen>

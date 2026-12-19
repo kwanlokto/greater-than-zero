@@ -75,7 +75,7 @@ export default function PastWorkoutScreen() {
   };
 
   // Under Repeat, unless there's nothing to go by.
-  const usually = usuallyTakes(usualLengths?.[workout.id]);
+  const usually = usuallyTakes(usualLengths?.[workout.id], workout.categoryName);
 
   return (
     <Screen>

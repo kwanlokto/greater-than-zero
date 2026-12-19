@@ -145,8 +145,14 @@ export type LookBack = {
 // in order, as S38 lists a Category's Workouts once (getCategoryWorkouts).
 export type WorkoutKind = { categoryId: string | null; exerciseNames: string[] };
 
-// How many of a kind's latest Workouts its Usual length is the median of, so
-// it follows how the lifter trains now.
+// About how long a Workout takes (see usualLengths): the median length of
+// the latest Workouts of its kind, in milliseconds, or of its Category's,
+// whatever their Exercises, when none is of its kind. `sameKind` says which,
+// as a range from the Category is wider.
+export type UsualLength = { median: number; sameKind: boolean };
+
+// How many of a kind's latest Workouts, or of a Category's, its Usual length
+// is the median of, so it follows how the lifter trains now.
 const usualLengthOf = 5;
 
 // How many of a Category's latest timed Workouts, or of those in none, a
@@ -435,15 +441,21 @@ export function createSessionHistory(
       return new Map(found.map(({ id, categoryId, exerciseNames }) => [id, { categoryId, exerciseNames }]));
     },
 
-    // The Usual length of each of these kinds, in milliseconds, in the order
-    // asked: the median length of its latest finished Workouts, backfilled
-    // ones left out as their times are only when they were entered. Null for
-    // a kind with none among its Category's latest (see usualLengthLooksBack).
-    // Each Category is read on its own, by its index and only so far back,
-    // so the read stays one size however long the lifter trains: Next up
-    // asks after every change.
-    async usualLengths(kinds: WorkoutKind[]): Promise<(number | null)[]> {
-      const lengths = new Map<string, number[]>();
+    // The Usual length of each of these kinds, in the order asked: from the
+    // latest finished Workouts of the kind, or else of its Category whatever
+    // their Exercises. Backfilled ones are left out, as their times are only
+    // when they were entered. Null for a kind with no Exercises, or with none
+    // to go by among its Category's latest (see usualLengthLooksBack): a
+    // Workout in no Category has no Category to go by. Each Category is read
+    // on its own, by its index and only so far back, so the read stays one
+    // size however long the lifter trains: Next up asks after every change.
+    async usualLengths(kinds: WorkoutKind[]): Promise<(UsualLength | null)[]> {
+      const ofKind = new Map<string, number[]>();
+      const inCategory = new Map<string, number[]>();
+      const keep = (lengths: Map<string, number[]>, key: string, length: number) => {
+        const found = lengths.get(key) ?? [];
+        if (found.length < usualLengthOf) lengths.set(key, [...found, length]);
+      };
       for (const categoryId of new Set(kinds.map(kind => kind.categoryId))) {
         const latest = db
           .select({ id: workouts.id })
@@ -458,15 +470,21 @@ export function createSessionHistory(
           .orderBy(...latestWorkoutFirst)
           .limit(usualLengthLooksBack);
         for (const workout of await withExerciseNames(inArray(workouts.id, latest))) {
-          const key = kindKey(workout);
-          const found = lengths.get(key) ?? [];
-          if (found.length < usualLengthOf && workout.finishedAt) {
-            found.push(workout.finishedAt.getTime() - workout.startedAt.getTime());
-          }
-          lengths.set(key, found);
+          // One with no Exercises, as older apps could leave a finished
+          // Workout, says nothing of how long Exercises take.
+          if (!workout.finishedAt || workout.exerciseNames.length === 0) continue;
+          const length = workout.finishedAt.getTime() - workout.startedAt.getTime();
+          keep(ofKind, kindKey(workout), length);
+          if (categoryId !== null) keep(inCategory, categoryId, length);
         }
       }
-      return kinds.map(kind => median(lengths.get(kindKey(kind)) ?? []));
+      return kinds.map(kind => {
+        if (kind.exerciseNames.length === 0) return null;
+        const sameKind = median(ofKind.get(kindKey(kind)) ?? []);
+        if (sameKind !== null) return { median: sameKind, sameKind: true };
+        const category = median(kind.categoryId === null ? [] : (inCategory.get(kind.categoryId) ?? []));
+        return category === null ? null : { median: category, sameKind: false };
+      });
     },
 
     // Every finished Workout, the latest first, with its Category and the

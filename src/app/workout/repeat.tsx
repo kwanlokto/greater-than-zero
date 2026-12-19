@@ -7,7 +7,7 @@ import { ListGroup, ListRow } from '@/components/list-row';
 import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
-import type { Workout } from '@/core/tracker';
+import type { UsualLength, Workout } from '@/core/tracker';
 import { tracker } from '@/database';
 import { runOrAlert } from '@/run-or-alert';
 import { useToday } from '@/use-today';
@@ -224,7 +224,7 @@ function useRepeat() {
 type RowsProps = {
   workouts: Workout[];
   // Each one's Usual length by ID (see getUsualLengths).
-  usualLengths: Record<string, number | null>;
+  usualLengths: Record<string, UsualLength | null>;
   today: string;
   onRepeat: (workout: Workout) => void;
 };

@@ -33,7 +33,7 @@ To start a Workout from a finished one. The new Workout is an editable copy that
 _Avoid_: Copy, clone, template
 
 **Usual length**:
-About how long a Workout takes, shown wherever one is started from a finished one (S38, S11, Next up): the median of how long the latest 5 finished Workouts of its kind took, from start to finish. Two Workouts are of a kind when they're in the same Category, or both in none, and hold the same Exercises in the same order, each counted once. Backfilled Workouts don't count, as their times are only when they were entered, and only the latest 50 of the rest in the Category, or in none, are looked among. With none to go by, nothing is shown. Said "about 55 min", to the nearest 5 minutes.
+About how long a Workout takes, as a range of minutes, shown wherever one is started from a finished one or from a Category's Starting Exercises (S38, S11, S43, Next up). It's centred on the median of how long the latest 5 finished Workouts of its kind took, from start to finish: 5 minutes either side, "50–60 min". Two Workouts are of a kind when they're in the same Category, or both in none, and hold the same Exercises in the same order, each counted once. With none of its kind, it goes by the latest 5 in its Category whatever their Exercises, 15 minutes either side, "40–70 min", and says so where there's room ("Push workouts take 40–70 min"). Backfilled Workouts don't count, as their times are only when they were entered, and only the latest 50 of the rest in the Category, or in none, are looked among. With nothing to go by, or no Exercises, nothing is shown.
 _Avoid_: Duration, estimate, average time
 
 **Planned set**:

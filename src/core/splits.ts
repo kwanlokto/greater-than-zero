@@ -6,8 +6,8 @@ import { moveInList, notDeleted, positionAfterLast, softDelete, stillThere } fro
 import type { BuiltInSplit, BuiltInSplits } from './built-in-splits';
 import { inLibraryOrder, type Categories, type Category, type NewCategory } from './categories';
 import { categoryMuscleGroups, settings, splitEntries, splits } from './schema';
-import type { SessionHistory } from './session-history';
-import { withStartsWith, type CategoryExercises } from './starting-exercises';
+import type { SessionHistory, UsualLength } from './session-history';
+import { usualLengthOfStart, withStartsWith, type CategoryExercises } from './starting-exercises';
 import type { TrackerDatabase } from './tracker';
 
 // Categories done in turn, e.g. Push → Pull → Legs. The active one decides
@@ -32,10 +32,11 @@ export type SplitEntry = {
 };
 
 // The Category to do next from the active Split, with what starting it
-// brings (see StartsWith), and its Usual length in milliseconds: about how
-// long a Workout of those Exercises takes, or null with none to go by.
+// brings (see StartsWith), and its Usual length: about how long a Workout
+// of those Exercises takes (see usualLengthOfStart), or null with nothing to
+// go by.
 // startCategory starts it so.
-export type NextUp = CategoryExercises & { usualLength: number | null };
+export type NextUp = CategoryExercises & { usualLength: UsualLength | null };
 
 // What Save on a Split's screen writes all at once: its name, whether it's
 // the active one, and its Categories in the order they come up, each one the
@@ -205,10 +206,7 @@ export function createSplits({
       db,
       active.entries[(lastIndex + 1) % active.entries.length].category,
     );
-    const [usualLength] = await history.usualLengths([
-      { categoryId: next.id, exerciseNames: next.startsWith.exercises.map(({ name }) => name) },
-    ]);
-    return { ...next, usualLength };
+    return { ...next, usualLength: await usualLengthOfStart(history, next) };
   }
 
   const commands = {

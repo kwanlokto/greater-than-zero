@@ -19,7 +19,7 @@ import {
   intervalBlocks,
   type WeightUnit,
 } from './schema';
-import { latestFinishedWorkoutIn } from './session-history';
+import { latestFinishedWorkoutIn, type SessionHistory, type UsualLength } from './session-history';
 import type { TrackerDatabase } from './tracker';
 import type { PlannedBlock, Workout } from './workouts';
 
@@ -181,15 +181,29 @@ export function withStartsWith(q: TrackerDatabase, category: Category): Category
   return { ...category, startsWith: startsWith(q, category.id) };
 }
 
+// About how long the Category's next Workout takes, started with what it
+// starts with now: Next up's and S43's. Null with nothing to go by.
+export async function usualLengthOfStart(
+  history: Pick<SessionHistory, 'usualLengths'>,
+  { id, startsWith: { exercises } }: CategoryExercises,
+): Promise<UsualLength | null> {
+  const [usualLength] = await history.usualLengths([
+    { categoryId: id, exerciseNames: exercises.map(({ name }) => name) },
+  ]);
+  return usualLength;
+}
+
 type StartingExerciseDependencies = {
   db: TrackerDatabase;
   now: () => Date;
+  history: Pick<SessionHistory, 'usualLengths'>;
   categories: Pick<Categories, 'findCategory' | 'requireCategory'>;
 };
 
 export function createStartingExercises({
   db,
   now,
+  history,
   categories: { findCategory, requireCategory },
 }: StartingExerciseDependencies) {
   // An Exercise still in the library.
@@ -315,6 +329,14 @@ export function createStartingExercises({
     async getCategoryExercises(categoryId: string): Promise<CategoryExercises | undefined> {
       const category = findCategory(db, categoryId);
       return category && withStartsWith(db, category);
+    },
+
+    // About how long the Category's next Workout takes, started with what
+    // it starts with now (see usualLengthOfStart). Null with nothing to go
+    // by, or once the Category is deleted.
+    async getStartingUsualLength(categoryId: string): Promise<UsualLength | null> {
+      const category = findCategory(db, categoryId);
+      return category ? usualLengthOfStart(history, withStartsWith(db, category)) : null;
     },
 
     // Adds the Exercise after the others the Category's next Workout starts

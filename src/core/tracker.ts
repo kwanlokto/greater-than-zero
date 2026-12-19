@@ -143,6 +143,7 @@ export {
   type TrackingType,
   type WeightUnit,
 } from './schema';
+export { type UsualLength } from './session-history';
 export { problemOpeningData } from './schema-version';
 export { describeLoad, describeSet, formatWeight, type Weight } from './weights';
 export {
@@ -198,7 +199,12 @@ export function createTracker(
   const history = createSessionHistory(db, { getDisplayUnit });
   const reads = createWorkoutReads(db, { getDisplayUnit });
   const categoryArea = createCategories({ db, now });
-  const startingExerciseArea = createStartingExercises({ db, now, categories: categoryArea });
+  const startingExerciseArea = createStartingExercises({
+    db,
+    now,
+    history,
+    categories: categoryArea,
+  });
   const builtInSplitArea = createBuiltInSplits({ db, categories: categoryArea });
   const splitArea = createSplits({
     db,

@@ -43,7 +43,13 @@ import {
   type TrackingType,
   type WeightUnit,
 } from './schema';
-import { finished, inProgress, setStillLogged, type SessionHistory } from './session-history';
+import {
+  finished,
+  inProgress,
+  setStillLogged,
+  type SessionHistory,
+  type UsualLength,
+} from './session-history';
 import { startsWith } from './starting-exercises';
 import type { TrackerDatabase } from './tracker';
 import { problemWithWeight, type Weight } from './weights';
@@ -1557,11 +1563,10 @@ export function createWorkouts({
       return { workouts: await latestFirst(ids.slice(0, limit)), more: ids.length > limit };
     },
 
-    // The Usual length of each of these Workouts' kinds, in milliseconds, by
-    // the Workout's ID: about how long starting it again takes. Null for a
-    // kind with no finished Workout to go by but backfilled ones, and none
-    // for a Workout that's gone.
-    async getUsualLengths(workoutIds: string[]): Promise<Record<string, number | null>> {
+    // The Usual length of each of these Workouts' kinds, by the Workout's ID:
+    // about how long starting it again takes. Null with nothing to go by, and
+    // none for a Workout that's gone.
+    async getUsualLengths(workoutIds: string[]): Promise<Record<string, UsualLength | null>> {
       const kinds = [...(await history.kindsOf(workoutIds))];
       const lengths = await history.usualLengths(kinds.map(([, kind]) => kind));
       return Object.fromEntries(kinds.map(([id], at) => [id, lengths[at]]));
