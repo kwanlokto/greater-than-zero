@@ -1557,6 +1557,16 @@ export function createWorkouts({
       return { workouts: await latestFirst(ids.slice(0, limit)), more: ids.length > limit };
     },
 
+    // The Usual length of each of these Workouts' kinds, in milliseconds, by
+    // the Workout's ID: about how long starting it again takes. Null for a
+    // kind with no finished Workout to go by but backfilled ones, and none
+    // for a Workout that's gone.
+    async getUsualLengths(workoutIds: string[]): Promise<Record<string, number | null>> {
+      const kinds = [...(await history.kindsOf(workoutIds))];
+      const lengths = await history.usualLengths(kinds.map(([, kind]) => kind));
+      return Object.fromEntries(kinds.map(([id], at) => [id, lengths[at]]));
+    },
+
     // The local dates on a month's calendar, given as YYYY-MM, with at least
     // one finished Workout, in order: the month's own, and those of the days
     // either side that fill its first and last weeks (see calendarWeeks).

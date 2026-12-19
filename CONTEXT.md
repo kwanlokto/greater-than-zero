@@ -32,6 +32,10 @@ _Avoid_: Template, plan, default exercises
 To start a Workout from a finished one. The new Workout is an editable copy that keeps the Category and its Supersets and brings that day's Sets along as planned Sets, drops planned after their Set, and for an Exercise added to it since with no Set, the Sets of the last Workout it was done in. An Exercise with no Set that day was left out, so isn't in it to bring.
 _Avoid_: Copy, clone, template
 
+**Usual length**:
+About how long a Workout takes, shown wherever one is started from a finished one (S38, S11, Next up): the median of how long the latest 5 finished Workouts of its kind took, from start to finish. Two Workouts are of a kind when they're in the same Category, or both in none, and hold the same Exercises in the same order, each counted once. Backfilled Workouts don't count, as their times are only when they were entered, and only the latest 50 of the rest in the Category, or in none, are looked among. With none to go by, nothing is shown. Said "about 55 min", to the nearest 5 minutes.
+_Avoid_: Duration, estimate, average time
+
 **Planned set**:
 A Set filled in ahead in a Workout in progress, a Drop set among them. It becomes a Set only when the lifter confirms it, and is dropped for good when they skip it, its planned drops with it. The current Exercise's plan is done once none is left and one of its logged Sets came from the plan: skipping them all isn't doing the plan. A Superset's plan is done once each of its Exercises' is.
 _Avoid_: Target, draft set

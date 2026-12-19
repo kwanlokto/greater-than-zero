@@ -32,8 +32,10 @@ export type SplitEntry = {
 };
 
 // The Category to do next from the active Split, with what starting it
-// brings (see StartsWith). startCategory starts it so.
-export type NextUp = CategoryExercises;
+// brings (see StartsWith), and its Usual length in milliseconds: about how
+// long a Workout of those Exercises takes, or null with none to go by.
+// startCategory starts it so.
+export type NextUp = CategoryExercises & { usualLength: number | null };
 
 // What Save on a Split's screen writes all at once: its name, whether it's
 // the active one, and its Categories in the order they come up, each one the
@@ -101,7 +103,7 @@ function requireSplitName(typed: string): string {
 type SplitDependencies = {
   db: TrackerDatabase;
   now: () => Date;
-  history: Pick<SessionHistory, 'lastDoneAmong'>;
+  history: Pick<SessionHistory, 'lastDoneAmong' | 'usualLengths'>;
   categories: Pick<Categories, 'requireCategory' | 'create'>;
   builtInSplits: Pick<
     BuiltInSplits,
@@ -199,7 +201,14 @@ export function createSplits({
     const lastDone = await history.lastDoneAmong(active.entries.map(({ category }) => category.id));
     // -1 when none has been done, so the first one.
     const lastIndex = active.entries.findIndex(({ category }) => category.id === lastDone);
-    return withStartsWith(db, active.entries[(lastIndex + 1) % active.entries.length].category);
+    const next = await withStartsWith(
+      db,
+      active.entries[(lastIndex + 1) % active.entries.length].category,
+    );
+    const [usualLength] = await history.usualLengths([
+      { categoryId: next.id, exerciseNames: next.startsWith.exercises.map(({ name }) => name) },
+    ]);
+    return { ...next, usualLength };
   }
 
   const commands = {

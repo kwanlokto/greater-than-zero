@@ -140,6 +140,32 @@ export type LookBack = {
   latestSession: SessionSet[];
 };
 
+// What makes two Workouts the same kind for their Usual length: the Category
+// they're in, or none, and the Exercises still in them, by name, each once,
+// in order, as S38 lists a Category's Workouts once (getCategoryWorkouts).
+export type WorkoutKind = { categoryId: string | null; exerciseNames: string[] };
+
+// How many of a kind's latest Workouts its Usual length is the median of, so
+// it follows how the lifter trains now.
+const usualLengthOf = 5;
+
+// How many of a Category's latest timed Workouts, or of those in none, a
+// Usual length looks among for its kind's 5: enough for any kind still done,
+// and a read that doesn't grow with History.
+export const usualLengthLooksBack = 50;
+
+function kindKey({ categoryId, exerciseNames }: WorkoutKind): string {
+  return JSON.stringify([categoryId, [...new Set(exerciseNames)]]);
+}
+
+// The middle one of these, or the mean of the middle two. Null with none.
+export function median(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
 type Dependencies = {
   getDisplayUnit: () => Promise<WeightUnit>;
 };
@@ -184,6 +210,39 @@ export function createSessionHistory(
       workoutId,
       set: withDisplayWeight(set, displayUnit),
     }));
+  }
+
+
+  // The Workouts `where` picks, the latest first, each with its Category, its
+  // times and the names of the Exercises still in it, in the Workout's order.
+  async function withExerciseNames(where: SQL) {
+    const rows = await db
+      .select({
+        id: workouts.id,
+        categoryId: workouts.categoryId,
+        startedAt: workouts.startedAt,
+        finishedAt: workouts.finishedAt,
+        exerciseName: exercises.name,
+      })
+      .from(workouts)
+      .leftJoin(
+        exerciseEntries,
+        and(eq(exerciseEntries.workoutId, workouts.id), notDeleted(exerciseEntries)),
+      )
+      .leftJoin(exercises, eq(exercises.id, exerciseEntries.exerciseId))
+      .where(where)
+      // By ID before position, so a Workout's rows stay together.
+      .orderBy(...latestWorkoutFirst, asc(workouts.id), asc(exerciseEntries.position));
+    const found = new Map<
+      string,
+      WorkoutKind & { id: string; startedAt: Date; finishedAt: Date | null }
+    >();
+    for (const { exerciseName, ...workout } of rows) {
+      const kind = found.get(workout.id) ?? { ...workout, exerciseNames: [] };
+      if (exerciseName !== null) kind.exerciseNames.push(exerciseName);
+      found.set(workout.id, kind);
+    }
+    return [...found.values()];
   }
 
   return {
@@ -365,6 +424,49 @@ export function createSessionHistory(
         found.set(id, names);
       }
       return [...found].map(([id, exerciseNames]) => ({ id, exerciseNames }));
+    },
+
+    // The kind of each of these Workouts that's still there, by ID.
+    async kindsOf(ids: string[]): Promise<Map<string, WorkoutKind>> {
+      if (ids.length === 0) return new Map();
+      const found = await withExerciseNames(
+        and(inArray(workouts.id, [...new Set(ids)]), notDeleted(workouts)) as SQL,
+      );
+      return new Map(found.map(({ id, categoryId, exerciseNames }) => [id, { categoryId, exerciseNames }]));
+    },
+
+    // The Usual length of each of these kinds, in milliseconds, in the order
+    // asked: the median length of its latest finished Workouts, backfilled
+    // ones left out as their times are only when they were entered. Null for
+    // a kind with none among its Category's latest (see usualLengthLooksBack).
+    // Each Category is read on its own, by its index and only so far back,
+    // so the read stays one size however long the lifter trains: Next up
+    // asks after every change.
+    async usualLengths(kinds: WorkoutKind[]): Promise<(number | null)[]> {
+      const lengths = new Map<string, number[]>();
+      for (const categoryId of new Set(kinds.map(kind => kind.categoryId))) {
+        const latest = db
+          .select({ id: workouts.id })
+          .from(workouts)
+          .where(
+            and(
+              categoryId === null ? isNull(workouts.categoryId) : eq(workouts.categoryId, categoryId),
+              finished(),
+              eq(workouts.isBackfilled, false),
+            ),
+          )
+          .orderBy(...latestWorkoutFirst)
+          .limit(usualLengthLooksBack);
+        for (const workout of await withExerciseNames(inArray(workouts.id, latest))) {
+          const key = kindKey(workout);
+          const found = lengths.get(key) ?? [];
+          if (found.length < usualLengthOf && workout.finishedAt) {
+            found.push(workout.finishedAt.getTime() - workout.startedAt.getTime());
+          }
+          lengths.set(key, found);
+        }
+      }
+      return kinds.map(kind => median(lengths.get(kindKey(kind)) ?? []));
     },
 
     // Every finished Workout, the latest first, with its Category and the

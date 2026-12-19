@@ -24,7 +24,7 @@ import { useToday } from '@/use-today';
 import { useCountingUp } from '@/use-counting-up';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
-import { inProgressLine, workoutName } from '@/workout-labels';
+import { inProgressLine, nextUpLabel, workoutName } from '@/workout-labels';
 
 // Today at a glance, on one screen: what to train, what's been eaten against
 // the day's targets, and today's weight.
@@ -165,7 +165,8 @@ export default function TodayScreen() {
             nextUp && (
               <LeadCard
                   status="notStarted"
-                  label="Next up"
+                  // With about how long it takes, as the detail line is full.
+                  label={nextUpLabel(nextUp.usualLength)}
                   title={nextUp.name}
                   detail={nextUpLine(nextUp.startsWith, today)}
                   action={

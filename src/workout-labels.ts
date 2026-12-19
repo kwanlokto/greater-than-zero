@@ -75,6 +75,41 @@ export function setsWithDrops<S extends Pick<WorkoutSet, 'isWarmUp' | 'isDrop'>>
   return grouped;
 }
 
+// About how long a Workout takes, from its Usual length in milliseconds:
+// "about 55 min", or "about 1 h 15 min" past an hour. To the nearest 5
+// minutes, never under 5, as it's only an estimate.
+export function aboutHowLong(usualLength: number): string {
+  const minutes = Math.max(5, Math.round(usualLength / 60_000 / 5) * 5);
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `about ${minutes} min`;
+  return rest === 0 ? `about ${hours} h` : `about ${hours} h ${rest} min`;
+}
+
+// A line about a Workout to start, led by about how long it takes, e.g.
+// "About 55 min · Bench Press, Dip": first, so a long line can't hide it.
+// The line alone with no Usual length to go by.
+export function withUsualLength(line: string, usualLength: number | null | undefined): string {
+  if (usualLength === null || usualLength === undefined) return line;
+  const about = aboutHowLong(usualLength);
+  return `${about[0].toUpperCase()}${about.slice(1)} · ${line}`;
+}
+
+// Under "Repeat this workout" on a past Workout: "Usually takes about 55
+// min", "usually" as its own times, above, may differ. Undefined with no
+// Usual length to go by.
+export function usuallyTakes(usualLength: number | null | undefined): string | undefined {
+  return usualLength === null || usualLength === undefined
+    ? undefined
+    : `Usually takes ${aboutHowLong(usualLength)}`;
+}
+
+// The Next up card's label: "Next up · about 55 min", or "Next up" with no
+// Usual length to go by. Here, as the card's detail line is full.
+export function nextUpLabel(usualLength: number | null): string {
+  return usualLength === null ? 'Next up' : `Next up · ${aboutHowLong(usualLength)}`;
+}
+
 // When a Workout took place, e.g. "6:00 PM – 7:05 PM". A backfilled one's
 // times are only when it was entered, so they aren't shown.
 export function workoutTimes(workout: Workout): string {

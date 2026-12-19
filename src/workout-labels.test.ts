@@ -18,6 +18,7 @@ import {
 import { formatTimeOfDay } from '@/dates';
 
 import {
+  aboutHowLong,
   backfillTitle,
   doneLabel,
   doneWorkoutSummary,
@@ -26,6 +27,7 @@ import {
   inProgressLine,
   inProgressTitle,
   lastDone,
+  nextUpLabel,
   loggedSetCount,
   loggedSetsOf,
   setCount,
@@ -34,6 +36,8 @@ import {
   unloggedLine,
   workoutExercises,
   workoutName,
+  usuallyTakes,
+  withUsualLength,
 } from './workout-labels';
 
 // A Workout for the labels that go only by its dates, its Category or its
@@ -443,5 +447,43 @@ describe('Workout labels', () => {
   it('names the day a backfilled Workout is for', () => {
     expect(backfillTitle(workoutWith({ isBackfilled: true }))).toBe('Workout for 12 Sep');
     expect(backfillTitle(workoutWith(push))).toBeUndefined();
+  });
+});
+
+describe('About how long a Workout takes', () => {
+  const minutes = (count: number) => count * 60_000;
+
+  it('is rounded to the nearest 5 minutes', () => {
+    expect(aboutHowLong(minutes(52))).toBe('about 50 min');
+    expect(aboutHowLong(minutes(53))).toBe('about 55 min');
+    expect(aboutHowLong(minutes(57.4))).toBe('about 55 min');
+  });
+
+  it('is never under 5 minutes', () => {
+    expect(aboutHowLong(minutes(1))).toBe('about 5 min');
+    expect(aboutHowLong(0)).toBe('about 5 min');
+  });
+
+  it('is in hours and minutes from an hour on', () => {
+    expect(aboutHowLong(minutes(58))).toBe('about 1 h');
+    expect(aboutHowLong(minutes(76))).toBe('about 1 h 15 min');
+    expect(aboutHowLong(minutes(125))).toBe('about 2 h 5 min');
+  });
+
+  it('leads a row on S38, and is left out with nothing to go by', () => {
+    expect(withUsualLength('Bench Press, Dip', minutes(55))).toBe('About 55 min · Bench Press, Dip');
+    expect(withUsualLength('3 days ago', minutes(90))).toBe('About 1 h 30 min · 3 days ago');
+    expect(withUsualLength('Bench Press, Dip', null)).toBe('Bench Press, Dip');
+    expect(withUsualLength('Bench Press, Dip', undefined)).toBe('Bench Press, Dip');
+  });
+
+  it('is said as usual on S11', () => {
+    expect(usuallyTakes(minutes(55))).toBe('Usually takes about 55 min');
+    expect(usuallyTakes(null)).toBeUndefined();
+  });
+
+  it("goes in Next up's label", () => {
+    expect(nextUpLabel(minutes(55))).toBe('Next up · about 55 min');
+    expect(nextUpLabel(null)).toBe('Next up');
   });
 });

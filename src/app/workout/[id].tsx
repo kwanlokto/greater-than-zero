@@ -17,7 +17,7 @@ import { showToday } from '@/show-today';
 import { space } from '@/theme';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
-import { finishedWorkoutWhen, workoutName } from '@/workout-labels';
+import { finishedWorkoutWhen, usuallyTakes, workoutName } from '@/workout-labels';
 
 // A finished Workout, opened from History or from Today's Done card. Repeating
 // it comes first: started again today, with what was logged planned. It can
@@ -30,10 +30,12 @@ export default function PastWorkoutScreen() {
   const workout = useTrackerQuery(async () => (await tracker.getWorkout(id)) ?? null, [id]);
   const displayUnit = useTrackerQuery(() => tracker.getDisplayUnit(), []);
   const workoutInProgress = useWorkoutInProgress();
+  // About how long repeating it takes (see getUsualLengths).
+  const usualLengths = useTrackerQuery(() => tracker.getUsualLengths([id]), [id]);
   // Drawn once all of it has loaded: what's under the title depends on
-  // whether a Workout is in progress, and arriving late it would push the
-  // Exercises down.
-  const ready = useAllLoaded([workout, displayUnit, workoutInProgress]);
+  // whether a Workout is in progress and how long repeating it takes, and
+  // arriving late it would push the Exercises down.
+  const ready = useAllLoaded([workout, displayUnit, workoutInProgress, usualLengths]);
 
   if (!ready || workout === undefined || displayUnit === undefined) return null;
   if (workout === null) {
@@ -72,6 +74,9 @@ export default function PastWorkoutScreen() {
     router.push('/workout');
   };
 
+  // Under Repeat, unless there's nothing to go by.
+  const usually = usuallyTakes(usualLengths?.[workout.id]);
+
   return (
     <Screen>
       <Stack.Screen
@@ -84,6 +89,11 @@ export default function PastWorkoutScreen() {
       <Note>{finishedWorkoutWhen(workout)}</Note>
       {workoutInProgress === null && (
         <Button size="large" icon="repeat" label="Repeat this workout" onPress={repeat} />
+      )}
+      {workoutInProgress === null && usually && (
+        <Note small centred>
+          {usually}
+        </Note>
       )}
       {/* One Workout at a time, so repeating waits for the one in progress.
           The Workout bar is on the tabs, so this is the way back to it. */}

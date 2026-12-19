@@ -12,10 +12,18 @@ import { tracker } from '@/database';
 import { runOrAlert } from '@/run-or-alert';
 import { useToday } from '@/use-today';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
-import { lastDone, workoutExercises, workoutName } from '@/workout-labels';
+import { lastDone, withUsualLength, workoutExercises, workoutName } from '@/workout-labels';
 
 // How many earlier Workouts each "Show more" adds.
 const earlierPage = 20;
+
+// These Workouts, with their Usual lengths by ID, read together so a row
+// never gains its length after it's drawn.
+async function withUsualLengths<T extends { workouts: Workout[] }>(read: Promise<T>) {
+  const found = await read;
+  const usualLengths = await tracker.getUsualLengths(found.workouts.map(({ id }) => id));
+  return { ...found, usualLengths };
+}
 
 // Picks a Workout to do again: from every kind done before, or, opened from
 // the Next up card, from one Category's own.
@@ -35,13 +43,17 @@ export default function RepeatWorkoutScreen() {
 function EveryKind() {
   const repeat = useRepeat();
   const today = useToday();
-  const workouts = useTrackerQuery(() => tracker.getWorkoutsToRepeat(), []);
+  const latest = useTrackerQuery(
+    () => withUsualLengths(tracker.getWorkoutsToRepeat().then(workouts => ({ workouts }))),
+    [],
+  );
+  const workouts = latest?.workouts;
   // How many earlier Workouts to show. Undefined until they're asked for, so
   // the short list is what opens; one is read meanwhile, to know whether
   // there are any to offer.
   const [earlierLimit, setEarlierLimit] = useState<number>();
   const earlier = useTrackerQuery(
-    () => tracker.getEarlierWorkouts(earlierLimit ?? 1),
+    () => withUsualLengths(tracker.getEarlierWorkouts(earlierLimit ?? 1)),
     [earlierLimit],
   );
   // Drawn once both have loaded, so "Show earlier workouts" doesn't appear
@@ -63,7 +75,12 @@ function EveryKind() {
           <Note>
             Tap a workout to start it again today, with the sets you logged then filled in.
           </Note>
-          <WorkoutRows workouts={workouts} today={today} onRepeat={repeat} />
+          <WorkoutRows
+            workouts={workouts}
+            usualLengths={latest.usualLengths}
+            today={today}
+            onRepeat={repeat}
+          />
           {earlierLimit === undefined && earlier && earlier.workouts.length > 0 && (
             <Button
               variant="text"
@@ -74,7 +91,12 @@ function EveryKind() {
           )}
           {earlierLimit !== undefined && earlier && (
             <Section title="Earlier workouts">
-              <WorkoutRows workouts={earlier.workouts} today={today} onRepeat={repeat} />
+              <WorkoutRows
+                workouts={earlier.workouts}
+                usualLengths={earlier.usualLengths}
+                today={today}
+                onRepeat={repeat}
+              />
               {earlier.more && (
                 <Button
                   variant="text"
@@ -105,7 +127,7 @@ function InCategory({ categoryId }: { categoryId: string }) {
   );
   const [limit, setLimit] = useState(earlierPage);
   const page = useTrackerQuery(
-    () => tracker.getCategoryWorkouts(categoryId, limit),
+    () => withUsualLengths(tracker.getCategoryWorkouts(categoryId, limit)),
     [categoryId, limit],
   );
   const ready = useAllLoaded([category, page]);
@@ -157,7 +179,10 @@ function InCategory({ categoryId }: { categoryId: string }) {
                 // Never cut short, as two rows can differ late in the list:
                 // the day goes under it, so it has the row's width.
                 title={workoutExercises(workout)}
-                subtitle={lastDone(workout.localDate, today)}
+                subtitle={withUsualLength(
+                  lastDone(workout.localDate, today),
+                  page?.usualLengths[workout.id],
+                )}
                 trailingIcon="play_arrow"
                 trailingIconTone="primary"
                 accessibilityHint="Starts this workout again today"
@@ -198,20 +223,22 @@ function useRepeat() {
 
 type RowsProps = {
   workouts: Workout[];
+  // Each one's Usual length by ID (see getUsualLengths).
+  usualLengths: Record<string, number | null>;
   today: string;
   onRepeat: (workout: Workout) => void;
 };
 
-// Workouts to start again, each with what's in it and when it was done, so
-// none is started blind.
-function WorkoutRows({ workouts, today, onRepeat }: RowsProps) {
+// Workouts to start again, each with about how long it takes, what's in it
+// and when it was done, so none is started blind.
+function WorkoutRows({ workouts, usualLengths, today, onRepeat }: RowsProps) {
   return (
     <ListGroup>
       {workouts.map(workout => (
         <ListRow
           key={workout.id}
           title={workoutName(workout)}
-          subtitle={workoutExercises(workout)}
+          subtitle={withUsualLength(workoutExercises(workout), usualLengths[workout.id])}
           value={lastDone(workout.localDate, today)}
           trailingIcon="play_arrow"
           trailingIconTone="primary"
