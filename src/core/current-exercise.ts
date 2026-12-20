@@ -275,7 +275,7 @@ export function logSet(standing: Standing, entryId: string): Standing {
   return standing;
 }
 
-// Once a Set of a Superset's Exercise is logged, or a planned one skipped,
+// Once a Set of a Superset's Exercise is logged, or a drop of it cancelled,
 // the turn passes to the next of its Exercises in the turn (see inTurn), in
 // the Superset's order, coming round again from the first. It `stays` on the
 // same Exercise after a warm-up, or when a drop is planned next. An Exercise

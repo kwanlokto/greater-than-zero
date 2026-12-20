@@ -154,30 +154,16 @@ describe('The Next set', () => {
 });
 
 describe('The plan running out', () => {
-  it('is done once every planned Set is logged or skipped, one at least logged', async () => {
+  it('is done once every planned Set is logged, one at least from the plan', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workoutId, bench } = await repeatOfBenchDay(tracker);
     const planDone = async () => (await nextOf(tracker, workoutId, bench.id))?.planDone;
-    await tracker.skipPlannedSet(bench.plannedSets[0].id);
-    await tracker.skipPlannedSet(bench.plannedSets[1].id);
-    for (let set = 0; set < 2; set++) await confirmNext(tracker, workoutId, bench.id);
+    for (let set = 0; set < 4; set++) await confirmNext(tracker, workoutId, bench.id);
     expect(await planDone()).toBe(false);
 
-    await tracker.skipPlannedSet(bench.plannedSets[4].id);
+    await confirmNext(tracker, workoutId, bench.id);
 
     expect(await planDone()).toBe(true);
-  });
-
-  it("isn't done when every planned Set was skipped, with or without a Set more", async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { workoutId, bench } = await repeatOfBenchDay(tracker);
-    const planDone = async () => (await nextOf(tracker, workoutId, bench.id))?.planDone;
-    for (const planned of bench.plannedSets) await tracker.skipPlannedSet(planned.id);
-    expect(await planDone()).toBe(false);
-
-    await tracker.logSet(bench.id, { weight: 50, reps: 10 }, 'kg');
-
-    expect(await planDone()).toBe(false);
   });
 
   it('stops being done once the Sets logged from the plan are deleted', async () => {
@@ -224,10 +210,10 @@ describe('The plan running out', () => {
   it("starts the Set more blank when only the plan's warm-ups were logged", async () => {
     const tracker = createTracker(createTestDatabase());
     const { workoutId, bench } = await repeatOfBenchDay(tracker);
-    await confirmNext(tracker, workoutId, bench.id);
-    await confirmNext(tracker, workoutId, bench.id);
+    for (let set = 0; set < 5; set++) await confirmNext(tracker, workoutId, bench.id);
 
-    for (const planned of bench.plannedSets.slice(2)) await tracker.skipPlannedSet(planned.id);
+    const [logged] = await entriesOf(tracker, workoutId);
+    for (const set of logged.sets.filter(each => !each.isWarmUp)) await tracker.deleteSet(set.id);
 
     const next = await nextOf(tracker, workoutId, bench.id);
     expect([next?.planDone, next?.startsFrom]).toEqual([true, undefined]);

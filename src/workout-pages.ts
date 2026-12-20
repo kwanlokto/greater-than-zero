@@ -199,11 +199,11 @@ export function planWatchOf(workout: WorkoutToLog): PlanWatch {
 
 // Whether the Workout moves on by itself, as Done would: the moment the latest
 // page's plan becomes done, the last planned Set of its last Exercise to
-// finish one logged or skipped, with a Set from each plan logged (see
-// NextSet.planDone). Not for a Set more, nor for a page with an Exercise that
-// had nothing planned, nor on an earlier page, nor for every planned Set
-// skipped with none logged, nor with a drop set under way, the lifter having
-// pressed Drop set after the last planned Set.
+// finish one logged, or a planned drop ending it cancelled, with a Set from
+// each plan logged (see NextSet.planDone). Not for a Set more, nor for a page
+// with an Exercise that had nothing planned, nor on an earlier page, nor with
+// a drop set under way, the lifter having pressed Drop set after the last
+// planned Set.
 export function movesOnByItself(before: PlanWatch, after: PlanWatch): boolean {
   return (
     before !== null &&

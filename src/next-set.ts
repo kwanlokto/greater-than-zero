@@ -22,8 +22,8 @@ export type NextSet = {
   // Sets it had.
   lastTime: LastTime['sets'][number] | undefined;
   // Nothing planned is left and one of the logged Sets came from the plan, so
-  // the card says every planned Set is done. Skipping them all isn't doing
-  // the plan.
+  // the card says every planned Set is done. With every Set from the plan
+  // deleted, it isn't done.
   planDone: boolean;
   // Where a new Set's boxes start. A new drop's, 20% lighter than the Set
   // or drop before it (see dropWeightFrom). Once the plan is done, the

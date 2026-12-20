@@ -81,3 +81,15 @@ Consequences:
 
 - An Exercise in a block is current on its page, so the read stays "one Exercise at a time", but no Set can be logged for it.
 - Block reps stay out of Last time, "Ready to go heavier" and Progress, which read Sets.
+
+## Amendment: no Skip set (#92, 2026-12-20)
+
+The next planned Set had Skip set, which dropped it for good. The lifter found it of no use: when they're done with an Exercise they tap Done. So Skip set is gone, and Done is the way to end an Exercise, whatever is left of its plan.
+
+- **Planned Sets left at Done stay planned.** Going back to the Exercise shows the next one ready to log. Finishing drops them, as it always has, so the next repeat brings only what was logged.
+- **A planned drop has Cancel drop,** the ✕ a drop started with Drop set already had. It drops the planned drop and the drops planned after it, starts the rest the Set before it held back unless another Exercise's Set has been logged since, and in a Superset passes the turn on.
+- **A planned warm-up has nothing.** It's logged, or Done ends the Exercise once it has a Set.
+
+Consequences:
+
+- The plan becomes done only by logging, or by cancelling a planned drop at its end, which moves on by itself as logging the last planned Set does.

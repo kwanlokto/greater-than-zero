@@ -129,9 +129,11 @@ export function ExerciseEntryCard({
   // has a row of its own.
   const newNext = nextSet && !nextSet.planned && !dropping ? nextSet : undefined;
   const showsNewRow = newNext !== undefined || !logging;
+  // A drop the plan brought, which Cancel drop drops, as it ends one under way.
+  const dropPlanned = nextSet?.planned?.isDrop === true;
   // Beside the Next set's heading: Drop set, or, while a drop is the Next
   // set, the way back from it.
-  const dropButton = dropping ? (
+  const dropButton = dropping || dropPlanned ? (
     <HeadingButton icon="close" label="Cancel drop" onPress={() => drop?.onCancel()} />
   ) : drop?.offeredFor ? (
     <HeadingButton
@@ -308,7 +310,7 @@ export function ExerciseEntryCard({
       {nextSet?.planned && (
         <NextPlannedSet
           // Made afresh for each planned Set, so its boxes hold its own numbers
-          // and a second tap can't log or skip the one after it.
+          // and a second tap can't log the one after it.
           key={nextSet.planned.id}
           planned={nextSet.planned}
           heading={nextSet.heading}
@@ -511,28 +513,22 @@ type NextPlannedSetProps = {
 
 // The current Exercise's next Set while Sets are planned: the first planned
 // one, pre-filled from the Set it repeats, in that Set's unit. Logging it
-// confirms it, with any numbers changed on the day; skipping it drops it.
-// Either way the next planned Set takes its place, or with none left, the row
-// for a Set more.
+// confirms it, with any numbers changed on the day, and the next planned Set
+// takes its place, or with none left, the row for a Set more. There's no
+// skipping one: Done ends the Exercise with the rest unlogged (#92).
 function NextPlannedSet({ planned, heading, badge, trackingType, beside }: NextPlannedSetProps) {
   const fields = useSetFields(trackingType, planned.weightUnit, planned);
-  // One tap does it: once logged or skipped, the row gives way to the next.
-  const acting = useRef(false);
+  // One tap does it: once logged, the row gives way to the next.
+  const logging = useRef(false);
 
-  async function act(failureTitle: string, command: () => Promise<void>) {
-    if (acting.current) return;
-    acting.current = true;
-    if (!(await runOrAlert(failureTitle, command))) acting.current = false;
-  }
-
-  function confirm() {
+  async function confirm() {
     const { values } = fields;
-    if (!values) return;
-    void act("Couldn't log the Set", () => tracker.confirmPlannedSet(planned.id, values));
-  }
-
-  function skip() {
-    void act("Couldn't skip the Set", () => tracker.skipPlannedSet(planned.id));
+    if (!values || logging.current) return;
+    logging.current = true;
+    const logged = await runOrAlert("Couldn't log the Set", () =>
+      tracker.confirmPlannedSet(planned.id, values),
+    );
+    if (!logged) logging.current = false;
   }
 
   return (
@@ -545,18 +541,10 @@ function NextPlannedSet({ planned, heading, badge, trackingType, beside }: NextP
           label="Log"
           accessibilityLabel={planned.isWarmUp ? 'Log warm-up' : `Log set ${badge}`}
           disabled={!fields.values}
-          onPress={confirm}
+          onPress={() => void confirm()}
           style={styles.log}
         />
       </View>
-      <Button
-        variant="text"
-        size="small"
-        label="Skip set"
-        accessibilityLabel={planned.isWarmUp ? 'Skip warm-up' : `Skip set ${badge}`}
-        onPress={skip}
-        style={styles.reveal}
-      />
     </View>
   );
 }

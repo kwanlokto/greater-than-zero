@@ -94,15 +94,6 @@ describe('Done on the latest Exercise', () => {
     });
   });
 
-  it('is refused with every planned Set skipped and none logged', async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { bench } = await repeatOfPushDay(tracker);
-
-    await tracker.skipPlannedSet(bench.plannedSets[0].id);
-
-    await expect(tracker.endExercise(bench.id)).rejects.toThrow('Log a set before moving on');
-  });
-
   it('reaches the end from the last Exercise, with none current and none latest', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench, dip, fly } = await repeatOfPushDay(tracker);

@@ -405,7 +405,7 @@ export function createWorkouts({
     return workout;
   }
 
-  // Once a Set of the entry is logged or a planned one skipped, the turn in a
+  // Once a Set of the entry is logged or a drop of it cancelled, the turn in a
   // Superset passes on, unless it was a warm-up or a drop is planned next
   // (see currentExercise.turn).
   // `also` sets more of the Workout's columns along with where it stands.
@@ -689,7 +689,8 @@ export function createWorkouts({
   }
 
   // Planned Sets are a Workout in progress's, and only its current Exercise's
-  // are logged or skipped: not another's, nor any left on a finished Workout.
+  // are logged, or a planned drop cancelled: not another's, nor any left on a
+  // finished Workout.
   // As part of the transaction taking one off the plan; `refusal` says why
   // when it can't be.
   function requireCurrentToTakeFromPlan(
@@ -1246,19 +1247,54 @@ export function createWorkouts({
     },
 
     // Cancel drop: ends the drop set under way for the Exercise, with no drop
-    // logged. The Set it was to drop from held its rest back, which starts
-    // now, and in a Superset the turn passes on, as after logging that Set.
-    // Nothing happens with no drop set under way. Refused for an Exercise in
-    // no Workout in progress.
+    // logged; or, when its next planned Set is a drop, drops that for good,
+    // with the drops planned after it, so the plan goes on to its next working
+    // Set. Either way the Set it was to drop from held its rest back, which
+    // starts now, unless Sets of other Exercises have been logged since, and in
+    // a Superset the turn passes on, as after logging that Set. Nothing
+    // happens with neither. Refused for an Exercise in no Workout
+    // in progress, and for a planned drop of one that isn't current.
     async cancelDropSet(exerciseEntryId: string): Promise<void> {
+      const at = now();
       const cancelled = db.transaction(tx => {
         const workout = workoutInProgressOf(tx, exerciseEntryId);
         if (!workout) throw new Error('No such Exercise in a Workout in progress');
-        if (!dropUnderWayFor(tx, workout, exerciseEntryId)) return false;
-        passTurn(tx, workout, exerciseEntryId, false, { dropFromSetId: null });
-        return true;
+        if (dropUnderWayFor(tx, workout, exerciseEntryId)) {
+          passTurn(tx, workout, exerciseEntryId, false, { dropFromSetId: null });
+          return true;
+        }
+        const planned = tx
+          .select({ id: plannedSets.id, position: plannedSets.position, isDrop: plannedSets.isDrop })
+          .from(plannedSets)
+          .where(and(eq(plannedSets.exerciseEntryId, exerciseEntryId), notDeleted(plannedSets)))
+          .orderBy(asc(plannedSets.position))
+          .limit(1)
+          .get();
+        if (!planned?.isDrop) return false;
+        requireCurrentToTakeFromPlan(
+          tx,
+          exerciseEntryId,
+          "Only the current Exercise's planned drops can be cancelled",
+        );
+        const drops = dropsFollowing(tx, plannedSets, {
+          entryId: exerciseEntryId,
+          position: planned.position,
+        });
+        softDelete(tx, plannedSets, inArray(plannedSets.id, [planned.id, ...drops]), at);
+        passTurn(tx, workout, exerciseEntryId, false);
+        // The rest is held back only while the Set it was to drop from is the
+        // Workout's latest: not once the lifter has gone on and come back.
+        const latest = tx
+          .select({ exerciseEntryId: sets.exerciseEntryId })
+          .from(sets)
+          .innerJoin(exerciseEntries, eq(sets.exerciseEntryId, exerciseEntries.id))
+          .where(and(eq(exerciseEntries.workoutId, workout.id), notDeleted(sets)))
+          .orderBy(desc(sets.loggedAt))
+          .limit(1)
+          .get();
+        return latest?.exerciseEntryId === exerciseEntryId;
       });
-      if (cancelled) await startRest(exerciseEntryId, now());
+      if (cancelled) await startRest(exerciseEntryId, at);
     },
 
     // Adds the Exercise to the Workout. In one in progress it becomes current
@@ -1382,45 +1418,6 @@ export function createWorkouts({
         );
       });
       await startRest(planned.exerciseEntryId, loggedAt);
-    },
-
-    // Drops a planned Set of the current Exercise the lifter won't do today,
-    // for good, with the drops planned after it: it isn't logged, so the next
-    // repeat doesn't bring it either. Nothing was done, so no rest starts,
-    // but for a drop: the Set it was to drop from held its rest back, which
-    // starts now. In a Superset the turn passes on, as after logging it.
-    // Refused for an Exercise that isn't current, which stays current after
-    // the last one planned, as after logging it.
-    async skipPlannedSet(plannedSetId: string): Promise<void> {
-      const skippedAt = now();
-      const skipped = db.transaction(tx => {
-        const planned = tx
-          .select({
-            exerciseEntryId: plannedSets.exerciseEntryId,
-            position: plannedSets.position,
-            isWarmUp: plannedSets.isWarmUp,
-            isDrop: plannedSets.isDrop,
-          })
-          .from(plannedSets)
-          .innerJoin(exerciseEntries, eq(plannedSets.exerciseEntryId, exerciseEntries.id))
-          .where(and(eq(plannedSets.id, plannedSetId), plannedSetStillThere()))
-          .get();
-        if (!planned) throw new Error('No such planned Set');
-        requireCurrentToTakeFromPlan(
-          tx,
-          planned.exerciseEntryId,
-          "Only the current Exercise's planned Sets can be skipped",
-        );
-        const drops = dropsFollowing(tx, plannedSets, {
-          entryId: planned.exerciseEntryId,
-          position: planned.position,
-        });
-        softDelete(tx, plannedSets, inArray(plannedSets.id, [plannedSetId, ...drops]), skippedAt);
-        const workout = workoutInProgressOf(tx, planned.exerciseEntryId);
-        if (workout) passTurn(tx, workout, planned.exerciseEntryId, planned.isWarmUp);
-        return planned;
-      });
-      if (skipped.isDrop) await startRest(skipped.exerciseEntryId, skippedAt);
     },
 
     // Soft delete: the others keep their positions, so their order holds. A

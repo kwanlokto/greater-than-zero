@@ -416,22 +416,18 @@ describe('Moving on by itself', () => {
     ).toBe(true);
   });
 
-  it('happens as the last planned Set is skipped, once one from the plan is logged', async () => {
+  it('happens as a planned drop that ends the plan is cancelled', async () => {
     const tracker = createTracker(createTestDatabase());
-    const done = await doWorkoutWithEach(tracker, ['Bench Press', 'Dip'], { weight: 60, reps: 10 });
-    // Two Sets planned for Bench Press this time.
-    const twoSets = await tracker.startWorkout({ repeatOf: done.id });
-    const [first] = await entriesOf(tracker, twoSets.id);
-    await tracker.confirmPlannedSet(first.plannedSets[0].id, { weight: 60, reps: 10 });
-    await tracker.logSet(first.id, { weight: 60, reps: 8 }, 'kg');
-    await tracker.finishWorkout(twoSets.id);
-    const repeat = await tracker.startWorkout({ repeatOf: twoSets.id });
+    const { workout, entry } = await startWorkoutWith(tracker, 'Bench Press');
+    await tracker.logSet(entry.id, { weight: 100, reps: 8 }, 'kg');
+    await tracker.startDropSet(entry.id);
+    await tracker.logSet(entry.id, { weight: 80, reps: 6 }, 'kg');
+    await tracker.finishWorkout(workout.id);
+    const repeat = await tracker.startWorkout({ repeatOf: workout.id });
     const [bench] = await entriesOf(tracker, repeat.id);
-    await tracker.confirmPlannedSet(bench.plannedSets[0].id, { weight: 60, reps: 10 });
+    await tracker.confirmPlannedSet(bench.plannedSets[0].id, { weight: 100, reps: 8 });
 
-    expect(
-      await watchAcross(tracker, repeat.id, () => tracker.skipPlannedSet(bench.plannedSets[1].id)),
-    ).toBe(true);
+    expect(await watchAcross(tracker, repeat.id, () => tracker.cancelDropSet(bench.id))).toBe(true);
   });
 
   it("doesn't happen with a drop set under way, nor once that drop is logged", async () => {
@@ -448,15 +444,6 @@ describe('Moving on by itself', () => {
       await watchAcross(tracker, repeat.id, () =>
         tracker.logSet(bench.id, { weight: 50, reps: 10 }, 'kg'),
       ),
-    ).toBe(false);
-  });
-
-  it("doesn't happen when every planned Set is skipped with none logged", async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { repeat, bench } = await repeatOfPushDay(tracker);
-
-    expect(
-      await watchAcross(tracker, repeat.id, () => tracker.skipPlannedSet(bench.plannedSets[0].id)),
     ).toBe(false);
   });
 

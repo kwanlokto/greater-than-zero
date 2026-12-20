@@ -218,23 +218,30 @@ describe('Drop sets', () => {
     expect(await restEndOf(tracker, repeat.id)).toEqual(new Date('2026-12-10T18:02:00-05:00'));
   });
 
-  it('planned after a Set are skipped with it', async () => {
+  it('planned, are dropped by Cancel drop with the drops after them, the plan going on', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workout, entry } = await startWorkoutWith(tracker, 'Bench Press');
     await tracker.logSet(entry.id, { weight: 100, reps: 8 }, 'kg');
     await logDrop(tracker, entry.id, { weight: 80, reps: 6 });
+    await logDrop(tracker, entry.id, { weight: 60, reps: 6 });
     await tracker.logSet(entry.id, { weight: 100, reps: 7 }, 'kg');
     await tracker.finishWorkout(workout.id);
     const repeat = await tracker.startWorkout({ repeatOf: workout.id });
     const [planned] = await entriesOf(tracker, repeat.id);
+    await tracker.confirmPlannedSet(planned.plannedSets[0].id, { weight: 100, reps: 8 });
 
-    await tracker.skipPlannedSet(planned.plannedSets[0].id);
+    await tracker.cancelDropSet(planned.id);
 
     const [after] = await entriesOf(tracker, repeat.id);
     expect(after.plannedSets.map(each => `${each.weight}×${each.reps}`)).toEqual(['100×7']);
+    expect(await loggedOf(tracker, repeat.id)).toEqual(['100×8']);
+    // Nothing more to cancel: the next planned Set is a working one.
+    await tracker.cancelDropSet(planned.id);
+    const [still] = await entriesOf(tracker, repeat.id);
+    expect(still.plannedSets).toHaveLength(1);
   });
 
-  it('planned, start the rest the Set held back once they are skipped', async () => {
+  it('planned, start the rest the Set held back once cancelled', async () => {
     const clock = clockAt('2026-12-10T18:00:00-05:00');
     const tracker = createTracker(createTestDatabase(), { now: clock.now });
     const { workout, entry } = await startWorkoutWith(tracker, 'Bench Press');
@@ -247,9 +254,36 @@ describe('Drop sets', () => {
     await tracker.confirmPlannedSet(planned.plannedSets[0].id, { weight: 100, reps: 8 });
     expect(await restEndOf(tracker, repeat.id)).toBeNull();
 
-    await tracker.skipPlannedSet(planned.plannedSets[1].id);
+    await tracker.cancelDropSet(planned.id);
 
     expect(await restEndOf(tracker, repeat.id)).toEqual(new Date('2026-12-10T18:02:00-05:00'));
+  });
+
+  it("planned, start no rest when cancelled after other Exercises' Sets", async () => {
+    const clock = clockAt('2026-12-10T18:00:00-05:00');
+    const tracker = createTracker(createTestDatabase(), { now: clock.now });
+    const { workout, entries } = await startWorkoutWithEach(tracker, ['Bench Press', 'Dip']);
+    const [bench, dip] = entries;
+    await tracker.logSet(bench.id, { weight: 100, reps: 8 }, 'kg');
+    await logDrop(tracker, bench.id, { weight: 80, reps: 6 });
+    await tracker.endExercise(bench.id);
+    await tracker.logSet(dip.id, { weight: null, reps: 12 }, 'kg');
+    await tracker.finishWorkout(workout.id);
+    const repeat = await tracker.startWorkout({ repeatOf: workout.id });
+    const [planned, dipToday] = await entriesOf(tracker, repeat.id);
+    await tracker.confirmPlannedSet(planned.plannedSets[0].id, { weight: 100, reps: 8 });
+    await tracker.endExercise(planned.id);
+    clock.setTime('2026-12-10T18:05:00-05:00');
+    await tracker.confirmPlannedSet(dipToday.plannedSets[0].id, { weight: null, reps: 12 });
+    clock.setTime('2026-12-10T18:20:00-05:00');
+    await tracker.goToExercise(planned.id);
+    const restBefore = await restEndOf(tracker, repeat.id);
+
+    await tracker.cancelDropSet(planned.id);
+
+    const [after] = await entriesOf(tracker, repeat.id);
+    expect(after.plannedSets).toEqual([]);
+    expect(await restEndOf(tracker, repeat.id)).toEqual(restBefore);
   });
 
   it('count in Progress like any working Set', async () => {
