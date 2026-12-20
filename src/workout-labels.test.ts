@@ -25,16 +25,17 @@ import {
   finishedWorkoutWhen,
   inProgressLine,
   inProgressTitle,
+  exerciseLines,
+  firstLines,
   lastDone,
+  recordedLines,
   lengthRange,
   nextUpLabel,
   loggedSetCount,
   loggedSetsOf,
   setCount,
   setLabels,
-  setsWithDrops,
   unloggedLine,
-  workoutExercises,
   workoutName,
   usuallyTakes,
   withUsualLength,
@@ -128,16 +129,6 @@ describe('Workout labels', () => {
     expect(finishedWorkoutWhen(workoutWith(push))).toBe(`Saturday 12 Sep · ${times}`);
   });
 
-  it("lists a Workout's Exercises in order, each once", () => {
-    const entryOf = (name: string) =>
-      ({ exercise: { name } }) as Workout['entries'][number];
-    const workout = workoutWith({
-      entries: [entryOf('Bench Press'), entryOf('Dip'), entryOf('Bench Press')],
-    });
-
-    expect(workoutExercises(workout)).toBe('Bench Press, Dip');
-  });
-
   it('says how long ago a Workout was done, and its date once two weeks have passed', () => {
     expect(lastDone('2026-11-16', '2026-11-16')).toBe('today');
     expect(lastDone('2026-11-15', '2026-11-16')).toBe('yesterday');
@@ -161,29 +152,6 @@ describe('Workout labels', () => {
     const drop = { isWarmUp: false, isDrop: true };
 
     expect(setLabels([working, drop, drop, working, drop])).toEqual(['1', 'D1', 'D2', '2', 'D1']);
-  });
-
-  it('puts each drop under its Set, labelled', () => {
-    const set = (id: string, isDrop = false, isWarmUp = false) => ({ id, isWarmUp, isDrop });
-    const grouped = setsWithDrops([
-      set('w', false, true),
-      set('a'),
-      set('a1', true),
-      set('a2', true),
-      set('b'),
-    ]);
-
-    expect(
-      grouped.map(({ set, label, drops }) => [
-        set.id,
-        label,
-        drops.map(drop => `${drop.set.id} ${drop.label}`),
-      ]),
-    ).toEqual([
-      ['w', 'W', []],
-      ['a', '1', ['a1 D1', 'a2 D2']],
-      ['b', '2', []],
-    ]);
   });
 
   it('counts the Sets logged so far', () => {
@@ -493,5 +461,118 @@ describe('About how long a Workout takes', () => {
   it("goes in Next up's label", () => {
     expect(nextUpLabel(ofKind(55))).toBe('Next up · 50–60 min');
     expect(nextUpLabel(null)).toBe('Next up');
+  });
+});
+
+describe('A past Exercise, a line per weight', () => {
+  const set = (
+    weight: number | null,
+    reps: number,
+    { isWarmUp = false, isDrop = false, unit = 'kg' as 'kg' | 'lb' } = {},
+  ) => ({
+    weight,
+    displayWeight: weight === null ? null : { value: weight, unit },
+    reps,
+    isWarmUp,
+    isDrop,
+  });
+  const lines = (...args: Parameters<typeof recordedLines>) =>
+    recordedLines(...args).map(({ kind, text }) => `${kind}: ${text}`);
+
+  it('puts Sets in a row at one weight on one line, their reps in turn', () => {
+    expect(lines('weighted', [set(65, 8), set(65, 8), set(62.5, 7), set(65, 6)])).toEqual([
+      'working: 65 kg × 8, 8',
+      'working: 62.5 kg × 7',
+      'working: 65 kg × 6',
+    ]);
+  });
+
+  it('gives warm-ups lines of their own', () => {
+    expect(
+      lines('weighted', [set(40, 10, { isWarmUp: true }), set(40, 8, { isWarmUp: true }), set(40, 8)]),
+    ).toEqual(['warm-up: 40 kg × 10, 8', 'working: 40 kg × 8']);
+  });
+
+  it('puts each drop under its Set, which a Set after it at that weight does not join', () => {
+    expect(
+      lines('weighted', [
+        set(15, 12),
+        set(10, 10, { isDrop: true }),
+        set(7.5, 8, { isDrop: true }),
+        set(15, 11),
+        set(15, 10),
+      ]),
+    ).toEqual([
+      'working: 15 kg × 12',
+      'drop: 10 kg × 10',
+      'drop: 7.5 kg × 8',
+      'working: 15 kg × 11, 10',
+    ]);
+  });
+
+  it('writes bodyweight as a Set is written', () => {
+    expect(lines('bodyweight', [set(null, 12), set(12.5, 8), set(12.5, 7), set(-10, 5)])).toEqual([
+      'working: Bodyweight × 12',
+      'working: Bodyweight + 12.5 kg × 8, 7',
+      'working: Bodyweight − 10 kg × 5',
+    ]);
+  });
+
+  it('goes by the weight shown, in its unit', () => {
+    expect(lines('weighted', [set(60, 5), set(60, 5, { unit: 'lb' })])).toEqual([
+      'working: 60 kg × 5',
+      'working: 60 lb × 5',
+    ]);
+  });
+
+  it('has no lines with no Sets', () => {
+    expect(recordedLines('weighted', [])).toEqual([]);
+  });
+});
+
+describe("A Workout's lines, to start it from", () => {
+  type Entry = Parameters<typeof exerciseLines>[0][number];
+  const entry = (
+    name: string,
+    { superset = null, block = null }: { superset?: string | null; block?: string | null } = {},
+  ) =>
+    ({
+      id: name,
+      supersetId: superset,
+      intervalBlockId: block,
+      inBlock: block ? { block: { id: block, settings: { format: 'emom' } } } : null,
+      exercise: { name },
+    }) as unknown as Entry;
+
+  it('lists an Exercise by name, a Superset joined, and a block by its format', () => {
+    expect(
+      exerciseLines([
+        entry('Bench Press'),
+        entry('Lateral Raise', { superset: 's' }),
+        entry('Triceps Pushdown', { superset: 's' }),
+        entry('Kettlebell Swing', { block: 'b' }),
+        entry('Box Jump', { block: 'b' }),
+        entry('Dip'),
+      ]),
+    ).toEqual([
+      'Bench Press',
+      'Lateral Raise + Triceps Pushdown',
+      'EMOM · Kettlebell Swing, Box Jump',
+      'Dip',
+    ]);
+  });
+
+  it('lists a line the Workout holds twice once', () => {
+    expect(exerciseLines([entry('Bench Press'), entry('Dip'), entry('Bench Press')])).toEqual([
+      'Bench Press',
+      'Dip',
+    ]);
+  });
+
+  it('keeps the first few, and says how many more, unless one more would say it', () => {
+    const six = ['a', 'b', 'c', 'd', 'e', 'f'];
+    expect(firstLines(six, 4)).toEqual({ lines: ['a', 'b', 'c', 'd'], more: 2 });
+    expect(firstLines(six.slice(0, 5), 4)).toEqual({ lines: six.slice(0, 5), more: 0 });
+    expect(firstLines(six.slice(0, 2), 4)).toEqual({ lines: ['a', 'b'], more: 0 });
   });
 });

@@ -53,6 +53,9 @@ type ListProps<E> = {
   gap: number;
   // Inside a card (see SupersetGroup).
   inCard?: boolean;
+  // A line between groups, for a list read as one, such as a Workout looked
+  // back at: then `gap` is the room either side of each line.
+  divided?: boolean;
   // How one Exercise is drawn.
   renderEntry: (entry: E) => ReactNode;
   // How an Interval block is drawn, given its Exercises in order.
@@ -64,20 +67,35 @@ type ListProps<E> = {
 // each other Exercise as it is, among the list's own.
 export function ExercisesInGroups<
   E extends { id: string; supersetId: string | null; intervalBlockId: string | null },
->({ entries, gap, inCard, renderEntry, renderBlock }: ListProps<E>) {
+>({ entries, gap, inCard, divided = false, renderEntry, renderBlock }: ListProps<E>) {
+  const { colors } = useAppTheme();
+
   return (
     <>
-      {groupsOf(entries).map(group => {
+      {groupsOf(entries).map((group, index) => {
+        const line = divided && index > 0 && (
+          <View style={[styles.divider, { marginVertical: gap, backgroundColor: colors.outlineVariant }]} />
+        );
         if (group[0].intervalBlockId !== null) {
-          return <Fragment key={group[0].id}>{renderBlock(group)}</Fragment>;
+          return (
+            <Fragment key={group[0].id}>
+              {line}
+              {renderBlock(group)}
+            </Fragment>
+          );
         }
         const drawn = group.map(entry => <Fragment key={entry.id}>{renderEntry(entry)}</Fragment>);
-        return group.length > 1 ? (
-          <SupersetGroup key={group[0].id} gap={gap} inCard={inCard}>
-            {drawn}
-          </SupersetGroup>
-        ) : (
-          drawn
+        return (
+          <Fragment key={group[0].id}>
+            {line}
+            {group.length > 1 ? (
+              <SupersetGroup gap={gap} inCard={inCard}>
+                {drawn}
+              </SupersetGroup>
+            ) : (
+              drawn
+            )}
+          </Fragment>
         );
       })}
     </>
@@ -97,6 +115,9 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
+  },
+  divider: {
+    height: 1,
   },
   members: {
     borderLeftWidth: 2,

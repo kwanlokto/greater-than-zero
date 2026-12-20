@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { alertPrompter } from '@/alert-prompter';
 import { ActionSheet, type SheetAction } from '@/components/action-sheet';
@@ -64,6 +64,10 @@ type Props = {
   superset?: EntryToLog[];
   // On the Workout screen, Drop set (see DropSet).
   drop?: DropSet;
+  // On Past Workout (S11), where it's opened from its recorded lines to be
+  // corrected: Done, at its end, closes it again.
+  onDone?: () => void;
+  style?: StyleProp<ViewStyle>;
 };
 
 // Drop set, beside the Next set of the Exercise due: offered for the Exercise
@@ -86,6 +90,8 @@ export function ExerciseEntryCard({
   place,
   superset,
   drop,
+  onDone,
+  style,
 }: Props) {
   const router = useRouter();
   const { colors } = useAppTheme();
@@ -136,6 +142,10 @@ export function ExerciseEntryCard({
     />
   ) : undefined;
   const addRowFolded = !logging && !addingAnother;
+  // At its end on Past Workout, beside Add a set, closing it.
+  const doneButton = onDone && (
+    <Button variant="text" size="small" label="Done" onPress={onDone} style={styles.done} />
+  );
   // Once the plan is done, the row for a Set more starts at the last working
   // Set's weight, in its unit (see NextSet.startsFrom).
   const startsFrom = nextSet?.startsFrom;
@@ -216,7 +226,7 @@ export function ExerciseEntryCard({
   }));
 
   return (
-    <Card prominent={logging} style={styles.card}>
+    <Card prominent={logging} style={[styles.card, style]}>
       <View style={styles.header}>
         {/* Opens the Exercise, where its rest length and rep range are kept,
             as the Workout's title opens its Category. */}
@@ -321,14 +331,17 @@ export function ExerciseEntryCard({
       {/* Above the row for a Set more: what's left is a Set more, or Done. */}
       {nextSet?.planDone && <DoneLine label="All planned sets done" />}
       {!showsNewRow ? null : addRowFolded ? (
-        <Button
-          variant="text"
-          size="small"
-          icon="add"
-          label="Add a set or warm-up"
-          onPress={() => setAddingAnother(true)}
-          style={styles.reveal}
-        />
+        <View style={styles.lastRow}>
+          <Button
+            variant="text"
+            size="small"
+            icon="add"
+            label="Add a set or warm-up"
+            onPress={() => setAddingAnother(true)}
+            style={styles.reveal}
+          />
+          {doneButton}
+        </View>
       ) : (
         <View
           style={[
@@ -382,6 +395,7 @@ export function ExerciseEntryCard({
           )}
         </View>
       )}
+      {!addRowFolded && doneButton && <View style={styles.lastRow}>{doneButton}</View>}
       <ActionSheet
         visible={menuOpen}
         title={entry.exercise.name}
@@ -955,6 +969,17 @@ const styles = StyleSheet.create({
   reveal: {
     alignSelf: 'flex-start',
     marginLeft: -space.md,
+  },
+  // Add a set at its start and Done at its end, each a text button whose
+  // label lines up with the card's edge.
+  lastRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  done: {
+    marginLeft: 'auto',
+    marginRight: -space.md,
   },
   next: {
     gap: space.sm,

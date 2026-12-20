@@ -1,9 +1,11 @@
 import {
   dayNumberOf,
+  describeLoad,
   endsAs,
   groupsOf,
   readClock,
   type ExerciseEntry,
+  type TrackingType,
   type UsualLength,
   type Workout,
   type WorkoutSet,
@@ -23,9 +25,8 @@ export type SetPlace =
   | { kind: 'drop'; set: number; drop: number };
 
 // Each of an Exercise's Sets' places, in order (see SetPlace): the one rule
-// that numbers Sets, for their labels, History's drops under their Set, and
-// the Next set's heading and Last time. A warm-up doesn't part a Set from
-// its drops.
+// that numbers Sets, for their labels, and the Next set's heading and Last
+// time. A warm-up doesn't part a Set from its drops.
 export function setPlaces(sets: Pick<WorkoutSet, 'isWarmUp' | 'isDrop'>[]): SetPlace[] {
   let set = 0;
   let drop = 0;
@@ -59,21 +60,6 @@ export function placeLabel(place: SetPlace): string {
 // "D1", "D2", "2".
 export function setLabels(sets: Pick<WorkoutSet, 'isWarmUp' | 'isDrop'>[]): string[] {
   return setPlaces(sets).map(placeLabel);
-}
-
-// Each Set with its label (see setLabels), and under a working Set the drops
-// that follow it, each with its own: how History shows a Set as one effort.
-export function setsWithDrops<S extends Pick<WorkoutSet, 'isWarmUp' | 'isDrop'>>(sets: S[]) {
-  const places = setPlaces(sets);
-  const grouped: { set: S; label: string; drops: { set: S; label: string }[] }[] = [];
-  sets.forEach((set, index) => {
-    const place = places[index];
-    const label = placeLabel(place);
-    const last = grouped[grouped.length - 1];
-    if (place.kind === 'drop' && last) last.drops.push({ set, label });
-    else grouped.push({ set, label, drops: [] });
-  });
-  return grouped;
 }
 
 // How much either side of the median a range goes: a little for Workouts
@@ -148,10 +134,60 @@ export function workoutName(workout: Pick<Workout, 'categoryName'>): string {
   return workout.categoryName ?? 'Workout';
 }
 
-// "Bench Press, Dip": the Exercises in a Workout, in order, each once. Shown
-// wherever a Workout is offered to start from, so it's never started blind.
-export function workoutExercises(workout: Pick<Workout, 'entries'>): string {
-  return [...new Set(workout.entries.map(entry => entry.exercise.name))].join(', ');
+// A line of a recorded Exercise (see recordedLines): Sets in a row at one
+// weight, a warm-up's marked, or a drop under its Set.
+export type RecordedLine = { text: string; kind: 'working' | 'warm-up' | 'drop' };
+
+// An Exercise's Sets as History writes them, a line per weight: Sets in a row
+// of one kind at the same weight share a line, their reps in turn, "65 kg ×
+// 8, 8". A warm-up is a line of its own kind, and each drop a line under the
+// Set it drops from, which a Set after it doesn't join, so the line stays
+// that Set's.
+export function recordedLines(
+  trackingType: TrackingType,
+  sets: Pick<WorkoutSet, 'weight' | 'displayWeight' | 'reps' | 'isWarmUp' | 'isDrop'>[],
+): RecordedLine[] {
+  const lines: (RecordedLine & { load: string; reps: number[]; dropped: boolean })[] = [];
+  for (const set of sets) {
+    const load = describeLoad(trackingType, set);
+    const kind = set.isDrop ? 'drop' : set.isWarmUp ? 'warm-up' : 'working';
+    const last = lines[lines.length - 1];
+    if (kind === 'drop') {
+      if (last) last.dropped = true;
+    } else if (last && last.kind === kind && last.load === load && !last.dropped) {
+      last.reps.push(set.reps);
+      continue;
+    }
+    lines.push({ text: '', kind, load, reps: [set.reps], dropped: false });
+  }
+  return lines.map(({ kind, load, reps }) => ({
+    kind,
+    text: `${load.charAt(0).toUpperCase()}${load.slice(1)} × ${reps.join(', ')}`,
+  }));
+}
+
+// What a Workout holds, a line for each thing done in it, in order: an
+// Exercise by name, a Superset's joined, "Lateral Raise + Triceps Pushdown",
+// and an Interval block by its format, "EMOM · Kettlebell Swing, Box Jump".
+// A line the Workout holds twice is listed once. Shown wherever a Workout is
+// offered to start from, so it's never started blind.
+export function exerciseLines(
+  entries: Pick<ExerciseEntry, 'id' | 'supersetId' | 'intervalBlockId' | 'inBlock' | 'exercise'>[],
+): string[] {
+  const lines = groupsOf(entries).map(group => {
+    const names = group.map(entry => entry.exercise.name);
+    const block = group[0].inBlock?.block;
+    return block ? `${formatNames[block.settings.format]} · ${names.join(', ')}` : names.join(' + ');
+  });
+  return [...new Set(lines)];
+}
+
+// The first `most` of those lines, and how many more there are, for a list
+// of Workouts that keeps each short.
+export function firstLines(lines: string[], most: number): { lines: string[]; more: number } {
+  // "and 1 more" takes a line as the one it stands for would.
+  if (lines.length <= most + 1) return { lines, more: 0 };
+  return { lines: lines.slice(0, most), more: lines.length - most };
 }
 
 // A finished Workout in a line, under its name on Today: when it took place,

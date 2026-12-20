@@ -1,11 +1,16 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useRef, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet } from 'react-native';
+
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
 import { ExerciseEntryCard } from '@/components/exercise-entry-card';
+import { Icon } from '@/components/icon';
 import { IntervalBlockResult, LastTimeLine } from '@/components/interval-block-result';
 import { Note } from '@/components/note';
+import { RecordedBlock, RecordedExercise } from '@/components/recorded-exercise';
 import { Screen } from '@/components/screen';
 import { ExercisesInGroups } from '@/components/superset-group';
 import { WorkoutTitle } from '@/components/workout-title';
@@ -14,7 +19,7 @@ import { tracker } from '@/database';
 import { blockTitle } from '@/interval-block-labels';
 import { confirmThenRun, runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
-import { space } from '@/theme';
+import { radius, ripple, space, useAppTheme } from '@/theme';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 import { finishedWorkoutWhen, usuallyTakes, workoutName } from '@/workout-labels';
@@ -36,6 +41,26 @@ export default function PastWorkoutScreen() {
   // whether a Workout is in progress and how long repeating it takes, and
   // arriving late it would push the Exercises down.
   const ready = useAllLoaded([workout, displayUnit, workoutInProgress, usualLengths]);
+  // The Exercise, or the Interval block, opened to be corrected: one at a
+  // time, the rest read as recorded.
+  const [opened, setOpened] = useState<string>();
+  // One shown with no Set has nothing to read, so it's open to add one, and
+  // it stays open as its Sets are logged, until its Done.
+  const shownEmpty = useRef(new Set<string>()).current;
+  const [closedByDone, setClosedByDone] = useState<ReadonlySet<string>>(new Set());
+  const isOpen = (entry: { id: string; sets: readonly unknown[] }) => {
+    if (entry.sets.length === 0) shownEmpty.add(entry.id);
+    return (
+      opened === entry.id ||
+      entry.sets.length === 0 ||
+      (shownEmpty.has(entry.id) && !closedByDone.has(entry.id))
+    );
+  };
+  const close = (id: string) => {
+    setOpened(undefined);
+    setClosedByDone(closed => new Set(closed).add(id));
+  };
+  const { colors } = useAppTheme();
 
   if (!ready || workout === undefined || displayUnit === undefined) return null;
   if (workout === null) {
@@ -111,19 +136,47 @@ export default function PastWorkoutScreen() {
           />
         </Card>
       )}
-      <ExercisesInGroups
-        entries={workout.entries}
-        gap={space.lg}
-        renderEntry={entry => (
-          <ExerciseEntryCard
-            entry={entry}
-            workoutId={workout.id}
-            displayUnit={displayUnit}
-            place="finished"
+      {workout.entries.length > 0 && <Note>Tap an exercise to correct its sets.</Note>}
+      {workout.entries.length > 0 && (
+        // Read as one list, a line between each Exercise; one at a time opens
+        // to be corrected in the list's place.
+        <Card style={styles.list}>
+          <ExercisesInGroups
+            entries={workout.entries}
+            gap={space.md}
+            inCard
+            divided
+            renderEntry={entry =>
+              isOpen(entry) ? (
+                <ExerciseEntryCard
+                  entry={entry}
+                  workoutId={workout.id}
+                  displayUnit={displayUnit}
+                  place="finished"
+                  onDone={entry.sets.length > 0 ? () => close(entry.id) : undefined}
+                  style={[styles.opened, { backgroundColor: colors.surface }]}
+                />
+              ) : (
+                <ToOpen label={entry.exercise.name} onPress={() => setOpened(entry.id)}>
+                  <RecordedExercise entry={entry} trailing={<EditMark />} />
+                </ToOpen>
+              )
+            }
+            renderBlock={entries =>
+              opened === entries[0].intervalBlockId ? (
+                <PastBlock entries={entries} onDone={() => setOpened(undefined)} />
+              ) : (
+                <ToOpen
+                  label={blockTitle(entries[0].inBlock!.block.settings, entries.length)}
+                  onPress={() => setOpened(entries[0].intervalBlockId ?? undefined)}
+                >
+                  <RecordedBlock entries={entries} trailing={<EditMark />} />
+                </ToOpen>
+              )
+            }
           />
-        )}
-        renderBlock={entries => <PastBlock entries={entries} />}
-      />
+        </Card>
+      )}
       <Button
         variant="outlined"
         size="large"
@@ -138,19 +191,69 @@ export default function PastWorkoutScreen() {
   );
 }
 
-// An Interval block of the Workout: what it was, and what it came to, to
-// correct as Sets are corrected here.
-function PastBlock({ entries }: { entries: EntryToLog[] }) {
+// An Exercise or a block as recorded, which a tap opens to be corrected.
+function ToOpen({
+  label,
+  onPress,
+  children,
+}: {
+  label: string;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  const { colors } = useAppTheme();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Correct ${label}`}
+      accessibilityHint="Opens its sets, to correct them"
+      onPress={onPress}
+      android_ripple={ripple(colors.onSurface)}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+// The pencil at a recorded Exercise's name, saying a tap corrects it.
+function EditMark() {
+  const { colors } = useAppTheme();
+  return <Icon name="edit" size={20} color={colors.onSurfaceVariant} />;
+}
+
+// An Interval block of the Workout, opened: what it was, and what it came
+// to, to correct as Sets are corrected here, and Done to close it again.
+function PastBlock({ entries, onDone }: { entries: EntryToLog[]; onDone: () => void }) {
+  const { colors } = useAppTheme();
   const { block } = entries[0].inBlock!;
 
   return (
-    <Card>
+    <Card style={[styles.opened, { backgroundColor: colors.surface }]}>
       <AppText variant="titleLarge">{blockTitle(block.settings, entries.length)}</AppText>
       <AppText variant="bodyMedium" tone="muted">
         {entries.map(entry => entry.exercise.name).join(', ')}
       </AppText>
       <IntervalBlockResult block={block} entries={entries} now={new Date()} />
       <LastTimeLine entries={entries} />
+      <Button variant="text" size="small" label="Done" onPress={onDone} style={styles.done} />
     </Card>
   );
 }
+
+const styles = StyleSheet.create({
+  list: {
+    gap: 0,
+  },
+  // Opened, it stands out from the list on a lighter panel, its text still
+  // in line with the list's.
+  opened: {
+    marginHorizontal: -space.sm,
+    paddingHorizontal: space.sm,
+    borderRadius: radius.md,
+  },
+  done: {
+    alignSelf: 'flex-end',
+    marginRight: -space.md,
+  },
+});

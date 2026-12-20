@@ -1,8 +1,12 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
+import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
+import { Icon } from '@/components/icon';
 import { ListGroup, ListRow } from '@/components/list-row';
 import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
@@ -10,9 +14,16 @@ import { Section } from '@/components/section';
 import type { UsualLength, Workout } from '@/core/tracker';
 import { tracker } from '@/database';
 import { runOrAlert } from '@/run-or-alert';
+import { space, useAppTheme } from '@/theme';
 import { useToday } from '@/use-today';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
-import { lastDone, withUsualLength, workoutExercises, workoutName } from '@/workout-labels';
+import {
+  exerciseLines,
+  firstLines,
+  lastDone,
+  withUsualLength,
+  workoutName,
+} from '@/workout-labels';
 
 // How many earlier Workouts each "Show more" adds.
 const earlierPage = 20;
@@ -172,24 +183,21 @@ function InCategory({ categoryId }: { categoryId: string }) {
           <Note>
             Tap a workout to start it again today, with the sets you logged then filled in.
           </Note>
-          <ListGroup>
+          <View style={styles.cards}>
             {workouts.map(workout => (
-              <ListRow
+              <RepeatCard
                 key={workout.id}
-                // Never cut short, as two rows can differ late in the list:
-                // the day goes under it, so it has the row's width.
-                title={workoutExercises(workout)}
-                subtitle={withUsualLength(
+                line={withUsualLength(
                   lastDone(workout.localDate, today),
                   page?.usualLengths[workout.id],
                 )}
-                trailingIcon="play_arrow"
-                trailingIconTone="primary"
-                accessibilityHint="Starts this workout again today"
+                // Every line, as two of the Category's Workouts can differ
+                // late in the list.
+                exercises={{ lines: exerciseLines(workout.entries), more: 0 }}
                 onPress={() => repeat(workout)}
               />
             ))}
-          </ListGroup>
+          </View>
           {page?.more && (
             <Button
               variant="text"
@@ -229,23 +237,80 @@ type RowsProps = {
   onRepeat: (workout: Workout) => void;
 };
 
-// Workouts to start again, each with about how long it takes, what's in it
-// and when it was done, so none is started blind.
+// How many of a Workout's lines a card of every kind shows: its first few,
+// so the list stays a list to choose from.
+const linesShown = 4;
+
+// Workouts to start again, each with about how long it takes, when it was
+// done and what's in it, so none is started blind.
 function WorkoutRows({ workouts, usualLengths, today, onRepeat }: RowsProps) {
   return (
-    <ListGroup>
+    <View style={styles.cards}>
       {workouts.map(workout => (
-        <ListRow
+        <RepeatCard
           key={workout.id}
           title={workoutName(workout)}
-          subtitle={withUsualLength(workoutExercises(workout), usualLengths[workout.id])}
-          value={lastDone(workout.localDate, today)}
-          trailingIcon="play_arrow"
-          trailingIconTone="primary"
-          accessibilityHint="Starts this workout again today"
+          line={withUsualLength(lastDone(workout.localDate, today), usualLengths[workout.id])}
+          exercises={firstLines(exerciseLines(workout.entries), linesShown)}
           onPress={() => onRepeat(workout)}
         />
       ))}
-    </ListGroup>
+    </View>
   );
 }
+
+type RepeatCardProps = {
+  // Its Category, or none where every card is in one.
+  title?: string;
+  // About how long it takes and when it was done.
+  line: string;
+  // What's in it, a line each (see exerciseLines), and how many more.
+  exercises: { lines: string[]; more: number };
+  onPress: () => void;
+};
+
+// One Workout to start again: the whole card starts it.
+function RepeatCard({ title, line, exercises, onPress }: RepeatCardProps) {
+  const { colors } = useAppTheme();
+
+  return (
+    <Card onPress={onPress} accessibilityHint="Starts this workout again today" style={styles.card}>
+      <View style={styles.text}>
+        <View>
+          {title !== undefined && <AppText variant="bodyLarge">{title}</AppText>}
+          <AppText variant="bodyMedium" tone="muted">
+            {line}
+          </AppText>
+        </View>
+        <View>
+          {exercises.lines.map(each => (
+            <AppText key={each} variant="bodyMedium">
+              {each}
+            </AppText>
+          ))}
+          {exercises.more > 0 && (
+            <AppText variant="bodyMedium" tone="muted">
+              and {exercises.more} more
+            </AppText>
+          )}
+        </View>
+      </View>
+      <Icon name="play_arrow" color={colors.primary} />
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  cards: {
+    gap: space.sm,
+  },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: space.lg,
+  },
+  text: {
+    flex: 1,
+    gap: space.sm,
+  },
+});

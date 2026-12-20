@@ -3,11 +3,11 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
+import { RecordedBlock, RecordedExercise } from '@/components/recorded-exercise';
 import { ExercisesInGroups } from '@/components/superset-group';
-import { describeSet, resultOf, type ExerciseEntry, type Workout } from '@/core/tracker';
-import { blockTitle, resultLine } from '@/interval-block-labels';
-import { radius, space, useAppTheme } from '@/theme';
-import { setsWithDrops, workoutName, workoutTimes } from '@/workout-labels';
+import type { Workout } from '@/core/tracker';
+import { space, useAppTheme } from '@/theme';
+import { workoutName, workoutTimes } from '@/workout-labels';
 
 type Props = {
   workout: Workout;
@@ -15,9 +15,9 @@ type Props = {
 };
 
 // A finished Workout as it was recorded: its name and when it took place, then
-// each Exercise with its Sets, weights in the display unit, and each Interval
-// block with what it came to. Pressing it opens
-// it, to repeat or correct.
+// each Exercise with its Sets a line per weight (see RecordedExercise), weights
+// in the display unit, and each Interval block with what it came to, a line
+// between each. Pressing it opens it, to repeat or correct.
 export function WorkoutCard({ workout, onPress }: Props) {
   const { colors } = useAppTheme();
 
@@ -36,72 +36,18 @@ export function WorkoutCard({ workout, onPress }: Props) {
         </View>
         <Icon name="chevron_right" color={colors.onSurfaceVariant} />
       </View>
-      <ExercisesInGroups
-        entries={workout.entries}
-        gap={space.lg}
-        inCard
-        renderEntry={entry => <RecordedExerciseEntry entry={entry} />}
-        renderBlock={entries => <RecordedBlock entries={entries} />}
-      />
+      {/* Its own box, so the card's gap isn't added either side of a line. */}
+      <View>
+        <ExercisesInGroups
+          entries={workout.entries}
+          gap={space.md}
+          inCard
+          divided
+          renderEntry={entry => <RecordedExercise entry={entry} />}
+          renderBlock={entries => <RecordedBlock entries={entries} />}
+        />
+      </View>
     </Card>
-  );
-}
-
-// An Exercise's Sets as a wrapping row of pills, each with its label: W for a
-// warm-up, then 1, 2… for working Sets. A Set's drops stand under it in its
-// pill, marked D1, D2…, so the Set reads as one effort.
-function RecordedExerciseEntry({ entry }: { entry: ExerciseEntry }) {
-  const { colors } = useAppTheme();
-  const { trackingType } = entry.exercise;
-
-  return (
-    <View style={styles.entry}>
-      <AppText variant="titleMedium">{entry.exercise.name}</AppText>
-      {entry.state === 'skipped' ? (
-        // Kept in the Workout's order for its next repeat.
-        <AppText variant="bodyMedium" tone="muted">
-          Skipped
-        </AppText>
-      ) : (
-        <View style={styles.sets}>
-          {setsWithDrops(entry.sets).map(({ set, label, drops }) => (
-            <View
-              key={set.id}
-              style={[styles.set, { backgroundColor: colors.surfaceContainerHighest }]}
-            >
-              {[{ set, label }, ...drops].map(line => (
-                <View key={line.set.id} style={styles.setLine}>
-                  <AppText variant="labelLarge" tone="muted">
-                    {line.label}
-                  </AppText>
-                  <AppText variant="bodyMedium">{describeSet(trackingType, line.set)}</AppText>
-                </View>
-              ))}
-            </View>
-          ))}
-        </View>
-      )}
-    </View>
-  );
-}
-
-// An Interval block: its title, its Exercises, and what it came to.
-function RecordedBlock({ entries }: { entries: ExerciseEntry[] }) {
-  const { block } = entries[0].inBlock!;
-  const result = resultOf(
-    block,
-    entries.map(entry => entry.inBlock!),
-    new Date(),
-  );
-
-  return (
-    <View style={styles.entry}>
-      <AppText variant="titleMedium">{blockTitle(block.settings, entries.length)}</AppText>
-      <AppText variant="bodyMedium" tone="muted">
-        {entries.map(entry => entry.exercise.name).join(', ')}
-      </AppText>
-      <AppText variant="bodyMedium">{resultLine(result, block.settings)}</AppText>
-    </View>
   );
 }
 
@@ -122,25 +68,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,
-  },
-  entry: {
-    gap: space.xs,
-  },
-  // Each pill as tall as its own lines: a Set with drops is taller.
-  sets: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'flex-start',
-    gap: space.xs,
-  },
-  set: {
-    borderRadius: radius.sm,
-    paddingHorizontal: space.md,
-    paddingVertical: space.xs,
-  },
-  setLine: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: space.sm,
   },
 });
