@@ -6,7 +6,7 @@ import {
   doCategoryWorkout,
   findBuiltInSplit,
   names,
-  startsWithOf,
+  namesStartingWith,
 } from './test-helpers';
 import { createTracker, muscleGroups, type Tracker } from './tracker';
 
@@ -86,13 +86,13 @@ describe('Built-in Splits', () => {
     for (const { id } of builtIn) {
       await tracker.switchOnBuiltInSplit(id);
       for (const { category } of (await tracker.getActiveSplit())?.entries ?? []) {
-        startsWith.push(await startsWithOf(tracker, category.id));
+        startsWith.push(await namesStartingWith(tracker, category.id));
       }
     }
 
     // Every Category of every Split, Legs and Push among them more than once.
     const categoryCount = builtIn.reduce((count, { categories }) => count + categories.length, 0);
-    expect(startsWith).toEqual(Array(categoryCount).fill({ from: 'nothing', names: [] }));
+    expect(startsWith).toEqual(Array(categoryCount).fill([]));
   });
 
   it('leave out those the lifter has a Split of the name of, whatever its capitals', async () => {

@@ -5,17 +5,13 @@ import { runOrTell, type Prompter } from '@/prompter';
 // What the chooser was opened for: the Workout in progress to choose what to
 // do next in (nextIn), or a finished Workout to add an Exercise to
 // (workoutId); an Exercise of the Workout in progress to superset with
-// another (supersetWith, its entry, and workoutId); or the Category whose
-// next Workout to start with another Exercise (categoryId), or with one in
-// place of the Exercise there (categoryId and swapExerciseId); or an Interval
-// block being set up on S46, by its draft's key, for a Workout (blockDraft
-// and workoutId).
+// another (supersetWith, its entry, and workoutId); or an Interval block
+// being set up on S46, by its draft's key, for a Workout (blockDraft and
+// workoutId).
 export type ChoiceParams = {
   nextIn?: string;
   workoutId?: string;
   supersetWith?: string;
-  categoryId?: string;
-  swapExerciseId?: string;
   blockDraft?: string;
 };
 
@@ -27,15 +23,13 @@ type ChosenEntry = { id: string };
 // What choosing an Exercise from the library does there: how the chooser is
 // titled, how its rows are marked (and the Workout's own, when it lists them), what it's choosing for (whose Category
 // narrows the list: see getNarrowingCategory), and the command that puts an
-// Exercise in the Workout or the Category. New exercise, opened from the chooser, is
+// Exercise in the Workout. New exercise, opened from the chooser, is
 // handed `params` so it can do the same with the Exercise it makes. Undefined
 // when the chooser was opened for none of them.
 export function choiceFor({
   nextIn,
   workoutId,
   supersetWith,
-  categoryId,
-  swapExerciseId,
   blockDraft,
 }: ChoiceParams) {
   if (blockDraft && workoutId) {
@@ -77,28 +71,6 @@ export function choiceFor({
       entryIcon: 'link',
     } as const;
   }
-  if (categoryId && swapExerciseId) {
-    return {
-      title: 'Swap exercise',
-      icon: 'swap_horiz',
-      failure: "Couldn't swap the exercise",
-      params: { categoryId, swapExerciseId },
-      choosingFor: { categoryId },
-      put: (tracker: Tracker, exercise: Chosen): Promise<unknown> =>
-        tracker.swapExerciseInCategory(categoryId, swapExerciseId, exercise.id),
-    } as const;
-  }
-  if (categoryId) {
-    return {
-      title: 'Add exercise',
-      icon: 'add_circle',
-      failure: "Couldn't add the exercise",
-      params: { categoryId },
-      choosingFor: { categoryId },
-      put: (tracker: Tracker, exercise: Chosen): Promise<unknown> =>
-        tracker.addExerciseToCategory(categoryId, exercise.id),
-    } as const;
-  }
   if (nextIn) {
     // The Workout's own Exercises still to do come first: one chosen is
     // brought to the place reached and done now. One from the library is
@@ -133,9 +105,9 @@ export function choiceFor({
 
 export type Choice = NonNullable<ReturnType<typeof choiceFor>>;
 
-// Choosing an Exercise in the chooser: it's added to the Workout, the
-// Category or the Interval block being set up, or swapped into the Category,
-// as the chooser was opened for. Says whether it's there now. A refusal is
+// Choosing an Exercise in the chooser: it's added to the Workout or the
+// Interval block being set up, or made a Superset with one, as the chooser
+// was opened for. Says whether it's there now. A refusal is
 // told, and the chooser stays open to pick another.
 export async function chooseExercise(
   tracker: Tracker,
@@ -165,9 +137,9 @@ export async function chooseFromWorkout(
 
 // How adding a new Exercise ended, for its form to leave by:
 // - 'refused': it wasn't made, and the form stays to fix it and try again
-// - 'in the library': made, with no Workout or Category to put it in
-// - 'placed': made, and put in the Workout or the Category
-// - 'not placed': made, but the Workout or the Category refused it, so it's
+// - 'in the library': made, with no Workout to put it in
+// - 'placed': made, and put in the Workout
+// - 'not placed': made, but the Workout refused it, so it's
 //   only in the chooser, there to pick
 export type NewExerciseOutcome = 'refused' | 'in the library' | 'placed' | 'not placed';
 

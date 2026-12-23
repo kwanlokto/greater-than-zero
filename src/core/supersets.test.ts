@@ -5,7 +5,6 @@ import {
   entriesOf,
   findExerciseByName,
   startWorkoutWithEach,
-  startsWithOf,
 } from './test-helpers';
 import { createTracker, type SetValues, type Tracker } from './tracker';
 
@@ -370,7 +369,7 @@ describe('Repeating a Superset', () => {
     });
   });
 
-  it("keeps it in a Category's own list through moves, swaps and removals, and starts with it", async () => {
+  it("starts a Category with it, from the Category's latest Workout", async () => {
     const tracker = createTracker(createTestDatabase());
     const push = await createCategoryCalled(tracker, 'Push');
     const done = await startSuperset(tracker, ['Bench Press', 'Barbell Row'], ['Squat']);
@@ -379,40 +378,9 @@ describe('Repeating a Superset', () => {
     await logCurrent(tracker, done.id);
     await tracker.setWorkoutCategory(done.id, { id: push.id });
     await tracker.finishWorkout(done.id);
-    const listed = async () =>
-      shapeOfList(
-        (await tracker.getCategoryExercises(push.id))?.startsWith.exercises ?? [],
-        exercise => exercise.name,
-      );
-    expect(await listed()).toEqual([['Bench Press', 'Barbell Row'], 'Squat']);
-
-    // Moving one of its Exercises moves the whole Superset.
-    await tracker.moveExerciseInCategory(push.id, await idOf(tracker, 'Barbell Row'), 1);
-    expect(await listed()).toEqual(['Squat', ['Bench Press', 'Barbell Row']]);
-    await tracker.addExerciseToCategory(push.id, await idOf(tracker, 'Dip'));
-    await expect(
-      tracker.moveExerciseInCategory(push.id, await idOf(tracker, 'Dip'), 2),
-    ).rejects.toThrow('No such place in Push');
 
     const started = await tracker.startCategory(push.id);
-    expect(await shapeOf(tracker, started.id)).toEqual([
-      'Squat',
-      ['Bench Press', 'Barbell Row'],
-      'Dip',
-    ]);
-    await tracker.discardWorkout(started.id);
 
-    // Swapping one keeps its place in the Superset.
-    await tracker.swapExerciseInCategory(
-      push.id,
-      await idOf(tracker, 'Barbell Row'),
-      await idOf(tracker, 'Cable Fly'),
-    );
-    expect(await listed()).toEqual(['Squat', ['Bench Press', 'Cable Fly'], 'Dip']);
-
-    // Taking one out of the list leaves the other on its own.
-    await tracker.removeExerciseFromCategory(push.id, await idOf(tracker, 'Bench Press'));
-    expect(await listed()).toEqual(['Squat', 'Cable Fly', 'Dip']);
-    expect((await startsWithOf(tracker, push.id))?.from).toBe('edit');
+    expect(await shapeOf(tracker, started.id)).toEqual([['Bench Press', 'Barbell Row'], 'Squat']);
   });
 });

@@ -112,3 +112,12 @@ A built-in Split is switched on and off as it is, never copied (#89). S42 has an
 - Every phone has a Category of each name the built-in Splits use, the 12 of the five, made by migration 0044 with the built-in Category's IDs, Muscle groups and a fixed time, unless the lifter has one of that name, whatever its capitals, which is kept as it is. So a built-in Split always runs the lifter's Categories by name, and Workouts started from it count toward History and Next up like any others. A migration that adds a built-in Split makes its Categories the same way.
 - A Split "Use this split" made before stays the lifter's own, keeps its name and still hides the built-in Split of that name; reached anyway, S42's switch switches theirs. A new Split, or one renamed, can't take a built-in Split's name, whatever its capitals.
 - A Split the lifter makes is active at once only when no Split of either kind is.
+
+## Amendment: no Starting Exercises (#93, 2026-12-23)
+
+"New set of exercises" on a Category's list (S38, opened from Next up) is now **Start new workout**, which starts an empty Workout in the Category at once. With that, S43 has no way in, so it goes, and with it the lifter's Starting Exercises and D24. The lifter wanted a new kind of Workout in a Category to be started the way an empty Workout is, by doing it, not by writing a list first. This reverses "a Category's Exercises can be changed before its next Workout" above, and leaves ADR 0001's "a new kind of Workout is done once from empty, then repeated" as it was before this ADR reopened it.
+
+- A Category's next Workout is a repeat of its latest finished one, or empty with none.
+- The Workout Start new workout makes is in the Category, unlike S05's Empty workout, so it counts toward the active Split and joins the Category's list once finished.
+- Migration 0045 drops the lists the lifter set, the column saying when, and the Interval blocks only those lists held. A Category whose list was newer than its latest Workout starts as a repeat of that Workout, or empty.
+- The row says how long the Category's Workouts take, from its latest 5 whatever their Exercises: #91's Category range, which an empty Workout in a Category now goes by.

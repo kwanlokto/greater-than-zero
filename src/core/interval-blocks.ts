@@ -179,8 +179,7 @@ function without<T extends object, K extends keyof T>(object: T, key: K): Omit<T
 }
 
 // Makes a block with these numbers, not started, and gives its ID: for a
-// Workout's block, or a Category's Starting Exercises'. Synchronous, for use
-// in a transaction.
+// Workout's block. Synchronous, for use in a transaction.
 export function insertBlock(tx: TrackerDatabase, settings: BlockSettings): string {
   return tx
     .insert(intervalBlocks)

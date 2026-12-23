@@ -264,76 +264,6 @@ describe('Choosing an Exercise to superset with', () => {
   });
 });
 
-describe("A Category's chooser", () => {
-  // A Category the lifter set to start with Bench Press.
-  async function pushWithBench() {
-    const tracker = createTracker(createTestDatabase());
-    const push = await createCategoryCalled(tracker, 'Push');
-    const bench = await findExerciseByName(tracker, 'Bench Press');
-    await tracker.addExerciseToCategory(push.id, bench.id);
-    return { tracker, push, bench };
-  }
-
-  // The names of the Exercises the Category's next Workout starts with.
-  async function exercisesFor(tracker: Tracker, categoryId: string) {
-    return names((await tracker.getCategoryExercises(categoryId))?.startsWith.exercises ?? []);
-  }
-
-  it('adds the Exercise chosen after those the next Workout in it starts with', async () => {
-    const { tracker, push } = await pushWithBench();
-    const { prompter, told } = scriptedPrompter();
-    const choice = choiceFor({ categoryId: push.id })!;
-
-    const dip = await findExerciseByName(tracker, 'Dip');
-    expect(await chooseExercise(tracker, prompter, choice, dip)).toBe('placed');
-
-    expect(choice.title).toBe('Add exercise');
-    expect(await exercisesFor(tracker, push.id)).toEqual(['Bench Press', 'Dip']);
-    expect(told).toEqual([]);
-  });
-
-  it('swaps the Exercise chosen into the place it was opened for', async () => {
-    const { tracker, push, bench } = await pushWithBench();
-    const { prompter } = scriptedPrompter();
-    const choice = choiceFor({ categoryId: push.id, swapExerciseId: bench.id })!;
-
-    const dip = await findExerciseByName(tracker, 'Dip');
-    expect(await chooseExercise(tracker, prompter, choice, dip)).toBe('placed');
-
-    expect(choice.title).toBe('Swap exercise');
-    expect(await exercisesFor(tracker, push.id)).toEqual(['Dip']);
-  });
-
-  it('says why when the Category refuses the Exercise, and leaves it as it was', async () => {
-    const { tracker, push, bench } = await pushWithBench();
-    const { prompter, told } = scriptedPrompter();
-
-    expect(await chooseExercise(tracker, prompter, choiceFor({ categoryId: push.id })!, bench)).toBe(
-      'refused',
-    );
-
-    expect(told).toEqual([
-      { title: "Couldn't add the exercise", message: 'Bench Press is already in Push' },
-    ]);
-    expect(await exercisesFor(tracker, push.id)).toEqual(['Bench Press']);
-  });
-
-  it('puts a new Exercise made from it in the Category too', async () => {
-    const { tracker, push } = await pushWithBench();
-    const { prompter } = scriptedPrompter();
-
-    const outcome = await addNewExercise(
-      tracker,
-      prompter,
-      choiceFor({ categoryId: push.id }),
-      landminePress,
-    );
-
-    expect(outcome).toBe('placed');
-    expect(await exercisesFor(tracker, push.id)).toEqual(['Bench Press', 'Landmine Press']);
-  });
-});
-
 describe("Choosing an Exercise for an Interval block's setup", () => {
   // S46 open on a new block for a Workout in progress, the display unit lb.
   async function settingUpABlock() {
@@ -393,16 +323,13 @@ describe("Choosing an Exercise for an Interval block's setup", () => {
 });
 
 describe('What the chooser is narrowed by', () => {
-  it("is the Category of the Workout it's choosing for, or the Category itself", async () => {
+  it("is the Category of the Workout it's choosing for", async () => {
     const tracker = createTracker(createTestDatabase());
     const pull = await tracker.createCategory('Row Day', ['back', 'biceps']);
     const { workout } = await startWorkoutWith(tracker, 'Barbell Row', { categoryId: pull.id });
-    const row = await findExerciseByName(tracker, 'Barbell Row');
     const openedFor = [
       { nextIn: workout.id },
       { workoutId: workout.id },
-      { categoryId: pull.id },
-      { categoryId: pull.id, swapExerciseId: row.id },
       { blockDraft: `new ${workout.id}`, workoutId: workout.id },
     ];
 

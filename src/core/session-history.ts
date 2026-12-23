@@ -14,7 +14,6 @@ import {
   lt,
   lte,
   ne,
-  not,
   or,
   sql,
   type SQL,
@@ -81,24 +80,17 @@ function cameBefore(workout: WorkoutPlace) {
   );
 }
 
-// The latest finished Workout in a Category, or the latest that comes after
-// `after` in the order Workouts go in: its ID and date. Undefined when there's
-// none. Synchronous, so it can run inside a transaction.
+// The latest finished Workout in a Category, in the order Workouts go in:
+// its ID and date. Undefined when there's none. Synchronous, so it can run
+// inside a transaction.
 export function latestFinishedWorkoutIn(
   q: TrackerDatabase,
   categoryId: string,
-  after?: WorkoutPlace,
 ): Pick<Workout, 'id' | 'localDate'> | undefined {
   return q
     .select({ id: workouts.id, localDate: workouts.localDate })
     .from(workouts)
-    .where(
-      and(
-        eq(workouts.categoryId, categoryId),
-        finished(),
-        after && not(cameBefore(after) as SQL),
-      ),
-    )
+    .where(and(eq(workouts.categoryId, categoryId), finished()))
     .orderBy(...latestWorkoutFirst)
     .limit(1)
     .get();
@@ -443,9 +435,9 @@ export function createSessionHistory(
 
     // The Usual length of each of these kinds, in the order asked: from the
     // latest finished Workouts of the kind, or else of its Category whatever
-    // their Exercises. Backfilled ones are left out, as their times are only
-    // when they were entered. Null for a kind with no Exercises, or with none
-    // to go by among its Category's latest (see usualLengthLooksBack): a
+    // their Exercises, which is all an empty Workout goes by. Backfilled ones
+    // are left out, as their times are only when they were entered. Null with
+    // none to go by among its Category's latest (see usualLengthLooksBack): a
     // Workout in no Category has no Category to go by. Each Category is read
     // on its own, by its index and only so far back, so the read stays one
     // size however long the lifter trains: Next up asks after every change.
@@ -479,7 +471,6 @@ export function createSessionHistory(
         }
       }
       return kinds.map(kind => {
-        if (kind.exerciseNames.length === 0) return null;
         const sameKind = median(ofKind.get(kindKey(kind)) ?? []);
         if (sameKind !== null) return { median: sameKind, sameKind: true };
         const category = median(kind.categoryId === null ? [] : (inCategory.get(kind.categoryId) ?? []));

@@ -201,7 +201,6 @@ export function createTracker(
   const categoryArea = createCategories({ db, now });
   const startingExerciseArea = createStartingExercises({
     db,
-    now,
     history,
     categories: categoryArea,
   });

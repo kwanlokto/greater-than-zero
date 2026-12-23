@@ -21,6 +21,7 @@ import {
   exerciseLines,
   firstLines,
   lastDone,
+  usuallyTakes,
   withUsualLength,
   workoutName,
 } from '@/workout-labels';
@@ -124,18 +125,22 @@ function EveryKind() {
 }
 
 // One Category's finished Workouts, newest first, those that read the same
-// once (see getCategoryWorkouts), under a way to start it with a new set of
-// Exercises instead: S43, which only this opens. Every row is in the
-// Category, so each leads with its Exercises rather than its name.
+// once (see getCategoryWorkouts), under a way to start an empty one in it
+// instead. Every row is in the Category, so each leads with its Exercises
+// rather than its name.
 function InCategory({ categoryId }: { categoryId: string }) {
-  const router = useRouter();
+  const startHere = useStartHere();
   const repeat = useRepeat();
   const today = useToday();
-  // Null once there's no such Category, e.g. after it's deleted.
-  const category = useTrackerQuery(
-    async () => (await tracker.getCategoryExercises(categoryId)) ?? null,
-    [categoryId],
-  );
+  // Null once there's no such Category, e.g. after it's deleted. With about
+  // how long a new Workout in it takes, read together so the row never gains
+  // its line after it's drawn.
+  const category = useTrackerQuery(async () => {
+    const found = await tracker.getCategory(categoryId);
+    return found
+      ? { ...found, usualLength: await tracker.getNewWorkoutUsualLength(categoryId) }
+      : null;
+  }, [categoryId]);
   const [limit, setLimit] = useState(earlierPage);
   const page = useTrackerQuery(
     () => withUsualLengths(tracker.getCategoryWorkouts(categoryId, limit)),
@@ -160,16 +165,14 @@ function InCategory({ categoryId }: { categoryId: string }) {
       <Stack.Screen options={{ title: name }} />
       <ListGroup>
         <ListRow
-          title="New set of exercises"
+          title="Start new workout"
+          subtitle={usuallyTakes(category?.usualLength, name)}
           icon="add"
-          accessibilityHint="Opens its exercises, to change them and start"
-          // navigate, not push, so a double tap opens it once.
-          onPress={() =>
-            router.navigate({
-              pathname: '/categories/[id]',
-              params: { id: categoryId },
-            })
-          }
+          // Starts it here, as each card does, rather than opening a screen.
+          trailingIcon="play_arrow"
+          trailingIconTone="primary"
+          accessibilityHint={`Starts an empty ${name} workout`}
+          onPress={() => startHere(() => tracker.startWorkout({ categoryId }))}
         />
       </ListGroup>
       {workouts.length === 0 ? (
@@ -211,22 +214,26 @@ function InCategory({ categoryId }: { categoryId: string }) {
   );
 }
 
-// Starts today's Workout from a finished one, with what was logged then
-// planned, and opens it in the list's place, so leaving it goes back to
-// Today. One tap starts one Workout, even if the lifter taps again while
-// leaving.
-function useRepeat() {
+// Starts today's Workout as `start` does and opens it in the list's place,
+// so leaving it goes back to Today. One tap starts one Workout, even if the
+// lifter taps again while leaving.
+function useStartHere() {
   const router = useRouter();
   const starting = useRef(false);
-  return async (workout: Workout) => {
+  return async (start: () => Promise<unknown>) => {
     if (starting.current) return;
     starting.current = true;
-    const started = await runOrAlert("Couldn't start the workout", () =>
-      tracker.startWorkout({ repeatOf: workout.id }),
-    );
+    const started = await runOrAlert("Couldn't start the workout", start);
     if (started) router.replace('/workout');
     else starting.current = false;
   };
+}
+
+// Starts today's Workout from a finished one, with what was logged then
+// planned (see useStartHere).
+function useRepeat() {
+  const startHere = useStartHere();
+  return (workout: Workout) => startHere(() => tracker.startWorkout({ repeatOf: workout.id }));
 }
 
 type RowsProps = {

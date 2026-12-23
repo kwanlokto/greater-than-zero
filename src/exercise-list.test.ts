@@ -136,49 +136,6 @@ describe('What a search leaves out', () => {
   });
 });
 
-describe('Choosing for a Category', () => {
-  const push = (...inCategory: string[]) => ({
-    kind: 'category' as const,
-    name: 'Push',
-    exercises: inCategory.map(id => ({ ...exercise(id), intervalBlockId: null })),
-  });
-
-  it('lists only what the search found that the Category starts without', () => {
-    const list = listOf(push('squat', 'bench'), ['bench', 'dip', 'squat']);
-
-    expect(ids(list.library)).toEqual(['dip']);
-    expect(list.alreadyIn).toBeNull();
-  });
-
-  it('names those the Category starts with, when the search found only those', () => {
-    const list = listOf(push('squat', 'bench', 'dip'), ['bench', 'squat']);
-
-    expect(list.library).toEqual([]);
-    expect(list.alreadyIn).toEqual({
-      category: 'Push',
-      exercises: [exercise('bench'), exercise('squat')],
-    });
-    expect(list.nothingFound).toBe(false);
-    // A search that found nothing at all is a miss, as anywhere else.
-    expect(listOf(push('squat'), []).nothingFound).toBe(true);
-  });
-
-  it("doesn't offer one it starts with from the other muscle groups", () => {
-    const list = listOf(push('curl'), ['dip'], { searched: ['curl', 'dip', 'row'] });
-
-    expect(ids(list.otherGroups)).toEqual(['row']);
-  });
-
-  it('offers one it starts with in an Interval block, to start with on its own too', () => {
-    const inBlock = {
-      ...push('bench'),
-      exercises: [{ ...exercise('burpee'), intervalBlockId: 'b' }],
-    };
-
-    expect(ids(listOf(inBlock, ['bench', 'burpee']).library)).toEqual(['bench', 'burpee']);
-  });
-});
-
 describe("A Workout's Interval block", () => {
   it("isn't listed to do, nor keeps its Exercises from the library, which go in on their own", () => {
     const inWorkout = {

@@ -151,9 +151,6 @@ export const builtInSplitEntries = sqliteTable('built_in_split_entries', {
 export const categories = sqliteTable('categories', {
   ...rowColumns,
   name: text('name').notNull(),
-  // When the lifter last set the Exercises its next Workout starts with (see
-  // categoryExercises). Empty until they do.
-  exercisesEditedAt: integer('exercises_edited_at', { mode: 'timestamp_ms' }),
 });
 
 // A muscle group a Category trains, one row each: Choose exercise starts
@@ -168,33 +165,6 @@ export const categoryMuscleGroups = sqliteTable(
     muscleGroup: text('muscle_group', { enum: muscleGroups }).notNull(),
   },
   table => [index('category_muscle_groups_category_id').on(table.categoryId)],
-);
-
-// The Exercises the lifter set for a Category's next Workout to start with,
-// in order, each once. They're its starting Exercises until a Workout in it
-// that comes after categories.exercisesEditedAt is finished.
-export const categoryExercises = sqliteTable(
-  'category_exercises',
-  {
-    ...rowColumns,
-    categoryId: text('category_id')
-      .notNull()
-      .references(() => categories.id),
-    exerciseId: text('exercise_id')
-      .notNull()
-      .references(() => exercises.id),
-    position: integer('position').notNull(),
-    // The Superset it's in, done in turn with the others that share it, which
-    // stand together in the order. Empty when it's done on its own.
-    supersetId: text('superset_id'),
-    // The Interval block it's in, with its weight and target reps there, as
-    // for a Workout's Exercise entry. Empty for an Exercise done with Sets.
-    intervalBlockId: text('interval_block_id').references(() => intervalBlocks.id),
-    blockWeight: real('block_weight'),
-    blockWeightUnit: text('block_weight_unit', { enum: weightUnits }),
-    targetReps: integer('target_reps'),
-  },
-  table => [index('category_exercises_category_id').on(table.categoryId)],
 );
 
 // Categories done in turn, e.g. Push → Pull → Legs, deciding which is next up
@@ -264,10 +234,9 @@ export type IntervalFormat = (typeof intervalFormats)[number];
 
 // An Interval block: Exercises done against a clock, in one of its formats,
 // with its numbers and, in a Workout, its clock and AMRAP's result (see
-// interval-clock.ts). Its Exercises are a Workout's Exercise entries, or a
-// Category's Starting Exercises, that point at it, standing together in the
-// order. A block a Category starts with is never started: starting the
-// Category copies it into the Workout.
+// interval-clock.ts). Its Exercises are a Workout's Exercise entries that
+// point at it, standing together in the order. Repeating a Workout copies
+// its blocks, not started, into the new one.
 export const intervalBlocks = sqliteTable('interval_blocks', {
   ...rowColumns,
   format: text('format', { enum: intervalFormats }).notNull(),

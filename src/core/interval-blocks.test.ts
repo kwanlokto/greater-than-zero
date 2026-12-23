@@ -5,7 +5,7 @@ import {
   entriesOf,
   findExerciseByName,
   startWorkoutWith,
-  startsWithOf,
+  namesStartingWith,
 } from './test-helpers';
 import {
   createTracker,
@@ -603,7 +603,7 @@ describe('Repeating a Workout with a block', () => {
 });
 
 describe("A Category's start with a block", () => {
-  it('brings the latest Workout\'s block, and S43 moves and removes it as one', async () => {
+  it("brings the latest Workout's block, given afresh", async () => {
     const { tracker } = fresh();
     const category = await createCategoryCalled(tracker, 'Conditioning');
     const { workout, entry } = await startWorkoutWith(tracker, 'Squat', {
@@ -617,27 +617,12 @@ describe("A Category's start with a block", () => {
     await tracker.startIntervalBlock(block.id);
     await tracker.finishWorkout(workout.id);
 
-    expect((await startsWithOf(tracker, category.id))?.names).toEqual([
-      'Squat',
-      'Burpee',
-      'Jump Rope',
-    ]);
-    await tracker.moveIntervalBlockInCategory(category.id, block.id, 0);
-    expect((await startsWithOf(tracker, category.id))?.names).toEqual([
-      'Burpee',
-      'Jump Rope',
-      'Squat',
-    ]);
-
     const started = await tracker.startCategory(category.id);
-    expect(await shapeOf(tracker, started.id)).toEqual([['Burpee', 'Jump Rope'], 'Squat']);
-    const [first] = await entriesOf(tracker, started.id);
-    expect(first.inBlock?.block.settings).toEqual(tabata);
-    await tracker.discardWorkout(started.id);
 
-    const listed = (await tracker.getCategoryExercises(category.id))?.startsWith.exercises ?? [];
-    await tracker.removeIntervalBlockFromCategory(category.id, listed[0].intervalBlockId!);
-    expect((await startsWithOf(tracker, category.id))?.names).toEqual(['Squat']);
+    expect(await shapeOf(tracker, started.id)).toEqual(['Squat', ['Burpee', 'Jump Rope']]);
+    const [, inBlock] = await entriesOf(tracker, started.id);
+    expect(inBlock.inBlock?.block.settings).toEqual(tabata);
+    expect(inBlock.inBlock?.block.id).not.toBe(block.id);
   });
 
   it('counts an Exercise in a block apart from the same one on its own', async () => {
@@ -654,7 +639,7 @@ describe("A Category's start with a block", () => {
     await tracker.startIntervalBlock(block.id);
     await tracker.finishWorkout(workout.id);
 
-    expect((await startsWithOf(tracker, category.id))?.names).toEqual(['Burpee', 'Burpee']);
+    expect(await namesStartingWith(tracker, category.id)).toEqual(['Burpee', 'Burpee']);
   });
 });
 

@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { categories, categoryExercises, splitEntries, splits, workouts } from './schema';
+import { categories, splitEntries, splits, workouts } from './schema';
 import type {
   FoodItemValues,
   NewWorkout,
@@ -34,11 +34,13 @@ export function withoutBuiltIn<T extends { name: string }>(categories: T[]) {
   return categories.filter(({ name }) => !builtInSplitCategoryNames.includes(name));
 }
 
-// What starting the Category brings, as its own Exercises (S43) show it:
-// where from, and its Exercises by name.
-export async function startsWithOf(tracker: Tracker, categoryId: string) {
-  const startsWith = (await tracker.getCategoryExercises(categoryId))?.startsWith;
-  return startsWith && { from: startsWith.from, names: names(startsWith.exercises) };
+// What starting the Category brings, as Next up's Start does: the new
+// Workout's Exercises by name, in order, the Workout then discarded.
+export async function namesStartingWith(tracker: Tracker, categoryId: string) {
+  const { id } = await tracker.startCategory(categoryId);
+  const started = (await tracker.getWorkout(id))?.entries.map(({ exercise }) => exercise.name);
+  await tracker.discardWorkout(id);
+  return started ?? [];
 }
 
 export async function findExerciseByName(tracker: Tracker, name: string) {
@@ -249,7 +251,7 @@ export const granola: FoodItemValues = {
 
 // Categories can't be deleted any more, but a phone or Backup file from an
 // older app may hold one that was: marked deleted along with its places in
-// Splits and the Exercises set for it, its Workouts left in no Category.
+// Splits, its Workouts left in no Category.
 // A Split of the lifter's own with a built-in Split's name, as "Use this
 // split" made before built-in Splits were switched on as they are (#89): no
 // command makes one now. Not active.
@@ -262,10 +264,6 @@ export function deleteCategoryAsOlderAppsDid(db: TrackerDatabase, id: string) {
   db.transaction(tx => {
     tx.update(categories).set({ deletedAt }).where(eq(categories.id, id)).run();
     tx.update(splitEntries).set({ deletedAt }).where(eq(splitEntries.categoryId, id)).run();
-    tx.update(categoryExercises)
-      .set({ deletedAt })
-      .where(eq(categoryExercises.categoryId, id))
-      .run();
     tx.update(workouts).set({ categoryId: null }).where(eq(workouts.categoryId, id)).run();
   });
 }

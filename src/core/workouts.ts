@@ -169,6 +169,9 @@ export type NewWorkout = {
   localDate?: string;
   // The finished Workout to repeat. On its own, and only onto today.
   repeatOf?: string;
+  // The Category an empty Workout is in, as "Start new workout" on its list
+  // starts it. None without one. Not with repeatOf, which keeps its own.
+  categoryId?: string;
 };
 
 // What a new Workout starts with: its Exercises in order, each with the Sets
@@ -820,22 +823,11 @@ export function createWorkouts({
   }
 
   // What a Workout starting today in a Category begins with (see
-  // StartsWith): a repeat of its latest finished Workout, when that's what it
-  // starts from; otherwise the Exercises it starts with, in order, each
-  // planned with the Sets of the last Workout it was done in, as a repeat
-  // plans an Exercise with no Set in the Workout it repeats. One never done comes
-  // with nothing planned.
+  // StartsWith): a repeat of its latest finished Workout, or with none,
+  // nothing planned.
   async function startingPlanOf(categoryId: string): Promise<WorkoutPlan> {
     const starting = startsWith(db, categoryId);
-    if (starting.from === 'latest workout') return (await repeatPlanOf(starting.workout.id)).plan;
-    const lifted = starting.exercises.filter(exercise => !exercise.inBlock);
-    const lastDone = await history.latestSetsOf(lifted.map(({ id }) => id));
-    return starting.exercises.map(({ id, supersetId, inBlock }) => ({
-      exerciseId: id,
-      supersetId,
-      block: inBlock,
-      sets: inBlock ? [] : (lastDone.get(id)?.[0] ?? []),
-    }));
+    return starting.from === 'latest workout' ? (await repeatPlanOf(starting.workout.id)).plan : [];
   }
 
   // Every finished Workout by ID, the most recently done first, told apart by
@@ -1066,23 +1058,28 @@ export function createWorkouts({
     // Starts a Workout now, recorded on today's date, or on an earlier
     // `localDate` to backfill a session that wasn't logged at the time.
     async startWorkout(start: NewWorkout = {}): Promise<{ id: string }> {
-      const { localDate, repeatOf } = start;
+      const { localDate, repeatOf, categoryId } = start;
       const startedAt = now();
       if (localDate !== undefined) requireBackfillDate(localDate, startedAt);
-      if (repeatOf !== undefined && localDate !== undefined) {
+      if (repeatOf !== undefined && (localDate !== undefined || categoryId !== undefined)) {
         throw new Error('A Workout is repeated onto today, on its own');
       }
       if (repeatOf === undefined) {
-        return begin({ startedAt, localDate, plan: [], categoryOf: () => null });
+        return begin({
+          startedAt,
+          localDate,
+          plan: [],
+          categoryOf: tx =>
+            categoryId === undefined ? null : categories.requireCategory(tx, categoryId).id,
+        });
       }
       // A repeat stays in the Category of the Workout it repeats.
-      const { plan, categoryId } = await repeatPlanOf(repeatOf);
-      return begin({ startedAt, plan, categoryOf: () => categoryId });
+      const repeat = await repeatPlanOf(repeatOf);
+      return begin({ startedAt, plan: repeat.plan, categoryOf: () => repeat.categoryId });
     },
 
-    // Starts the Category's next Workout now, as Next up and S43 say it
-    // starts (see StartsWith): a repeat of its latest finished Workout, or one
-    // in it with the Exercises it starts with, or empty.
+    // Starts the Category's next Workout now, as Next up says it starts (see
+    // StartsWith): a repeat of its latest finished Workout, or empty in it.
     async startCategory(categoryId: string): Promise<{ id: string }> {
       const startedAt = now();
       const plan = await startingPlanOf(categoryId);

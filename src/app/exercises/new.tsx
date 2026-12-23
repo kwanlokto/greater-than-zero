@@ -10,8 +10,8 @@ import { muscleGroupFrom } from '@/exercise-narrowing';
 
 // Opened from the library, it adds an Exercise there. Opened from the
 // chooser, it's also told what the chooser was for, and does that with the
-// Exercise it makes: adds it to the Workout, a Superset in it or the
-// Category, or swaps it in.
+// Exercise it makes: adds it to the Workout, a Superset in it or the Interval
+// block being set up.
 // The chooser hands over the muscle group its list is narrowed to, if one.
 type Params = ChoiceParams & { name?: string; muscleGroup?: string };
 
@@ -36,7 +36,7 @@ export default function NewExerciseScreen() {
           // Stays on the form when it's refused, to fix and try again.
           if (outcome === 'refused') leaving.current = false;
           else if (outcome === 'in the library') router.back();
-          // Back to the Workout or the Category, past the chooser. If it
+          // Back to the Workout or the block, past the chooser. If it
           // couldn't be put there, only as far as the chooser, where it's now
           // listed to pick.
           else router.dismiss(outcome === 'placed' ? 2 : 1);

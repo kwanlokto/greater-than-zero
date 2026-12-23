@@ -46,6 +46,7 @@ import m0041 from './0041_rest_timer_switch.sql';
 import m0042 from './0042_interval_blocks.sql';
 import m0043 from './0043_active_built_in_split.sql';
 import m0044 from './0044_built_in_categories.sql';
+import m0045 from './0045_retire_starting_exercises.sql';
 
   export default {
     journal,
@@ -94,7 +95,8 @@ m0040,
 m0041,
 m0042,
 m0043,
-m0044
+m0044,
+m0045
     }
   }
   

@@ -51,32 +51,16 @@ export function nothingNextUp(activeSplit: { name: string } | null): {
     : { title: 'No split active', detail: "A split decides what's next up" };
 }
 
-// Next up's line on Today: when its latest Workout was done, that the lifter
-// edited it, or that it's not done yet; then what starting it brings. The
-// first part comes first, so a long list of Exercises is what gets cut short.
+// Next up's line on Today: when its latest Workout was done, or that it's not
+// done yet; then what starting it brings. The first part comes first, so a
+// long list of Exercises is what gets cut short.
 export function nextUpLine(startsWith: StartsWith, today: string): string {
   const lead =
     startsWith.from === 'latest workout'
       ? lastDone(startsWith.workout.localDate, today)
-      : startsWith.from === 'edit'
-        ? 'Edited'
-        : 'Not done yet';
+      : 'Not done yet';
   const { exercises } = startsWith;
   return exercises.length > 0 ? `${lead} · ${exerciseList(exercises)}` : `${lead}: starts empty`;
-}
-
-// Where the Exercises a Category's next Workout starts with come from, under
-// them on the screen that edits them, or under its empty state when there are
-// none.
-export function startsWithSource(startsWith: StartsWith, today: string): string {
-  switch (startsWith.from) {
-    case 'latest workout':
-      return `From your latest workout, ${lastDone(startsWith.workout.localDate, today)}`;
-    case 'edit':
-      return startsWith.exercises.length > 0 ? 'As you set them' : 'You took them all out';
-    case 'nothing':
-      return 'Starts empty';
-  }
 }
 
 // Exercises by name, in order, each once.

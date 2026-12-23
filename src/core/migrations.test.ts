@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 
 import { createTestDatabase, createTestDatabaseBefore, migrateToLatest } from './test-database';
-import { findExerciseByName, startsWithOf } from './test-helpers';
+import { findExerciseByName, namesStartingWith } from './test-helpers';
 import { createTracker } from './tracker';
 
 type OldDatabase = ReturnType<typeof createTestDatabaseBefore>;
@@ -459,7 +459,7 @@ describe('Migrations', () => {
       expect(columnsOf(db, 'categories')).not.toContain('built_in_category_id');
     });
 
-    it('starts a Category never done empty, keeping what the lifter set, every Workout and the library', async () => {
+    it('starts a Category never done empty, keeping every Workout and the library', async () => {
       const db = phoneWithBuiltInCategories();
       const library = () => db.all(sql`SELECT * FROM exercises ORDER BY rowid`);
       const libraryBefore = library();
@@ -467,12 +467,10 @@ describe('Migrations', () => {
       migrateToLatest(db);
 
       const tracker = createTracker(db);
-      expect(await startsWithOf(tracker, 'push')).toEqual({ from: 'nothing', names: [] });
-      expect(await startsWithOf(tracker, 'pull')).toEqual({
-        from: 'latest workout',
-        names: ['Bench Press'],
-      });
-      expect(await startsWithOf(tracker, 'legs')).toEqual({ from: 'edit', names: ['Squat'] });
+      expect(await namesStartingWith(tracker, 'push')).toEqual([]);
+      expect(await namesStartingWith(tracker, 'pull')).toEqual(['Bench Press']);
+      // What the lifter set for Legs went with 0045 (#93).
+      expect(await namesStartingWith(tracker, 'legs')).toEqual([]);
       // Every Exercise as it was, in every column it had: later migrations
       // add columns of their own, such as its note.
       expect(library()).toMatchObject(libraryBefore);
@@ -717,6 +715,32 @@ describe('Migrations', () => {
     expect(called('Legs')?.id).not.toBe('gone');
     expect(called('Legs')?.muscleGroups).toEqual(['quads', 'hamstrings', 'glutes', 'calves', 'core']);
     expect(called('Chest & Back')?.muscleGroups).toEqual(['chest', 'back']);
+  });
+
+  it("drop the Exercises set for a Category, and the blocks only they held, starting it from its latest Workout", async () => {
+    const db = createTestDatabaseBefore('0045_retire_starting_exercises');
+    // Pull, done once with Bench Press, then set to start with a Tabata of
+    // Burpee and Squat on its own.
+    db.run(sql`INSERT INTO categories (id, name, exercises_edited_at)
+               VALUES ('mine', 'Bench Day', 1790700000000)`);
+    addBenchWorkout(db);
+    db.run(sql`UPDATE workouts SET category_id = 'mine'`);
+    db.run(sql`INSERT INTO interval_blocks (id, format, work_seconds, rest_seconds, rounds, tabatas)
+               VALUES ('set-block', 'tabata', 20, 10, 8, 1)`);
+    db.run(sql`INSERT INTO category_exercises (id, category_id, exercise_id, position, interval_block_id)
+               SELECT 'set-burpee', 'mine', id, 0, 'set-block' FROM exercises WHERE name = 'Burpee'`);
+    db.run(sql`INSERT INTO category_exercises (id, category_id, exercise_id, position)
+               SELECT 'set-squat', 'mine', id, 1 FROM exercises WHERE name = 'Squat'`);
+
+    migrateToLatest(db);
+
+    expect(db.all(sql`SELECT name FROM sqlite_master WHERE name = 'category_exercises'`)).toEqual(
+      [],
+    );
+    expect(columnsOf(db, 'categories')).not.toContain('exercises_edited_at');
+    expect(db.all(sql`SELECT id FROM interval_blocks WHERE id = 'set-block'`)).toEqual([]);
+    expect(db.all(sql`PRAGMA foreign_key_check`)).toEqual([]);
+    expect(await namesStartingWith(createTracker(db), 'mine')).toEqual(['Bench Press']);
   });
 
   it('make the same built-in Categories on every phone', () => {

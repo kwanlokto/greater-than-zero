@@ -29,10 +29,7 @@ export type NewCategory = { name: string; muscleGroups: MuscleGroup[] };
 // What Choose exercise is choosing for: a Workout, in progress or finished;
 // an Exercise entry, to swap another Exercise in; or a Category, to set the
 // Exercises its next Workout starts with.
-export type ChoosingFor =
-  | { workoutId: string }
-  | { exerciseEntryId: string }
-  | { categoryId: string };
+export type ChoosingFor = { workoutId: string } | { exerciseEntryId: string };
 
 // The Category to put a Workout in: one there already, a new one, or null
 // for none. A new one's name can't be one in use, whatever its capitals:
@@ -168,9 +165,7 @@ export function createCategories({ db, now }: { db: TrackerDatabase; now: () => 
     // Workout in no Category, or for one that isn't there.
     async getNarrowingCategory(choosingFor: ChoosingFor): Promise<Category | null> {
       let categoryId: string | null | undefined;
-      if ('categoryId' in choosingFor) {
-        categoryId = choosingFor.categoryId;
-      } else if ('workoutId' in choosingFor) {
+      if ('workoutId' in choosingFor) {
         categoryId = db
           .select({ categoryId: workouts.categoryId })
           .from(workouts)

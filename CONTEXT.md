@@ -13,7 +13,7 @@ One of eleven: Chest, Back, Shoulders, Biceps, Triceps, Quads, Hamstrings, Glute
 _Avoid_: Body part, target, muscle
 
 **Next up**:
-The Category the active Split suggests doing next: the one after the Category of the latest finished Workout in it. Starting it repeats that Category's latest Workout, unless the lifter has changed its Starting Exercises since. Then, or with nothing finished in it, it starts a Workout from the Category's Starting Exercises, or empty with none. Choosing instead offers each of the Category's finished Workouts to repeat, those with the same Exercises in the same order once, or a new set of Starting Exercises to start from.
+The Category the active Split suggests doing next: the one after the Category of the latest finished Workout in it. Starting it repeats that Category's latest Workout, or with nothing finished in it, starts an empty Workout in it. Choosing instead offers each of the Category's finished Workouts to repeat, those with the same Exercises in the same order once, or Start new workout, an empty Workout in the Category.
 _Avoid_: Next workout (it's a Category)
 
 **Split**:
@@ -24,16 +24,12 @@ _Avoid_: Rotation, routine, program, schedule
 A Split Notch comes with, switched on and off as it is and never copied: its name and its Categories in order never change. Its Categories are the lifter's of those names, which every phone has, each made with its Muscle groups and no Exercises. A Split the lifter made from one before keeps its name, and takes the Built-in Split's place.
 _Avoid_: Template, preset, program
 
-**Starting Exercises**:
-The Exercises a Category's next Workout begins with when it isn't a repeat: the ones the lifter set for the Category, while no Workout in it finished since is newer. A Category has none until the lifter sets them, whether they named it or a Built-in Split brought it. Each comes with the Sets of the last Workout it was done in. Once a Workout in the Category started after the lifter's change is finished, however it was started, repeats take over again.
-_Avoid_: Template, plan, default exercises
-
 **Repeat**:
 To start a Workout from a finished one. The new Workout is an editable copy that keeps the Category and its Supersets and brings that day's Sets along as planned Sets, drops planned after their Set, and for an Exercise added to it since with no Set, the Sets of the last Workout it was done in. An Exercise with no Set that day was left out, so isn't in it to bring.
 _Avoid_: Copy, clone, template
 
 **Usual length**:
-About how long a Workout takes, as a range of minutes, shown wherever one is started from a finished one or from a Category's Starting Exercises (S38, S11, S43, Next up). It's centred on the median of how long the latest 5 finished Workouts of its kind took, from start to finish: 5 minutes either side, "50–60 min". Two Workouts are of a kind when they're in the same Category, or both in none, and hold the same Exercises in the same order, each counted once. With none of its kind, it goes by the latest 5 in its Category whatever their Exercises, 15 minutes either side, "40–70 min", and says so where there's room ("Push workouts take 40–70 min"). Backfilled Workouts don't count, as their times are only when they were entered, and only the latest 50 of the rest in the Category, or in none, are looked among. With nothing to go by, or no Exercises, nothing is shown.
+About how long a Workout takes, as a range of minutes, shown wherever one is started from a finished one or in a Category (S38, S11, Next up). It's centred on the median of how long the latest 5 finished Workouts of its kind took, from start to finish: 5 minutes either side, "50–60 min". Two Workouts are of a kind when they're in the same Category, or both in none, and hold the same Exercises in the same order, each counted once. With none of its kind, or for an empty Workout in a Category, it goes by the latest 5 in its Category whatever their Exercises, 15 minutes either side, "40–70 min", and says so where there's room ("Push workouts take 40–70 min"). Backfilled Workouts don't count, as their times are only when they were entered, and only the latest 50 of the rest in the Category, or in none, are looked among. With nothing to go by, nothing is shown.
 _Avoid_: Duration, estimate, average time
 
 **Planned set**:
@@ -67,7 +63,7 @@ _Avoid_: Cue, tip, instructions; notes on a Workout's Exercise (those were remov
 One Exercise as done in one Workout, holding the Sets logged for it. "Entry" on its own always means this.
 
 **The Workout's order**:
-The order of a Workout's Exercises, which a repeat follows. It becomes the order they were done in: an Exercise done ahead of its place, or added, moves to the place the lifter has reached. A Superset's Exercises stay together in it, in the Superset's order: one joining goes after the last of them, and one taken out goes right after the Superset, or right before it once it has Sets. So the order falls into groups, each an Exercise on its own, or a Superset's or an Interval block's Exercises together, which moves as one (a group of the order, never a Muscle group); a Category's Starting Exercises fall into groups the same way. On the Workout screen a group is a page.
+The order of a Workout's Exercises, which a repeat follows. It becomes the order they were done in: an Exercise done ahead of its place, or added, moves to the place the lifter has reached. A Superset's Exercises stay together in it, in the Superset's order: one joining goes after the last of them, and one taken out goes right after the Superset, or right before it once it has Sets. So the order falls into groups, each an Exercise on its own, or a Superset's or an Interval block's Exercises together, which moves as one (a group of the order, never a Muscle group). On the Workout screen a group is a page.
 _Avoid_: Routine (that's a Category)
 
 **Current Exercise**:

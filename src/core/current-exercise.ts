@@ -104,8 +104,7 @@ export function groupKeyOf(entry: Grouped): string | null {
 // together, those of an Interval block together, each other Exercise on its
 // own. A group's entries stand next to each other, so a group is a stretch
 // of them. A Workout's order falls into groups, each a page on its screen,
-// and so does a Category's list of Starting Exercises; either moves a group
-// as one.
+// and moves a group as one.
 export function groupsOf<E extends Grouped>(entries: E[]): E[][] {
   const groups: E[][] = [];
   for (const entry of entries) {
@@ -254,9 +253,9 @@ function placeReached(standing: Standing, others: EntryFacts[]): number {
 // progress, one removed or in a Workout finished or deleted since: `standing`
 // is undefined then, and each refuses it in its own words.
 
-// A Workout started with Exercises, repeating another or from a Category's
-// starting Exercises, opens on its first page: on a Superset, its Exercise
-// due. One started empty has none until an Exercise is added.
+// A Workout started with Exercises, repeating another, opens on its first
+// page: on a Superset, its Exercise due. One started empty has none until an
+// Exercise is added.
 export function start(entries: TurnFacts[]): Standing {
   const first = entries.length > 0 ? landOn(entries, entries[0].id) : null;
   return { currentEntryId: first, latestEntryId: first };

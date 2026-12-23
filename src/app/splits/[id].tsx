@@ -197,8 +197,8 @@ type RowProps = {
 // trains, not its Exercises, as a Split holds Categories; and buttons to move
 // it and to take it out, without asking, as nothing is lost until Save. A
 // Category the lifter has opens its muscle groups, to change; a new one isn't
-// made until Save, so it has none to open. No place number, as on S43: on a
-// narrow phone it left a long name too little room.
+// made until Save, so it has none to open. No place number: on a narrow
+// phone it left a long name too little room.
 function SplitCategoryRow({ category, categories, index, isLast, onMove, onRemove }: RowProps) {
   const router = useRouter();
   const groups =

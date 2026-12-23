@@ -1,33 +1,23 @@
-// The order of a list of Exercises as its rows keep it, the same for a
-// Workout's Exercises and a Category's Starting Exercises: each row's
-// position, and the Superset it's in. Both fall into groups the same way, an
-// Exercise on its own or a Superset's Exercises together (see
-// current-exercise's groupsOf), and keep them so here. Synchronous, for use
-// in a transaction.
+// The order of a Workout's Exercises as their rows keep it: each row's
+// position, and the Superset it's in. They fall into groups, an Exercise on
+// its own or a Superset's Exercises together (see current-exercise's
+// groupsOf), and keep them so here. Synchronous, for use in a transaction.
 
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 
 import { notDeleted } from './records';
-import { categoryExercises, exerciseEntries } from './schema';
+import { exerciseEntries } from './schema';
 import type { TrackerDatabase } from './tracker';
 
-// Which list: a Workout's Exercises, or a Category's Starting Exercises.
-export type ExerciseList = { workoutId: string } | { categoryId: string };
+// Which Workout's Exercises.
+export type ExerciseList = { workoutId: string };
 
-// The list's table, and which of its rows are the list's, still there.
-function rowsOf(list: ExerciseList) {
-  return 'workoutId' in list
-    ? {
-        table: exerciseEntries,
-        inList: and(eq(exerciseEntries.workoutId, list.workoutId), notDeleted(exerciseEntries)),
-      }
-    : {
-        table: categoryExercises,
-        inList: and(
-          eq(categoryExercises.categoryId, list.categoryId),
-          notDeleted(categoryExercises),
-        ),
-      };
+// The Workout's Exercise entries still there.
+function rowsOf({ workoutId }: ExerciseList) {
+  return {
+    table: exerciseEntries,
+    inList: and(eq(exerciseEntries.workoutId, workoutId), notDeleted(exerciseEntries)),
+  };
 }
 
 // Saves the list's order, as a move gave it: every row of it by ID, first to

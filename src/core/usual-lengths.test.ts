@@ -228,56 +228,25 @@ describe("Next up's Usual length", () => {
     expect(nextUp?.name).toBe('Push');
     expect(nextUp?.usualLength).toEqual({ median: 60 * minute, sameKind: true });
   });
-
-  it("is the Category's once the Exercises it starts with are changed to ones never done together", async () => {
-    const { tracker, doWorkoutTaking } = trackerOnNov2();
-    const { split, categories } = await createSplitWith(tracker, 'Push Pull', ['Push', 'Pull']);
-    await tracker.setActiveSplit(split.id);
-    const [push, pull] = categories;
-    await doWorkoutTaking(50, ['Bench Press'], { categoryId: push.id });
-    await doWorkoutTaking(45, ['Pull-up'], { categoryId: pull.id });
-    const dip = await findExerciseByName(tracker, 'Dip');
-    await tracker.addExerciseToCategory(push.id, dip.id);
-
-    expect((await tracker.getNextUp())?.usualLength).toEqual({ median: 50 * minute, sameKind: false });
-  });
 });
 
-describe("The Usual length of what a Category's next Workout starts with (S43)", () => {
-  it('follows the list as it changes, and is null with an empty list', async () => {
+describe("A new Workout's Usual length, on a Category's list (S38)", () => {
+  it("is the Category's latest 5, whatever their Exercises, and null with none to go by", async () => {
     const { tracker, doWorkoutTaking } = trackerOnNov2();
     const push = await createCategoryCalled(tracker, 'Push');
-    expect(await tracker.getStartingUsualLength(push.id)).toBeNull();
+    expect(await tracker.getNewWorkoutUsualLength(push.id)).toBeNull();
 
     await doWorkoutTaking(40, ['Bench Press', 'Dip'], { categoryId: push.id });
     await doWorkoutTaking(60, ['Bench Press'], { categoryId: push.id });
-    expect(await tracker.getStartingUsualLength(push.id)).toEqual({
-      median: 60 * minute,
-      sameKind: true,
-    });
 
-    const dip = await findExerciseByName(tracker, 'Dip');
-    await tracker.addExerciseToCategory(push.id, dip.id);
-    expect(await tracker.getStartingUsualLength(push.id)).toEqual({
-      median: 40 * minute,
-      sameKind: true,
-    });
-
-    const press = await findExerciseByName(tracker, 'Overhead Press');
-    await tracker.addExerciseToCategory(push.id, press.id);
-    expect(await tracker.getStartingUsualLength(push.id)).toEqual({
+    expect(await tracker.getNewWorkoutUsualLength(push.id)).toEqual({
       median: 50 * minute,
       sameKind: false,
     });
-
-    for (const exercise of (await tracker.getCategoryExercises(push.id))?.startsWith.exercises ?? []) {
-      await tracker.removeExerciseFromCategory(push.id, exercise.id);
-    }
-    expect(await tracker.getStartingUsualLength(push.id)).toBeNull();
   });
 
   it('is null for a Category that is gone', async () => {
     const { tracker } = trackerOnNov2();
-    expect(await tracker.getStartingUsualLength('no-such-category')).toBeNull();
+    expect(await tracker.getNewWorkoutUsualLength('no-such-category')).toBeNull();
   });
 });

@@ -96,3 +96,34 @@ describe('A Category from a built-in Split', () => {
     expect(await startedIn(tracker, nextUp!.id)).toEqual(['Bench Press']);
   });
 });
+
+describe('Start new workout, on a Category\'s list', () => {
+  it('starts an empty Workout in the Category, even one done before, which Next up then follows', async () => {
+    const { tracker } = await withPushPullLegs();
+    await doNextUp(tracker);
+    const push = await createCategoryCalled(tracker, 'Push');
+    expect((await tracker.getNextUp())?.name).toBe('Pull');
+
+    const started = await tracker.startWorkout({ categoryId: push.id });
+
+    const workout = await tracker.getWorkout(started.id);
+    expect(workout?.categoryName).toBe('Push');
+    expect(workout?.entries).toEqual([]);
+    await addEach(tracker, started.id, ['Dip']);
+    await logEachAndFinish(tracker, started.id, { weight: 20, reps: 8 });
+    expect((await tracker.getNextUp())?.name).toBe('Pull');
+    expect(await startedIn(tracker, push.id)).toEqual(['Dip']);
+  });
+
+  it('is refused for a Category that is gone, or with a Workout to repeat', async () => {
+    const { tracker } = await withPushPullLegs();
+    const done = await doNextUp(tracker);
+    const push = (await tracker.getWorkout(done.id))?.categoryId ?? '';
+
+    await expect(tracker.startWorkout({ categoryId: 'no-such' })).rejects.toThrow();
+    await expect(tracker.startWorkout({ categoryId: push, repeatOf: done.id })).rejects.toThrow(
+      'A Workout is repeated onto today, on its own',
+    );
+    expect(await tracker.getWorkoutInProgress()).toBeNull();
+  });
+});

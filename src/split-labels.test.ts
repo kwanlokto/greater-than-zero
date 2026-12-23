@@ -5,7 +5,6 @@ import {
   nextUpIn,
   nextUpLine,
   nothingNextUp,
-  startsWithSource,
 } from './split-labels';
 
 // Exercises for the labels that go only by their names.
@@ -42,48 +41,10 @@ describe("Next up's line on Today", () => {
     ).toBe('yesterday · Bench Press, Dip');
   });
 
-  it('says the lifter edited what it starts with', () => {
-    expect(nextUpLine({ from: 'edit', exercises: exercises('Bench Press', 'Dip') }, today)).toBe(
-      'Edited · Bench Press, Dip',
-    );
-    expect(nextUpLine({ from: 'edit', exercises: [] }, today)).toBe('Edited: starts empty');
-  });
-
-  it("says it's not done yet and starts empty, with nothing set for it", () => {
+  it("says it's not done yet and starts empty", () => {
     expect(nextUpLine({ from: 'nothing', exercises: [] }, today)).toBe(
       'Not done yet: starts empty',
     );
-  });
-});
-
-describe("Where a Category's Exercises come from, under them as the lifter edits them", () => {
-  const today = '2026-12-07';
-
-  it('names its latest Workout by when it was done', () => {
-    expect(
-      startsWithSource(
-        {
-          from: 'latest workout',
-          workout: { id: 'w', localDate: '2026-12-04' },
-          exercises: exercises('Squat'),
-        },
-        today,
-      ),
-    ).toBe('From your latest workout, 3 days ago');
-  });
-
-  it('says the lifter set them', () => {
-    expect(startsWithSource({ from: 'edit', exercises: exercises('Squat') }, today)).toBe(
-      'As you set them',
-    );
-  });
-
-  it('says it starts empty with none of those', () => {
-    expect(startsWithSource({ from: 'nothing', exercises: [] }, today)).toBe('Starts empty');
-  });
-
-  it('says the lifter took them all out, when that left none', () => {
-    expect(startsWithSource({ from: 'edit', exercises: [] }, today)).toBe('You took them all out');
   });
 });
 

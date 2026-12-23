@@ -238,10 +238,9 @@ describe('The Category that narrows Choose exercise', () => {
       await tracker.getNarrowingCategory({ workoutId: inProgress.id }),
       await tracker.getNarrowingCategory({ workoutId: finished.id }),
       await tracker.getNarrowingCategory({ exerciseEntryId: entry.id }),
-      await tracker.getNarrowingCategory({ categoryId: pull.id }),
     ];
 
-    expect(narrowing).toEqual([pull, pull, pull, pull]);
+    expect(narrowing).toEqual([pull, pull, pull]);
   });
 
   it("is none for a Workout in no Category, or what isn't there", async () => {
@@ -253,9 +252,8 @@ describe('The Category that narrows Choose exercise', () => {
       await tracker.getNarrowingCategory({ exerciseEntryId: entry.id }),
       await tracker.getNarrowingCategory({ workoutId: 'no-such' }),
       await tracker.getNarrowingCategory({ exerciseEntryId: 'no-such' }),
-      await tracker.getNarrowingCategory({ categoryId: 'no-such' }),
     ];
 
-    expect(narrowing).toEqual([null, null, null, null, null]);
+    expect(narrowing).toEqual([null, null, null, null]);
   });
 });

@@ -16,15 +16,6 @@ export default function ChooseExerciseScreen() {
   const choice = choiceFor(params);
   const router = useRouter();
   const workout = useWorkoutInProgress();
-  // Choosing for a Category, it with the Exercises its next Workout starts
-  // with already, which are left out (see exerciseList). Null when
-  // choosing for a Workout, or once the Category is deleted.
-  const { categoryId } = params;
-  const category = useTrackerQuery(
-    async () =>
-      categoryId === undefined ? null : ((await tracker.getCategoryExercises(categoryId)) ?? null),
-    [categoryId],
-  );
   // The Category whose muscle groups the list starts narrowed to: the one
   // chosen for, or the Workout's. Null for a Workout in no Category.
   const choosingFor = choice?.choosingFor;
@@ -34,7 +25,7 @@ export default function ChooseExerciseScreen() {
   );
   // Listed once they're known, so none is listed and then taken away, and the
   // chips are the Category's from the start.
-  const ready = useAllLoaded(categoryId === undefined ? [narrowTo] : [category, narrowTo]);
+  const ready = useAllLoaded([narrowTo]);
   // One tap picks one Exercise, even if the lifter taps again while leaving.
   const choosing = useRef(false);
 
@@ -54,25 +45,18 @@ export default function ChooseExerciseScreen() {
 
   // What the list holds besides the library (see exerciseList): choosing
   // what's next, the Workout's own Exercises; choosing one to superset with,
-  // those too, but for the Superset's own; choosing for a Category, those
-  // its next Workout starts with already, which are left out.
+  // those too, but for the Superset's own.
   const { supersetWith } = params;
   const listFor: ListFor<Exercise> =
-    categoryId !== undefined
-      ? {
-          kind: 'category',
-          name: category?.name ?? '',
-          exercises: category?.startsWith.exercises ?? [],
-        }
-      : params.nextIn !== undefined && workout?.id === params.nextIn
-        ? { kind: 'next', entries: workout.entries }
-        : supersetWith !== undefined && workout && workout.id === params.workoutId
-          ? {
-              kind: 'next',
-              entries: workout.entries,
-              inSuperset: pageHolding(workout.entries, supersetWith).map(entry => entry.id),
-            }
-          : { kind: 'library' };
+    params.nextIn !== undefined && workout?.id === params.nextIn
+      ? { kind: 'next', entries: workout.entries }
+      : supersetWith !== undefined && workout && workout.id === params.workoutId
+        ? {
+            kind: 'next',
+            entries: workout.entries,
+            inSuperset: pageHolding(workout.entries, supersetWith).map(entry => entry.id),
+          }
+        : { kind: 'library' };
 
   return (
     <>

@@ -85,9 +85,9 @@ export function withUsualLength(line: string, usualLength: UsualLength | null | 
 }
 
 // A line on its own about how long a Workout takes, under Repeat on a past
-// Workout (S11) or under a Category's starting Exercises (S43): "Usually
-// takes 50–60 min", or "Push workouts take 40–70 min" for a range from the
-// Category, so it reads as the rougher one. Undefined with no Usual length
+// Workout (S11) or under "Start new workout" on a Category's list (S38):
+// "Usually takes 50–60 min", or "Push workouts take 40–70 min" for a range
+// from the Category, so it reads as the rougher one. Undefined with no Usual length
 // to go by.
 export function usuallyTakes(
   usualLength: UsualLength | null | undefined,

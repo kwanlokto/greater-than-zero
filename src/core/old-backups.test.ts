@@ -11,7 +11,7 @@ import {
   openScratchDatabase,
   schemaVersionBefore,
 } from './test-database';
-import { doWorkout, startsWithOf } from './test-helpers';
+import { doWorkout } from './test-helpers';
 import { createTracker, type Tracker } from './tracker';
 
 type OldDatabase = ReturnType<typeof createTestDatabaseAt>;
@@ -240,7 +240,8 @@ describe('A Backup file from an older version of Notch', () => {
     migrateTo(phone, schemaVersion);
     // Pull, trained, and two new Categories never done, all made by a
     // built-in Split: Chest, which started with the built-in Chest's
-    // Exercises, and Back, whose Exercises the lifter set to Deadlift.
+    // Exercises, and Back, whose Exercises the lifter set to Deadlift, which
+    // 0045 drops (#93).
     phone.run(sql`INSERT INTO categories (id, name, exercises_edited_at)
                   VALUES ('chest', 'Chest', NULL), ('back', 'Back', 1796600000000)`);
     phone.run(sql`UPDATE categories
@@ -252,11 +253,11 @@ describe('A Backup file from an older version of Notch', () => {
 
     const newPhone = await importJustAsUpdated(phone, schemaVersion);
 
-    expect(await startsWithOf(newPhone, 'chest')).toEqual({ from: 'nothing', names: [] });
-    expect(await startsWithOf(newPhone, 'back')).toEqual({ from: 'edit', names: ['Deadlift'] });
     const { tables } = JSON.parse(await newPhone.exportBackup('1.0.0')) as { tables: Tables };
     expect(Object.keys(tables)).not.toContain('starting_exercises');
+    expect(Object.keys(tables)).not.toContain('category_exercises');
     expect(Object.keys(tables.categories[0])).not.toContain('built_in_category_id');
+    expect(Object.keys(tables.categories[0])).not.toContain('exercises_edited_at');
   });
 
   it.each<[string, (tables: Tables) => void]>([

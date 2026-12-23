@@ -159,13 +159,6 @@ export function ExerciseBrowser({
                 icon={entryIcon}
                 onPress={onChooseEntry}
               />
-              {list.alreadyIn && (
-                <EmptyState
-                  icon="search"
-                  title={`Already in ${list.alreadyIn.category}`}
-                  message={list.alreadyIn.exercises.map(({ name }) => name).join(', ')}
-                />
-              )}
               {list.libraryTitled && <GroupTitle title="All exercises" />}
             </>
           )
