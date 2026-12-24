@@ -32,7 +32,7 @@ export type WorkoutPage =
       // one when the page is on screen, and otherwise the one coming to it
       // would make current.
       entry: EntryToLog;
-      done: DoneButton | null;
+      done: DoneButton;
       // Whose Set Drop set is offered for, by entry ID (see dropSetOffer).
       dropSetFor: string | undefined;
     }
@@ -42,18 +42,27 @@ export type WorkoutPage =
       // Its Exercises, in the block's order.
       entries: EntryToLog[];
       block: IntervalBlock;
-      // Done, under the latest page; null on any other. Whether it can be
-      // pressed depends on the time (see blockPageAt).
-      done: Pick<DoneButton, 'label' | 'isLast'> | null;
+      // Whether it can be pressed depends on the time (see blockPageAt).
+      done: Pick<DoneButton, 'label' | 'isLast' | 'turnsTo'>;
     }
   | { kind: 'end'; key: 'end' };
 
-// Done, under the latest page: what it says, "Next exercise: …" naming the
-// page it goes to, or "Done" from the last, which goes to the end; whether it
-// can be pressed, once each of its Exercises has a Set; and whether it's
-// filled, once another Set of each would be a Set more and moving on is the
-// thing to do.
-export type DoneButton = { label: string; isLast: boolean; enabled: boolean; filled: boolean };
+// The button in the same place on every page (ADR 0004): what it says, "Next
+// exercise: …" naming the page it goes to, or "Done" from the last, which goes
+// to the end.
+export type DoneButton = {
+  label: string;
+  isLast: boolean;
+  // On a page before the latest, the key of the page after it, which the
+  // button turns to as a swipe would, ending nothing. Undefined on the latest
+  // page, where it's Done: it ends the page's Exercises and moves on.
+  turnsTo?: string;
+  // On the latest page, once each of its Exercises has a Set; always before it.
+  enabled: boolean;
+  // Once another Set of each of its Exercises would be a Set more, and moving
+  // on is the thing to do.
+  filled: boolean;
+};
 
 // Where each page stands on the stepper: done once it has Sets, or its block
 // is started, here when it's on screen, to do otherwise.
@@ -73,8 +82,8 @@ export type WorkoutPages = {
   // Done is the way on (#94).
   doAnotherFirst: string | null;
   // One step for each of the Workout's pages, in its order, and the line
-  // under them: "3 of 6", or "All 6" at the end. Like Do another first, they
-  // follow the page a swipe brings in.
+  // under them: "3 of 6", "3 of 6 · Superset" on one, or "All 6" at the end.
+  // Like Do another first, they follow the page a swipe brings in.
   steps: Step[];
   stepLine: string;
 };
@@ -90,7 +99,16 @@ export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutP
   const current = holding(currentEntryId);
   const reached = endReached ? all : all.slice(0, latest + 1);
   const next = all[holding(workout.nextEntryId)];
-  const doneSays = { label: doneLabel(next), isLast: next === undefined };
+  // What the button says on a page reached, and where it turns to from one
+  // before the latest: the page after it, or the end once that's reached.
+  const doneSays = (index: number) => {
+    const goesTo = index === latest ? next : all[index + 1];
+    return {
+      label: doneLabel(goesTo),
+      isLast: goesTo === undefined,
+      turnsTo: index === latest ? undefined : (goesTo?.[0].id ?? 'end'),
+    };
+  };
   const pages: WorkoutPage[] = [
     ...reached.map((page, index): WorkoutPage => {
       const entries = page.map(drawn);
@@ -101,7 +119,7 @@ export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutP
           key: page[0].id,
           entries,
           block,
-          done: index === latest ? doneSays : null,
+          done: doneSays(index),
         };
       }
       return {
@@ -109,14 +127,11 @@ export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutP
         key: page[0].id,
         entries,
         entry: entries.find(entry => entry.isDue) ?? entries[0],
-        done:
-          index === latest
-            ? {
-                ...doneSays,
-                enabled: entries.every(entry => entry.sets.length > 0),
-                filled: entries.every(entry => nextSetOf(entry)?.isSetMore ?? false),
-              }
-            : null,
+        done: {
+          ...doneSays(index),
+          enabled: index !== latest || entries.every(entry => entry.sets.length > 0),
+          filled: entries.every(entry => nextSetOf(entry)?.isSetMore ?? false),
+        },
         dropSetFor: dropSetOffer(entries),
       };
     }),
@@ -128,6 +143,7 @@ export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutP
   const onScreen = swiped === -1 ? current : pages[swiped].kind === 'end' ? -1 : swiped;
   const count = all.length;
   const page = onScreen !== -1 ? pages[onScreen] : undefined;
+  const isSuperset = page?.kind === 'exercise' && page.entries.length > 1;
 
   return {
     pages,
@@ -144,7 +160,12 @@ export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutP
     steps: all.map((page, index) =>
       index === onScreen ? 'here' : page.some(somethingDone) ? 'done' : 'to do',
     ),
-    stepLine: onScreen !== -1 ? `${onScreen + 1} of ${count}` : count === 1 ? '1 of 1' : `All ${count}`,
+    stepLine:
+      onScreen !== -1
+        ? `${onScreen + 1} of ${count}${isSuperset ? ' · Superset' : ''}`
+        : count === 1
+          ? '1 of 1'
+          : `All ${count}`,
   };
 }
 
@@ -158,12 +179,12 @@ function somethingDone(entry: EntryToLog): boolean {
   return endsAs(entry) === 'done';
 }
 
-// A block's page at a moment: where its clock stands; Done, on the latest
-// page, pressable and filled once the block is over; and whether a swipe can
-// leave it, which it can't while the clock runs, so a stray one doesn't take
-// the lifter away mid-block. The page draws it again each time it reads the
-// clock.
-export type BlockPageNow = { reading: ClockReading; done: DoneButton | null; swipes: boolean };
+// A block's page at a moment: where its clock stands; its button, filled once
+// the block is over, and pressable then too, or on a page before the latest
+// whenever a swipe is; and whether a swipe can leave it, which it can't while
+// the clock runs, so a stray one doesn't take the lifter away mid-block. The
+// page draws it again each time it reads the clock.
+export type BlockPageNow = { reading: ClockReading; done: DoneButton; swipes: boolean };
 
 export function blockPageAt(
   page: Extract<WorkoutPage, { kind: 'block' }>,
@@ -175,7 +196,11 @@ export function blockPageAt(
   const running = clock.startedAt !== null && !reading.paused && !over;
   return {
     reading,
-    done: page.done === null ? null : { ...page.done, enabled: over, filled: over },
+    done: {
+      ...page.done,
+      enabled: page.done.turnsTo === undefined ? over : !running,
+      filled: over,
+    },
     swipes: !running,
   };
 }

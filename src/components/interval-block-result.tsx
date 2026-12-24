@@ -28,6 +28,9 @@ type Props = {
   entries: ExerciseEntry[];
   // The time it's read at; a block over reads the same whenever.
   now: Date;
+  // Without its result in a line, on S09, whose card says it (see
+  // BlockResultLine).
+  detailsOnly?: boolean;
 };
 
 // What a block came to, once it's over: its result in a line and each
@@ -36,14 +39,14 @@ type Props = {
 // which stand at their target until changed, and a HIIT's or Tabata's reps
 // by Exercise, typed if the lifter likes. On S09 once the block is over, and
 // on Past Workout (S11) to correct, as Sets are corrected there.
-export function IntervalBlockResult({ block, entries, now }: Props) {
+export function IntervalBlockResult({ block, entries, now, detailsOnly = false }: Props) {
   const parts = entries.map(entry => entry.inBlock!);
   const result = resultOf(block, parts, now);
   const names = entries.map(entry => entry.exercise.name);
 
   return (
     <View style={styles.result}>
-      <AppText variant="titleMedium">{resultLine(result, block.settings)}</AppText>
+      {!detailsOnly && <BlockResultLine block={block} entries={entries} now={now} />}
       {repsByExerciseLines(result, names).map(line => (
         <AppText key={line} variant="bodyMedium" tone="muted">
           {line}
@@ -99,6 +102,22 @@ export function IntervalBlockResult({ block, entries, now }: Props) {
           />
         ))}
     </View>
+  );
+}
+
+// What the block came to, in a line: "6 rounds + 4".
+export function BlockResultLine({
+  block,
+  entries,
+  now,
+  numberOfLines,
+}: Omit<Props, 'detailsOnly'> & { numberOfLines?: number }) {
+  const parts = entries.map(entry => entry.inBlock!);
+
+  return (
+    <AppText variant="titleMedium" numberOfLines={numberOfLines}>
+      {resultLine(resultOf(block, parts, now), block.settings)}
+    </AppText>
   );
 }
 

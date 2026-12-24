@@ -70,7 +70,7 @@ export function ExerciseNoteField({ exercise, focus }: Props) {
           accessibilityLabel={`Note for ${exercise.name}`}
         />
         <AppText variant="bodySmall" tone="muted">
-          Saved as you type, and shown under its name while you do it.
+          Saved as you type, and shown while you do this exercise.
         </AppText>
       </Card>
     </Section>

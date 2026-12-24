@@ -5,12 +5,13 @@ import { StyleSheet, View } from 'react-native';
 import { alertPrompter } from '@/alert-prompter';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import { Chip } from '@/components/chip';
 import { EmptyState } from '@/components/empty-state';
-import { ExerciseEntryCard } from '@/components/exercise-entry-card';
 import { IconButton } from '@/components/icon-button';
 import { IntervalBlockPage } from '@/components/interval-block-page';
 import { useCloseKeypad } from '@/components/keypad';
+import { NextSetCard } from '@/components/next-set-card';
+import { PageCardRoom } from '@/components/page-card';
+import { PageDetails } from '@/components/page-details';
 import { Pager } from '@/components/pager';
 import { RestTimer } from '@/components/rest-timer';
 import { Screen, ScreenPage } from '@/components/screen';
@@ -20,7 +21,6 @@ import { WorkoutTitle } from '@/components/workout-title';
 import {
   canChangeCategory,
   canFinishWorkout,
-  type EntryToLog,
   type WeightUnit,
   type WorkoutToLog,
 } from '@/core/tracker';
@@ -28,7 +28,7 @@ import { tracker } from '@/database';
 import { discardWorkout, finishWorkout, type Landing } from '@/leave-workout';
 import { runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
-import { space, textInset } from '@/theme';
+import { space } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 import { useNowUntil } from '@/use-now-until';
@@ -222,6 +222,11 @@ function WorkoutBody({
   const shownKey = pages[shown]?.key;
   useEffect(() => closeKeypad(), [shownKey, closeKeypad]);
 
+  // Turns to the page of this key, as a swipe would (see turnTo): as last
+  // drawn, so the pages needn't be drawn again for it.
+  const turn = useRef<(key: string) => void>(undefined);
+  const onTurn = useCallback((key: string) => turn.current?.(key), []);
+
   // Whether a swipe has another page to go to, once a block lets it.
   const otherPages = pages.length > 1;
   const renderPage = useCallback(
@@ -233,7 +238,7 @@ function WorkoutBody({
               page={page}
               workoutId={workout.id}
               otherPages={otherPages}
-              renderDone={done => <Done entryId={page.key} done={done} />}
+              renderDone={done => <PageButton entryId={page.key} done={done} onTurn={onTurn} />}
             />
           </ScreenPage>
         );
@@ -249,8 +254,8 @@ function WorkoutBody({
             workoutId={workout.id}
             displayUnit={displayUnit}
             onDropStart={onCallOffMoveOn}
+            onTurn={onTurn}
           />
-          {page.done && <Done entryId={page.entry.id} done={page.done} />}
         </ScreenPage>
       );
     },
@@ -260,6 +265,7 @@ function WorkoutBody({
       onFinish,
       onChooseNext,
       onCallOffMoveOn,
+      onTurn,
       otherPages,
       workout.id,
     ],
@@ -275,8 +281,9 @@ function WorkoutBody({
     return moved !== undefined;
   };
   const held = useSwipesHeld(pages[shown]);
-  // The stepper turns the page as a swipe would, for those who can't swipe;
-  // one at a time, so a second turn goes on from where the first landed.
+  // The stepper, and the button on a page before the latest, turn the page as
+  // a swipe would; one at a time, so a second turn goes on from where the first
+  // landed.
   const turnTo = (page: WorkoutPage | undefined) =>
     page && !held && !swipe
       ? () => {
@@ -284,6 +291,7 @@ function WorkoutBody({
           void goTo(page);
         }
       : undefined;
+  turn.current = key => turnTo(pages.find(page => page.key === key))?.();
 
   return shown === -1 ? (
     <Screen>
@@ -355,22 +363,24 @@ type ExercisePageProps = {
   displayUnit: WeightUnit;
   // Drop set pressed, before the drop starts.
   onDropStart: () => void;
+  onTurn: (key: string) => void;
 };
 
 type ExercisePageOf = Extract<WorkoutPage, { kind: 'exercise' }>;
 
-// A page of Exercises: one on its own, or a Superset's, with a chip for each
-// above the card of the one due. Each of a Superset's cards stays drawn while
-// another is due, unseen, so what's typed in its boxes waits for its turn.
+// A page of Exercises, one on its own or a Superset's: the card of the one
+// due, the button, and under it what only some pages have. The card and the
+// button are the same size on every page, so they're in one place whichever is
+// on screen (ADR 0004). Each of a Superset's cards stays drawn while another is
+// due, unseen, so what's typed in its boxes waits for its turn.
 // Drop set, once pressed, makes the Next set a drop of the Set logged last,
 // which the Workout keeps under way until the drop is logged or cancelled,
 // or another Exercise is current (see EntryToLog.dropUnderWay). Pressing it
 // also calls off moving on by itself at once, which the plan becoming done
 // with that Set would otherwise do a moment later, before the Workout is
 // read again.
-function ExercisePage({ page, workoutId, displayUnit, onDropStart }: ExercisePageProps) {
+function ExercisePage({ page, workoutId, displayUnit, onDropStart, onTurn }: ExercisePageProps) {
   const offeredFor = page.entries.find(entry => entry.id === page.dropSetFor);
-  const superset = page.entries.length > 1 ? page.entries : undefined;
 
   function startDrop() {
     if (!offeredFor) return;
@@ -380,15 +390,13 @@ function ExercisePage({ page, workoutId, displayUnit, onDropStart }: ExercisePag
 
   return (
     <>
-      {superset && <SupersetChips entries={superset} dueId={page.entry.id} />}
       {page.entries.map(entry => (
         <View key={entry.id} style={entry.id !== page.entry.id && styles.unseen}>
-          <ExerciseEntryCard
+          <NextSetCard
             entry={entry}
             workoutId={workoutId}
             displayUnit={displayUnit}
-            place={page.done ? 'latest page' : 'earlier page'}
-            superset={superset}
+            place={page.done.turnsTo === undefined ? 'latest page' : 'earlier page'}
             drop={{
               offeredFor,
               onStart: startDrop,
@@ -400,35 +408,9 @@ function ExercisePage({ page, workoutId, displayUnit, onDropStart }: ExercisePag
           />
         </View>
       ))}
+      <PageButton entryId={page.entry.id} done={page.done} onTurn={onTurn} />
+      <PageDetails entries={page.entries} due={page.entry} />
     </>
-  );
-}
-
-type SupersetChipsProps = { entries: EntryToLog[]; dueId: string };
-
-// Above a Superset's page: a chip for each of its Exercises, the one due
-// chosen. Tapping another makes it due, to go out of turn.
-function SupersetChips({ entries, dueId }: SupersetChipsProps) {
-  return (
-    <View style={styles.superset}>
-      <AppText variant="titleSmall" tone="muted" style={styles.supersetTitle}>
-        Superset
-      </AppText>
-      <View style={styles.chips}>
-        {entries.map(entry => (
-          <Chip
-            key={entry.id}
-            label={entry.exercise.name}
-            selected={entry.id === dueId}
-            onPress={() =>
-              void runOrAlert("Couldn't move to that exercise", () =>
-                tracker.goToExercise(entry.id),
-              )
-            }
-          />
-        ))}
-      </View>
-    </View>
   );
 }
 
@@ -464,12 +446,29 @@ function useMoveOnByItself(workout: WorkoutToLog | undefined): () => void {
   return cancel;
 }
 
-type DoneProps = { entryId: string; done: DoneButton };
+type PageButtonProps = {
+  // The page's Exercise due, or a block's first.
+  entryId: string;
+  done: DoneButton;
+  // Turns to the page of this key.
+  onTurn: (key: string) => void;
+};
 
-// Done, under the latest page, reading "Next exercise: …" on every page but
-// the last, where it reads "Done": the way past it, once each of its Exercises
-// has a Set, through the one due. Made afresh for each page, so a second tap
-// before the next one shows can't end that one too.
+// The button on every page, in the same place on each: reading "Next exercise:
+// …", or "Done" on the last. On the latest page it's Done, the way past it. On
+// one the lifter has come back to, it turns to the page after it, as a swipe
+// does, and ends nothing.
+function PageButton({ entryId, done, onTurn }: PageButtonProps) {
+  const { turnsTo } = done;
+  if (turnsTo === undefined) return <Done entryId={entryId} done={done} />;
+  return <DrawnButton done={done} onPress={() => onTurn(turnsTo)} />;
+}
+
+type DoneProps = Pick<PageButtonProps, 'entryId' | 'done'>;
+
+// Done, on the latest page: ends it, once each of its Exercises has a Set,
+// through the one due. Made afresh each time a page comes to be the latest, so
+// a second tap before the next one shows can't end that one too.
 function Done({ entryId, done }: DoneProps) {
   const moving = useRef(false);
 
@@ -480,6 +479,12 @@ function Done({ entryId, done }: DoneProps) {
     if (!moved) moving.current = false;
   }
 
+  return <DrawnButton done={done} onPress={moveOn} />;
+}
+
+type DrawnButtonProps = { done: DoneButton; onPress: () => void | Promise<void> };
+
+function DrawnButton({ done, onPress }: DrawnButtonProps) {
   return (
     <Button
       size="large"
@@ -487,7 +492,7 @@ function Done({ entryId, done }: DoneProps) {
       icon={done.isLast ? 'check' : 'arrow_forward'}
       label={done.label}
       disabled={!done.enabled}
-      onPress={moveOn}
+      onPress={onPress}
     />
   );
 }
@@ -498,19 +503,22 @@ type EndPageProps = {
   onAdd: () => void;
 };
 
-// Past the last Exercise: finishing, or adding another.
+// Past the last Exercise: finishing, or adding another. Finish workout is in
+// the button's place on the pages before it.
 function EndPage({ canFinish, onFinish, onAdd }: EndPageProps) {
   return (
     <>
-      <EmptyState
-        icon="done_all"
-        title="That's every exercise"
-        message={
-          canFinish
-            ? 'Finish the workout, or add another exercise.'
-            : 'Nothing is logged yet: add an exercise, or discard the workout.'
-        }
-      />
+      <PageCardRoom>
+        <EmptyState
+          icon="done_all"
+          title="That's every exercise"
+          message={
+            canFinish
+              ? 'Finish the workout, or add another exercise.'
+              : 'Nothing is logged yet: add an exercise, or discard the workout.'
+          }
+        />
+      </PageCardRoom>
       {canFinish && <Button size="large" icon="check" label="Finish workout" onPress={onFinish} />}
       <Button
         variant={canFinish ? 'outlined' : 'filled'}
@@ -536,18 +544,6 @@ const styles = StyleSheet.create({
   widthOnly: {
     height: 0,
     overflow: 'hidden',
-  },
-  superset: {
-    gap: space.sm,
-  },
-  // Text straight on the screen (ADR 0004).
-  supersetTitle: {
-    paddingHorizontal: textInset,
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    columnGap: space.sm,
   },
   unseen: {
     display: 'none',

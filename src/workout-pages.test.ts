@@ -35,7 +35,7 @@ function namesOf(entries: { exercise: { name: string } }[]) {
   return entries.map(entry => entry.exercise.name).join(' + ');
 }
 
-// Each Exercise page's Done, by its Exercises' names.
+// Each Exercise page's button, by its Exercises' names.
 function doneOn(pages: ReturnType<typeof workoutPages>) {
   return Object.fromEntries(
     pages.pages.flatMap(page =>
@@ -169,7 +169,11 @@ describe('A Superset', () => {
     const first = await pagesOf(tracker, workout.id);
     expect(pageNames(first)).toEqual(['Bench Press + Barbell Row']);
     expect(dueOn(first)).toEqual(['Bench Press']);
-    expect(first).toMatchObject({ shown: 0, steps: ['here', 'to do'], stepLine: '1 of 2' });
+    expect(first).toMatchObject({
+      shown: 0,
+      steps: ['here', 'to do'],
+      stepLine: '1 of 2 · Superset',
+    });
 
     await tracker.logSet(bench.id, set, 'kg');
     const second = await pagesOf(tracker, workout.id);
@@ -335,7 +339,7 @@ describe('Done and Do another first', () => {
     });
   });
 
-  it('keep Done on the latest page, and Do another first off, while an earlier one shows', async () => {
+  it('turn an earlier page forward as a swipe does, ending nothing, with Do another first off', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench } = await repeatOfPushDay(tracker);
     await doAndMoveOn(tracker, bench.id);
@@ -344,10 +348,55 @@ describe('Done and Do another first', () => {
 
     const back = await pagesOf(tracker, repeat.id);
     expect(doneOn(back)).toEqual({
-      'Bench Press': null,
+      'Bench Press': {
+        label: 'Next exercise: Dip',
+        isLast: false,
+        turnsTo: back.pages[1].key,
+        enabled: true,
+        filled: false,
+      },
       Dip: { label: 'Next exercise: Cable Fly', isLast: false, enabled: false, filled: false },
     });
     expect(back.doAnotherFirst).toBeNull();
+  });
+
+  it('go from an earlier page to the one after it, whatever is planned there', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench, row, dip } = await repeatOfBenchAndRow(tracker);
+    await tracker.confirmPlannedSet(bench.plannedSets[0].id, set);
+    await tracker.confirmPlannedSet(row.plannedSets[0].id, set);
+    await tracker.endExercise(bench.id);
+    await tracker.logSet(dip.id, { weight: null, reps: 10 }, 'kg');
+    const fly = await findExerciseByName(tracker, 'Cable Fly');
+    await tracker.endExercise(dip.id);
+    await tracker.addExerciseToWorkout(repeat.id, fly.id);
+
+    const pages = await pagesOf(tracker, repeat.id);
+    expect(pages.pages.map(page => page.kind !== 'end' && page.done.turnsTo)).toEqual([
+      pages.pages[1].key,
+      pages.pages[2].key,
+      undefined,
+    ]);
+    // Dip's next is the Exercise after it, though the plan has a Set left.
+    expect(doneOn(pages).Dip).toMatchObject({
+      label: 'Next exercise: Cable Fly',
+      enabled: true,
+      filled: false,
+    });
+  });
+
+  it('turn the last page to the end once the end is reached', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench, dip, fly } = await repeatOfPushDay(tracker);
+    for (const entry of [bench, dip, fly]) await doAndMoveOn(tracker, entry.id);
+    await tracker.goToExercise(fly.id);
+
+    expect(doneOn(await pagesOf(tracker, repeat.id))['Cable Fly']).toMatchObject({
+      label: 'Done',
+      isLast: true,
+      turnsTo: 'end',
+      enabled: true,
+    });
   });
 
   it('name no next Exercise on the last', async () => {
@@ -356,7 +405,7 @@ describe('Done and Do another first', () => {
     await doAndMoveOn(tracker, bench.id);
     await doAndMoveOn(tracker, dip.id);
 
-    expect(doneOn(await pagesOf(tracker, repeat.id))['Cable Fly']?.label).toBe('Done');
+    expect(doneOn(await pagesOf(tracker, repeat.id))['Cable Fly'].label).toBe('Done');
   });
 });
 
@@ -648,7 +697,7 @@ describe('An Interval block', () => {
     });
 
     await tracker.startIntervalBlock(block.id);
-    expect(blockPageAt(await page(), after(100)).done?.enabled).toBe(false);
+    expect(blockPageAt(await page(), after(100)).done.enabled).toBe(false);
     expect(blockPageAt(await page(), after(240)).done).toEqual({
       label: 'Done',
       isLast: true,
@@ -666,7 +715,7 @@ describe('An Interval block', () => {
     expect(reading).toMatchObject({ phase: 'work', exercise: 1, count: { at: 2, of: 8 } });
   });
 
-  it('never moves on by itself, and has no Done once another page is the latest', async () => {
+  it('never moves on by itself, and turns forward once another page is the latest', async () => {
     const { tracker, workout, block } = await squatThenTabata();
     await tracker.startIntervalBlock(block.id);
     await tracker.endIntervalBlock(block.id);
@@ -680,6 +729,12 @@ describe('An Interval block', () => {
 
     const pages = await pagesOf(tracker, workout.id);
     expect(pageNames(pages)).toEqual(['Squat', '[Burpee + Jumping Jack]', 'Dip']);
-    expect(blockPageAt(blockPage(pages), after(0)).done).toBeNull();
+    expect(blockPageAt(blockPage(pages), after(0)).done).toEqual({
+      label: 'Next exercise: Dip',
+      isLast: false,
+      turnsTo: pages.pages[2].key,
+      enabled: true,
+      filled: true,
+    });
   });
 });

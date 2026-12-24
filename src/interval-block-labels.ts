@@ -65,29 +65,40 @@ function restBetween(seconds: number, said: 'between rounds' | 'between'): strin
   return seconds === 0 ? [] : [`${span(seconds)} ${said}`];
 }
 
-// The block's numbers in a line, under its title before it starts.
-export function settingsLine(settings: BlockSettings): string {
+// The block's numbers before it starts: a line for its card, short enough for
+// one line there, and when it rests between rounds or has several Tabatas,
+// another for under it.
+export function settingsLines(settings: BlockSettings): string[] {
   switch (settings.format) {
     case 'hiit':
       return [
-        `${span(settings.workSeconds)} work`,
-        rest(settings.restSeconds),
-        counted(settings.rounds, 'round'),
+        [
+          `${span(settings.workSeconds)} work`,
+          rest(settings.restSeconds),
+          counted(settings.rounds, 'round'),
+        ].join(' · '),
         ...restBetween(settings.restBetweenSeconds, 'between rounds'),
-      ].join(' · ');
+      ];
     case 'tabata':
       return [
-        `${span(settings.workSeconds)} work`,
-        rest(settings.restSeconds),
-        counted(settings.intervals, 'interval'),
+        [
+          `${span(settings.workSeconds)} work`,
+          rest(settings.restSeconds),
+          counted(settings.intervals, 'interval'),
+        ].join(' · '),
         ...(settings.tabatas > 1
-          ? [counted(settings.tabatas, 'Tabata'), ...restBetween(settings.restBetweenSeconds, 'between')]
+          ? [
+              [
+                counted(settings.tabatas, 'Tabata'),
+                ...restBetween(settings.restBetweenSeconds, 'between'),
+              ].join(' · '),
+            ]
           : []),
-      ].join(' · ');
+      ];
     case 'emom':
-      return `Every ${span(settings.periodSeconds)} for ${span(settings.lengthSeconds)}`;
+      return [`Every ${span(settings.periodSeconds)} for ${span(settings.lengthSeconds)}`];
     case 'amrap':
-      return `As many rounds as you can in ${span(settings.lengthSeconds)}`;
+      return [`As many rounds as you can in ${span(settings.lengthSeconds)}`];
   }
 }
 
@@ -145,7 +156,7 @@ export function countLine(
   }
 }
 
-// "Tabata 2 of 3", under the count, for a block of more than one Tabata.
+// "Tabata 2 of 3", after the count, for a block of more than one Tabata.
 export function tabataLine(reading: Pick<ClockReading, 'tabata'>): string | undefined {
   const { tabata } = reading;
   return tabata ? `Tabata ${tabata.at} of ${tabata.of}` : undefined;

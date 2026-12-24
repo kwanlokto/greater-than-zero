@@ -56,7 +56,7 @@ _Avoid_: Drop, strip set, descending set (in the code and docs; "drop" alone is 
 The break after a logged Set, counted down at the foot of the Workout screen, with a notification when it's over. It lasts the Exercise's own rest length, or 2 minutes, and a Set logged replaces the one running. With the rest timer switched off in Settings, no rest starts and one running ends; the rest lengths stay for when it's back on.
 
 **Exercise note**:
-The lifter's own reminder of how to do an Exercise, such as a machine setting or a form cue. An Exercise has one or none, built-in Exercises included, and it is the same in every Workout: changing it changes it everywhere. It shows under the Exercise's name while it's current.
+The lifter's own reminder of how to do an Exercise, such as a machine setting or a form cue. An Exercise has one or none, built-in Exercises included, and it is the same in every Workout: changing it changes it everywhere. It shows on the Exercise's page while it's current.
 _Avoid_: Cue, tip, instructions; notes on a Workout's Exercise (those were removed)
 
 **Exercise entry**:
@@ -71,7 +71,7 @@ The one Exercise of a Workout in progress on its screen, and the only one a Set 
 _Avoid_: Active exercise, next up (that's a Category)
 
 **Latest Exercise**:
-The furthest Exercise the lifter has reached in a Workout in progress, and the only one with Next exercise, the button that moves on; a Superset or an Interval block is reached as one, all of its Exercises together, and its page has the button. It names what's next, and reads Done when nothing is, which is also what the code and the ADRs call it. Next exercise, once each of its Exercises has a Set, or once the block is over, makes the next Exercise still to do both current and latest, or with none reaches the end. So does logging the last planned Set, or cancelling a planned drop that ends the plan, a moment later, once a Set from each plan is logged. Swiping forward goes no further than it, or than the end once that's reached.
+The furthest Exercise the lifter has reached in a Workout in progress, and the only one Next exercise ends; a Superset or an Interval block is reached as one, all of its Exercises together. The button names what's next, and reads Done when nothing is, which is also what the code and the ADRs call it here. On an earlier Exercise the same button goes to the page after it, as a swipe forward does, and ends nothing. On the Latest Exercise, once each of its Exercises has a Set, or once the block is over, it makes the next Exercise still to do both current and latest, or with none reaches the end. So does logging the last planned Set, or cancelling a planned drop that ends the plan, a moment later, once a Set from each plan is logged. Swiping forward goes no further than it, or than the end once that's reached.
 _Avoid_: Last exercise (that's the last in the Workout's order), Exercise left, closed (both gone with #78)
 
 **To do, done, skipped**:

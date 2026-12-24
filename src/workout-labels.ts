@@ -1,10 +1,13 @@
 import {
   dayNumberOf,
   describeLoad,
+  describeSet,
   endsAs,
   groupsOf,
   readClock,
+  type EntryToLog,
   type ExerciseEntry,
+  type LastTime,
   type TrackingType,
   type UsualLength,
   type Workout,
@@ -14,6 +17,7 @@ import { counted } from '@/counted';
 import { formatLocalDate, formatLocalDateWithWeekday, formatTimeOfDay } from '@/dates';
 import { formatElapsed } from '@/durations';
 import { blockIdsOf, formatNames } from '@/interval-block-labels';
+import { unbroken } from '@/text';
 
 // Where a Set stands among its Exercise's Sets: a warm-up, which takes no
 // number; working Set `set`, the working Sets numbered among themselves; or
@@ -278,8 +282,7 @@ export function finishingMessage(workout: Pick<Workout, 'entries'>, now: Date): 
   return parts.length > 0 ? parts.join(' ') : undefined;
 }
 
-// The button that moves on from the latest page, naming the Exercise it
-// goes to, e.g. "Next exercise: Cable Fly", or "Next: Superset" when it goes
+// The button that moves on from a page, naming the Exercise it goes to, e.g. "Next exercise: Cable Fly", or "Next: Superset" when it goes
 // to one and "Next: Tabata" to an Interval block, by its format, neither being
 // a single Exercise; "Done" from the last. `next` is the next page's Exercises.
 export function doneLabel(
@@ -312,6 +315,26 @@ export function unloggedLine(entry: Pick<ExerciseEntry, 'state' | 'plannedSets'>
   const planned = entry.plannedSets.length;
   if (planned === 0) return 'No sets yet';
   return planned === 1 ? '1 set planned' : `${planned} sets planned`;
+}
+
+// In last time's place on the Workout screen for an Exercise or an Interval
+// block with no last time, so the line is there on every page. It needn't be
+// the first time: an Exercise done before only in a block or warmed up, or in
+// a block of other Exercises, has none either.
+export const noLastTimeLine = 'No last time yet';
+
+// The Exercise's last time, to beat: "Last time, 20 Dec: 65 kg × 8, 65 kg × 7",
+// with the `sets` of it chosen by the card, each kept in one piece where the
+// line wraps; or with none chosen, e.g. for a warm-up, just when that was.
+// Null when it wasn't done before.
+export function lastTimeLine(
+  { lastTime, exercise }: Pick<EntryToLog, 'lastTime' | 'exercise'>,
+  sets: LastTime['sets'],
+): string | null {
+  if (!lastTime) return null;
+  const when = `Last time, ${formatLocalDate(lastTime.localDate)}`;
+  if (sets.length === 0) return when;
+  return `${when}: ${sets.map(set => unbroken(describeSet(exercise.trackingType, set))).join(', ')}`;
 }
 
 // How long ago a Workout on `localDate` was done, against today: "today",
