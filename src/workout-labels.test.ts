@@ -28,7 +28,6 @@ import {
   exerciseLines,
   firstLines,
   lastDone,
-  lastTimeLine,
   recordedLines,
   lengthRange,
   nextUpLabel,
@@ -464,30 +463,6 @@ describe('About how long a Workout takes', () => {
   it("goes in Next up's label", () => {
     expect(nextUpLabel(ofKind(55))).toBe('Next up · 50–60 min');
     expect(nextUpLabel(null)).toBe('Next up');
-  });
-});
-
-describe('Last time, in a line', () => {
-  type Entry = Parameters<typeof lastTimeLine>[0];
-  const exercise = { trackingType: 'weighted' } as Entry['exercise'];
-  const weight = { weight: 65, displayWeight: { value: 65, unit: 'kg' } };
-  const sets = [8, 7].map(reps => ({ ...weight, reps })) as NonNullable<
-    Entry['lastTime']
-  >['sets'];
-  const entry: Entry = { exercise, lastTime: { localDate: '2025-12-20', sets } };
-
-  it('says when it was and the sets chosen from it, each kept in one piece', () => {
-    expect(lastTimeLine(entry, sets)).toBe(
-      'Last time, 20 Dec 2025: 65\u00a0kg\u00a0×\u00a08, 65\u00a0kg\u00a0×\u00a07',
-    );
-  });
-
-  it('says just when it was with no set chosen, as for a warm-up', () => {
-    expect(lastTimeLine(entry, [])).toBe('Last time, 20 Dec 2025');
-  });
-
-  it("is nothing for an Exercise that wasn't done before", () => {
-    expect(lastTimeLine({ exercise, lastTime: null }, [])).toBeNull();
   });
 });
 

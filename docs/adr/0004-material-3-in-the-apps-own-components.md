@@ -56,14 +56,9 @@ The rule of 2026-12-05 kept still only what's above the thing being pressed. The
 - The Workout screen is one screen, not one for each Exercise. The next Set's boxes and Done are in the same place on every Exercise's page, whether or not it has a note or a Last time line.
 - The one exception is the rest panel, which comes up at the foot of the Workout screen as a rest starts and goes when it's cleared. Another exception is the lifter's to agree, and is named here.
 
-This reverses two earlier allowances:
+This reverses two earlier allowances, which the app still has until they're redrawn:
 
-- The end of the plan pushing down what's under it, as "All planned sets done" and the row for a Set more took the planned Set's place (2026-12-05). "All sets done" is now the heading of that row.
-- Today's Repeat and Empty workout going while a Workout is in progress (2026-12-17), so that discarding it from Today pushes the food and the weigh-in down. Today still does this until it's redrawn, and must still fit a phone without scrolling, as that amendment has it.
+- The end of the plan pushing down what's under it, as "All planned sets done" and the row for a Set more take the planned Set's place (2026-12-05).
+- Today's Repeat and Empty workout going while a Workout is in progress (2026-12-17), so that discarding it from Today pushes the food and the weigh-in down. Today must still fit a phone without scrolling, as that amendment has it.
 
-How the Workout screen's pages line up:
-
-- **One card, five parts, one line each** (`PageCard`): the name, Last time, the next Set's heading, its boxes and Log, and a row for chips and small buttons. Every page has all five, whatever it has to say: an Exercise with no last time says "No last time yet", a long name is cut short, and the row stays when it's empty. So the card is one height, and the button under it is in one place.
-- **What only some pages have goes under the button** (`PageDetails`): the Sets logged, a Superset's chips, the note, and how to fill in a bodyweight Set. Keeping room for all of it above the boxes on every page was drawn too, and left a hole in most of them.
-- **An Interval block uses the same card**, with Start where the boxes are. While its clock runs, the clock takes the room of the card and the button. Once it's over, its result takes the room of the boxes and the row. The end page's message takes the card's room, so Finish workout is in the button's place.
-- At the largest text size the lines are taller, alike on every page. Only a block's clock outgrows its room there.
+The Workout screen's pages don't line up yet either: a note, a Last time line, "Ready to go heavier" and a long name each push down what's under them.

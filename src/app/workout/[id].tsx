@@ -155,6 +155,7 @@ export default function PastWorkoutScreen() {
                   entry={entry}
                   workoutId={workout.id}
                   displayUnit={displayUnit}
+                  place="finished"
                   onDone={entry.sets.length > 0 ? () => close(entry.id) : undefined}
                   style={[styles.opened, { backgroundColor: colors.surface }]}
                 />

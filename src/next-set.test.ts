@@ -83,7 +83,7 @@ describe('The Next set', () => {
     expect([next?.heading, next?.badge]).toEqual(['Set 1 of 3', '1']);
   });
 
-  it("is a new Set once nothing is planned, headed with the plan's being done", async () => {
+  it('is a new Set once nothing is planned, numbered on from the working Sets logged', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workoutId, bench } = await repeatOfBenchDay(tracker);
     for (let set = 0; set < 5; set++) await confirmNext(tracker, workoutId, bench.id);
@@ -91,13 +91,8 @@ describe('The Next set', () => {
     const next = await nextOf(tracker, workoutId, bench.id);
     const warmUp = await nextOf(tracker, workoutId, bench.id, { isWarmUp: true });
 
-    expect([next?.planned, next?.heading, next?.saysPlanDone, next?.badge]).toEqual([
-      undefined,
-      'All sets done',
-      true,
-      '+',
-    ]);
-    expect([warmUp?.heading, warmUp?.saysPlanDone, warmUp?.badge]).toEqual(['Warm-up', false, 'W']);
+    expect([next?.planned, next?.heading, next?.badge]).toEqual([undefined, 'Set 4', '+']);
+    expect([warmUp?.heading, warmUp?.badge]).toEqual(['Warm-up', 'W']);
   });
 
   it('is a new Set throughout for an Exercise with nothing planned', async () => {

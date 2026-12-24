@@ -15,7 +15,7 @@ import {
   repsByExerciseLines,
   resultLine,
   resultSummary,
-  settingsLines,
+  settingsLine,
   tabataLine,
 } from './interval-block-labels';
 
@@ -48,31 +48,26 @@ describe("A block's title", () => {
 
 describe("A block's numbers", () => {
   it('are said in a line for each format', () => {
-    expect(settingsLines(hiit)).toEqual([
-      '40 s work · 20 s rest · 3 rounds',
-      '1 min between rounds',
-    ]);
+    expect(settingsLine(hiit)).toBe('40 s work · 20 s rest · 3 rounds · 1 min between rounds');
     // With none between rounds, the rest between them is the usual one.
-    expect(settingsLines({ ...hiit, restBetweenSeconds: 0 })).toEqual([
+    expect(settingsLine({ ...hiit, restBetweenSeconds: 0 })).toBe(
       '40 s work · 20 s rest · 3 rounds',
-    ]);
-    expect(settingsLines({ ...hiit, restSeconds: 0, restBetweenSeconds: 0 })).toEqual([
+    );
+    expect(settingsLine({ ...hiit, restSeconds: 0, restBetweenSeconds: 0 })).toBe(
       '40 s work · no rest · 3 rounds',
-    ]);
-    expect(settingsLines(tabata)).toEqual(['20 s work · 10 s rest · 8 intervals']);
-    expect(settingsLines({ ...tabata, tabatas: 3 })).toEqual([
-      '20 s work · 10 s rest · 8 intervals',
-      '3 Tabatas · 1 min between',
-    ]);
-    expect(settingsLines({ ...tabata, tabatas: 2, restBetweenSeconds: 0 })).toEqual([
-      '20 s work · 10 s rest · 8 intervals',
-      '2 Tabatas',
-    ]);
-    expect(settingsLines(emom)).toEqual(['Every 1 min for 10 min']);
-    expect(settingsLines({ ...emom, periodSeconds: 90, lengthSeconds: 540 })).toEqual([
+    );
+    expect(settingsLine(tabata)).toBe('20 s work · 10 s rest · 8 intervals');
+    expect(settingsLine({ ...tabata, tabatas: 3 })).toBe(
+      '20 s work · 10 s rest · 8 intervals · 3 Tabatas · 1 min between',
+    );
+    expect(settingsLine({ ...tabata, tabatas: 2, restBetweenSeconds: 0 })).toBe(
+      '20 s work · 10 s rest · 8 intervals · 2 Tabatas',
+    );
+    expect(settingsLine(emom)).toBe('Every 1 min for 10 min');
+    expect(settingsLine({ ...emom, periodSeconds: 90, lengthSeconds: 540 })).toBe(
       'Every 90 s for 9 min',
-    ]);
-    expect(settingsLines(amrap)).toEqual(['As many rounds as you can in 10 min']);
+    );
+    expect(settingsLine(amrap)).toBe('As many rounds as you can in 10 min');
   });
 
   it("give each Exercise's weight and target, if it has them", () => {

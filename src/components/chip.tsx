@@ -58,8 +58,6 @@ type AssistProps = {
   // Filled in the colour of what's done, for good news such as "Ready to go
   // heavier"; outlined otherwise.
   done?: boolean;
-  // Without its chevron, beside another chip on a row too narrow for both.
-  tight?: boolean;
   accessibilityLabel?: string;
   accessibilityHint?: string;
   onPress: () => void;
@@ -74,7 +72,6 @@ export function AssistChip({
   label,
   icon,
   done = false,
-  tight = false,
   accessibilityLabel,
   accessibilityHint,
   onPress,
@@ -109,9 +106,7 @@ export function AssistChip({
       >
         {label}
       </Text>
-      {!tight && (
-        <Icon name="chevron_right" size={18} color={done ? content : colors.onSurfaceVariant} />
-      )}
+      <Icon name="chevron_right" size={18} color={done ? content : colors.onSurfaceVariant} />
     </Pressable>
   );
 }

@@ -7,11 +7,8 @@ import { Button } from '@/components/button';
 import { ButtonGroup } from '@/components/button-group';
 import { Card } from '@/components/card';
 import { DoneLine } from '@/components/done-line';
-import { HistoryLine } from '@/components/history-line';
-import { BlockResultLine, IntervalBlockResult } from '@/components/interval-block-result';
+import { IntervalBlockResult, LastTimeLine } from '@/components/interval-block-result';
 import { ListGroup, ListRow } from '@/components/list-row';
-import { Note } from '@/components/note';
-import { PageCard, PageCardRoom, PageToDo } from '@/components/page-card';
 import { Section } from '@/components/section';
 import {
   blockLimits,
@@ -31,8 +28,7 @@ import {
   partLine,
   periodRepsLine,
   phaseLabel,
-  lastResultLine,
-  settingsLines,
+  settingsLine,
   tabataLine,
 } from '@/interval-block-labels';
 import { cueBetween } from '@/interval-cues';
@@ -40,7 +36,6 @@ import { useBlockPageShown, useCuePlayer, useScreenAwakeWhile } from '@/phone-bl
 import { confirmThenRun, runOrAlert } from '@/run-or-alert';
 import { radius, space, useAppTheme, type Palette } from '@/theme';
 import { useNowUntil } from '@/use-now-until';
-import { noLastTimeLine } from '@/workout-labels';
 import { blockPageAt, type DoneButton, type WorkoutPage } from '@/workout-pages';
 
 type Props = {
@@ -48,18 +43,16 @@ type Props = {
   workoutId: string;
   // Whether a swipe can go to another page, once the block lets it.
   otherPages: boolean;
-  // The page's button, drawn as an Exercise page's is.
+  // Done, drawn as an Exercise page's is, once the page has one.
   renderDone: (done: DoneButton) => ReactNode;
 };
 
 // An Interval block's page on the Workout screen (S09): before Start, its
 // settings, its Exercises, Change and Start; while its clock runs, the
 // countdown and what's being done, with Pause or Resume, Skip and End block,
-// and Round done or the minute's reps; once it's over, what it came to and
-// what's left to fill in. It's laid out as an Exercise's page is (see
-// PageCard), its button in the same place, and the clock takes the room of
-// both. The clock is read a few times a second while it runs, the screen kept
-// awake, and each cue played once (see interval-cues).
+// and Round done or the minute's reps; once it's over, what it came to, what's
+// left to fill in, and Done. The clock is read a few times a second while it
+// runs, the screen kept awake, and each cue played once (see interval-cues).
 export function IntervalBlockPage({ page, workoutId, otherPages, renderDone }: Props) {
   const { block, entries } = page;
   const now = new Date(useNowUntil(block.endsAt));
@@ -71,55 +64,29 @@ export function IntervalBlockPage({ page, workoutId, otherPages, renderDone }: P
   useBlockPageShown();
   const heading = useFocusOnChange(!started ? 'before' : over ? 'over' : 'running');
 
-  if (started && !over) {
-    return (
-      <Running
-        block={block}
-        entries={entries}
-        reading={reading}
-        heading={heading}
-        otherPages={otherPages}
-        // Done can't be pressed until the block is over, and the clock has its
-        // room meanwhile.
-        button={done.enabled && renderDone(done)}
-      />
-    );
-  }
-
-  const [settings, between] = settingsLines(block.settings);
   return (
     <>
-      <PageCard
-        header={
-          <AppText ref={heading} variant="titleLarge" numberOfLines={1} style={styles.title}>
+      {!started ? (
+        <BeforeStart block={block} entries={entries} workoutId={workoutId} />
+      ) : over ? (
+        <Card>
+          <AppText ref={heading} variant="titleLarge">
             {blockTitle(block.settings, entries.length)}
           </AppText>
-        }
-        line={
-          // Through its first Exercise (see EntryToLog.lastBlockResult).
-          <HistoryLine text={lastResultLine(entries[0].lastBlockResult) ?? noLastTimeLine} oneLine />
-        }
-      >
-        {over ? (
-          <PageToDo
-            heading={<DoneLine label="Block done" />}
-            main={<BlockResultLine block={block} entries={entries} now={now} numberOfLines={2} />}
-          />
-        ) : (
-          <ToStart block={block} settings={settings} workoutId={workoutId} />
-        )}
-      </PageCard>
-      {renderDone(done)}
-      {over ? (
-        <Card>
-          <IntervalBlockResult block={block} entries={entries} now={now} detailsOnly />
+          <DoneLine label="Block done" />
+          <IntervalBlockResult block={block} entries={entries} now={now} />
+          <LastTimeLine entries={entries} />
         </Card>
       ) : (
-        <>
-          <BlockExercises entries={entries} />
-          {between !== undefined && <Note>{between}</Note>}
-        </>
+        <Running
+          block={block}
+          entries={entries}
+          reading={reading}
+          heading={heading}
+          otherPages={otherPages}
+        />
       )}
+      {done && renderDone(done)}
     </>
   );
 }
@@ -158,68 +125,48 @@ function pressing(failure: string, command: () => Promise<unknown>) {
   };
 }
 
-type ToStartProps = {
-  block: IntervalBlock;
-  // Its numbers, in a line.
-  settings: string;
-  workoutId: string;
-};
-
-// Before Start: Start where an Exercise's boxes are, under the block's
-// numbers, and Change and Remove block, which lose nothing yet.
-function ToStart({ block, settings, workoutId }: ToStartProps) {
+// Before Start: what the block is, Start, and Change and Remove block, which
+// lose nothing yet.
+function BeforeStart({ block, entries, workoutId }: PartProps & { workoutId: string }) {
   const router = useRouter();
   const blockId = block.id;
 
   return (
-    <PageToDo
-      heading={
-        <AppText
-          variant="bodyMedium"
-          tone="muted"
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.8}
-        >
-          {settings}
+    <>
+      <Card>
+        <AppText variant="titleLarge">{blockTitle(block.settings, entries.length)}</AppText>
+        <AppText variant="bodyMedium" tone="muted">
+          {settingsLine(block.settings)}
         </AppText>
-      }
-      main={
+        <LastTimeLine entries={entries} />
+      </Card>
+      <BlockExercises entries={entries} />
+      <Button
+        size="large"
+        icon="play_arrow"
+        label="Start"
+        accessibilityHint="Counts down 10 seconds, then the block begins"
+        onPress={pressing("Couldn't start the block", () => tracker.startIntervalBlock(blockId))}
+      />
+      <ButtonGroup>
         <Button
-          icon="play_arrow"
-          label="Start"
-          accessibilityHint="Counts down 10 seconds, then the block begins"
-          onPress={pressing("Couldn't start the block", () => tracker.startIntervalBlock(blockId))}
+          variant="outlined"
+          icon="edit"
+          label="Change"
+          onPress={() =>
+            router.navigate({ pathname: '/workout/interval-block', params: { blockId, workoutId } })
+          }
         />
-      }
-      row={
-        <>
-          <Button
-            variant="text"
-            size="small"
-            icon="edit"
-            label="Change"
-            onPress={() =>
-              router.navigate({
-                pathname: '/workout/interval-block',
-                params: { blockId, workoutId },
-              })
-            }
-            style={styles.change}
-          />
-          <Button
-            variant="text"
-            size="small"
-            destructive
-            label="Remove block"
-            onPress={pressing("Couldn't remove the block", () =>
-              tracker.removeIntervalBlock(blockId),
-            )}
-            style={styles.remove}
-          />
-        </>
-      }
-    />
+        <Button
+          variant="text"
+          destructive
+          label="Remove block"
+          onPress={pressing("Couldn't remove the block", () =>
+            tracker.removeIntervalBlock(blockId),
+          )}
+        />
+      </ButtonGroup>
+    </>
   );
 }
 
@@ -245,13 +192,11 @@ type RunningProps = PartProps & {
   // The phase, where TalkBack's focus goes once the block starts.
   heading: RefObject<ComponentRef<typeof Text> | null>;
   otherPages: boolean;
-  // The page's button, when it can be pressed.
-  button: ReactNode;
 };
 
 // While the clock runs, or is paused: the countdown in the phase's colour,
 // what's being done, and the block's buttons.
-function Running({ block, entries, reading, heading, otherPages, button }: RunningProps) {
+function Running({ block, entries, reading, heading, otherPages }: RunningProps) {
   const { colors } = useAppTheme();
   const { container, content } = phaseColors(colors, reading);
   const names = entries.map(entry => entry.exercise.name);
@@ -259,7 +204,8 @@ function Running({ block, entries, reading, heading, otherPages, button }: Runni
   const { format } = block.settings;
   const doing = exerciseNow(names, reading);
   const after = exerciseAfter(names, reading);
-  const count = [countLine(block, reading), tabataLine(reading)].filter(Boolean).join(' · ');
+  const count = countLine(block, reading);
+  const tabata = tabataLine(reading);
   const pause = (
     <Button
       variant="tonal"
@@ -297,71 +243,72 @@ function Running({ block, entries, reading, heading, otherPages, button }: Runni
     <>
       {/* TalkBack says the phase and the Exercise as they change, and the
           countdown, which changes every second, only when it's touched. */}
-      <PageCardRoom withButton>
-        <View style={[styles.clock, { backgroundColor: container }]}>
-          <AppText
-            ref={heading}
-            variant="headlineSmall"
-            accessibilityLiveRegion="polite"
-            style={{ color: content }}
-          >
-            {/* PAUSED alone, short enough for one line at any text size: that
-                it's paused matters more than in which phase, and the countdown
-                still says what's left of it. */}
-            {reading.paused ? 'PAUSED' : phaseLabel(reading.phase)}
-          </AppText>
-          <AppText
-            variant="displayLarge"
-            // Equal-width digits, so the time doesn't shift as it counts down.
-            style={[styles.tabular, { color: content }]}
-          >
-            {countdown(reading)}
-          </AppText>
-          {/* Room for two lines whether the name takes one or two, as it
-              changes each interval: the buttons under the clock stay put. */}
-          {doing && (
-            <View style={styles.twoLines}>
-              <AppText variant="titleLarge" {...roomOnly} style={styles.room}>
-                {'A\nA'}
-              </AppText>
-              <AppText
-                variant="titleLarge"
-                accessibilityLiveRegion="polite"
-                numberOfLines={2}
-                style={[StyleSheet.absoluteFill, styles.centred, { color: content }]}
-              >
-                {doing}
-              </AppText>
-            </View>
-          )}
-          {/* One line each; the Exercise after is named in full once it's next. */}
-          {after && (
-            <AppText
-              variant="bodyLarge"
-              numberOfLines={1}
-              style={[styles.centred, { color: content }]}
-            >
-              {after}
+      <View style={[styles.clock, { backgroundColor: container }]}>
+        <AppText
+          ref={heading}
+          variant="headlineSmall"
+          accessibilityLiveRegion="polite"
+          style={{ color: content }}
+        >
+          {/* PAUSED alone, short enough for one line at any text size: that
+              it's paused matters more than in which phase, and the countdown
+              still says what's left of it. */}
+          {reading.paused ? 'PAUSED' : phaseLabel(reading.phase)}
+        </AppText>
+        <AppText
+          variant="displayLarge"
+          // Equal-width digits, so the time doesn't shift as it counts down.
+          style={[styles.tabular, { color: content }]}
+        >
+          {countdown(reading)}
+        </AppText>
+        {/* Room for two lines whether the name takes one or two, as it
+            changes each interval: the buttons under the clock stay put. */}
+        {doing && (
+          <View style={styles.twoLines}>
+            <AppText variant="titleLarge" {...roomOnly} style={styles.room}>
+              {'A\nA'}
             </AppText>
-          )}
-          {/* An AMRAP's rounds are said as Round done counts one, as nothing
-              else on the clock changes. */}
+            <AppText
+              variant="titleLarge"
+              accessibilityLiveRegion="polite"
+              numberOfLines={2}
+              style={[StyleSheet.absoluteFill, styles.centred, { color: content }]}
+            >
+              {doing}
+            </AppText>
+          </View>
+        )}
+        {/* One line each; the Exercise after is named in full once it's next. */}
+        {after && (
+          <AppText
+            variant="bodyLarge"
+            numberOfLines={1}
+            style={[styles.centred, { color: content }]}
+          >
+            {after}
+          </AppText>
+        )}
+        {/* An AMRAP's rounds are said as Round done counts one, as nothing
+            else on the clock changes. */}
+        {count && (
           <AppText
             variant="bodyLarge"
             accessibilityLiveRegion={format === 'amrap' ? 'polite' : 'none'}
-            numberOfLines={1}
             style={[styles.centred, styles.tabular, { color: content }]}
           >
-            {/* Its room is there when there's no count, as in a rest between
-                rounds, so the rest of the clock stays put. */}
-            {count || ' '}
+            {count}
           </AppText>
-          <AppText variant="bodyMedium" style={[styles.tabular, { color: content }]}>
-            {`${formatDuration(reading.blockMsLeft / 1000)} left in the block`}
+        )}
+        {tabata && (
+          <AppText variant="bodyLarge" style={[styles.centred, styles.tabular, { color: content }]}>
+            {tabata}
           </AppText>
-        </View>
-      </PageCardRoom>
-      {button}
+        )}
+        <AppText variant="bodyMedium" style={[styles.tabular, { color: content }]}>
+          {`${formatDuration(reading.blockMsLeft / 1000)} left in the block`}
+        </AppText>
+      </View>
       {format === 'amrap' && (
         <Button
           size="large"
@@ -499,25 +446,12 @@ function phaseColors(colors: Palette, reading: ClockReading) {
 }
 
 const styles = StyleSheet.create({
-  title: {
-    flexShrink: 1,
-  },
-  // Their labels in line with the card's edges.
-  change: {
-    marginLeft: -space.md,
-  },
-  remove: {
-    marginLeft: 'auto',
-    marginRight: -space.lg,
-  },
-  // The room of the card and the button it stands in for.
   clock: {
-    flexGrow: 1,
     alignItems: 'center',
-    justifyContent: 'center',
     gap: space.sm,
-    padding: space.lg,
-    borderRadius: radius.xxl,
+    paddingVertical: space.xl,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.xl,
   },
   // Equal-width digits, for numbers that change as the lifter looks on.
   tabular: {

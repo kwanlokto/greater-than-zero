@@ -10,11 +10,8 @@ export type NextSet = {
   // working Sets counted apart, drops left out, the total taking in any
   // logged beyond the plan: "Warm-up 1 of 2", "Set 2 of 4". A new Set by the
   // number the next working Set gets, "Set 3", or "Warm-up". A drop, planned
-  // or new, by the Set it drops from: "Set 3 · drop 1". Once the plan is done,
-  // a new working Set, a Set more, says so in the heading's place: "All sets
-  // done" (saysPlanDone), so nothing moves as it comes to be (ADR 0004).
+  // or new, by the Set it drops from: "Set 3 · drop 1".
   heading: string;
-  saysPlanDone: boolean;
   // The mark on its row: a planned working Set's number, as the logged Sets
   // are numbered; W for a warm-up; D and its number for a drop; + for a new
   // working Set (see newSetBadge).
@@ -24,8 +21,9 @@ export type NextSet = {
   // None for a warm-up, as last time keeps working Sets only, nor past the
   // Sets it had.
   lastTime: LastTime['sets'][number] | undefined;
-  // Nothing planned is left and one of the logged Sets came from the plan. With
-  // every Set from the plan deleted, it isn't done.
+  // Nothing planned is left and one of the logged Sets came from the plan, so
+  // the card says every planned Set is done. With every Set from the plan
+  // deleted, it isn't done.
   planDone: boolean;
   // Where a new Set's boxes start. A new drop's, 20% lighter than the Set
   // or drop before it (see dropWeightFrom). Once the plan is done, the
@@ -64,7 +62,6 @@ export function nextSetOf(
     return {
       planned,
       heading: `Set ${Math.max(place.set, 1)} · drop ${place.drop}`,
-      saysPlanDone: false,
       badge: placeLabel(place),
       lastTime: matching(entry.lastTime, place),
       planDone,
@@ -79,17 +76,13 @@ export function nextSetOf(
   // many warm-ups come before it, as warm-ups take no place of their own.
   const number = place.kind === 'working' ? place.set : ofKind(true, sets) + 1;
   const kind = isWarmUp ? 'Warm-up' : 'Set';
-  const saysPlanDone = planDone && !isWarmUp;
   return {
     planned,
     heading: planned
       ? `${kind} ${number} of ${number - 1 + ofKind(isWarmUp, plannedSets)}`
       : isWarmUp
         ? kind
-        : saysPlanDone
-          ? 'All sets done'
-          : `${kind} ${number}`,
-    saysPlanDone,
+        : `${kind} ${number}`,
     badge: planned ? placeLabel(place) : newSetBadge(isWarmUp),
     lastTime: place.kind === 'working' ? matching(entry.lastTime, place) : undefined,
     planDone,

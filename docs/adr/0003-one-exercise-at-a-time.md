@@ -116,11 +116,3 @@ Once a Set was logged, each page also had "Discard workout" at its foot, as Fini
 
 - "Next" stays Done's, which reads "Next exercise: …", and "Skip" stays retired (#78, #92), so the name uses neither.
 - It's two pixels wider than "Switch exercise" on a 360-wide phone, so the stepper's line fits it as it did.
-
-## Amendment: Next exercise on every page (2026-12-24)
-
-Only the latest page had the button. With the pages lined up (ADR 0004, "a screen holds still"), a page the lifter had gone back to would have had an empty space there, and the lifter asked for the button instead.
-
-- **On an earlier page it turns the page.** It reads as it does on the latest, naming the page after it, and goes there as a swipe forward does. It ends nothing, starts nothing and is never disabled, but while a block's clock holds the page. From the last page before the end, once the end is reached, it reads Done.
-- **Only on the latest page is it Done.** There it waits for a Set of each Exercise and ends them, as before.
-- **Leaving its space empty.** Rejected by the lifter.
