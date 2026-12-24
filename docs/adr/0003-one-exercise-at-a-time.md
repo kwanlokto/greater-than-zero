@@ -100,3 +100,12 @@ Switch exercise is offered on the latest page only until something is done there
 
 - It's hidden, not disabled, and the stepper's line keeps its height, so nothing moves when it goes.
 - Sets on other pages don't count: the next page offers it again until a Set is logged there.
+
+## Amendment: Done reads "Next exercise", and Discard goes once a Set is logged (2026-12-24)
+
+Done said "Done · next: Cable Fly". It now says what it does: "Next exercise: Cable Fly", with a forward arrow, or "Next: Superset" and "Next: Tabata" for a page that isn't a single Exercise. On the last page still to do, where it goes to the end, it stays "Done" with its tick. What it does, when it can be pressed and moving on by itself are unchanged, and the amendments above and the code go on calling it Done.
+
+Once a Set was logged, each page also had "Discard workout" at its foot, as Finish takes Discard's place in the bar. The lifter wanted it gone from under the button they press after every Exercise.
+
+- **A Workout with a Set is discarded only from Today,** by the In progress card's trash icon. Until a Set is logged the Workout screen's bar still has Discard.
+- **Discard and Finish are one button in two colours**: small and tonal, Discard in the error container, and as wide as each other, so the bar doesn't move as the first Set is logged.

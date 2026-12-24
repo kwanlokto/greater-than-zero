@@ -42,17 +42,18 @@ export type WorkoutPage =
       // Its Exercises, in the block's order.
       entries: EntryToLog[];
       block: IntervalBlock;
-      // Done's label, under the latest page; null on any other. Whether it
-      // can be pressed depends on the time (see blockPageAt).
-      doneLabel: string | null;
+      // Done, under the latest page; null on any other. Whether it can be
+      // pressed depends on the time (see blockPageAt).
+      done: Pick<DoneButton, 'label' | 'isLast'> | null;
     }
   | { kind: 'end'; key: 'end' };
 
-// Done, under the latest page: what it says, naming the page it goes to;
-// whether it can be pressed, once each of its Exercises has a Set; and
-// whether it's filled, once another Set of each would be a Set more and
-// moving on is the thing to do.
-export type DoneButton = { label: string; enabled: boolean; filled: boolean };
+// Done, under the latest page: what it says, "Next exercise: …" naming the
+// page it goes to, or "Done" from the last, which goes to the end; whether it
+// can be pressed, once each of its Exercises has a Set; and whether it's
+// filled, once another Set of each would be a Set more and moving on is the
+// thing to do.
+export type DoneButton = { label: string; isLast: boolean; enabled: boolean; filled: boolean };
 
 // Where each page stands on the stepper: done once it has Sets, or its block
 // is started, here when it's on screen, to do otherwise.
@@ -87,6 +88,7 @@ export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutP
   const current = holding(currentEntryId);
   const reached = endReached ? all : all.slice(0, latest + 1);
   const next = all[holding(workout.nextEntryId)];
+  const doneSays = { label: doneLabel(next), isLast: next === undefined };
   const pages: WorkoutPage[] = [
     ...reached.map((page, index): WorkoutPage => {
       const entries = page.map(drawn);
@@ -97,7 +99,7 @@ export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutP
           key: page[0].id,
           entries,
           block,
-          doneLabel: index === latest ? doneLabel(next) : null,
+          done: index === latest ? doneSays : null,
         };
       }
       return {
@@ -108,7 +110,7 @@ export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutP
         done:
           index === latest
             ? {
-                label: doneLabel(next),
+                ...doneSays,
                 enabled: entries.every(entry => entry.sets.length > 0),
                 filled: entries.every(entry => nextSetOf(entry)?.isSetMore ?? false),
               }
@@ -169,7 +171,7 @@ export function blockPageAt(
   const running = clock.startedAt !== null && !reading.paused && !over;
   return {
     reading,
-    done: page.doneLabel === null ? null : { label: page.doneLabel, enabled: over, filled: over },
+    done: page.done === null ? null : { ...page.done, enabled: over, filled: over },
     swipes: !running,
   };
 }

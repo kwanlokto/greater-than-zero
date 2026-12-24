@@ -316,7 +316,7 @@ describe('Workout labels', () => {
       return doneLabel(nextPageOf(workout));
     };
 
-    expect(await label()).toBe('Done · next: Cable Fly');
+    expect(await label()).toBe('Next exercise: Cable Fly');
     await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
     await tracker.endExercise(bench.id);
     expect(await label()).toBe('Done');
@@ -340,7 +340,7 @@ describe('Workout labels', () => {
 
     const repeat = await tracker.startWorkout({ repeatOf: workout.id });
 
-    expect(doneLabel(nextPageOf(await read(tracker, repeat.id)))).toBe('Done · next: Superset');
+    expect(doneLabel(nextPageOf(await read(tracker, repeat.id)))).toBe('Next: Superset');
   });
 
   it('names an Interval block next by its format', async () => {
@@ -354,7 +354,7 @@ describe('Workout labels', () => {
 
     const repeat = await tracker.startWorkout({ repeatOf: workout.id });
 
-    expect(doneLabel(nextPageOf(await read(tracker, repeat.id)))).toBe('Done · next: AMRAP');
+    expect(doneLabel(nextPageOf(await read(tracker, repeat.id)))).toBe('Next: AMRAP');
   });
 
   it("counts an Exercise's Sets, warm-ups among them", () => {

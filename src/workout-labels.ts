@@ -277,16 +277,16 @@ export function finishingMessage(workout: Pick<Workout, 'entries'>, now: Date): 
 }
 
 // The button that moves on from the latest page, naming the Exercise it
-// goes to, e.g. "Done · next: Cable Fly", "Done · next: Superset" when it
-// goes to one, or "Done · next: Tabata" to an Interval block, by its format;
-// just "Done" from the last. `next` is the next page's Exercises.
+// goes to, e.g. "Next exercise: Cable Fly", or "Next: Superset" when it goes
+// to one and "Next: Tabata" to an Interval block, by its format, neither being
+// a single Exercise; "Done" from the last. `next` is the next page's Exercises.
 export function doneLabel(
   next: Pick<ExerciseEntry, 'exercise' | 'inBlock'>[] | undefined,
 ): string {
   if (!next || next.length === 0) return 'Done';
   const block = next[0].inBlock?.block;
-  if (block) return `Done · next: ${formatNames[block.settings.format]}`;
-  return `Done · next: ${next.length > 1 ? 'Superset' : next[0].exercise.name}`;
+  if (block) return `Next: ${formatNames[block.settings.format]}`;
+  return next.length > 1 ? 'Next: Superset' : `Next exercise: ${next[0].exercise.name}`;
 }
 
 // What stands in for the Sets of an Exercise with none logged: "Skipped", or

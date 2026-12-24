@@ -208,11 +208,26 @@ describe('A Superset', () => {
     const done = async () =>
       doneOn(await pagesOf(tracker, repeat.id))['Bench Press + Barbell Row'];
 
-    expect(await done()).toEqual({ label: 'Done · next: Dip', enabled: false, filled: false });
+    expect(await done()).toEqual({
+      label: 'Next exercise: Dip',
+      isLast: false,
+      enabled: false,
+      filled: false,
+    });
     await tracker.confirmPlannedSet(bench.plannedSets[0].id, set);
-    expect(await done()).toEqual({ label: 'Done · next: Dip', enabled: false, filled: false });
+    expect(await done()).toEqual({
+      label: 'Next exercise: Dip',
+      isLast: false,
+      enabled: false,
+      filled: false,
+    });
     await tracker.confirmPlannedSet(row.plannedSets[0].id, set);
-    expect(await done()).toEqual({ label: 'Done · next: Dip', enabled: true, filled: true });
+    expect(await done()).toEqual({
+      label: 'Next exercise: Dip',
+      isLast: false,
+      enabled: true,
+      filled: true,
+    });
   });
 
   it('moves on by itself once every one of its plans is done', async () => {
@@ -269,7 +284,7 @@ describe('Done and Switch exercise', () => {
 
     const before = await pagesOf(tracker, repeat.id);
     expect(doneOn(before)).toEqual({
-      'Bench Press': { label: 'Done · next: Dip', enabled: false, filled: false },
+      'Bench Press': { label: 'Next exercise: Dip', isLast: false, enabled: false, filled: false },
     });
     expect(before.showsSwitch).toBe(true);
 
@@ -326,7 +341,7 @@ describe('Done and Switch exercise', () => {
     const back = await pagesOf(tracker, repeat.id);
     expect(doneOn(back)).toEqual({
       'Bench Press': null,
-      Dip: { label: 'Done · next: Cable Fly', enabled: false, filled: false },
+      Dip: { label: 'Next exercise: Cable Fly', isLast: false, enabled: false, filled: false },
     });
     expect(back.showsSwitch).toBe(false);
   });
@@ -621,6 +636,7 @@ describe('An Interval block', () => {
     const page = async () => blockPage(await pagesOf(tracker, workout.id));
     expect(blockPageAt(await page(), after(0)).done).toEqual({
       label: 'Done',
+      isLast: true,
       enabled: false,
       filled: false,
     });
@@ -629,6 +645,7 @@ describe('An Interval block', () => {
     expect(blockPageAt(await page(), after(100)).done?.enabled).toBe(false);
     expect(blockPageAt(await page(), after(240)).done).toEqual({
       label: 'Done',
+      isLast: true,
       enabled: true,
       filled: true,
     });

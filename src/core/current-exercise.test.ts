@@ -131,7 +131,7 @@ describe('Done on the latest Exercise', () => {
     await tracker.goToExercise(bench.id);
 
     await expect(tracker.endExercise(bench.id)).rejects.toThrow(
-      'Only the latest exercise moves on with Done',
+      'Only the latest exercise can move on',
     );
     expect(await standingOf(tracker, repeat.id)).toMatchObject({
       current: 'Bench Press',

@@ -339,7 +339,7 @@ export function end(
     throw new Error("That Exercise isn't the current one");
   }
   if (!onSamePage(entries, entryId, standing.latestEntryId)) {
-    throw new Error('Only the latest exercise moves on with Done');
+    throw new Error('Only the latest exercise can move on');
   }
   const page = pageHolding(entries, entryId);
   if (!page.every(entry => entry.hasSets)) {

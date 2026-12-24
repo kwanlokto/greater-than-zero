@@ -88,28 +88,6 @@ export default function WorkoutScreen() {
   const chooseNext = () =>
     router.navigate({ pathname: '/workout/choose-exercise', params: { nextIn: workout.id } });
 
-  // Tonal, so the screen's one filled button is what's to do next.
-  const exit = canFinish ? (
-    <Button
-      variant="tonal"
-      size="small"
-      label="Finish"
-      accessibilityLabel="Finish workout"
-      onPress={confirmFinish}
-      style={styles.exit}
-    />
-  ) : (
-    <Button
-      variant="text"
-      destructive
-      size="small"
-      label="Discard"
-      accessibilityLabel="Discard workout"
-      onPress={confirmDiscard}
-      style={styles.exit}
-    />
-  );
-
   return (
     <>
       <Stack.Screen
@@ -131,11 +109,16 @@ export default function WorkoutScreen() {
           // How long the Workout has run, beside the bar's title rather than
           // under it, so the bar stays one line high at any font size. Then
           // the exit that works now: one started by mistake is discarded from
-          // here, and once a Set is logged it's finished from here.
+          // here. Once a Set is logged it's finished from here, and discarded
+          // only from Today's In progress card.
           headerRight: () => (
             <View style={styles.headerRight}>
               <WorkoutClock workout={workout} />
-              {exit}
+              <ExitButton
+                canFinish={canFinish}
+                onFinish={confirmFinish}
+                onDiscard={confirmDiscard}
+              />
             </View>
           ),
         }}
@@ -145,11 +128,59 @@ export default function WorkoutScreen() {
         displayUnit={displayUnit}
         canFinish={canFinish}
         onFinish={confirmFinish}
-        onDiscard={confirmDiscard}
         onChooseNext={chooseNext}
         onCallOffMoveOn={cancelMoveOn}
       />
     </>
+  );
+}
+
+type ExitButtonProps = {
+  canFinish: boolean;
+  onFinish: () => Promise<void>;
+  onDiscard: () => Promise<void>;
+};
+
+// The bar's way to end the Workout: Discard, or Finish once a Set is logged.
+// Both tonal, so the screen's one filled button is what's to do next, and as
+// wide as the wider of the two at any font size, so the time and the title
+// stay put as one gives way to the other: the one not offered is laid out
+// under it, with no height, and disabled so not even a keyboard presses it.
+function ExitButton({ canFinish, onFinish, onDiscard }: ExitButtonProps) {
+  const finish = (
+    <Button
+      key="finish"
+      variant="tonal"
+      size="small"
+      label="Finish"
+      accessibilityLabel="Finish workout"
+      disabled={!canFinish}
+      onPress={onFinish}
+    />
+  );
+  const discard = (
+    <Button
+      key="discard"
+      variant="tonal"
+      destructive
+      size="small"
+      label="Discard"
+      accessibilityLabel="Discard workout"
+      disabled={canFinish}
+      onPress={onDiscard}
+    />
+  );
+  return (
+    <View style={styles.exit}>
+      {canFinish ? finish : discard}
+      <View
+        style={styles.widthOnly}
+        pointerEvents="none"
+        importantForAccessibility="no-hide-descendants"
+      >
+        {canFinish ? discard : finish}
+      </View>
+    </View>
   );
 }
 
@@ -158,7 +189,6 @@ type WorkoutBodyProps = {
   displayUnit: WeightUnit;
   canFinish: boolean;
   onFinish: () => Promise<void>;
-  onDiscard: () => Promise<void>;
   onChooseNext: () => void;
   // A swipe begun, or Drop set pressed: the Workout stays where it is.
   onCallOffMoveOn: () => void;
@@ -172,7 +202,6 @@ function WorkoutBody({
   displayUnit,
   canFinish,
   onFinish,
-  onDiscard,
   onChooseNext,
   onCallOffMoveOn,
 }: WorkoutBodyProps) {
@@ -195,10 +224,6 @@ function WorkoutBody({
   const otherPages = pages.length > 1;
   const renderPage = useCallback(
     (page: WorkoutPage) => {
-      // Once a Set is logged, Discard leaves the bar for the foot of each page.
-      const discard = canFinish && (
-        <Button variant="text" destructive label="Discard workout" onPress={onDiscard} />
-      );
       if (page.kind === 'block') {
         return (
           <ScreenPage>
@@ -208,14 +233,12 @@ function WorkoutBody({
               otherPages={otherPages}
               renderDone={done => <Done entryId={page.key} done={done} />}
             />
-            {discard}
           </ScreenPage>
         );
       }
       return page.kind === 'end' ? (
         <ScreenPage>
           <EndPage canFinish={canFinish} onFinish={onFinish} onAdd={onChooseNext} />
-          {discard}
         </ScreenPage>
       ) : (
         <ScreenPage>
@@ -226,14 +249,12 @@ function WorkoutBody({
             onDropStart={onCallOffMoveOn}
           />
           {page.done && <Done entryId={page.entry.id} done={page.done} />}
-          {discard}
         </ScreenPage>
       );
     },
     [
       canFinish,
       displayUnit,
-      onDiscard,
       onFinish,
       onChooseNext,
       onCallOffMoveOn,
@@ -442,7 +463,8 @@ function useMoveOnByItself(workout: WorkoutToLog | undefined): () => void {
 
 type DoneProps = { entryId: string; done: DoneButton };
 
-// Done, under the latest page: the way past it, once each of its Exercises
+// Done, under the latest page, reading "Next exercise: …" on every page but
+// the last, where it reads "Done": the way past it, once each of its Exercises
 // has a Set, through the one due. Made afresh for each page, so a second tap
 // before the next one shows can't end that one too.
 function Done({ entryId, done }: DoneProps) {
@@ -459,7 +481,7 @@ function Done({ entryId, done }: DoneProps) {
     <Button
       size="large"
       variant={done.filled ? 'filled' : 'outlined'}
-      icon="check"
+      icon={done.isLast ? 'check' : 'arrow_forward'}
       label={done.label}
       disabled={!done.enabled}
       onPress={moveOn}
@@ -507,6 +529,10 @@ const styles = StyleSheet.create({
   },
   exit: {
     marginRight: space.sm,
+  },
+  widthOnly: {
+    height: 0,
+    overflow: 'hidden',
   },
   superset: {
     gap: space.sm,
