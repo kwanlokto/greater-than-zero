@@ -41,6 +41,7 @@ export {
   type BuiltInSplitToPick,
 } from './built-in-splits';
 export {
+  canChangeCategory,
   inLibraryOrder,
   type Category,
   type CategoryChoice,

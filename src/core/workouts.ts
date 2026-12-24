@@ -148,6 +148,8 @@ export type Workout = {
   categoryId: string | null;
   // That Category's name as it is now, e.g. after a rename. Null with none.
   categoryName: string | null;
+  // It started in that Category, so it stays in it (see canChangeCategory).
+  startedInCategory: boolean;
   // In the Workout's order, which a repeat follows.
   entries: ExerciseEntry[];
   // While it's in progress: the entry on screen; the latest, the furthest
@@ -858,7 +860,7 @@ export function createWorkouts({
   // Starts a Workout with these Exercises planned, the first current: today,
   // or backfilled onto `localDate`. `categoryOf` finds the Category it goes
   // in, if any, inside the transaction, so a Category deleted meanwhile is
-  // refused. Checked and inserted without awaiting in between, so two presses
+  // refused; one that starts in a Category stays in it. Checked and inserted without awaiting in between, so two presses
   // at the same moment can't both start one.
   function begin({
     startedAt,
@@ -881,6 +883,7 @@ export function createWorkouts({
           localDate: localDate ?? localDateOf(startedAt),
           isBackfilled: localDate !== undefined,
           categoryId,
+          startedInCategory: categoryId !== null,
         })
         .returning({ id: workouts.id, ...standingColumns })
         .get();

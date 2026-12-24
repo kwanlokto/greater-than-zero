@@ -9,8 +9,10 @@ type Props = {
   title: string;
 };
 
-// A Workout's title, in the bar of its screen. Tapping it chooses the
-// Workout's Category, which is what the title then says.
+// The title of a Workout whose Category can change (see canChangeCategory), in
+// the bar of its screen. Tapping it chooses the Category, which is what the
+// title then says. Any other Workout's title is plain, as the other screens'
+// are, and in the same place.
 export function WorkoutTitle({ workoutId, title }: Props) {
   const router = useRouter();
   const { colors } = useAppTheme();
@@ -30,6 +32,9 @@ export function WorkoutTitle({ workoutId, title }: Props) {
       <Text
         maxFontSizeMultiplier={maxFontScale}
         numberOfLines={1}
+        // A long name is cut in the middle, so a backfilled Workout's still
+        // says the day it's for: "Shoulders…for 10 Sep".
+        ellipsizeMode="middle"
         // As the other screens' titles are.
         style={[type.titleLarge, styles.text, { color: colors.onSurface }]}
       >

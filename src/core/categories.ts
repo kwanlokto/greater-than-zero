@@ -15,6 +15,7 @@ import {
   workouts,
 } from './schema';
 import type { TrackerDatabase } from './tracker';
+import type { Workout } from './workouts';
 
 export type Category = {
   id: string;
@@ -35,6 +36,18 @@ export type ChoosingFor = { workoutId: string } | { exerciseEntryId: string };
 // for none. A new one's name can't be one in use, whatever its capitals:
 // naming one there already is choosing it (see getCategoryCalled).
 export type CategoryChoice = { id: string } | NewCategory | null;
+
+// Whether the lifter can choose the Workout's Category, which names it: one
+// in none can always be put in one. One in progress that started in none can
+// then be moved, or taken out again, until it's finished. One that started in
+// its Category stays in it, as every finished one does. setWorkoutCategory
+// enforces it; screens use it to decide whether its title opens the choice.
+export function canChangeCategory(
+  workout: Pick<Workout, 'categoryId' | 'startedInCategory' | 'finishedAt'>,
+): boolean {
+  if (workout.categoryId === null) return true;
+  return workout.finishedAt === null && !workout.startedInCategory;
+}
 
 const categoryColumns = { id: categories.id, name: categories.name };
 
@@ -210,23 +223,35 @@ export function createCategories({ db, now }: { db: TrackerDatabase; now: () => 
       });
     },
 
-    // Puts a Workout, in progress or finished, in a Category, or in none.
+    // Puts a Workout in a Category, or in none, while its Category can change
+    // (see canChangeCategory).
     async setWorkoutCategory(workoutId: string, choice: CategoryChoice): Promise<void> {
       // Found or made together with the change, so a failure leaves no
       // Category behind.
       db.transaction(tx => {
+        const workout = tx
+          .select({
+            categoryId: workouts.categoryId,
+            startedInCategory: workouts.startedInCategory,
+            finishedAt: workouts.finishedAt,
+          })
+          .from(workouts)
+          .where(stillThere(workouts, workoutId))
+          .get();
+        if (!workout) throw new Error('No such Workout');
+        if (!canChangeCategory(workout)) {
+          throw new Error(
+            workout.finishedAt === null
+              ? 'This Workout started in its Category, so it stays in it'
+              : 'A finished Workout keeps its Category',
+          );
+        }
         let categoryId: string | null = null;
         if (choice !== null) {
           const category = 'id' in choice ? requireCategory(tx, choice.id) : create(tx, choice);
           categoryId = category.id;
         }
-        const changed = tx
-          .update(workouts)
-          .set({ categoryId })
-          .where(stillThere(workouts, workoutId))
-          .returning({ id: workouts.id })
-          .all();
-        if (changed.length === 0) throw new Error('No such Workout');
+        tx.update(workouts).set({ categoryId }).where(eq(workouts.id, workoutId)).run();
       });
     },
   };

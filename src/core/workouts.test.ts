@@ -27,6 +27,7 @@ describe('Workouts', () => {
       restEndsAt: null,
       categoryId: null,
       categoryName: null,
+      startedInCategory: false,
       entries: [],
       currentEntryId: null,
       latestEntryId: null,

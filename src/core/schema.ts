@@ -209,6 +209,10 @@ export const workouts = sqliteTable(
     // The Category it's in, if the lifter gave it one: its own, or the one of the
     // Workout it repeats.
     categoryId: text('category_id').references(() => categories.id),
+    // Started in its Category, by Next up, "Start new workout" on the
+    // Category's list or a repeat, so it stays in it. False for one started in
+    // none, which the lifter can put in one until it's finished.
+    startedInCategory: integer('started_in_category', { mode: 'boolean' }).notNull().default(false),
     // While it's in progress, the Exercise entry on screen: the only one a Set
     // can be logged for. Empty with none, and once it's finished.
     currentEntryId: text('current_entry_id').references((): AnySQLiteColumn => exerciseEntries.id),

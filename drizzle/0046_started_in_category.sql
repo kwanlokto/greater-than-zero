@@ -1,0 +1,1 @@
+ALTER TABLE `workouts` ADD `started_in_category` integer DEFAULT false NOT NULL;

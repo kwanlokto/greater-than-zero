@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { alertPrompter } from '@/alert-prompter';
 import { muscleGroupsLine } from '@/category-labels';
 import { Button } from '@/components/button';
 import { IconButton } from '@/components/icon-button';
@@ -9,15 +10,16 @@ import { Input } from '@/components/input';
 import { ListGroup, ListRow } from '@/components/list-row';
 import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
-import type { CategoryChoice } from '@/core/tracker';
 import { tracker } from '@/database';
+import { nameWorkout } from '@/name-workout';
 import { categoryNamed } from '@/new-category';
-import { runOrAlert } from '@/run-or-alert';
 import { space } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 
-// Chooses the Category of a Workout, in progress or finished: one there
-// already, a new one typed in, or none. A repeat of the Workout stays in it.
+// Chooses the Category of a Workout whose Category can change (see
+// canChangeCategory), opened from its title: one there already, a new one
+// typed in, or none, to take a name off again. A repeat of the Workout stays
+// in it.
 // A name the lifter has, whatever its capitals, picks that one; another opens
 // New category, for its muscle groups. Each Category's muscle groups are
 // changed from its edit button, as one in no Split has no other place.
@@ -31,18 +33,20 @@ export default function ChooseWorkoutCategoryScreen() {
     [workoutId],
   );
   const [newName, setNewName] = useState('');
+  // Whether "No category" is a choice: only for a Workout that's in one. Kept
+  // as it was when the screen opened, so the row doesn't come or go as the
+  // screen closes.
+  const [offersNone, setOffersNone] = useState<boolean>();
+  if (workout && offersNone === undefined) setOffersNone(workout.categoryId !== null);
 
-  async function choose(choice: CategoryChoice) {
-    const chosen = await runOrAlert("Couldn't change the category", () =>
-      tracker.setWorkoutCategory(workoutId, choice),
-    );
-    if (chosen) router.back();
+  async function choose(categoryId: string | null) {
+    if (workout) await nameWorkout(tracker, alertPrompter, workout, categoryId, router.back);
   }
 
   async function chooseByName() {
     const named = await categoryNamed(tracker, newName);
     if (!named) return;
-    if ('take' in named) await choose({ id: named.take });
+    if ('take' in named) await choose(named.take);
     else router.navigate({ pathname: '/categories/new', params: { name: named.make, workoutId } });
   }
 
@@ -83,7 +87,7 @@ export default function ChooseWorkoutCategoryScreen() {
             subtitle={muscleGroupsLine(category.muscleGroups)}
             selected={workout?.categoryId === category.id}
             accessibilityHint="Puts this workout in this category"
-            onPress={() => choose({ id: category.id })}
+            onPress={() => choose(category.id)}
             action={
               <IconButton
                 icon="edit"
@@ -98,11 +102,15 @@ export default function ChooseWorkoutCategoryScreen() {
             }
           />
         ))}
-        <ListRow
-          title="No category"
-          selected={workout?.categoryId === null}
-          onPress={() => choose(null)}
-        />
+        {offersNone && (
+          <ListRow
+            title="No category"
+            // One of the choices, as the Categories above it are.
+            selected={false}
+            accessibilityHint="Takes this workout out of its category"
+            onPress={() => choose(null)}
+          />
+        )}
       </ListGroup>
     </Screen>
   );

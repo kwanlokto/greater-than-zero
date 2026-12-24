@@ -18,6 +18,7 @@ import { WorkoutClock } from '@/components/workout-clock';
 import { WorkoutStepper } from '@/components/workout-stepper';
 import { WorkoutTitle } from '@/components/workout-title';
 import {
+  canChangeCategory,
   canFinishWorkout,
   type EntryToLog,
   type WeightUnit,
@@ -93,10 +94,11 @@ export default function WorkoutScreen() {
       <Stack.Screen
         options={{
           title: inProgressTitle(workout),
-          // Tapping the title chooses the Workout's Category.
-          headerTitle: () => (
-            <WorkoutTitle workoutId={workout.id} title={inProgressTitle(workout)} />
-          ),
+          // Tapping the title chooses the Workout's Category, unless it
+          // started in one.
+          headerTitle: canChangeCategory(workout)
+            ? () => <WorkoutTitle workoutId={workout.id} title={inProgressTitle(workout)} />
+            : undefined,
           // Back like any other screen's bar, though it slid up: it leaves the
           // Workout without ending it, and the Workout bar brings it back.
           headerLeft: () => (

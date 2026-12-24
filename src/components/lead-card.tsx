@@ -63,7 +63,13 @@ export function LeadCard({
               {label}
             </AppText>
           </View>
-          <AppText variant="headlineSmall" numberOfLines={1} style={{ color: content }}>
+          <AppText
+            variant="headlineSmall"
+            numberOfLines={1}
+            // In the middle, so a backfilled Workout's day isn't what's cut.
+            ellipsizeMode="middle"
+            style={{ color: content }}
+          >
             {title}
           </AppText>
         </View>

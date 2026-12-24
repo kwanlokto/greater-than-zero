@@ -5,7 +5,7 @@ A lifter's own training and food log, kept on their phone: Workouts repeated fro
 ## Language
 
 **Category**:
-A kind of Workout the lifter names, such as Push. A Workout has one or none, and a Split is an ordered cycle of them. Once made, a Category keeps its name and is never deleted. It trains one or more Muscle groups, which the lifter picks when they make it and can change.
+A kind of Workout the lifter names, such as Push. A Workout has one or none, and a Split is an ordered cycle of them. It's the Workout's name: one in none is called "Workout" until the lifter puts it in a Category. A Workout started from a Category (Next up, Start new workout, or repeating one in it) stays in it. One started in none can be put in a Category, moved or taken out again until it's finished; from then on it keeps its Category, and one finished in none can be put in one once. Once made, a Category keeps its name and is never deleted. It trains one or more Muscle groups, which the lifter picks when they make it and can change.
 _Avoid_: Routine, template, type
 
 **Muscle group**:

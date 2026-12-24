@@ -743,6 +743,25 @@ describe('Migrations', () => {
     expect(await namesStartingWith(createTracker(db), 'mine')).toEqual(['Bench Press']);
   });
 
+  it('keep the Category of a finished Workout, and let one in progress change its own until it is finished', async () => {
+    const db = createTestDatabaseBefore('0046_started_in_category');
+    db.run(sql`INSERT INTO categories (id, name) VALUES ('mine', 'Bench Day')`);
+    addBenchWorkout(db);
+    db.run(sql`UPDATE workouts SET category_id = 'mine'`);
+    db.run(sql`INSERT INTO workouts (id, local_date, started_at, category_id)
+               VALUES ('workout-2', '2026-09-30', 1790809200000, 'mine')`);
+
+    migrateToLatest(db);
+
+    const tracker = createTracker(db);
+    await expect(tracker.setWorkoutCategory('workout-1', null)).rejects.toThrow(
+      'A finished Workout keeps its Category',
+    );
+    await tracker.setWorkoutCategory('workout-2', null);
+    expect(await tracker.getWorkout('workout-1')).toMatchObject({ categoryName: 'Bench Day' });
+    expect(await tracker.getWorkoutInProgress()).toMatchObject({ categoryName: null });
+  });
+
   it('make the same built-in Categories on every phone', () => {
     const rowsOf = (db: ReturnType<typeof createTestDatabase>) =>
       db.all(sql`SELECT id, name, created_at, updated_at FROM categories ORDER BY id`);

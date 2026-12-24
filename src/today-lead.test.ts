@@ -16,6 +16,7 @@ function workoutWith(changes: Partial<Workout>): Workout {
     restEndsAt: null,
     categoryId: null,
     categoryName: null,
+    startedInCategory: false,
     entries: [],
     currentEntryId: null,
     nextEntryId: null,
@@ -62,13 +63,13 @@ describe("Today's lead", () => {
     }
   });
 
-  it("calls a backfilled Workout in progress by the day it's for", () => {
+  it("calls a backfilled Workout in progress by its name and the day it's for", () => {
     jest.useFakeTimers({ now: new Date(2026, 11, 10, 9, 0) });
     const inProgress = workoutWith({ ...push, isBackfilled: true, localDate: '2026-12-03' });
 
     expect(
       todayLead({ inProgress, doneToday: undefined, startingAnother: false, ...following }),
-    ).toMatchObject({ title: 'Workout for 3 Dec' });
+    ).toMatchObject({ title: 'Push for 3 Dec' });
     jest.useRealTimers();
   });
 

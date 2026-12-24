@@ -116,14 +116,16 @@ export function workoutTimes(workout: Workout): string {
     : formatTimeOfDay(startedAt);
 }
 
-// "Workout for 10 Sep" while backfilling, naming the day it's being added to;
-// undefined for a Workout being done now.
+// "Push for 10 Sep" while backfilling, or "Workout for 10 Sep" in no Category,
+// naming the day it's being added to; undefined for a Workout being done now.
 export function backfillTitle(workout: Workout): string | undefined {
-  return workout.isBackfilled ? `Workout for ${formatLocalDate(workout.localDate)}` : undefined;
+  return workout.isBackfilled
+    ? `${workoutName(workout)} for ${formatLocalDate(workout.localDate)}`
+    : undefined;
 }
 
-// What a Workout in progress is headed: the day it's for when backfilled,
-// or else its name.
+// What a Workout in progress is headed: its name, with the day it's for when
+// backfilled.
 export function inProgressTitle(workout: Workout): string {
   return backfillTitle(workout) ?? workoutName(workout);
 }

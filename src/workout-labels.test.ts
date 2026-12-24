@@ -55,6 +55,7 @@ function workoutWith(changes: Partial<Workout>): Workout {
     restEndsAt: null,
     categoryId: null,
     categoryName: null,
+    startedInCategory: false,
     entries: [],
     currentEntryId: null,
     latestEntryId: null,
@@ -390,8 +391,8 @@ describe('Workout labels', () => {
     expect(unloggedLine(squatBefore)).toBe('Skipped');
   });
 
-  it('calls a Workout in progress by its day when backfilled, or else by its name', () => {
-    expect(inProgressTitle(workoutWith({ ...push, isBackfilled: true }))).toBe('Workout for 12 Sep');
+  it('calls a Workout in progress by its name, with its day when backfilled', () => {
+    expect(inProgressTitle(workoutWith({ ...push, isBackfilled: true }))).toBe('Push for 12 Sep');
     expect(inProgressTitle(workoutWith(push))).toBe('Push');
     expect(inProgressTitle(workoutWith({}))).toBe('Workout');
   });
@@ -414,6 +415,7 @@ describe('Workout labels', () => {
 
   it('names the day a backfilled Workout is for', () => {
     expect(backfillTitle(workoutWith({ isBackfilled: true }))).toBe('Workout for 12 Sep');
+    expect(backfillTitle(workoutWith({ ...push, isBackfilled: true }))).toBe('Push for 12 Sep');
     expect(backfillTitle(workoutWith(push))).toBeUndefined();
   });
 });

@@ -41,6 +41,7 @@ export function createWorkoutReads(
         isBackfilled: true,
         restEndsAt: true,
         categoryId: true,
+        startedInCategory: true,
         currentEntryId: true,
         latestEntryId: true,
         dropFromSetId: true,

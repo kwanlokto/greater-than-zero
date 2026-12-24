@@ -323,6 +323,13 @@
       "when": 1798044500328,
       "tag": "0045_retire_starting_exercises",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "6",
+      "when": 1798126055089,
+      "tag": "0046_started_in_category",
+      "breakpoints": true
     }
   ]
 }

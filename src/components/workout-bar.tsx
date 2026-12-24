@@ -34,6 +34,8 @@ export function WorkoutBar() {
           <Text
             maxFontSizeMultiplier={maxFontScale}
             numberOfLines={1}
+            // In the middle, so a backfilled one's day isn't what's cut.
+            ellipsizeMode="middle"
             style={[type.titleSmall, { color: colors.onInProgress }]}
           >
             {backfillTitle(workout) ?? `${workoutName(workout)} in progress`}

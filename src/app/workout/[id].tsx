@@ -14,7 +14,7 @@ import { RecordedBlock, RecordedExercise } from '@/components/recorded-exercise'
 import { Screen } from '@/components/screen';
 import { ExercisesInGroups } from '@/components/superset-group';
 import { WorkoutTitle } from '@/components/workout-title';
-import type { EntryToLog } from '@/core/tracker';
+import { canChangeCategory, type EntryToLog } from '@/core/tracker';
 import { tracker } from '@/database';
 import { blockTitle } from '@/interval-block-labels';
 import { confirmThenRun, runOrAlert } from '@/run-or-alert';
@@ -107,8 +107,11 @@ export default function PastWorkoutScreen() {
       <Stack.Screen
         options={{
           title: workoutName(workout),
-          // Tapping the title chooses the Workout's Category.
-          headerTitle: () => <WorkoutTitle workoutId={workout.id} title={workoutName(workout)} />,
+          // Tapping the title chooses the Workout's Category, once: from then
+          // on it keeps it.
+          headerTitle: canChangeCategory(workout)
+            ? () => <WorkoutTitle workoutId={workout.id} title={workoutName(workout)} />
+            : undefined,
         }}
       />
       <Note>{finishedWorkoutWhen(workout)}</Note>
