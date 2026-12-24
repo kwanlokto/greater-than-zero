@@ -109,3 +109,10 @@ Once a Set was logged, each page also had "Discard workout" at its foot, as Fini
 
 - **A Workout with a Set is discarded only from Today,** by the In progress card's trash icon. Until a Set is logged the Workout screen's bar still has Discard.
 - **Discard and Finish are one button in two colours**: small and tonal, Discard in the error container, and as wide as each other, so the bar doesn't move as the first Set is logged.
+
+## Amendment: Switch exercise is "Do another first" (2026-12-24)
+
+"Switch exercise" read as replacing the Exercise on screen, and its ⇄ icon said the same, but nothing is replaced: what's picked on S10 is done now and the page on screen comes next. The button now says that, "Do another first", with Material's move_down icon, an item moved down a list. Its name for TalkBack and Voice Access is the words it shows, and its hint names what's put off: "Picks an exercise to do now, with Bench Press after it", "… with this superset after it", "… with this Tabata after it". Where and when it's offered, and what it does, are unchanged, and the amendments above call it Switch exercise.
+
+- "Next" stays Done's, which reads "Next exercise: …", and "Skip" stays retired (#78, #92), so the name uses neither.
+- It's two pixels wider than "Switch exercise" on a 360-wide phone, so the stepper's line fits it as it did.

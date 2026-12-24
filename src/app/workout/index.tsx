@@ -212,7 +212,7 @@ function WorkoutBody({
   const [swipe, setSwipe] = useState<{ to: string; from: string } | null>(null);
   const read = useMemo(() => workoutPages(workout), [workout]);
   const { pages, shown } = read;
-  const { showsSwitch, steps, stepLine } = swipe ? workoutPages(workout, swipe.to) : read;
+  const { doAnotherFirst, steps, stepLine } = swipe ? workoutPages(workout, swipe.to) : read;
   // Once the Workout has moved, or moved elsewhere, the swipe is done with.
   if (swipe && swipe.from !== pages[shown]?.key) setSwipe(null);
 
@@ -305,14 +305,15 @@ function WorkoutBody({
           onForward={turnTo(pages[shown + 1])}
           held={held && pages.length > 1}
           action={
-            showsSwitch && (
-              // Puts the latest Exercise off for another, or chooses
-              // what's next.
+            doAnotherFirst !== null && (
+              // Puts the latest page off: what's chosen on S10, an Exercise
+              // or an Interval block, is done now, and this page next.
               <Button
                 variant="tonal"
                 size="small"
-                icon="swap_horiz"
-                label="Switch exercise"
+                icon="move_down"
+                label="Do another first"
+                accessibilityHint={doAnotherFirst}
                 onPress={onChooseNext}
               />
             )

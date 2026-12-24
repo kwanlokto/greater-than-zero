@@ -10,7 +10,7 @@ type Props = {
   steps: Step[];
   // Under the bar: where the lifter is, e.g. "Exercise 3 of 6".
   line: string;
-  // At the end of the line, e.g. Switch exercise.
+  // At the end of the line, e.g. Do another first.
   action?: ReactNode;
   // Turn the page, as a swipe does, for TalkBack and Switch Access, which
   // can't swipe: the line is adjustable, up a page or down. Each is left out

@@ -20,7 +20,7 @@ export type CardPlace = 'latest page' | 'earlier page' | 'finished';
 // Exercise's note comes first: "Edit note" once it has one, so the sheet says
 // whether it has. Its rest length and rep range are a tap on its name instead
 // (#78). While the Workout is in progress, Superset with… puts it in a
-// Superset with another, on the latest page only, as Switch exercise is; and
+// Superset with another, on the latest page only, as Do another first is; and
 // one in a Superset can be taken out of it. A finished Workout's Supersets are
 // kept as they were done.
 export function actionsFor(

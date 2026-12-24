@@ -139,7 +139,7 @@ describe("A Workout's pages", () => {
     expect(pageNames(atEnd)).toEqual(['Bench Press', 'Dip', 'Cable Fly', 'end']);
     expect(atEnd).toMatchObject({
       shown: 3,
-      showsSwitch: false,
+      doAnotherFirst: null,
       steps: ['done', 'done', 'done'],
       stepLine: 'All 3',
     });
@@ -155,7 +155,7 @@ describe("A Workout's pages", () => {
     expect(await pagesOf(tracker, workout.id)).toMatchObject({
       pages: [],
       shown: -1,
-      showsSwitch: false,
+      doAnotherFirst: null,
       steps: [],
     });
   });
@@ -277,7 +277,7 @@ describe('A Superset', () => {
   });
 });
 
-describe('Done and Switch exercise', () => {
+describe('Done and Do another first', () => {
   it('show on the latest Exercise, Done pressable once it has a Set', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench } = await repeatOfPushDay(tracker);
@@ -286,7 +286,7 @@ describe('Done and Switch exercise', () => {
     expect(doneOn(before)).toEqual({
       'Bench Press': { label: 'Next exercise: Dip', isLast: false, enabled: false, filled: false },
     });
-    expect(before.showsSwitch).toBe(true);
+    expect(before.doAnotherFirst).toBe('Picks an exercise to do now, with Bench Press after it');
 
     await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
     expect(doneOn(await pagesOf(tracker, repeat.id))['Bench Press']).toMatchObject({
@@ -294,30 +294,34 @@ describe('Done and Switch exercise', () => {
     });
   });
 
-  it("take Switch exercise away once the page on screen has a Set, a warm-up's too, and bring it back on the next", async () => {
+  it("take Do another first away once the page on screen has a Set, a warm-up's too, and bring it back on the next", async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench, dip } = await repeatOfPushDay(tracker);
 
     await tracker.logSet(bench.id, { weight: 40, reps: 10, isWarmUp: true }, 'kg');
-    expect((await pagesOf(tracker, repeat.id)).showsSwitch).toBe(false);
+    expect((await pagesOf(tracker, repeat.id)).doAnotherFirst).toBeNull();
 
     await tracker.endExercise(bench.id);
-    expect((await pagesOf(tracker, repeat.id)).showsSwitch).toBe(true);
+    expect((await pagesOf(tracker, repeat.id)).doAnotherFirst).toBe(
+      'Picks an exercise to do now, with Dip after it',
+    );
     await tracker.logSet(dip.id, { weight: null, reps: 12 }, 'kg');
-    expect((await pagesOf(tracker, repeat.id)).showsSwitch).toBe(false);
+    expect((await pagesOf(tracker, repeat.id)).doAnotherFirst).toBeNull();
   });
 
-  it("take Switch exercise away from a Superset's page once any of its Exercises has a Set", async () => {
+  it("take Do another first away from a Superset's page once any of its Exercises has a Set", async () => {
     const tracker = createTracker(createTestDatabase());
     const { workout, bench } = await startBenchAndRow(tracker);
-    expect((await pagesOf(tracker, workout.id)).showsSwitch).toBe(true);
+    expect((await pagesOf(tracker, workout.id)).doAnotherFirst).toBe(
+      'Picks an exercise to do now, with this superset after it',
+    );
 
     await tracker.logSet(bench.id, { weight: 60, reps: 8 }, 'kg');
 
     // Barbell Row, due now, has none yet.
     const pages = await pagesOf(tracker, workout.id);
     expect(dueOn(pages)).toEqual(['Barbell Row']);
-    expect(pages.showsSwitch).toBe(false);
+    expect(pages.doAnotherFirst).toBeNull();
   });
 
   it('fill Done once another Set would be a Set more', async () => {
@@ -331,7 +335,7 @@ describe('Done and Switch exercise', () => {
     });
   });
 
-  it('keep Done on the latest page, and Switch exercise off, while an earlier one shows', async () => {
+  it('keep Done on the latest page, and Do another first off, while an earlier one shows', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench } = await repeatOfPushDay(tracker);
     await doAndMoveOn(tracker, bench.id);
@@ -343,7 +347,7 @@ describe('Done and Switch exercise', () => {
       'Bench Press': null,
       Dip: { label: 'Next exercise: Cable Fly', isLast: false, enabled: false, filled: false },
     });
-    expect(back.showsSwitch).toBe(false);
+    expect(back.doAnotherFirst).toBeNull();
   });
 
   it('name no next Exercise on the last', async () => {
@@ -391,14 +395,14 @@ describe('The stepper', () => {
       shown: 1,
       steps: ['here', 'to do', 'to do'],
       stepLine: '1 of 3',
-      showsSwitch: false,
+      doAnotherFirst: null,
     });
     // Swiped to the page already on screen: as without a swipe.
     expect(workoutPages(workout, dip.id)).toMatchObject({
       shown: 1,
       steps: ['done', 'here', 'to do'],
       stepLine: '2 of 3',
-      showsSwitch: true,
+      doAnotherFirst: 'Picks an exercise to do now, with Dip after it',
     });
   });
 
@@ -422,7 +426,7 @@ describe('The stepper', () => {
       shown: 2,
       steps: ['done', 'done', 'done'],
       stepLine: 'All 3',
-      showsSwitch: false,
+      doAnotherFirst: null,
     });
   });
 
@@ -577,16 +581,18 @@ describe('An Interval block', () => {
     expect(pages.steps).toEqual(['done', 'here']);
   });
 
-  it('offers Switch exercise until the block starts, then leaves moving on to Done', async () => {
+  it('offers Do another first until the block starts, then leaves moving on to Done', async () => {
     const { tracker, workout, block } = await squatThenTabata();
-    expect((await pagesOf(tracker, workout.id)).showsSwitch).toBe(true);
+    expect((await pagesOf(tracker, workout.id)).doAnotherFirst).toBe(
+      'Picks an exercise to do now, with this Tabata after it',
+    );
 
     await tracker.startIntervalBlock(block.id);
 
-    expect((await pagesOf(tracker, workout.id)).showsSwitch).toBe(false);
+    expect((await pagesOf(tracker, workout.id)).doAnotherFirst).toBeNull();
   });
 
-  it('is put off by Switch exercise for an Exercise still to do, which comes first', async () => {
+  it('is put off by Do another first for an Exercise still to do, which comes first', async () => {
     const clock = clockAt(startedAt);
     const tracker = createTracker(createTestDatabase(), clock);
     const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Dip']);

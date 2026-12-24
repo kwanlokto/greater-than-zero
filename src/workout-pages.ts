@@ -9,7 +9,7 @@ import {
   type WorkoutToLog,
 } from '@/core/tracker';
 import { dropSetOffer, nextSetOf } from '@/next-set';
-import { doneLabel } from '@/workout-labels';
+import { doAnotherFirstHint, doneLabel } from '@/workout-labels';
 
 // The Workout screen (S09) as pages the lifter swipes between: each page
 // reached, in the Workout's order, up to the latest, then the end once it's
@@ -66,12 +66,14 @@ export type WorkoutPages = {
   pages: WorkoutPage[];
   // The page the Workout is on; -1 in an empty Workout, which has none.
   shown: number;
-  // Switch exercise, on the latest page only while it's on screen, and only
-  // until something is done there: a Set of any of its Exercises, or its
-  // block started. From then on Done is the way on (#94).
-  showsSwitch: boolean;
+  // Do another first, the button that puts the latest page off for another
+  // Exercise, by its TalkBack hint; null where it isn't offered. It's on the
+  // latest page only while it's on screen, and only until something is done
+  // there: a Set of any of its Exercises, or its block started. From then on
+  // Done is the way on (#94).
+  doAnotherFirst: string | null;
   // One step for each of the Workout's pages, in its order, and the line
-  // under them: "3 of 6", or "All 6" at the end. Like Switch exercise, they
+  // under them: "3 of 6", or "All 6" at the end. Like Do another first, they
   // follow the page a swipe brings in.
   steps: Step[];
   stepLine: string;
@@ -132,11 +134,13 @@ export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutP
     shown,
     // On the latest page, before a Set is logged there or its block started,
     // as Done moves on from then.
-    showsSwitch:
+    doAnotherFirst:
       page !== undefined &&
       page.kind !== 'end' &&
       onScreen === latest &&
-      !page.entries.some(somethingDone),
+      !page.entries.some(somethingDone)
+        ? doAnotherFirstHint(page.entries)
+        : null,
     steps: all.map((page, index) =>
       index === onScreen ? 'here' : page.some(somethingDone) ? 'done' : 'to do',
     ),

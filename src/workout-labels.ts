@@ -291,6 +291,20 @@ export function doneLabel(
   return next.length > 1 ? 'Next: Superset' : `Next exercise: ${next[0].exercise.name}`;
 }
 
+// Do another first's TalkBack hint, naming what the page on screen puts off:
+// "Picks an exercise to do now, with Bench Press after it", or "… with this
+// superset after it" and "… with this Tabata after it", by its format. The
+// button's name stays the words it shows. `page` is that page's Exercises.
+export function doAnotherFirstHint(page: Pick<ExerciseEntry, 'exercise' | 'inBlock'>[]): string {
+  const block = page[0].inBlock?.block;
+  const after = block
+    ? `this ${formatNames[block.settings.format]}`
+    : page.length > 1
+      ? 'this superset'
+      : page[0].exercise.name;
+  return `Picks an exercise to do now, with ${after} after it`;
+}
+
 // What stands in for the Sets of an Exercise with none logged: "Skipped", or
 // how many are planned, e.g. "3 sets planned", or "No sets yet".
 export function unloggedLine(entry: Pick<ExerciseEntry, 'state' | 'plannedSets'>): string {
