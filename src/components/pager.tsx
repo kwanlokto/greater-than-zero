@@ -2,15 +2,16 @@ import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  cancelAnimation,
   Easing,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { settleCurve } from '@/settle-curve';
 import { motion } from '@/theme';
 
 type Page = { key: string };
@@ -59,37 +60,13 @@ const slideTiming = {
 };
 
 // A page a finger lets go of carries on at the finger's speed and settles
-// without a bounce: the curve above starts from rest, so the page would stop
-// under the finger before sliding on. The spring is critically damped, and
-// this stiff (its rate, a second) so that from rest Reanimated stops it,
-// once all but 6e-9 of its energy is spent, about 12.37 time constants on:
-// when a slide would land.
-const settleEnergy = 6e-9;
-const settleRate = 12.37 / (motion.duration / 1000);
-
-// Toward where it's going, no faster than reaches it without passing it: a
-// spring that can't overshoot ends where it would, at full speed, and ends
-// at once if it sets off the other way, so a finger moving away lets go from
-// rest.
+// without a bounce, in as long as a slide takes (see settle-curve.ts): the
+// curve above starts from rest, so the page would stop under the finger before
+// sliding on.
 function settle(from: number, to: number, velocity: number, done?: () => void) {
   'worklet';
-  const distance = to - from;
-  const toward =
-    Math.sign(velocity) === Math.sign(distance)
-      ? Math.sign(distance) * Math.min(Math.abs(velocity), settleRate * Math.abs(distance))
-      : 0;
-  return withSpring(
-    to,
-    {
-      mass: 1,
-      stiffness: settleRate ** 2,
-      damping: 2 * settleRate,
-      overshootClamping: true,
-      energyThreshold: settleEnergy,
-      velocity: toward,
-    },
-    done,
-  );
+  const { duration } = motion;
+  return withTiming(to, { duration, easing: settleCurve(to - from, velocity, duration) }, done);
 }
 
 // Pages side by side, swiped between, one on screen at a time; any change of
@@ -121,14 +98,18 @@ export function Pager<P extends Page>({
   const [centerSlot, setCenterSlot] = useState(1);
   // While a swipe's last stretch plays out, before React hears of it.
   const settling = useSharedValue(false);
-  // Where the finger would be for the pages to stand where a swipe took hold
-  // of them: past nothing, unless it caught them springing back.
+  // Whether the swipe under way has hold of the pages, and where the finger
+  // would have started for them to stand where it took hold: at nothing,
+  // unless it caught them springing back or took hold part way through.
+  const holding = useSharedValue(false);
   const grabbed = useSharedValue(0);
   // After a swipe, until the data has moved: the page the data showed before.
   const [awaiting, setAwaiting] = useState<string | null>(null);
   const [displayed, setDisplayed] = useState(shownKey);
   const [incoming, setIncoming] = useState<Incoming | null>(null);
-  // As last drawn, for a slide's end, which comes from the UI thread.
+  // The same, for a slide's end, which comes from the UI thread: as last drawn,
+  // or as a swipe has just set it, as a slide can end before that's drawn (at
+  // once, with the phone's animations off).
   const landing = useRef(incoming);
   landing.current = incoming;
 
@@ -189,7 +170,8 @@ export function Pager<P extends Page>({
     const { prev, next, shownKey } = neighbours.current;
     const page = dir === 1 ? next : prev;
     if (!page) return;
-    setIncoming({ key: page.key, dir, swiped: true });
+    landing.current = { key: page.key, dir, swiped: true };
+    setIncoming(landing.current);
     setAwaiting(shownKey);
     void onSwipe(page).then(moved => {
       if (!moved) setAwaiting(null);
@@ -215,23 +197,39 @@ export function Pager<P extends Page>({
     const turn = (dir: 1 | -1) => calls.current.turning(dir);
     const land = (dir: 1 | -1) => calls.current.landed(dir);
     const start = () => calls.current.onSwipeStart?.();
+    // Takes hold of the pages where they stand, once the finger is `moved`
+    // from where it started: caught springing back, they stop there.
+    const takeHold = (moved: number) => {
+      'worklet';
+      const at = drag.value;
+      cancelAnimation(drag);
+      grabbed.value = ((at < 0 ? !canForward.value : !canBack.value) ? at / edgeGive : at) - moved;
+      holding.value = true;
+      scheduleOnRN(start);
+    };
     return Gesture.Pan()
       .activeOffsetX([-swipeSlop, swipeSlop])
       .failOffsetY([-scrollSlop, scrollSlop])
       .onStart(() => {
-        // Caught springing back, the pages stay where they are.
-        const at = ready.value && !settling.value ? drag.value : 0;
-        grabbed.value = (at < 0 ? !canForward.value : !canBack.value) ? at / edgeGive : at;
-        if (ready.value) scheduleOnRN(start);
+        holding.value = false;
+        if (ready.value && !settling.value) takeHold(0);
       })
       .onUpdate(event => {
-        if (!ready.value || settling.value) return;
+        if (!ready.value || settling.value) {
+          holding.value = false;
+          return;
+        }
+        // Begun before the last page landed: the pages follow the finger from
+        // here on, rather than jump to it.
+        if (!holding.value) takeHold(event.translationX);
         const x = grabbed.value + event.translationX;
         const blocked = x < 0 ? !canForward.value : !canBack.value;
         drag.value = blocked ? x * edgeGive : x;
       })
       .onEnd((event, finished) => {
         if (!ready.value || settling.value) return;
+        // Let go just as the last page landed, it turns the page all the same.
+        if (!holding.value) takeHold(0);
         const x = grabbed.value + event.translationX;
         const dir = x < 0 ? 1 : -1;
         const allowed = dir === 1 ? canForward.value : canBack.value;
