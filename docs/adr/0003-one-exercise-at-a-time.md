@@ -93,3 +93,10 @@ The next planned Set had Skip set, which dropped it for good. The lifter found i
 Consequences:
 
 - The plan becomes done only by logging, or by cancelling a planned drop at its end, which moves on by itself as logging the last planned Set does.
+
+## Amendment: Switch exercise only before a Set (#94, 2026-12-24)
+
+Switch exercise is offered on the latest page only until something is done there: a Set of any of its Exercises, a warm-up included, as a block's page already had it only until Start. Switching after a Set did what Done does, ending the Exercise with the Sets it had, and the lifter didn't want a way off a page they'd started besides Done.
+
+- It's hidden, not disabled, and the stepper's line keeps its height, so nothing moves when it goes.
+- Sets on other pages don't count: the next page offers it again until a Set is logged there.

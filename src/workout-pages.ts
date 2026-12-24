@@ -65,8 +65,9 @@ export type WorkoutPages = {
   pages: WorkoutPage[];
   // The page the Workout is on; -1 in an empty Workout, which has none.
   shown: number;
-  // Switch exercise, on the latest page only while it's on screen, and not
-  // on a block's, which has Change.
+  // Switch exercise, on the latest page only while it's on screen, and only
+  // until something is done there: a Set of any of its Exercises, or its
+  // block started. From then on Done is the way on (#94).
   showsSwitch: boolean;
   // One step for each of the Workout's pages, in its order, and the line
   // under them: "3 of 6", or "All 6" at the end. Like Switch exercise, they
@@ -127,12 +128,13 @@ export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutP
   return {
     pages,
     shown,
-    // On the latest page; on a block's, only before Start, as Done moves on
-    // from one started.
+    // On the latest page, before a Set is logged there or its block started,
+    // as Done moves on from then.
     showsSwitch:
       page !== undefined &&
+      page.kind !== 'end' &&
       onScreen === latest &&
-      (page.kind === 'exercise' || (page.kind === 'block' && !page.block.clock.startedAt)),
+      !page.entries.some(somethingDone),
     steps: all.map((page, index) =>
       index === onScreen ? 'here' : page.some(somethingDone) ? 'done' : 'to do',
     ),

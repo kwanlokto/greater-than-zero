@@ -279,6 +279,32 @@ describe('Done and Switch exercise', () => {
     });
   });
 
+  it("take Switch exercise away once the page on screen has a Set, a warm-up's too, and bring it back on the next", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench, dip } = await repeatOfPushDay(tracker);
+
+    await tracker.logSet(bench.id, { weight: 40, reps: 10, isWarmUp: true }, 'kg');
+    expect((await pagesOf(tracker, repeat.id)).showsSwitch).toBe(false);
+
+    await tracker.endExercise(bench.id);
+    expect((await pagesOf(tracker, repeat.id)).showsSwitch).toBe(true);
+    await tracker.logSet(dip.id, { weight: null, reps: 12 }, 'kg');
+    expect((await pagesOf(tracker, repeat.id)).showsSwitch).toBe(false);
+  });
+
+  it("take Switch exercise away from a Superset's page once any of its Exercises has a Set", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout, bench } = await startBenchAndRow(tracker);
+    expect((await pagesOf(tracker, workout.id)).showsSwitch).toBe(true);
+
+    await tracker.logSet(bench.id, { weight: 60, reps: 8 }, 'kg');
+
+    // Barbell Row, due now, has none yet.
+    const pages = await pagesOf(tracker, workout.id);
+    expect(dueOn(pages)).toEqual(['Barbell Row']);
+    expect(pages.showsSwitch).toBe(false);
+  });
+
   it('fill Done once another Set would be a Set more', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench } = await repeatOfPushDay(tracker);

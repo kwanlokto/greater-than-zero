@@ -46,3 +46,19 @@ This reverses part of the Consequences above: the accent no longer stands for "w
 - Today's lead card (`LeadCard`) is one shape and one height in every state: Next up, Start a workout, In progress and Done. It has three lines, each kept to one: an icon and a word, the title, and a detail line ending in the chevron. Any button sits at the right. Only the words and the status colour change, so the screen doesn't move as a Workout starts and finishes. What wrapped inside the card before is cut short at the end of the detail line, an Interval block's result first so it isn't what's cut.
 - Today fits a 412-wide phone without scrolling in every state, and a 360×730 one with no daily targets set, measured in the browser preview. For that, the Split's order line (#83) is no longer under Next up, but only on the Library's Splits (#88); the ways to start go while a Workout is in progress, rather than staying disabled (#77); and "Repeat a workout" is "Repeat", so it shares a row with "Empty workout" on a narrow phone. With daily targets set, a 360-wide phone still scrolls a little, as the food card is taller then.
 - The Workout bar is in `inProgress`, as the In progress card is, and no longer solid: every status colour is now a container of the same strength. An Interval block's clock is the exception. Its work stays solid blue, because it must be told from a rest across the room, and pale blue and pale grey are too alike for that. The stepper's segments still to do take `notStarted`, in place of the `outlineVariant` of the amendment above.
+
+## Amendment: a screen holds still (2026-12-24)
+
+The rule of 2026-12-05 kept still only what's above the thing being pressed. The lifter asked that a screen stay as it is for as long as they're on it, changing only as they add to it. So now nothing moves, above or below, whatever changes: a Set logged, a status, a timer, a control that comes or goes.
+
+- What the lifter adds, removes or opens (an Exercise, a Set, a drop, a fold, an editor) may make the screen longer or shorter, by that content alone.
+- Otherwise a control that goes leaves its space, a label or number that changes fits the room it had, and a new state is drawn in the old one's layout.
+- The Workout screen is one screen, not one for each Exercise. The next Set's boxes and Done are in the same place on every Exercise's page, whether or not it has a note or a Last time line.
+- The one exception is the rest panel, which comes up at the foot of the Workout screen as a rest starts and goes when it's cleared. Another exception is the lifter's to agree, and is named here.
+
+This reverses two earlier allowances, which the app still has until they're redrawn:
+
+- The end of the plan pushing down what's under it, as "All planned sets done" and the row for a Set more take the planned Set's place (2026-12-05).
+- Today's Repeat and Empty workout going while a Workout is in progress (2026-12-17), so that discarding it from Today pushes the food and the weigh-in down. Today must still fit a phone without scrolling, as that amendment has it.
+
+The Workout screen's pages don't line up yet either: a note, a Last time line, "Ready to go heavier" and a long name each push down what's under them.
