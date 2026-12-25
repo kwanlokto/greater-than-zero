@@ -92,6 +92,7 @@ export default function ChooseWorkoutCategoryScreen() {
               <IconButton
                 icon="edit"
                 label={`Change ${category.name}'s muscle groups`}
+                tone="muted"
                 onPress={() =>
                   router.navigate({
                     pathname: '/categories/muscle-groups',

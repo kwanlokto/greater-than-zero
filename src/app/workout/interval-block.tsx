@@ -270,7 +270,7 @@ function DraftExerciseLine({
     ...(!isLast
       ? [{ label: 'Move down', icon: 'arrow_downward' as const, onPress: () => onMove(index + 1) }]
       : []),
-    { label: 'Remove', icon: 'delete', onPress: onRemove },
+    { label: 'Remove', icon: 'delete', destructive: true, onPress: onRemove },
   ];
 
   return (

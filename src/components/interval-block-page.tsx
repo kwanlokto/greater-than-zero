@@ -440,7 +440,7 @@ function PeriodReps({
 // across the room, and the two pale ones are too alike for that.
 function phaseColors(colors: Palette, reading: ClockReading) {
   if (reading.phase === 'work' && !reading.paused) {
-    return { container: colors.primary, content: colors.onPrimary };
+    return { container: colors.inProgressSolid, content: colors.onInProgressSolid };
   }
   return { container: colors.surfaceContainerHighest, content: colors.onSurface };
 }

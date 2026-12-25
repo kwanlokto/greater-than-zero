@@ -41,6 +41,12 @@ export type Palette = {
   // the slate and the green beside it.
   inProgress: string;
   onInProgress: string;
+  // The same, solid, where the pale one is too faint to tell apart: an
+  // Interval block's clock at work, and the stepper's Exercise on screen. The
+  // accent's blue, but a role of its own, as a control never stands for a
+  // status.
+  inProgressSolid: string;
+  onInProgressSolid: string;
   // What's done: a trained day, a logged Set, a finished Workout.
   tertiary: string;
   onTertiary: string;
@@ -80,6 +86,8 @@ export const light: Palette = {
   onNotStarted: '#121C28',
   inProgress: '#D6E3FF',
   onInProgress: '#001847',
+  inProgressSolid: '#0056D0',
+  onInProgressSolid: '#FFFFFF',
   tertiary: '#2F6A39',
   onTertiary: '#FFFFFF',
   tertiaryContainer: '#C0EEC8',
@@ -112,6 +120,8 @@ export const dark: Palette = {
   onNotStarted: '#D9E1EC',
   inProgress: '#2C4777',
   onInProgress: '#D6E3FF',
+  inProgressSolid: '#B1C5FF',
+  onInProgressSolid: '#002C72',
   tertiary: '#A5D1AD',
   onTertiary: '#0E381E',
   tertiaryContainer: '#274F33',

@@ -23,6 +23,7 @@ const pairs: [Role, Role][] = [
   ['onSecondaryContainer', 'secondaryContainer'],
   ['onNotStarted', 'notStarted'],
   ['onInProgress', 'inProgress'],
+  ['onInProgressSolid', 'inProgressSolid'],
   ['onTertiary', 'tertiary'],
   ['onTertiaryContainer', 'tertiaryContainer'],
   ['onError', 'error'],

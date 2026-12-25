@@ -94,12 +94,13 @@ describe.each([
       expect(dayColors(colors, { ...other, isAhead: true })).toEqual(dayColors(colors, other));
     });
 
-    it('still shows whether it was trained, and which day it is', () => {
+    // It opens its Day like any other, so its number is text to read.
+    it('still reads, at 4.5 to 1, and shows whether it was trained', () => {
       const trained = standsOut(colors, { ...other, trained: true });
 
       expect(trained.fill).toBeGreaterThan(1.2);
-      expect(trained.number).toBeGreaterThanOrEqual(2);
-      expect(standsOut(colors, other).number).toBeGreaterThanOrEqual(2);
+      expect(trained.number).toBeGreaterThanOrEqual(4.5);
+      expect(standsOut(colors, other).number).toBeGreaterThanOrEqual(4.5);
     });
   });
 });

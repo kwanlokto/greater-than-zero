@@ -26,7 +26,7 @@ function stepColor(colors: Palette, step: Step): string {
     case 'done':
       return colors.tertiary;
     case 'here':
-      return colors.primary;
+      return colors.inProgressSolid;
     default:
       return colors.notStarted;
   }
