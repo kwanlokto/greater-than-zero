@@ -279,7 +279,13 @@ function WorkoutBody({
         title="No exercises yet"
         message="Add an exercise to start logging sets."
       />
-      <Button size="large" icon="add" label="Add exercise" onPress={onChooseNext} />
+      <Button
+        variant="tonal"
+        size="large"
+        icon="add"
+        label="Add exercise"
+        onPress={onChooseNext}
+      />
     </Screen>
   ) : (
     <Screen
@@ -483,7 +489,7 @@ function EndPage({ canFinish, onFinish, onAdd }: EndPageProps) {
       />
       {canFinish && <Button size="large" icon="check" label="Finish workout" onPress={onFinish} />}
       <Button
-        variant={canFinish ? 'outlined' : 'filled'}
+        variant={canFinish ? 'outlined' : 'tonal'}
         size="large"
         icon="add"
         label="Add exercise"

@@ -70,3 +70,11 @@ The Workout screen's pages don't line up yet either: a note, a Last time line, "
 ## Amendment: a dialog that answers itself (2026-12-24)
 
 Material's dialogs stay until they're answered. One of the app's accepts by itself as a count in its message runs out: whether to stay on an Exercise, D28 (ADR 0003, "the plan becoming done asks before moving on"). Its count keeps the width it started with, so the dialog holds still as it counts.
+
+## Amendment: a quieter floating button and Add exercise (2026-12-24)
+
+The lifter found New split, Add meal and Add exercise harsh. The floating button was in `primaryContainer`, in dark a royal blue nothing else had, and the Workout screen's Add exercise was filled in the accent, in dark a near-white bar on a near-black screen.
+
+- The floating button is in `secondaryContainer`, as tonal buttons, the open tab and the active Split are. Its place and its shadow are what make it stand out.
+- Add exercise is tonal on the Workout screen while it's the only thing to do there, with no Exercise yet or nothing logged on the end page. Beside Finish workout it stays outlined. A Meal's Add food and an empty Split's Add category are still filled.
+- In dark, the floating button is now close to the Workout bar under it, told apart by hue, shape and words. This reverses what "what's in progress has a blue of its own" says of the dark one.

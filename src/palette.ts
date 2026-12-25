@@ -26,10 +26,11 @@ export type Palette = {
   // The accent: main buttons, links, what's selected.
   primary: string;
   onPrimary: string;
-  // The accent's container: the floating button, a switch's handle.
+  // The accent's container: a switch's handle while it's pressed.
   primaryContainer: string;
   onPrimaryContainer: string;
-  // Quieter filled controls: tonal buttons, the open tab, a chosen chip.
+  // Quieter filled controls: tonal buttons, the floating button, the open tab,
+  // a chosen chip.
   secondaryContainer: string;
   onSecondaryContainer: string;
   // What hasn't started: Next up, the card to start a Workout, an Exercise

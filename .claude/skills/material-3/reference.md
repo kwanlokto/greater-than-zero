@@ -41,7 +41,7 @@ Google's Material 3 values (m3.material.io), in dp, for building a component the
 - **Large:** 96 with 28 corners and a 36 icon.
 - **Extended:** 56 high with 16 corners. Padding is 16 at the icon's side and 20 at the end, with 12 between icon and label.
 - **Placement:** 16 from the screen's edges.
-- **Colour:** `primaryContainer` / `onPrimaryContainer`, at level 3.
+- **Colour:** `primaryContainer` / `onPrimaryContainer`, at level 3. Notch's is `secondaryContainer` / `onSecondaryContainer` (ADR 0004).
 
 ## Top app bar
 

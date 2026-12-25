@@ -16,7 +16,8 @@ type Props = {
 export const fabClearance = 80;
 
 // The screen's "add" action, floating over the bottom corner where a thumb
-// reaches it: the one thing in the app that casts a shadow.
+// reaches it: the one thing in the app that casts a shadow. In a tonal button's
+// colours, as its place and shadow already make it stand out.
 export function Fab({ label, onTab = false, onPress }: Props) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -29,21 +30,21 @@ export function Fab({ label, onTab = false, onPress }: Props) {
       accessibilityState={{ disabled: busy }}
       disabled={busy}
       onPress={press}
-      android_ripple={ripple(colors.onPrimaryContainer)}
+      android_ripple={ripple(colors.onSecondaryContainer)}
       style={[
         styles.fab,
         {
-          backgroundColor: colors.primaryContainer,
+          backgroundColor: colors.secondaryContainer,
           shadowColor: colors.shadow,
           bottom: space.lg + (onTab ? 0 : insets.bottom),
         },
         busy && styles.busy,
       ]}
     >
-      <Icon name="add" color={colors.onPrimaryContainer} />
+      <Icon name="add" color={colors.onSecondaryContainer} />
       <Text
         maxFontSizeMultiplier={maxFontScale}
-        style={[type.labelLarge, { color: colors.onPrimaryContainer }]}
+        style={[type.labelLarge, { color: colors.onSecondaryContainer }]}
       >
         {label}
       </Text>

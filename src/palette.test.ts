@@ -73,7 +73,7 @@ describe.each([
 });
 
 // The Workout bar sits under the floating button and over the open tab. Dark
-// tells the first apart by how vivid it is, which a contrast doesn't measure.
+// tells them apart by hue alone, which a contrast doesn't measure.
 describe('What is in progress, in the light palette', () => {
   it("is deeper than the controls' pale blues", () => {
     expect(contrast(light.inProgress, light.primaryContainer)).toBeGreaterThanOrEqual(1.2);
