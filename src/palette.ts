@@ -37,8 +37,9 @@ export type Palette = {
   notStarted: string;
   onNotStarted: string;
   // What's under way: the Workout in progress, on Today and in the Workout
-  // bar. The accent's container in light; in dark a quieter blue, as strong as
-  // the slate and the green beside it.
+  // bar. In light, a blue deeper than the controls' pale ones, so it isn't
+  // taken for something to press; in dark a quieter blue, as strong as the
+  // slate and the green beside it.
   inProgress: string;
   onInProgress: string;
   // The same, solid, where the pale one is too faint to tell apart: an
@@ -84,7 +85,7 @@ export const light: Palette = {
   onSecondaryContainer: '#001D34',
   notStarted: '#C4CFDD',
   onNotStarted: '#121C28',
-  inProgress: '#D6E3FF',
+  inProgress: '#B0CBFC',
   onInProgress: '#001847',
   inProgressSolid: '#0056D0',
   onInProgressSolid: '#FFFFFF',

@@ -62,3 +62,7 @@ This reverses two earlier allowances, which the app still has until they're redr
 - Today's Repeat and Empty workout going while a Workout is in progress (2026-12-17), so that discarding it from Today pushes the food and the weigh-in down. Today must still fit a phone without scrolling, as that amendment has it.
 
 The Workout screen's pages don't line up yet either: a note, a Last time line, "Ready to go heavier" and a long name each push down what's under them.
+
+## Amendment: what's in progress has a blue of its own (2026-12-24)
+
+`inProgress` was the accent's container in light (2026-12-17): the very colour of the floating button, and all but that of the tonal buttons and the open tab. On the Library, the Workout bar looked like one more thing to press. It's now a deeper blue in light, as strong as the slate, and no control has it. The dark one stays as it was: it's told from the floating button already, though it's still close to the tonal buttons.
