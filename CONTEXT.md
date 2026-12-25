@@ -33,7 +33,7 @@ About how long a Workout takes, as a range of minutes, shown wherever one is sta
 _Avoid_: Duration, estimate, average time
 
 **Planned set**:
-A Set filled in ahead in a Workout in progress, a Drop set among them. It becomes a Set only when the lifter confirms it; there's no skipping one, as Next exercise ends the Exercise with the rest unlogged, and they stay planned for going back to. A planned drop the lifter doesn't want is dropped for good by Cancel drop, the drops planned after it with it. The current Exercise's plan is done once none is left and one of its logged Sets came from the plan. A Superset's plan is done once each of its Exercises' is.
+A Set filled in ahead in a Workout in progress, a Drop set among them. It becomes a Set only when the lifter confirms it; there's no skipping one, as Next exercise ends the Exercise with the rest unlogged, and they stay planned for going back to. A planned drop the lifter doesn't want is dropped for good by Cancel drop, the drops planned after it with it. The current Exercise's plan is done once none is left and one of its logged Sets came from the plan.
 _Avoid_: Target, draft set
 
 **Next set**:
@@ -71,7 +71,7 @@ The one Exercise of a Workout in progress on its screen, and the only one a Set 
 _Avoid_: Active exercise, next up (that's a Category)
 
 **Latest Exercise**:
-The furthest Exercise the lifter has reached in a Workout in progress, and the only one with Next exercise, the button that moves on; a Superset or an Interval block is reached as one, all of its Exercises together, and its page has the button. It names what's next, and reads Done when nothing is, which is also what the code and the ADRs call it. Next exercise, once each of its Exercises has a Set, or once the block is over, makes the next Exercise still to do both current and latest, or with none reaches the end. Logging the last planned Set, or cancelling a planned drop that ends the plan, asks the lifter whether to stay, once a Set from each plan is logged, and does the same unless they do, or once the question's countdown runs out unanswered. Swiping forward goes no further than it, or than the end once that's reached.
+The furthest Exercise the lifter has reached in a Workout in progress, and the only one with Next exercise, the button that moves on; a Superset or an Interval block is reached as one, all of its Exercises together, and its page has the button. It names what's next, or reads just Next when nothing is; the code and the ADRs call it Done. Next exercise, once each of its Exercises has a Set, or once the block is over, makes the next Exercise still to do both current and latest, or with none reaches the end. Nothing does so by itself: once the plan is done the Workout stays on the Exercise until the lifter presses it. Swiping forward goes no further than it, or than the end once that's reached.
 _Avoid_: Last exercise (that's the last in the Workout's order), Exercise left, closed (both gone with #78)
 
 **To do, done, skipped**:

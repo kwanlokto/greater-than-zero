@@ -278,45 +278,32 @@ export function finishingMessage(workout: Pick<Workout, 'entries'>, now: Date): 
   return parts.length > 0 ? parts.join(' ') : undefined;
 }
 
-// A page of the Workout screen, by its Exercises.
-type PageEntries = Pick<ExerciseEntry, 'exercise' | 'inBlock'>[];
-
-// The button that moves on from the latest page, naming the Exercise it
-// goes to, e.g. "Next exercise: Cable Fly", or "Next: Superset" when it goes
-// to one and "Next: Tabata" to an Interval block, by its format, neither being
-// a single Exercise; "Done" from the last. `next` is the next page's Exercises.
-export function doneLabel(next: PageEntries | undefined): string {
-  const label = shortDoneLabel(next);
-  if (!next || next.length === 0) return label;
+// Done, the button that moves on from the latest page, by the Exercise it goes
+// to, e.g. "Next exercise: Cable Fly", or "Next: Superset" when it goes to one
+// and "Next: Tabata" to an Interval block, by its format, neither being a
+// single Exercise; just "Next" from the last, which goes to the end. `next` is
+// the next page's Exercises.
+export function doneLabel(
+  next: Pick<ExerciseEntry, 'exercise' | 'inBlock'>[] | undefined,
+): string {
+  if (!next || next.length === 0) return 'Next';
   const block = next[0].inBlock?.block;
-  const name = block
-    ? formatNames[block.settings.format]
-    : next.length > 1
-      ? 'Superset'
-      : next[0].exercise.name;
-  return `${label}: ${name}`;
+  if (block) return `Next: ${formatNames[block.settings.format]}`;
+  return next.length > 1 ? 'Next: Superset' : `Next exercise: ${next[0].exercise.name}`;
 }
 
-// The same without the name, for a button beside words that say it already:
-// "Next exercise", "Next" or "Done".
-export function shortDoneLabel(next: PageEntries | undefined): string {
-  if (!next || next.length === 0) return 'Done';
-  return next.length > 1 || next[0].inBlock ? 'Next' : 'Next exercise';
-}
-
-// The page on screen in a sentence: an Exercise by its name, or "this
-// superset", or "this Tabata", by its format.
-export function thisPage(page: PageEntries): string {
+// Do another first's TalkBack hint, naming what the page on screen puts off:
+// "Picks an exercise to do now, with Bench Press after it", or "… with this
+// superset after it" and "… with this Tabata after it", by its format. The
+// button's name stays the words it shows. `page` is that page's Exercises.
+export function doAnotherFirstHint(page: Pick<ExerciseEntry, 'exercise' | 'inBlock'>[]): string {
   const block = page[0].inBlock?.block;
-  if (block) return `this ${formatNames[block.settings.format]}`;
-  return page.length > 1 ? 'this superset' : page[0].exercise.name;
-}
-
-// Do another first's TalkBack hint, naming what the page on screen puts off
-// (see thisPage): "Picks an exercise to do now, with Bench Press after it".
-// The button's name stays the words it shows. `page` is that page's Exercises.
-export function doAnotherFirstHint(page: PageEntries): string {
-  return `Picks an exercise to do now, with ${thisPage(page)} after it`;
+  const after = block
+    ? `this ${formatNames[block.settings.format]}`
+    : page.length > 1
+      ? 'this superset'
+      : page[0].exercise.name;
+  return `Picks an exercise to do now, with ${after} after it`;
 }
 
 // What stands in for the Sets of an Exercise with none logged: "Skipped", or

@@ -8,13 +8,7 @@ import {
   startWorkoutWithEach,
 } from '@/core/test-helpers';
 import { createTracker, type BlockSettings, type Tracker } from '@/core/tracker';
-import {
-  asksToStay,
-  blockPageAt,
-  planWatchOf,
-  workoutPages,
-  type WorkoutPage,
-} from '@/workout-pages';
+import { blockPageAt, workoutPages, type WorkoutPage } from '@/workout-pages';
 
 // The Workout's pages as its screen reads them.
 async function pagesOf(tracker: Tracker, workoutId: string) {
@@ -210,72 +204,21 @@ describe('A Superset', () => {
 
     expect(await done()).toEqual({
       label: 'Next exercise: Dip',
-      isLast: false,
       enabled: false,
       filled: false,
     });
     await tracker.confirmPlannedSet(bench.plannedSets[0].id, set);
     expect(await done()).toEqual({
       label: 'Next exercise: Dip',
-      isLast: false,
       enabled: false,
       filled: false,
     });
     await tracker.confirmPlannedSet(row.plannedSets[0].id, set);
     expect(await done()).toEqual({
       label: 'Next exercise: Dip',
-      isLast: false,
       enabled: true,
       filled: true,
     });
-  });
-
-  it('asks to stay once every one of its plans is done', async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { repeat, bench, row } = await repeatOfBenchAndRow(tracker);
-    const watch = async () => planWatchOf((await tracker.getWorkout(repeat.id))!);
-
-    const before = await watch();
-    await tracker.confirmPlannedSet(bench.plannedSets[0].id, set);
-    const halfway = await watch();
-    expect(asksToStay(before, halfway)).toBe(false);
-    await tracker.confirmPlannedSet(row.plannedSets[0].id, set);
-    const after = await watch();
-    expect(asksToStay(halfway, after)).toBe(true);
-    // Moving on goes through the Exercise due by then.
-    expect(after?.entryId).toBe((await tracker.getWorkout(repeat.id))?.currentEntryId);
-  });
-
-  it("doesn't ask again as an Exercise still to do leaves it, once the lifter stays", async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { repeat, bench, row, dip } = await repeatOfBenchAndRow(tracker);
-    await tracker.confirmPlannedSet(bench.plannedSets[0].id, set);
-    await tracker.confirmPlannedSet(row.plannedSets[0].id, set);
-    const watch = async () => planWatchOf((await tracker.getWorkout(repeat.id))!);
-
-    const joined = await tracker.supersetWith(bench.id, { entryId: dip.id });
-    const before = await watch();
-    expect(before?.planDone).toBe(false);
-    await tracker.takeOutOfSuperset(joined.id);
-    const after = await watch();
-
-    expect(after?.planDone).toBe(true);
-    expect(asksToStay(before, after)).toBe(false);
-  });
-
-  it('never asks to stay with an Exercise that has nothing planned', async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { repeat, bench, row } = await repeatOfBenchAndRow(tracker);
-    const fly = await findExerciseByName(tracker, 'Cable Fly');
-    const { id: flyId } = await tracker.supersetWith(bench.id, { exerciseId: fly.id });
-    await tracker.confirmPlannedSet(bench.plannedSets[0].id, set);
-    const watch = async () => planWatchOf((await tracker.getWorkout(repeat.id))!);
-
-    const before = await watch();
-    await tracker.confirmPlannedSet(row.plannedSets[0].id, set);
-    await tracker.logSet(flyId, set, 'kg');
-
-    expect(asksToStay(before, await watch())).toBe(false);
   });
 
   it('offers Drop set for the Set just logged on it', async () => {
@@ -301,7 +244,7 @@ describe('Done and Do another first', () => {
 
     const before = await pagesOf(tracker, repeat.id);
     expect(doneOn(before)).toEqual({
-      'Bench Press': { label: 'Next exercise: Dip', isLast: false, enabled: false, filled: false },
+      'Bench Press': { label: 'Next exercise: Dip', enabled: false, filled: false },
     });
     expect(before.doAnotherFirst).toBe('Picks an exercise to do now, with Bench Press after it');
 
@@ -362,7 +305,7 @@ describe('Done and Do another first', () => {
     const back = await pagesOf(tracker, repeat.id);
     expect(doneOn(back)).toEqual({
       'Bench Press': null,
-      Dip: { label: 'Next exercise: Cable Fly', isLast: false, enabled: false, filled: false },
+      Dip: { label: 'Next exercise: Cable Fly', enabled: false, filled: false },
     });
     expect(back.doAnotherFirst).toBeNull();
   });
@@ -373,7 +316,7 @@ describe('Done and Do another first', () => {
     await doAndMoveOn(tracker, bench.id);
     await doAndMoveOn(tracker, dip.id);
 
-    expect(doneOn(await pagesOf(tracker, repeat.id))['Cable Fly']?.label).toBe('Done');
+    expect(doneOn(await pagesOf(tracker, repeat.id))['Cable Fly']?.label).toBe('Next');
   });
 });
 
@@ -455,100 +398,6 @@ describe('The stepper', () => {
     await doAndMoveOn(tracker, entry.id);
 
     expect((await pagesOf(tracker, workout.id)).stepLine).toBe('1 of 1');
-  });
-});
-
-describe('Asking to stay', () => {
-  // What the screen watches, before and after `change`.
-  async function watchAcross(tracker: Tracker, workoutId: string, change: () => Promise<unknown>) {
-    const before = planWatchOf((await tracker.getWorkout(workoutId))!);
-    await change();
-    const after = planWatchOf((await tracker.getWorkout(workoutId))!);
-    return asksToStay(before, after);
-  }
-
-  it('happens as the last planned Set of the latest Exercise is logged', async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { repeat, bench } = await repeatOfPushDay(tracker);
-
-    expect(
-      await watchAcross(tracker, repeat.id, () =>
-        tracker.confirmPlannedSet(bench.plannedSets[0].id, { weight: 60, reps: 10 }),
-      ),
-    ).toBe(true);
-  });
-
-  it('happens as a planned drop that ends the plan is cancelled', async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { workout, entry } = await startWorkoutWith(tracker, 'Bench Press');
-    await tracker.logSet(entry.id, { weight: 100, reps: 8 }, 'kg');
-    await tracker.startDropSet(entry.id);
-    await tracker.logSet(entry.id, { weight: 80, reps: 6 }, 'kg');
-    await tracker.finishWorkout(workout.id);
-    const repeat = await tracker.startWorkout({ repeatOf: workout.id });
-    const [bench] = await entriesOf(tracker, repeat.id);
-    await tracker.confirmPlannedSet(bench.plannedSets[0].id, { weight: 100, reps: 8 });
-
-    expect(await watchAcross(tracker, repeat.id, () => tracker.cancelDropSet(bench.id))).toBe(true);
-  });
-
-  it("doesn't happen with a drop set under way, nor once that drop is logged", async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { repeat, bench } = await repeatOfPushDay(tracker);
-
-    expect(
-      await watchAcross(tracker, repeat.id, async () => {
-        await tracker.confirmPlannedSet(bench.plannedSets[0].id, { weight: 60, reps: 10 });
-        await tracker.startDropSet(bench.id);
-      }),
-    ).toBe(false);
-    expect(
-      await watchAcross(tracker, repeat.id, () =>
-        tracker.logSet(bench.id, { weight: 50, reps: 10 }, 'kg'),
-      ),
-    ).toBe(false);
-  });
-
-  it("doesn't happen for a Set more, once the lifter stays, nor for an Exercise with nothing planned", async () => {
-    const tracker = createTracker(createTestDatabase());
-    const { repeat, bench } = await repeatOfPushDay(tracker);
-    await tracker.confirmPlannedSet(bench.plannedSets[0].id, { weight: 60, reps: 10 });
-
-    expect(
-      await watchAcross(tracker, repeat.id, () =>
-        tracker.logSet(bench.id, { weight: 60, reps: 8 }, 'kg'),
-      ),
-    ).toBe(false);
-
-    const squat = await findExerciseByName(tracker, 'Squat');
-    const added = await tracker.addExerciseToWorkout(repeat.id, squat.id);
-    expect(
-      await watchAcross(tracker, repeat.id, () =>
-        tracker.logSet(added.id, { weight: 100, reps: 5 }, 'kg'),
-      ),
-    ).toBe(false);
-  });
-
-  it("doesn't happen on an earlier Exercise gone back to", async () => {
-    const tracker = createTracker(createTestDatabase());
-    const done = await doWorkoutWithEach(tracker, ['Bench Press', 'Dip'], { weight: 60, reps: 10 });
-    const twoSets = await tracker.startWorkout({ repeatOf: done.id });
-    const [first] = await entriesOf(tracker, twoSets.id);
-    await tracker.confirmPlannedSet(first.plannedSets[0].id, { weight: 60, reps: 10 });
-    await tracker.logSet(first.id, { weight: 60, reps: 8 }, 'kg');
-    await tracker.finishWorkout(twoSets.id);
-    const repeat = await tracker.startWorkout({ repeatOf: twoSets.id });
-    const [bench] = await entriesOf(tracker, repeat.id);
-    // One of two planned Sets logged, then on to Dip and back.
-    await tracker.confirmPlannedSet(bench.plannedSets[0].id, { weight: 60, reps: 10 });
-    await tracker.endExercise(bench.id);
-    await tracker.goToExercise(bench.id);
-
-    expect(
-      await watchAcross(tracker, repeat.id, () =>
-        tracker.confirmPlannedSet(bench.plannedSets[1].id, { weight: 60, reps: 8 }),
-      ),
-    ).toBe(false);
   });
 });
 
@@ -658,8 +507,7 @@ describe('An Interval block', () => {
     const { tracker, workout, block } = await squatThenTabata();
     const page = async () => blockPage(await pagesOf(tracker, workout.id));
     expect(blockPageAt(await page(), after(0)).done).toEqual({
-      label: 'Done',
-      isLast: true,
+      label: 'Next',
       enabled: false,
       filled: false,
     });
@@ -667,8 +515,7 @@ describe('An Interval block', () => {
     await tracker.startIntervalBlock(block.id);
     expect(blockPageAt(await page(), after(100)).done?.enabled).toBe(false);
     expect(blockPageAt(await page(), after(240)).done).toEqual({
-      label: 'Done',
-      isLast: true,
+      label: 'Next',
       enabled: true,
       filled: true,
     });
@@ -683,11 +530,10 @@ describe('An Interval block', () => {
     expect(reading).toMatchObject({ phase: 'work', exercise: 1, count: { at: 2, of: 8 } });
   });
 
-  it('never asks to stay, and has no Done once another page is the latest', async () => {
+  it('has no Done once another page is the latest', async () => {
     const { tracker, workout, block } = await squatThenTabata();
     await tracker.startIntervalBlock(block.id);
     await tracker.endIntervalBlock(block.id);
-    expect(planWatchOf((await tracker.getWorkout(workout.id))!)).toBeNull();
 
     const page = blockPage(await pagesOf(tracker, workout.id));
     await tracker.endExercise(page.key);

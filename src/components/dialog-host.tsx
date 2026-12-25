@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { dialogs } from '@/alert-prompter';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import type { ShownDialog } from '@/dialogs';
 import { doubleTapMs } from '@/double-tap';
-import { secondsLeftOf } from '@/text';
 import { radius, space, useAppTheme } from '@/theme';
 
 // Draws the app's alert dialogs, one at a time, over whatever screen is open:
@@ -59,12 +58,7 @@ function AlertDialog({ dialog }: { dialog: ShownDialog }) {
   const { colors } = useAppTheme();
 
   return (
-    <View
-      onTouchStart={() => dialog.hold(true)}
-      onTouchEnd={() => dialog.hold(false)}
-      onTouchCancel={() => dialog.hold(false)}
-      style={styles.screen}
-    >
+    <View style={styles.screen}>
       {/* Behind the dialog, and unknown to TalkBack, which would otherwise
           start on it: there, Back or a button closes the dialog. */}
       <Pressable
@@ -80,7 +74,11 @@ function AlertDialog({ dialog }: { dialog: ShownDialog }) {
         <AppText accessibilityRole="header" variant="headlineSmall">
           {dialog.title}
         </AppText>
-        <Message dialog={dialog} />
+        {dialog.message !== undefined && (
+          <AppText variant="bodyMedium" tone="muted">
+            {dialog.message}
+          </AppText>
+        )}
         <View style={styles.actions}>
           {dialog.decline !== undefined && (
             <Button
@@ -103,27 +101,6 @@ function AlertDialog({ dialog }: { dialog: ShownDialog }) {
   );
 }
 
-// What a dialog says under its title, if anything. One that counts down ends
-// with the seconds left, as wide at each count, so the dialog holds still as
-// it counts.
-function Message({ dialog }: { dialog: ShownDialog }) {
-  const { message, countdown, secondsLeft } = dialog;
-  if (countdown && secondsLeft !== undefined) {
-    return (
-      <AppText variant="bodyMedium" tone="muted">
-        {countdown.message}{' '}
-        <Text style={styles.count}>{secondsLeftOf(secondsLeft, countdown.seconds)}</Text>
-      </AppText>
-    );
-  }
-  if (message === undefined) return null;
-  return (
-    <AppText variant="bodyMedium" tone="muted">
-      {message}
-    </AppText>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
@@ -139,9 +116,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.xxl,
     padding: space.xl,
     gap: space.lg,
-  },
-  count: {
-    fontVariant: ['tabular-nums'],
   },
   // The buttons' labels line up with the text above; their touch areas run
   // past it.

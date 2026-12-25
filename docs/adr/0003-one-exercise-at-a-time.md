@@ -136,3 +136,12 @@ Consequences:
 - It comes up by itself, just after a tap on Log, where the second of a double tap would dismiss it unread. So no dialog of the app's takes an answer for as long as Android waits for a second tap, 0.3 seconds, nor does the page a dialog was over once it closes, nor Drop set just after a Set.
 - Coming up by itself, it gives way: with anything else asked or told as it comes up, as when Finish was pressed just before, it isn't asked and the lifter stays.
 - A finger on it holds the count at its end until it lifts, so pressing Stay at the last moment stays.
+
+## Amendment: only the lifter moves on (2026-12-25)
+
+The question above, "Stay on Bench Press?" with its count of 10 seconds, is gone the day after it came. The lifter wants moving on to be a press of their own, with no countdown. So the Workout stays on an Exercise once its plan is done, as it did after #63 was stopped, until they press Next exercise. "All planned sets done" and the button turning from outlined to filled say it's time.
+
+- **The question without its count.** Rejected: it would be one more tap between every two Exercises, for what the button already does.
+- **The button never says "Done".** On the last page still to do it reads just "Next", with the arrow it has on every other page in place of the tick, and goes to the end as before. It still names the next Exercise on the others. The amendments above, the code and the glossary go on calling it Done.
+- **What still changes by itself is within a page.** A Superset passes to its next Exercise after each Set, and an Interval block's clock runs through its own.
+- **What the question brought for double taps stays,** as any dialog can be tapped twice. None takes an answer for its first 0.3 seconds, the page under one takes no tap for as long after it closes, and Drop set takes none that soon after a Set.

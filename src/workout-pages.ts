@@ -1,7 +1,6 @@
 import {
   endsAs,
   groupsOf,
-  pageHolding,
   readClock,
   type ClockReading,
   type EntryToLog,
@@ -44,16 +43,15 @@ export type WorkoutPage =
       block: IntervalBlock;
       // Done, under the latest page; null on any other. Whether it can be
       // pressed depends on the time (see blockPageAt).
-      done: Pick<DoneButton, 'label' | 'isLast'> | null;
+      done: Pick<DoneButton, 'label'> | null;
     }
   | { kind: 'end'; key: 'end' };
 
-// Done, under the latest page: what it says, "Next exercise: …" naming the
-// page it goes to, or "Done" from the last, which goes to the end; whether it
-// can be pressed, once each of its Exercises has a Set; and whether it's
-// filled, once another Set of each would be a Set more and moving on is the
-// thing to do.
-export type DoneButton = { label: string; isLast: boolean; enabled: boolean; filled: boolean };
+// Done, under the latest page: what it says, naming the page it goes to (see
+// doneLabel); whether it can be pressed, once each of its Exercises has a Set;
+// and whether it's filled, once another Set of each would be a Set more and
+// moving on is the thing to do.
+export type DoneButton = { label: string; enabled: boolean; filled: boolean };
 
 // Where each page stands on the stepper: done once it has Sets, or its block
 // is started, here when it's on screen, to do otherwise.
@@ -89,8 +87,7 @@ export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutP
   const latest = holding(latestEntryId);
   const current = holding(currentEntryId);
   const reached = endReached ? all : all.slice(0, latest + 1);
-  const next = all[holding(workout.nextEntryId)];
-  const doneSays = { label: doneLabel(next), isLast: next === undefined };
+  const label = doneLabel(all[holding(workout.nextEntryId)]);
   const pages: WorkoutPage[] = [
     ...reached.map((page, index): WorkoutPage => {
       const entries = page.map(drawn);
@@ -101,7 +98,7 @@ export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutP
           key: page[0].id,
           entries,
           block,
-          done: index === latest ? doneSays : null,
+          done: index === latest ? { label } : null,
         };
       }
       return {
@@ -112,7 +109,7 @@ export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutP
         done:
           index === latest
             ? {
-                ...doneSays,
+                label,
                 enabled: entries.every(entry => entry.sets.length > 0),
                 filled: entries.every(entry => nextSetOf(entry)?.isSetMore ?? false),
               }
@@ -178,47 +175,4 @@ export function blockPageAt(
     done: page.done === null ? null : { ...page.done, enabled: over, filled: over },
     swipes: !running,
   };
-}
-
-// What the screen keeps of the latest page while it's on screen, to tell the
-// moment its plan becomes done: its key, the Exercise due, which moving on
-// goes through, whether every one of its Exercises has its plan done, and
-// whether a drop set is under way on it, which holds the Workout there.
-// Null on any other page.
-export type PlanWatch = {
-  pageKey: string;
-  entryId: string;
-  planDone: boolean;
-  dropUnderWay: boolean;
-} | null;
-
-export function planWatchOf(workout: WorkoutToLog): PlanWatch {
-  const { currentEntryId, latestEntryId } = workout;
-  if (currentEntryId === null) return null;
-  const page = pageHolding(workout.entries, currentEntryId);
-  if (!page.some(entry => entry.id === latestEntryId) || page[0].inBlock) return null;
-  return {
-    pageKey: page.map(entry => entry.id).join(),
-    entryId: currentEntryId,
-    planDone: page.every(entry => nextSetOf(drawn(entry))?.planDone ?? false),
-    dropUnderWay: page.some(entry => entry.dropUnderWay),
-  };
-}
-
-// Whether it's time to ask the lifter to stay or move on (see stayOrMoveOn):
-// the moment the latest page's plan becomes done, the last planned Set of its
-// last Exercise to finish one logged, or a planned drop ending it cancelled,
-// with a Set from each plan logged (see NextSet.planDone). Not for a Set more,
-// so a lifter who stays isn't asked again, nor for a page with an Exercise
-// that had nothing planned, nor on an earlier page, nor with a drop set under
-// way, the lifter having pressed Drop set after the last planned Set.
-export function asksToStay(before: PlanWatch, after: PlanWatch): boolean {
-  return (
-    before !== null &&
-    after !== null &&
-    before.pageKey === after.pageKey &&
-    !before.planDone &&
-    after.planDone &&
-    !after.dropUnderWay
-  );
 }

@@ -87,3 +87,7 @@ They were tonal first, and that was too close to what's in progress: in dark, `s
 ## Amendment: the active Split is in progress (2026-12-24)
 
 The active Split, at the top of the Library, is in `inProgress`, as the Workout in progress is, and no longer in `secondaryContainer`, the colour of tonal buttons and the open tab. The lifter asked for it: it's under way too, as the one that decides what's next up. The section's title, "Active split", says so in words.
+
+## Amendment: no dialog answers itself (2026-12-25)
+
+D28, the one dialog that accepted by itself as a count ran out, is gone (ADR 0003, "only the lifter moves on"). Every dialog stays until it's answered, as Material's do.

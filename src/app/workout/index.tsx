@@ -1,4 +1,4 @@
-import { Stack, useIsFocused, useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -29,20 +29,12 @@ import { discardWorkout, finishWorkout, type Landing } from '@/leave-workout';
 import { justLogged } from '@/next-set';
 import { runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
-import { stayOrMoveOn } from '@/stay-or-move-on';
 import { space, textInset } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 import { useNowUntil } from '@/use-now-until';
 import { inProgressTitle } from '@/workout-labels';
-import {
-  asksToStay,
-  blockPageAt,
-  planWatchOf,
-  workoutPages,
-  type DoneButton,
-  type WorkoutPage,
-} from '@/workout-pages';
+import { blockPageAt, workoutPages, type DoneButton, type WorkoutPage } from '@/workout-pages';
 
 // The Workout in progress, one Exercise at a time, as pages the lifter swipes
 // between: each Exercise, Superset or Interval block they've reached, then
@@ -52,7 +44,6 @@ export default function WorkoutScreen() {
   const router = useRouter();
   const workout = useWorkoutInProgress();
   const displayUnit = useTrackerQuery(() => tracker.getDisplayUnit(), []);
-  useAskingToStay(workout ?? undefined);
 
   if (workout === undefined || displayUnit === undefined) return null;
   if (workout === null) {
@@ -420,32 +411,12 @@ function SupersetChips({ entries, dueId }: SupersetChipsProps) {
   );
 }
 
-// Asks whether to stay on the latest page or move on, the moment its plan
-// becomes done (see asksToStay). What the lifter pressed as it came up, before
-// it covered the screen, takes it back: a swipe to another page, Drop set, a
-// Superset's chip, or a way off the screen. So does anything asked instead, as
-// Finish asks (see Question.givesWay).
-function useAskingToStay(workout: WorkoutToLog | undefined) {
-  const focused = useIsFocused();
-  const watch = workout ? planWatchOf(workout) : null;
-  const before = useRef(watch);
-
-  useEffect(() => {
-    const was = before.current;
-    before.current = watch;
-    if (!workout || !focused || !asksToStay(was, watch)) return;
-    const asking = new AbortController();
-    void stayOrMoveOn(tracker, alertPrompter, workout, asking.signal);
-    return () => asking.abort();
-  }, [watch?.pageKey, watch?.entryId, watch?.planDone, watch?.dropUnderWay, focused]);
-}
-
 type DoneProps = { entryId: string; done: DoneButton };
 
-// Done, under the latest page, reading "Next exercise: …" on every page but
-// the last, where it reads "Done": the way past it, once each of its Exercises
-// has a Set, through the one due. Made afresh for each page, so a second tap
-// before the next one shows can't end that one too.
+// Done, under the latest page, reading "Next exercise: …", or just "Next" on
+// the last: the way past it, once each of its Exercises has a Set, through the
+// one due. Nothing else moves the Workout on. Made afresh for each page, so a
+// second tap before the next one shows can't end that one too.
 function Done({ entryId, done }: DoneProps) {
   const moving = useRef(false);
 
@@ -460,7 +431,7 @@ function Done({ entryId, done }: DoneProps) {
     <Button
       size="large"
       variant={done.filled ? 'filled' : 'outlined'}
-      icon={done.isLast ? 'check' : 'arrow_forward'}
+      icon="arrow_forward"
       label={done.label}
       disabled={!done.enabled}
       onPress={moveOn}

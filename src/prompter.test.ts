@@ -1,4 +1,4 @@
-import { confirmAndRun, countdownFor, runOrTell } from './prompter';
+import { confirmAndRun, runOrTell } from './prompter';
 import { scriptedPrompter } from './scripted-prompter';
 
 const deletePpl = {
@@ -78,27 +78,5 @@ describe('Confirming a command', () => {
       ),
     ).toBeUndefined();
     expect(told).toEqual([{ title: "Couldn't delete the split", message: 'No such Split' }]);
-  });
-});
-
-describe("A question's countdown", () => {
-  const countdown = { seconds: 10, message: 'Moving on in' };
-
-  it('lasts as long as it asks for on most phones', () => {
-    const phone = { screenReaderOn: false, timeToRespondMs: 10_000 };
-
-    expect(countdownFor(countdown, phone)).toEqual(countdown);
-  });
-
-  it('lasts as long as the phone is set to give the lifter, when that is longer', () => {
-    const phone = { screenReaderOn: false, timeToRespondMs: 120_000 };
-
-    expect(countdownFor(countdown, phone)).toEqual({ ...countdown, seconds: 120 });
-  });
-
-  it('is left out with a screen reader on, so the question waits', () => {
-    const phone = { screenReaderOn: true, timeToRespondMs: 10_000 };
-
-    expect(countdownFor(countdown, phone)).toBeUndefined();
   });
 });

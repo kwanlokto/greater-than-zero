@@ -99,9 +99,7 @@ export function ExerciseEntryCard({
   // See Props for what this goes by.
   const logging = entry.state === 'current';
   const [editingSetId, setEditingSetId] = useState<string>();
-  // Closed as the Workout moves on from its page, which its actions go by.
   const [menuOpen, setMenuOpen] = useState(false);
-  useEffect(() => setMenuOpen(false), [place]);
   // While the Exercise is being logged, its Sets show once the lifter opens
   // them, and are folded each time its card is drawn afresh.
   const folded = logging;
