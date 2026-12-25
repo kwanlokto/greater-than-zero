@@ -108,7 +108,7 @@ Done said "Done · next: Cable Fly". It now says what it does: "Next exercise: C
 Once a Set was logged, each page also had "Discard workout" at its foot, as Finish takes Discard's place in the bar. The lifter wanted it gone from under the button they press after every Exercise.
 
 - **A Workout with a Set is discarded only from Today,** by the In progress card's trash icon. Until a Set is logged the Workout screen's bar still has Discard.
-- **Discard and Finish are one button in two colours**: small and tonal, Discard in the error container, and as wide as each other, so the bar doesn't move as the first Set is logged.
+- **Discard and Finish share one place in the bar,** both small and as wide as each other, so it doesn't move as the first Set is logged. Finish is tonal. Discard was too, in the error container, until the lifter found it too harsh later the same day: it's red text with no fill now, as Delete workout and every other button that loses something is.
 
 ## Amendment: Switch exercise is "Do another first" (2026-12-24)
 

@@ -143,11 +143,12 @@ type ExitButtonProps = {
   onDiscard: () => Promise<void>;
 };
 
-// The bar's way to end the Workout: Discard, or Finish once a Set is logged.
-// Both tonal, so the screen's one filled button is what's to do next, and as
-// wide as the wider of the two at any font size, so the time and the title
-// stay put as one gives way to the other: the one not offered is laid out
-// under it, with no height, and disabled so not even a keyboard presses it.
+// The bar's way to end the Workout: Discard, red text with no fill, as Delete
+// workout is, or Finish once a Set is logged, tonal so the screen's one filled
+// button is what's to do next. Each is as wide as the wider of the two at any
+// font size, so the time and the title stay put as one gives way to the other:
+// the one not offered is laid out under it, with no height, and disabled so
+// not even a keyboard presses it.
 function ExitButton({ canFinish, onFinish, onDiscard }: ExitButtonProps) {
   const finish = (
     <Button
@@ -163,7 +164,7 @@ function ExitButton({ canFinish, onFinish, onDiscard }: ExitButtonProps) {
   const discard = (
     <Button
       key="discard"
-      variant="tonal"
+      variant="text"
       destructive
       size="small"
       label="Discard"
