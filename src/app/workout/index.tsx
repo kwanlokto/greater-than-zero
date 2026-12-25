@@ -280,7 +280,7 @@ function WorkoutBody({
         message="Add an exercise to start logging sets."
       />
       <Button
-        variant="tonal"
+        variant="neutral"
         size="large"
         icon="add"
         label="Add exercise"
@@ -489,7 +489,7 @@ function EndPage({ canFinish, onFinish, onAdd }: EndPageProps) {
       />
       {canFinish && <Button size="large" icon="check" label="Finish workout" onPress={onFinish} />}
       <Button
-        variant={canFinish ? 'outlined' : 'tonal'}
+        variant={canFinish ? 'outlined' : 'neutral'}
         size="large"
         icon="add"
         label="Add exercise"

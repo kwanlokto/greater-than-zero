@@ -97,6 +97,7 @@ export default function MealScreen() {
         )}
       </Section>
       <Button
+        variant="neutral"
         size="large"
         icon="add"
         label="Add food"

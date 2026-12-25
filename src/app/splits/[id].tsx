@@ -170,7 +170,7 @@ export default function SplitScreen() {
         )}
       </Section>
       <Button
-        variant={draft.categories.length === 0 ? 'filled' : 'outlined'}
+        variant={draft.categories.length === 0 ? 'neutral' : 'outlined'}
         size="large"
         icon="add"
         label="Add category"

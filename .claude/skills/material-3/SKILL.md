@@ -26,7 +26,7 @@ Where the app and the spec differ, the app wins when ADR 0004 records the choice
 
 | Material 3 | Notch |
 | --- | --- |
-| Filled, tonal, outlined or text button | `Button`, by `variant` |
+| Filled, tonal, neutral, outlined or text button | `Button`, by `variant` |
 | Buttons sharing a row's width | `ButtonGroup` |
 | Icon button | `IconButton` |
 | FAB, extended FAB | `Fab`, through `Screen`'s `fab` |
@@ -51,7 +51,7 @@ Where the app and the spec differ, the app wins when ADR 0004 records the choice
 
 ### Buttons
 
-- **Emphasis follows importance.** One filled button per screen, or per card: the action it's for. Tonal is for an important action that shouldn't outshine it. Outlined is an alternative beside it. Text is the least: dialogs, actions inside a card, a section heading's action, "Cancel".
+- **Emphasis follows importance.** One filled button per screen, or per card: the action it's for. Tonal is for an important action that shouldn't outshine it. Neutral, grey with an accent label, is the one a screen adds with, as the FAB is. Outlined is an alternative beside it. Text is the least: dialogs, actions inside a card, a section heading's action, "Cancel".
 - **The FAB** is a screen's one constructive action, such as "add", at the bottom end. A screen with a FAB has no button doing the same thing.
 - **Size** goes by role, as `Button`'s `size` comment says: large for what a screen or form is for, medium beside it or with a text box, small in a bar, a card or a section heading.
 - **Destructive** (the error colour) is for what loses the lifter's data, and the question that follows carries the warning.

@@ -24,13 +24,15 @@ import {
 } from '@/theme';
 import { useGuardedPress } from '@/use-guarded-press';
 
-type Variant = 'filled' | 'tonal' | 'outlined' | 'text';
+type Variant = 'filled' | 'tonal' | 'neutral' | 'outlined' | 'text';
 type Size = 'large' | 'medium' | 'small';
 
 type Props = {
   label: string;
   onPress: () => void | Promise<void>;
   // filled: the screen's main action. tonal: a quieter filled button.
+  // neutral: the one a screen adds with, as the floating button is: grey, so it
+  // isn't taken for what's in progress.
   // outlined: an alternative beside it. text: just its label.
   variant?: Variant;
   // In the warning colour, for actions like deleting.
@@ -50,7 +52,8 @@ type Props = {
 
 type Tint = { container: string; content: string; outline: string };
 
-// A button's colours, by its variant: shared with the number keypad's keys.
+// A button's colours, by its variant: shared with the floating button and the
+// number keypad's keys.
 export function tintFor(colors: Palette, variant: Variant, destructive: boolean): Tint {
   switch (variant) {
     case 'filled':
@@ -69,6 +72,12 @@ export function tintFor(colors: Palette, variant: Variant, destructive: boolean)
             content: colors.onSecondaryContainer,
             outline: 'transparent',
           };
+    case 'neutral':
+      return {
+        container: colors.surfaceContainerHighest,
+        content: destructive ? colors.error : colors.primary,
+        outline: 'transparent',
+      };
     case 'outlined':
       return {
         container: 'transparent',
@@ -88,8 +97,9 @@ export function tintFor(colors: Palette, variant: Variant, destructive: boolean)
 // where the button is filled.
 export function disabledTint(colors: Palette, variant: Variant): Tint {
   const faint = alpha(colors.onSurface, 0.12);
+  const isFilled = variant === 'filled' || variant === 'tonal' || variant === 'neutral';
   return {
-    container: variant === 'filled' || variant === 'tonal' ? faint : 'transparent',
+    container: isFilled ? faint : 'transparent',
     content: alpha(colors.onSurface, 0.38),
     outline: variant === 'outlined' ? faint : 'transparent',
   };

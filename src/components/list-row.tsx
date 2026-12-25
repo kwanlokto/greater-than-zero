@@ -30,9 +30,9 @@ type RowProps = {
   // One of a list to choose one from: a radio button at the far end, filled
   // for the one that's chosen.
   selected?: boolean;
-  // The one that stands for what's in use, such as the active Split:
-  // Material's selected list item, in the secondary container. Say which in
-  // words too, as `value` does, so the colour isn't the only cue.
+  // The one that's under way, such as the active Split: in the colour of the
+  // Workout in progress. Say so in words too, as a section's title does, so the
+  // colour isn't the only cue.
   highlighted?: boolean;
   onPress?: () => void | Promise<void>;
   // False when pressing it does something here rather than opening a screen,
@@ -75,12 +75,12 @@ export function ListRow({
     trailingIcon ?? (choice ? radio : onPress && opens ? 'chevron_right' : undefined);
   const endTone = choice ? (selected ? 'primary' : 'muted') : trailingIconTone;
   // Everything on a highlighted row takes its container's own text colour.
-  const onHighlight = highlighted ? { color: colors.onSecondaryContainer } : undefined;
+  const onHighlight = highlighted ? { color: colors.onInProgress } : undefined;
   const look = [
     styles.row,
     subtitle !== undefined && styles.twoLines,
     inGroup && [styles.inGroup, { backgroundColor: colors.surfaceContainerLow }],
-    highlighted && { backgroundColor: colors.secondaryContainer },
+    highlighted && { backgroundColor: colors.inProgress },
   ];
 
   const content = (

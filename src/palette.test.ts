@@ -65,6 +65,14 @@ describe.each([
     expect(contrast(palette.error, palette.inProgress)).toBeGreaterThanOrEqual(3);
   });
 
+  // New split floats just above the Workout bar, on a screen with the active
+  // Split.
+  it("sets a screen's add button apart from what is in progress", () => {
+    const apart = contrast(palette.surfaceContainerHighest, palette.inProgress);
+
+    expect(apart).toBeGreaterThanOrEqual(1.25);
+  });
+
   it("draws a control's outline at 3 to 1 on the screen and on the containers", () => {
     const outlines = surfaces.map((surface): [Role, Role] => ['outline', surface]);
 
@@ -72,8 +80,8 @@ describe.each([
   });
 });
 
-// The Workout bar sits under the floating button and over the open tab. Dark
-// tells them apart by hue alone, which a contrast doesn't measure.
+// The Workout bar sits over the open tab. Dark tells them apart by hue alone,
+// which a contrast doesn't measure.
 describe('What is in progress, in the light palette', () => {
   it("is deeper than the controls' pale blues", () => {
     expect(contrast(light.inProgress, light.primaryContainer)).toBeGreaterThanOrEqual(1.2);

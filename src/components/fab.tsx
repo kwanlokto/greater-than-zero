@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { tintFor } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { busyOpacity, maxFontScale, radius, ripple, space, type, useAppTheme } from '@/theme';
 import { useGuardedPress } from '@/use-guarded-press';
@@ -16,10 +17,11 @@ type Props = {
 export const fabClearance = 80;
 
 // The screen's "add" action, floating over the bottom corner where a thumb
-// reaches it: the one thing in the app that casts a shadow. In a tonal button's
-// colours, as its place and shadow already make it stand out.
+// reaches it: the one thing in the app that casts a shadow. In a neutral
+// button's colours.
 export function Fab({ label, onTab = false, onPress }: Props) {
   const { colors } = useAppTheme();
+  const tint = tintFor(colors, 'neutral', false);
   const insets = useSafeAreaInsets();
   const { press, busy } = useGuardedPress(onPress);
 
@@ -30,21 +32,21 @@ export function Fab({ label, onTab = false, onPress }: Props) {
       accessibilityState={{ disabled: busy }}
       disabled={busy}
       onPress={press}
-      android_ripple={ripple(colors.onSecondaryContainer)}
+      android_ripple={ripple(tint.content)}
       style={[
         styles.fab,
         {
-          backgroundColor: colors.secondaryContainer,
+          backgroundColor: tint.container,
           shadowColor: colors.shadow,
           bottom: space.lg + (onTab ? 0 : insets.bottom),
         },
         busy && styles.busy,
       ]}
     >
-      <Icon name="add" color={colors.onSecondaryContainer} />
+      <Icon name="add" color={tint.content} />
       <Text
         maxFontSizeMultiplier={maxFontScale}
-        style={[type.labelLarge, { color: colors.onSecondaryContainer }]}
+        style={[type.labelLarge, { color: tint.content }]}
       >
         {label}
       </Text>

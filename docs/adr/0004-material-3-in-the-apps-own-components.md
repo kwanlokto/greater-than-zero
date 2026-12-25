@@ -71,10 +71,19 @@ The Workout screen's pages don't line up yet either: a note, a Last time line, "
 
 Material's dialogs stay until they're answered. One of the app's accepts by itself as a count in its message runs out: whether to stay on an Exercise, D28 (ADR 0003, "the plan becoming done asks before moving on"). Its count keeps the width it started with, so the dialog holds still as it counts.
 
-## Amendment: a quieter floating button and Add exercise (2026-12-24)
+## Amendment: quieter add buttons (2026-12-24)
 
 The lifter found New split, Add meal and Add exercise harsh. The floating button was in `primaryContainer`, in dark a royal blue nothing else had, and the Workout screen's Add exercise was filled in the accent, in dark a near-white bar on a near-black screen.
 
-- The floating button is in `secondaryContainer`, as tonal buttons, the open tab and the active Split are. Its place and its shadow are what make it stand out.
-- Add exercise is tonal on the Workout screen while it's the only thing to do there, with no Exercise yet or nothing logged on the end page. Beside Finish workout it stays outlined. A Meal's Add food and an empty Split's Add category are still filled.
-- In dark, the floating button is now close to the Workout bar under it, told apart by hue, shape and words. This reverses what "what's in progress has a blue of its own" says of the dark one.
+They were tonal first, and that was too close to what's in progress: in dark, `secondaryContainer` and `inProgress` are all but one colour. So the button a screen adds with is grey with an accent label, `surfaceContainerHighest` and `primary`: `Button`'s `neutral` variant.
+
+- It's the floating button's, on every screen that has one, and New exercise's where a search finds nothing.
+- It's Add exercise's on the Workout screen while that's the only thing to do there, with no Exercise yet or nothing logged on the end page. Beside Finish workout it stays outlined.
+- It's a Meal's Add food's, and a Split's Add category's while it has none. Once it has one, Add category stays outlined.
+- Adding that's an alternative stays outlined, as on a past Workout, and the Add beside a text box stays filled.
+- Another hue was tried and left. In dark, teal and violet all but merge with `inProgress` for someone colour-blind, as only lightness or greyness tells them apart. A softer solid blue brought the bright bars back.
+- The fill is near a disabled button's, so none of these is ever disabled, and the accent label says it can be pressed.
+
+## Amendment: the active Split is in progress (2026-12-24)
+
+The active Split, at the top of the Library, is in `inProgress`, as the Workout in progress is, and no longer in `secondaryContainer`, the colour of tonal buttons and the open tab. The lifter asked for it: it's under way too, as the one that decides what's next up. The section's title, "Active split", says so in words.

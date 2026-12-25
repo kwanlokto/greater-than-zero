@@ -35,7 +35,7 @@ export function EmptyState({ icon, title, message, action }: Props) {
       )}
       {action && (
         <Button
-          variant="tonal"
+          variant={action.icon === 'add' ? 'neutral' : 'tonal'}
           label={action.label}
           icon={action.icon}
           onPress={action.onPress}

@@ -11,7 +11,7 @@
 export type Palette = {
   // The screen itself, then the tonal containers that sit on it: cards and
   // list rows on the low one, the bars on the middle one, dialogs and filled
-  // fields on the high ones.
+  // fields on the high ones, and a screen's add button on the highest.
   surface: string;
   surfaceContainerLow: string;
   surfaceContainer: string;
@@ -29,8 +29,7 @@ export type Palette = {
   // The accent's container: a switch's handle while it's pressed.
   primaryContainer: string;
   onPrimaryContainer: string;
-  // Quieter filled controls: tonal buttons, the floating button, the open tab,
-  // a chosen chip.
+  // Quieter filled controls: tonal buttons, the open tab, a chosen chip.
   secondaryContainer: string;
   onSecondaryContainer: string;
   // What hasn't started: Next up, the card to start a Workout, an Exercise
@@ -38,9 +37,9 @@ export type Palette = {
   notStarted: string;
   onNotStarted: string;
   // What's under way: the Workout in progress, on Today and in the Workout
-  // bar. In light, a blue deeper than the controls' pale ones, so it isn't
-  // taken for something to press; in dark a quieter blue, as strong as the
-  // slate and the green beside it.
+  // bar, and the active Split. In light, a blue deeper than the controls' pale
+  // ones, so it isn't taken for something to press; in dark a quieter blue, as
+  // strong as the slate and the green beside it.
   inProgress: string;
   onInProgress: string;
   // The same, solid, where the pale one is too faint to tell apart: an
