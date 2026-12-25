@@ -92,7 +92,7 @@ describe("Today's notes about the Split", () => {
 
   it('says why nothing is next up, and what to do: no Split switched on, or an empty one', () => {
     expect(nothingNextUp(null)).toEqual({
-      title: 'No split active',
+      title: 'No split',
       detail: "A split decides what's next up",
     });
     expect(nothingNextUp({ name: 'Arnold' })).toEqual({

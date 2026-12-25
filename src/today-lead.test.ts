@@ -187,7 +187,7 @@ describe("Today's lead, with a Split", () => {
       show: 'start',
       sectionTitle: "Today's workout",
       nothingNextUp: {
-        title: 'No split active',
+        title: 'No split',
         detail: "A split decides what's next up",
         emptySplitId: null,
       },

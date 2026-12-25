@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { AccessibilityInfo, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
@@ -9,7 +9,7 @@ import { restSecondsLeft } from '@/core/tracker';
 import { tracker } from '@/database';
 import { formatDuration } from '@/durations';
 import { runOrAlert } from '@/run-or-alert';
-import { minTouch, space, useAppTheme } from '@/theme';
+import { maxFontScale, minTouch, space, useAppTheme } from '@/theme';
 import { useNowUntil } from '@/use-now-until';
 
 type Props = {
@@ -28,6 +28,7 @@ export function RestTimer({ workoutId, restEndsAt }: Props) {
   const secondsLeft = restEndsAt ? restSecondsLeft(restEndsAt, new Date(now)) : 0;
   useSayingRestOver(restEndsAt !== null && secondsLeft <= 0);
   const slim = useKeypadOpen();
+  const { width } = useWindowDimensions();
   if (!restEndsAt) return null;
 
   const move = async (seconds: number) => {
@@ -68,6 +69,12 @@ export function RestTimer({ workoutId, restEndsAt }: Props) {
     );
   }
 
+  // Between the panel's edges, what the ±15 s buttons and their gaps leave the
+  // time. On the narrowest phones the buttons are slimmer, to leave it enough.
+  const roomBeside = (button: number) => width - 2 * space.lg - 2 * (button + space.md);
+  const button = roomBeside(moveWidth) >= timeWidth ? moveWidth : slimMoveWidth;
+  const move15 = [styles.move, { width: button }];
+
   return (
     <View style={styles.bar}>
       <Button
@@ -75,7 +82,7 @@ export function RestTimer({ workoutId, restEndsAt }: Props) {
         label="−15 s"
         accessibilityLabel="−15 s rest"
         onPress={() => move(-15)}
-        style={styles.move}
+        style={move15}
       />
       <View style={styles.reading}>
         <AppText variant="labelMedium" tone="muted">
@@ -86,6 +93,13 @@ export function RestTimer({ workoutId, restEndsAt }: Props) {
         <AppText
           accessibilityLabel={`Rest ${formatDuration(secondsLeft)}`}
           variant="displayMedium"
+          numberOfLines={1}
+          // It grows with the phone's font size only as far as the widest time
+          // fits, so it's one size from the start of a rest to its end.
+          maxFontSizeMultiplier={Math.min(
+            maxFontScale,
+            Math.max(1, roomBeside(button) / timeWidth),
+          )}
           // Equal-width digits, so the time doesn't shift as it counts down.
           style={styles.time}
         >
@@ -97,11 +111,19 @@ export function RestTimer({ workoutId, restEndsAt }: Props) {
         label="+15 s"
         accessibilityLabel="+15 s rest"
         onPress={() => move(15)}
-        style={styles.move}
+        style={move15}
       />
     </View>
   );
 }
+
+// How wide the ±15 s buttons are, whatever their labels, and on a phone too
+// narrow for that beside the time.
+const moveWidth = 84;
+const slimMoveWidth = 64;
+// How wide "00:00" is in displayMedium at the phone's normal font size, and 3
+// more, as Android rounds a font size up to a whole pixel.
+const timeWidth = 134;
 
 // TalkBack says "Rest over" as the rest ends, while the Workout screen is
 // open, a screen over it or not; not when it opens on a rest already over.
@@ -119,10 +141,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.md,
   },
-  // The two as wide as each other, whatever their labels.
+  // The label centred in all of its width.
   move: {
-    minWidth: 84,
-    paddingHorizontal: space.lg,
+    paddingHorizontal: 0,
   },
   reading: {
     flex: 1,

@@ -37,8 +37,10 @@ type Props = {
   variant?: Variant;
   // In the warning colour, for actions like deleting.
   destructive?: boolean;
-  // large: what a screen or form is for. medium: an action beside it, and one
-  // paired with a text box. small: one in a bar, a card or a section's title.
+  // large: what a screen or form is for; a long label, such as one naming an
+  // Exercise, takes more lines rather than being cut short. medium: an action
+  // beside it, and one paired with a text box. small: one in a bar, a card or a
+  // section's title.
   size?: Size;
   icon?: IconName;
   disabled?: boolean;
@@ -149,7 +151,9 @@ export function Button({
       {icon && <Icon name={icon} size={shape.icon} color={tint.content} />}
       <Text
         maxFontSizeMultiplier={maxFontScale}
-        numberOfLines={1}
+        numberOfLines={size === 'large' ? undefined : 1}
+        // Lines of about the same length, rather than a last word on its own.
+        textBreakStrategy="balanced"
         style={[shape.label, styles.label, { color: tint.content }]}
       >
         {label}
@@ -174,6 +178,7 @@ const styles = StyleSheet.create({
   },
   label: {
     flexShrink: 1,
+    textAlign: 'center',
   },
   // Its work is still running.
   busy: {
@@ -186,7 +191,12 @@ const sizes: Record<
   { button: ViewStyle; label: TextStyle; icon: number; iconInset: number }
 > = {
   large: {
-    button: { minHeight: buttonHeight.large, paddingHorizontal: space.xl },
+    button: {
+      minHeight: buttonHeight.large,
+      paddingHorizontal: space.xl,
+      // Shows only once the label takes a second line.
+      paddingVertical: space.sm,
+    },
     label: type.titleMedium,
     icon: 24,
     iconInset: space.lg,

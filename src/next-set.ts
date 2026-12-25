@@ -13,10 +13,6 @@ export type NextSet = {
   // number the next working Set gets, "Set 3", or "Warm-up". A drop, planned
   // or new, by the Set it drops from: "Set 3 · drop 1".
   heading: string;
-  // The mark on its row: a planned working Set's number, as the logged Sets
-  // are numbered; W for a warm-up; D and its number for a drop; + for a new
-  // working Set (see newSetBadge).
-  badge: string;
   // The Set from last time it's to beat: last time's working Set in the same
   // place, its second against "Set 2", or for a drop the same drop of it.
   // None for a warm-up, as last time keeps working Sets only, nor past the
@@ -63,7 +59,6 @@ export function nextSetOf(
     return {
       planned,
       heading: `Set ${Math.max(place.set, 1)} · drop ${place.drop}`,
-      badge: placeLabel(place),
       lastTime: matching(entry.lastTime, place),
       planDone,
       startsFrom:
@@ -84,7 +79,6 @@ export function nextSetOf(
       : isWarmUp
         ? kind
         : `${kind} ${number}`,
-    badge: planned ? placeLabel(place) : newSetBadge(isWarmUp),
     lastTime: place.kind === 'working' ? matching(entry.lastTime, place) : undefined,
     planDone,
     startsFrom:
@@ -149,12 +143,6 @@ export function justLogged(entry: Pick<EntryToLog, 'sets'>, now: Date): boolean 
   if (!last) return false;
   const since = now.getTime() - last.loggedAt.getTime();
   return since >= 0 && since < doubleTapMs;
-}
-
-// The mark on a new Set's row, whether or not it's the Next set: W for a
-// warm-up, + for a working Set.
-export function newSetBadge(isWarmUp: boolean): string {
-  return isWarmUp ? 'W' : '+';
 }
 
 // How many of these Sets are warm-ups, or working Sets, drops left out.

@@ -48,7 +48,7 @@ export function nothingNextUp(activeSplit: { name: string } | null): {
   return activeSplit
     ? // The Split's name on the line that's cut short, so the title's whole.
       { title: 'Split is empty', detail: `Add categories to ${activeSplit.name}` }
-    : { title: 'No split active', detail: "A split decides what's next up" };
+    : { title: 'No split', detail: "A split decides what's next up" };
 }
 
 // Next up's line on Today: when its latest Workout was done, or that it's not

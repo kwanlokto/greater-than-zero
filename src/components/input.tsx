@@ -220,13 +220,15 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     paddingHorizontal: space.lg - 1,
   },
+  // Tighter inside too, as such a row is short of room.
   compact: {
+    gap: space.xs,
     minHeight: 48,
-    paddingHorizontal: space.md,
+    paddingHorizontal: space.sm,
   },
   compactRing: {
     borderWidth: 2,
-    paddingHorizontal: space.md - 1,
+    paddingHorizontal: space.sm - 1,
   },
   search: {
     borderWidth: 0,

@@ -12,7 +12,7 @@ import { DoneLine } from '@/components/done-line';
 import { Icon, type IconName } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import { ProblemLine } from '@/components/problem-line';
-import { SetFields, setPresentationFor, useSetFields } from '@/components/set-fields';
+import { SetFields, SetToLog, setPresentationFor, useSetFields } from '@/components/set-fields';
 import { Toggle } from '@/components/toggle';
 import {
   describeSet,
@@ -33,7 +33,7 @@ import {
   type CardPlace,
   type ExerciseAction,
 } from '@/exercise-actions';
-import { newSetBadge, nextSetOf, type NextSet } from '@/next-set';
+import { nextSetOf, type NextSet } from '@/next-set';
 import { runOrAlert } from '@/run-or-alert';
 import { unbroken } from '@/text';
 import { buttonHeight, minTouch, radius, ripple, space, type, useAppTheme } from '@/theme';
@@ -120,7 +120,7 @@ export function ExerciseEntryCard({
   // stay; reps clear, so a stray tap can't log a duplicate Set. "Repeat last
   // set" is for repeating one.
   const next = useSetFields(trackingType, startedIn ?? displayUnit);
-  // Being logged, the one Set to log, its heading, badge and Last time: a
+  // Being logged, the one Set to log, its heading and Last time: a
   // drop, once Drop set is pressed.
   const nextSet = logging ? nextSetOf(entry, { isWarmUp: next.isWarmUp }) : undefined;
   // With nothing planned, the row for a new Set is the Next set: once every
@@ -314,7 +314,6 @@ export function ExerciseEntryCard({
           key={nextSet.planned.id}
           planned={nextSet.planned}
           heading={nextSet.heading}
-          badge={nextSet.badge}
           trackingType={trackingType}
           beside={dropButton}
         />
@@ -359,17 +358,12 @@ export function ExerciseEntryCard({
             problem={next.problem}
             beside={dropButton}
           />
-          <View style={styles.inputs}>
-            <SetBadge kind="new" label={newSetBadge(next.isWarmUp)} />
-            <SetFields {...next.fields} />
-            <Button
-              label="Log"
-              accessibilityLabel={next.isWarmUp ? 'Log warm-up' : 'Log set'}
-              disabled={!next.values}
-              onPress={logSet}
-              style={styles.log}
-            />
-          </View>
+          <SetToLog
+            fields={next.fields}
+            logName={next.isWarmUp ? 'Log warm-up' : 'Log set'}
+            disabled={!next.values}
+            onLog={logSet}
+          />
           <View style={styles.options}>
             <Chip
               label="Warm-up"
@@ -408,34 +402,16 @@ export function ExerciseEntryCard({
   );
 }
 
-type SetBadgeProps = {
-  // done: a logged Set. planned: one still to do. new: the row for another.
-  kind: 'done' | 'planned' | 'new';
-  // Its number among the working Sets, or W for a warm-up.
-  label: string;
-};
-
-// The mark at the start of each Set's row, lining the rows up: outlined until
-// the Set is logged, then filled in the colour of what's done.
-function SetBadge({ kind, label }: SetBadgeProps) {
+// The mark at the start of a logged Set's row, lining the rows up, in the
+// colour of what's done: its number among the working Sets, W for a warm-up,
+// or D and its number for a drop. The Set being logged has none, as its
+// heading says which it is and its boxes need the room.
+function SetBadge({ label }: { label: string }) {
   const { colors } = useAppTheme();
-  const done = kind === 'done';
 
   return (
-    <View
-      importantForAccessibility={kind === 'new' ? 'no-hide-descendants' : 'auto'}
-      accessibilityElementsHidden={kind === 'new'}
-      style={[
-        styles.badge,
-        done
-          ? { backgroundColor: colors.tertiaryContainer, borderColor: 'transparent' }
-          : { borderColor: colors.outlineVariant },
-      ]}
-    >
-      <AppText
-        variant="labelLarge"
-        style={{ color: done ? colors.onTertiaryContainer : colors.onSurfaceVariant }}
-      >
+    <View style={[styles.badge, { backgroundColor: colors.tertiaryContainer }]}>
+      <AppText variant="labelLarge" style={{ color: colors.onTertiaryContainer }}>
         {label}
       </AppText>
     </View>
@@ -492,7 +468,7 @@ function SetRow({ set, label, trackingType, onPress }: SetRowProps) {
       android_ripple={ripple(colors.onSurface)}
       style={[styles.setRow, set.isDrop && styles.dropRow]}
     >
-      <SetBadge kind="done" label={label} />
+      <SetBadge label={label} />
       <AppText variant="titleMedium" style={styles.setText}>
         {describeSet(trackingType, set)}
       </AppText>
@@ -503,9 +479,8 @@ function SetRow({ set, label, trackingType, onPress }: SetRowProps) {
 
 type NextPlannedSetProps = {
   planned: PlannedSet;
-  // Where it stands, e.g. "Set 2 of 4", and its row's mark (see NextSet).
+  // Where it stands, e.g. "Set 2 of 4" (see NextSet).
   heading: string;
-  badge: string;
   trackingType: TrackingType;
   // Beside its heading: Drop set, when it's offered.
   beside?: ReactNode;
@@ -516,7 +491,7 @@ type NextPlannedSetProps = {
 // confirms it, with any numbers changed on the day, and the next planned Set
 // takes its place, or with none left, the row for a Set more. There's no
 // skipping one: Done ends the Exercise with the rest unlogged (#92).
-function NextPlannedSet({ planned, heading, badge, trackingType, beside }: NextPlannedSetProps) {
+function NextPlannedSet({ planned, heading, trackingType, beside }: NextPlannedSetProps) {
   const fields = useSetFields(trackingType, planned.weightUnit, planned);
   // One tap does it: once logged, the row gives way to the next.
   const logging = useRef(false);
@@ -534,17 +509,13 @@ function NextPlannedSet({ planned, heading, badge, trackingType, beside }: NextP
   return (
     <View style={styles.next}>
       <SetHeading heading={heading} problem={fields.problem} beside={beside} />
-      <View style={styles.inputs}>
-        <SetBadge kind="planned" label={badge} />
-        <SetFields {...fields.fields} />
-        <Button
-          label="Log"
-          accessibilityLabel={planned.isWarmUp ? 'Log warm-up' : `Log set ${badge}`}
-          disabled={!fields.values}
-          onPress={() => void confirm()}
-          style={styles.log}
-        />
-      </View>
+      <SetToLog
+        fields={fields.fields}
+        // e.g. "Log set 2 of 4".
+        logName={planned.isDrop ? 'Log drop' : `Log ${heading.toLowerCase()}`}
+        disabled={!fields.values}
+        onLog={confirm}
+      />
     </View>
   );
 }
@@ -612,7 +583,7 @@ function HeadingButton(props: HeadingButtonProps) {
 
 type NewDropProps = {
   entryId: string;
-  // The drop: its heading, badge, and the weight it starts at (see NextSet).
+  // The drop: its heading and the weight it starts at (see NextSet).
   nextSet: NextSet;
   trackingType: TrackingType;
   // Its unit when the Set it drops from has no weight to start from.
@@ -647,17 +618,12 @@ function NewDrop({ entryId, nextSet, trackingType, displayUnit, beside }: NewDro
   return (
     <View style={styles.next}>
       <SetHeading heading={nextSet.heading} problem={fields.problem} beside={beside} />
-      <View style={styles.inputs}>
-        <SetBadge kind="new" label={nextSet.badge} />
-        <SetFields {...fields.fields} />
-        <Button
-          label="Log"
-          accessibilityLabel="Log drop"
-          disabled={!fields.values}
-          onPress={log}
-          style={styles.log}
-        />
-      </View>
+      <SetToLog
+        fields={fields.fields}
+        logName="Log drop"
+        disabled={!fields.values}
+        onLog={log}
+      />
     </View>
   );
 }
@@ -689,9 +655,7 @@ function SetEditor({ set, trackingType, onDone }: SetEditorProps) {
 
   return (
     <View style={[styles.editor, { backgroundColor: colors.surfaceContainerHigh }]}>
-      <View style={styles.inputs}>
-        <SetFields {...edit.fields} />
-      </View>
+      <SetFields {...edit.fields} />
       {!set.isDrop && (
         <View style={styles.warmUp}>
           <AppText style={styles.setText}>Warm-up</AppText>
@@ -941,18 +905,8 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: radius.full,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  inputs: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
-  log: {
-    width: 68,
-    paddingHorizontal: 0,
   },
   reveal: {
     alignSelf: 'flex-start',
@@ -1006,7 +960,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
   },
+  // Its label centred in all of its width, which "Cancel" needs on a narrow
+  // phone.
   editorAction: {
     flex: 1,
+    paddingHorizontal: 0,
   },
 });

@@ -28,7 +28,7 @@ Google's Material 3 values (m3.material.io), in dp, for building a component the
   - Outlined: a 1 outline with a `primary` label.
   - Text: a `primary` label.
   - Elevated: `surfaceContainerLow` at level 1, rarely used.
-- **In Notch** (`Button`'s `size`): small is Expressive's small and large is its medium, in height, padding and label. Medium, 48 high with 24 padding and `labelLarge`, sits between them for the gym (ADR 0004). The side with the icon is narrower than Expressive's, 12 on small and 16 on the others, and a small button's icon is 18.
+- **In Notch** (`Button`'s `size`): small is Expressive's small and large is its medium, in height, padding and label. Medium, 48 high with 24 padding and `labelLarge`, sits between them for the gym (ADR 0004). The side with the icon is narrower than Expressive's, 12 on small and 16 on the others, and a small button's icon is 18. A large button's label takes more lines when it doesn't fit in one; the others are cut short.
 
 ## Icon button
 

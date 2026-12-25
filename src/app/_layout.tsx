@@ -7,7 +7,7 @@ import { Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState, type ComponentProps } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppBar } from '@/components/app-bar';
@@ -30,10 +30,15 @@ export default function RootLayout() {
   const migration = useMigrations(database, migrations);
   // Why the data can't be opened, if it can't: a migration failed, or a newer
   // version of the app wrote it, which the migrations finish without noticing.
-  const cantOpen = useMemo(() => {
-    if (migration.error) return migration.error.message;
+  const cantOpen = useMemo((): CantOpen | undefined => {
+    if (migration.error) {
+      // Drizzle's own message is the statement that failed, and its cause why.
+      const { cause, message } = migration.error;
+      return { why: migrationFailed, error: cause instanceof Error ? cause.message : message };
+    }
     if (!migration.success) return undefined;
-    return problemOpeningData(database, migrations.journal.entries.length);
+    const why = problemOpeningData(database, migrations.journal.entries.length);
+    return why === undefined ? undefined : { why };
   }, [migration.error, migration.success]);
   const [onboarded, setOnboarded] = useState<boolean>();
   // The fonts all text is set in. Should they fail to load, the phone's own
@@ -71,7 +76,7 @@ export default function RootLayout() {
 
   // Nothing reads the database until its migrations have been applied, or at
   // all when they leave it something this app can't use.
-  if (cantOpen !== undefined) return <CantOpenData why={cantOpen} />;
+  if (cantOpen !== undefined) return <CantOpenData {...cantOpen} />;
   if (!ready) return null;
 
   return (
@@ -201,15 +206,34 @@ function StackAppBar({ options, route, back, navigation }: StackBarProps) {
   );
 }
 
-function CantOpenData({ why }: { why: string }) {
+type CantOpen = {
+  // Why, and what the lifter can do about it.
+  why: string;
+  // What went wrong in the database's own words, to send on when asking for
+  // help.
+  error?: string;
+};
+
+const migrationFailed =
+  "Close Notch and open it again. If this keeps happening, update the app. Don't uninstall it, or your data will be lost.";
+
+function CantOpenData({ why, error }: CantOpen) {
   const { colors } = useAppTheme();
 
   return (
-    <View style={[styles.error, { backgroundColor: colors.surface }]}>
+    <ScrollView
+      style={{ backgroundColor: colors.surface }}
+      contentContainerStyle={styles.error}
+    >
       <AppText variant="headlineSmall">Couldn't open your data</AppText>
       <AppText tone="muted">{why}</AppText>
+      {error !== undefined && (
+        <AppText variant="bodySmall" tone="muted" selectable>
+          {error}
+        </AppText>
+      )}
       <StatusBar style="auto" />
-    </View>
+    </ScrollView>
   );
 }
 
@@ -217,8 +241,9 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
+  // In the middle of the screen, and scrolling once it's longer than that.
   error: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
     padding: space.xl,
     gap: space.sm,

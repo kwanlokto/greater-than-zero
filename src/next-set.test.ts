@@ -60,16 +60,16 @@ describe('The Next set', () => {
     const seen = [];
     for (let set = 0; set < 5; set++) {
       const next = await nextOf(tracker, workoutId, bench.id);
-      seen.push([next?.heading, next?.badge]);
+      seen.push(next?.heading);
       await confirmNext(tracker, workoutId, bench.id);
     }
 
     expect(seen).toEqual([
-      ['Warm-up 1 of 2', 'W'],
-      ['Warm-up 2 of 2', 'W'],
-      ['Set 1 of 3', '1'],
-      ['Set 2 of 3', '2'],
-      ['Set 3 of 3', '3'],
+      'Warm-up 1 of 2',
+      'Warm-up 2 of 2',
+      'Set 1 of 3',
+      'Set 2 of 3',
+      'Set 3 of 3',
     ]);
   });
 
@@ -81,7 +81,7 @@ describe('The Next set', () => {
 
     const next = await nextOf(tracker, workoutId, bench.id, { isWarmUp: true });
 
-    expect([next?.heading, next?.badge]).toEqual(['Set 1 of 3', '1']);
+    expect(next?.heading).toBe('Set 1 of 3');
   });
 
   it('is a new Set once nothing is planned, numbered on from the working Sets logged', async () => {
@@ -92,8 +92,8 @@ describe('The Next set', () => {
     const next = await nextOf(tracker, workoutId, bench.id);
     const warmUp = await nextOf(tracker, workoutId, bench.id, { isWarmUp: true });
 
-    expect([next?.planned, next?.heading, next?.badge]).toEqual([undefined, 'Set 4', '+']);
-    expect([warmUp?.heading, warmUp?.badge]).toEqual(['Warm-up', 'W']);
+    expect([next?.planned, next?.heading]).toEqual([undefined, 'Set 4']);
+    expect(warmUp?.heading).toBe('Warm-up');
   });
 
   it('is a new Set throughout for an Exercise with nothing planned', async () => {
@@ -269,15 +269,15 @@ describe('A drop', () => {
 
     for (let set = 0; set < 4; set++) {
       const next = await nextOf(tracker, workoutId, bench.id);
-      seen.push([next?.heading, next?.badge]);
+      seen.push(next?.heading);
       await confirmNext(tracker, workoutId, bench.id);
     }
 
     expect(seen).toEqual([
-      ['Set 1 of 2', '1'],
-      ['Set 1 · drop 1', 'D1'],
-      ['Set 1 · drop 2', 'D2'],
-      ['Set 2 of 2', '2'],
+      'Set 1 of 2',
+      'Set 1 · drop 1',
+      'Set 1 · drop 2',
+      'Set 2 of 2',
     ]);
   });
 
@@ -305,7 +305,7 @@ describe('A drop', () => {
 
     await tracker.startDropSet(bench.id);
     const first = await nextOf(tracker, workout.id, bench.id);
-    expect([first?.heading, first?.badge]).toEqual(['Set 1 · drop 1', 'D1']);
+    expect(first?.heading).toBe('Set 1 · drop 1');
     expect(first?.startsFrom).toEqual({ weight: 80, weightUnit: 'kg' });
 
     await tracker.logSet(bench.id, { weight: 80, reps: 6 }, 'kg');

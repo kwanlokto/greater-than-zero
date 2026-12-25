@@ -91,3 +91,12 @@ The active Split, at the top of the Library, is in `inProgress`, as the Workout 
 ## Amendment: no dialog answers itself (2026-12-25)
 
 D28, the one dialog that accepted by itself as a count ran out, is gone (ADR 0003, "only the lifter moves on"). Every dialog stays until it's answered, as Material's do.
+
+## Amendment: numbers and buttons aren't cut short (2026-12-25)
+
+A review of the Workout screen on phones 320 to 412 wide, at each font size, found a planned 102.5 lb showing as "10 lb" on the narrowest. What's cut can't be told from a smaller number, and a cut button doesn't say where it goes. So these give way in other ways:
+
+- The Set being logged has no badge at the start of its row, as a logged one has: its heading already says "Set 2 of 4", and the boxes need the room. A compact box pads 8 rather than 12.
+- Log stands beside the boxes where "101.25 kg" and "reps" fit there with it, and otherwise under them, as wide as they are. That goes by the row's width and the phone's font size alone, so it never changes while the screen is open.
+- A large button's label takes more lines when it doesn't fit in one, as "Next exercise: Bulgarian Split Squat" doesn't at 360. Medium and small ones stay on one line, as they sit in rows and bars.
+- The rest countdown grows with the font size only as far as "00:00" fits between its buttons, which are narrower on the narrowest phones. It's one size from the start of a rest to its end.

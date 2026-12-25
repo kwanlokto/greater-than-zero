@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { Button } from '@/components/button';
 import { Input } from '@/components/input';
 import { KeypadForm, type NumberKind } from '@/components/keypad';
 
 import type { TrackingType, WeightUnit, WorkoutSet } from '@/core/tracker';
 import { readSet, setBoxesOf, type SetBoxes } from '@/form-values';
+import { maxFontScale, space } from '@/theme';
 
 type SetPresentation = {
   weightField: (unit: WeightUnit) => {
@@ -75,7 +77,7 @@ export function useSetFields(trackingType: TrackingType, unit: WeightUnit, opene
   };
 }
 
-type Props = {
+type SetFieldsProps = {
   trackingType: TrackingType;
   unit: WeightUnit;
   weight: string;
@@ -85,10 +87,9 @@ type Props = {
 };
 
 // Weight and reps boxes for a Set, read as "60 kg × 8", their figures large
-// enough to read from the floor. They share whatever room the row has, so
-// they fit beside a Set's number and its Log button on a narrow phone. The
-// two are a form of their own, so the keypad's Next goes from weight to reps
-// and no further: the Set is logged or saved with its own button.
+// enough to read from the floor. They share whatever room there is. The two
+// are a form of their own, so the keypad's Next goes from weight to reps and
+// no further: the Set is logged or saved with its own button.
 export function SetFields({
   trackingType,
   unit,
@@ -96,42 +97,106 @@ export function SetFields({
   reps,
   onChangeWeight,
   onChangeReps,
-}: Props) {
+}: SetFieldsProps) {
   const weightField = setPresentationFor[trackingType].weightField(unit);
 
   return (
     <KeypadForm>
-      <Input
-        value={weight}
-        onChangeText={onChangeWeight}
-        keypad={weightField.keypad}
-        placeholder={weightField.shortPlaceholder}
-        accessibilityLabel={weightField.accessibilityLabel}
-        suffix={unit}
-        align="right"
-        numeral
-        compact
-        style={styles.weight}
-      />
-      <AppText tone="muted">×</AppText>
-      <Input
-        value={reps}
-        onChangeText={onChangeReps}
-        keypad="whole"
-        placeholder="reps"
-        accessibilityLabel="Reps"
-        align="center"
-        numeral
-        compact
-        style={styles.reps}
-      />
+      <View style={styles.row}>
+        <Input
+          value={weight}
+          onChangeText={onChangeWeight}
+          keypad={weightField.keypad}
+          placeholder={weightField.shortPlaceholder}
+          accessibilityLabel={weightField.accessibilityLabel}
+          suffix={unit}
+          align="right"
+          numeral
+          compact
+          style={styles.weight}
+        />
+        <AppText tone="muted">×</AppText>
+        <Input
+          value={reps}
+          onChangeText={onChangeReps}
+          keypad="whole"
+          placeholder="reps"
+          accessibilityLabel="Reps"
+          align="center"
+          numeral
+          compact
+          style={styles.reps}
+        />
+      </View>
     </KeypadForm>
   );
 }
 
+type SetToLogProps = {
+  fields: SetFieldsProps;
+  // What Log is called to TalkBack, e.g. "Log set 2 of 4".
+  logName: string;
+  disabled: boolean;
+  onLog: () => Promise<void>;
+};
+
+// A Set's boxes with its Log button, beside them where the row and the phone's
+// font size leave the numbers enough room, and otherwise under them, as wide
+// as they are. Which it is never depends on what's typed, so nothing moves.
+export function SetToLog({ fields, logName, disabled, onLog }: SetToLogProps) {
+  const { fontScale } = useWindowDimensions();
+  const fieldsWidth = textWidth * Math.min(fontScale, maxFontScale) + aroundText;
+
+  return (
+    <View style={[styles.row, styles.wraps]}>
+      <View style={[styles.fields, { flexBasis: fieldsWidth }]}>
+        <SetFields {...fields} />
+      </View>
+      <Button
+        label="Log"
+        accessibilityLabel={logName}
+        disabled={disabled}
+        onPress={onLog}
+        style={styles.log}
+      />
+    </View>
+  );
+}
+
+// How wide the text in a Set's boxes is at the phone's normal font size, for
+// the widest usual numbers: "101.25" and "kg", "×", and "reps". 2 more than it
+// measures, as Android rounds a font size up to a whole pixel.
+const textWidth = 125;
+// And what stands around it at any font size: the gaps either side of "×", and
+// the two compact boxes' outlines and padding, with the gap before "kg".
+const aroundText = 2 * space.sm + 2 * (2 + 2 * space.sm) + space.xs;
+
 const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+  },
+  // Log goes to a line of its own rather than the boxes being any narrower
+  // than their text needs.
+  wraps: {
+    flexWrap: 'wrap',
+  },
+  // On a line with Log, the boxes take all but a sliver of the room to spare;
+  // on a line of its own, each fills it.
+  fields: {
+    flexGrow: 1000,
+    flexShrink: 1,
+  },
+  log: {
+    flexGrow: 1,
+    flexBasis: 64,
+    paddingHorizontal: 0,
+  },
+  // Shared out as "101.25 kg" and "reps" need, so neither is cut short while
+  // the other has room to spare.
   weight: {
-    flex: 1.35,
+    flex: 1.6,
   },
   reps: {
     flex: 1,
