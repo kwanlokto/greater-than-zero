@@ -102,5 +102,9 @@ describe.each([
       expect(trained.number).toBeGreaterThanOrEqual(4.5);
       expect(standsOut(colors, other).number).toBeGreaterThanOrEqual(4.5);
     });
+
+    it("still shows today's ring, at 3 to 1", () => {
+      expect(standsOut(colors, { ...other, isToday: true }).ring).toBeGreaterThanOrEqual(3);
+    });
   });
 });
