@@ -9,8 +9,8 @@ import {
 } from '@/core/test-helpers';
 import { createTracker, type BlockSettings, type Tracker } from '@/core/tracker';
 import {
+  asksToStay,
   blockPageAt,
-  movesOnByItself,
   planWatchOf,
   workoutPages,
   type WorkoutPage,
@@ -230,7 +230,7 @@ describe('A Superset', () => {
     });
   });
 
-  it('moves on by itself once every one of its plans is done', async () => {
+  it('asks to stay once every one of its plans is done', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench, row } = await repeatOfBenchAndRow(tracker);
     const watch = async () => planWatchOf((await tracker.getWorkout(repeat.id))!);
@@ -238,15 +238,32 @@ describe('A Superset', () => {
     const before = await watch();
     await tracker.confirmPlannedSet(bench.plannedSets[0].id, set);
     const halfway = await watch();
-    expect(movesOnByItself(before, halfway)).toBe(false);
+    expect(asksToStay(before, halfway)).toBe(false);
     await tracker.confirmPlannedSet(row.plannedSets[0].id, set);
     const after = await watch();
-    expect(movesOnByItself(halfway, after)).toBe(true);
+    expect(asksToStay(halfway, after)).toBe(true);
     // Moving on goes through the Exercise due by then.
     expect(after?.entryId).toBe((await tracker.getWorkout(repeat.id))?.currentEntryId);
   });
 
-  it("never moves on by itself with an Exercise that has nothing planned", async () => {
+  it("doesn't ask again as an Exercise still to do leaves it, once the lifter stays", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench, row, dip } = await repeatOfBenchAndRow(tracker);
+    await tracker.confirmPlannedSet(bench.plannedSets[0].id, set);
+    await tracker.confirmPlannedSet(row.plannedSets[0].id, set);
+    const watch = async () => planWatchOf((await tracker.getWorkout(repeat.id))!);
+
+    const joined = await tracker.supersetWith(bench.id, { entryId: dip.id });
+    const before = await watch();
+    expect(before?.planDone).toBe(false);
+    await tracker.takeOutOfSuperset(joined.id);
+    const after = await watch();
+
+    expect(after?.planDone).toBe(true);
+    expect(asksToStay(before, after)).toBe(false);
+  });
+
+  it('never asks to stay with an Exercise that has nothing planned', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench, row } = await repeatOfBenchAndRow(tracker);
     const fly = await findExerciseByName(tracker, 'Cable Fly');
@@ -258,7 +275,7 @@ describe('A Superset', () => {
     await tracker.confirmPlannedSet(row.plannedSets[0].id, set);
     await tracker.logSet(flyId, set, 'kg');
 
-    expect(movesOnByItself(before, await watch())).toBe(false);
+    expect(asksToStay(before, await watch())).toBe(false);
   });
 
   it('offers Drop set for the Set just logged on it', async () => {
@@ -441,13 +458,13 @@ describe('The stepper', () => {
   });
 });
 
-describe('Moving on by itself', () => {
+describe('Asking to stay', () => {
   // What the screen watches, before and after `change`.
   async function watchAcross(tracker: Tracker, workoutId: string, change: () => Promise<unknown>) {
     const before = planWatchOf((await tracker.getWorkout(workoutId))!);
     await change();
     const after = planWatchOf((await tracker.getWorkout(workoutId))!);
-    return movesOnByItself(before, after);
+    return asksToStay(before, after);
   }
 
   it('happens as the last planned Set of the latest Exercise is logged', async () => {
@@ -492,7 +509,7 @@ describe('Moving on by itself', () => {
     ).toBe(false);
   });
 
-  it("doesn't happen for a Set more, nor for an Exercise with nothing planned", async () => {
+  it("doesn't happen for a Set more, once the lifter stays, nor for an Exercise with nothing planned", async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench } = await repeatOfPushDay(tracker);
     await tracker.confirmPlannedSet(bench.plannedSets[0].id, { weight: 60, reps: 10 });
@@ -666,7 +683,7 @@ describe('An Interval block', () => {
     expect(reading).toMatchObject({ phase: 'work', exercise: 1, count: { at: 2, of: 8 } });
   });
 
-  it('never moves on by itself, and has no Done once another page is the latest', async () => {
+  it('never asks to stay, and has no Done once another page is the latest', async () => {
     const { tracker, workout, block } = await squatThenTabata();
     await tracker.startIntervalBlock(block.id);
     await tracker.endIntervalBlock(block.id);

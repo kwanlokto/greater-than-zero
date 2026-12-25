@@ -66,3 +66,7 @@ The Workout screen's pages don't line up yet either: a note, a Last time line, "
 ## Amendment: what's in progress has a blue of its own (2026-12-24)
 
 `inProgress` was the accent's container in light (2026-12-17): the very colour of the floating button, and all but that of the tonal buttons and the open tab. On the Library, the Workout bar looked like one more thing to press. It's now a deeper blue in light, as strong as the slate, and no control has it. The dark one stays as it was: it's told from the floating button already, though it's still close to the tonal buttons.
+
+## Amendment: a dialog that answers itself (2026-12-24)
+
+Material's dialogs stay until they're answered. One of the app's accepts by itself as a count in its message runs out: whether to stay on an Exercise, D28 (ADR 0003, "the plan becoming done asks before moving on"). Its count keeps the width it started with, so the dialog holds still as it counts.

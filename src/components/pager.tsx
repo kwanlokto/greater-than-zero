@@ -29,8 +29,6 @@ type Props<P extends Page> = {
   // when that was refused, and the pager slides back to the page the data
   // still shows.
   onSwipe: (page: P) => Promise<boolean>;
-  // A swipe has begun.
-  onSwipeStart?: () => void;
   // Holds the page on screen: a swipe gives at either side, as past the
   // first page or the last, and springs back.
   locked?: boolean;
@@ -86,7 +84,6 @@ export function Pager<P extends Page>({
   shownKey,
   renderPage,
   onSwipe,
-  onSwipeStart,
   locked = false,
 }: Props<P>) {
   const window = useWindowDimensions();
@@ -190,13 +187,12 @@ export function Pager<P extends Page>({
     canForward.value = !locked && next !== undefined;
   });
   // What the gesture calls back on the JS thread, as last drawn.
-  const calls = useRef({ turning, landed, onSwipeStart });
-  calls.current = { turning, landed, onSwipeStart };
+  const calls = useRef({ turning, landed });
+  calls.current = { turning, landed };
 
   const pan = useMemo(() => {
     const turn = (dir: 1 | -1) => calls.current.turning(dir);
     const land = (dir: 1 | -1) => calls.current.landed(dir);
-    const start = () => calls.current.onSwipeStart?.();
     // Takes hold of the pages where they stand, once the finger is `moved`
     // from where it started: caught springing back, they stop there.
     const takeHold = (moved: number) => {
@@ -205,7 +201,6 @@ export function Pager<P extends Page>({
       cancelAnimation(drag);
       grabbed.value = ((at < 0 ? !canForward.value : !canBack.value) ? at / edgeGive : at) - moved;
       holding.value = true;
-      scheduleOnRN(start);
     };
     return Gesture.Pan()
       .activeOffsetX([-swipeSlop, swipeSlop])

@@ -1,5 +1,6 @@
 import { createTestDatabase } from '@/core/test-database';
 import {
+  clockAt,
   entriesOf,
   entryToLog,
   findExerciseByName,
@@ -8,7 +9,7 @@ import {
 } from '@/core/test-helpers';
 import { createTracker, type Tracker, type WeightUnit } from '@/core/tracker';
 
-import { dropSetOffer, dropWeightFrom, nextSetOf } from './next-set';
+import { dropSetOffer, dropWeightFrom, justLogged, nextSetOf } from './next-set';
 
 // A repeat, in progress, of a Workout with Bench Press, two warm-ups of 20 × 10
 // then 60 × 8, 62.5 × 6 and 65 × 5 in `unit`, and one Set of Dip.
@@ -394,6 +395,25 @@ describe('Drop set', () => {
     await confirmNext(tracker, workoutId, bench.id);
 
     expect(await offeredOn(tracker, workoutId)).toBeUndefined();
+  });
+
+  it("isn't pressed by the second of a double tap on Log", async () => {
+    const clock = clockAt('2026-12-24T18:00:00-05:00');
+    const tracker = createTracker(createTestDatabase(), { now: clock.now });
+    const {
+      workout,
+      entries: [{ id }],
+    } = await startWorkoutWithEach(tracker, ['Bench Press']);
+    const at = (time: string) => new Date(`2026-12-24T18:00:${time}-05:00`);
+    expect(justLogged(await entryToLog(tracker, workout.id, id), at('00.150'))).toBe(false);
+
+    await tracker.logSet(id, { weight: 100, reps: 8 }, 'kg');
+    const bench = await entryToLog(tracker, workout.id, id);
+
+    expect(justLogged(bench, at('00.150'))).toBe(true);
+    expect(justLogged(bench, at('00.300'))).toBe(false);
+    // The phone's clock set back since.
+    expect(justLogged(bench, new Date('2026-12-24T17:00:00-05:00'))).toBe(false);
   });
 
   it('is offered in a Superset for the Set just logged, until another is', async () => {

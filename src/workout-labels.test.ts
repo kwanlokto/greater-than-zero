@@ -35,6 +35,7 @@ import {
   loggedSetsOf,
   setCount,
   setLabels,
+  shortDoneLabel,
   unloggedLine,
   workoutName,
   usuallyTakes,
@@ -311,16 +312,16 @@ describe('Workout labels', () => {
     const done = await doWorkoutWithEach(tracker, ['Bench Press', 'Cable Fly']);
     const { id } = await tracker.startWorkout({ repeatOf: done.id });
     const [bench, fly] = (await read(tracker, id)).entries;
-    // Done's label, from the Workout as its screen reads it.
-    const label = async () => {
-      const workout = await read(tracker, id);
-      return doneLabel(nextPageOf(workout));
+    // Done's label, and its short one, from the Workout as its screen reads it.
+    const labels = async () => {
+      const next = nextPageOf(await read(tracker, id));
+      return [doneLabel(next), shortDoneLabel(next)];
     };
 
-    expect(await label()).toBe('Next exercise: Cable Fly');
+    expect(await labels()).toEqual(['Next exercise: Cable Fly', 'Next exercise']);
     await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
     await tracker.endExercise(bench.id);
-    expect(await label()).toBe('Done');
+    expect(await labels()).toEqual(['Done', 'Done']);
     expect((await read(tracker, id)).currentEntryId).toBe(fly.id);
   });
 
@@ -341,7 +342,9 @@ describe('Workout labels', () => {
 
     const repeat = await tracker.startWorkout({ repeatOf: workout.id });
 
-    expect(doneLabel(nextPageOf(await read(tracker, repeat.id)))).toBe('Next: Superset');
+    const next = nextPageOf(await read(tracker, repeat.id));
+    expect(doneLabel(next)).toBe('Next: Superset');
+    expect(shortDoneLabel(next)).toBe('Next');
   });
 
   it('names an Interval block next by its format', async () => {
@@ -355,7 +358,9 @@ describe('Workout labels', () => {
 
     const repeat = await tracker.startWorkout({ repeatOf: workout.id });
 
-    expect(doneLabel(nextPageOf(await read(tracker, repeat.id)))).toBe('Next: AMRAP');
+    const next = nextPageOf(await read(tracker, repeat.id));
+    expect(doneLabel(next)).toBe('Next: AMRAP');
+    expect(shortDoneLabel(next)).toBe('Next');
   });
 
   it("counts an Exercise's Sets, warm-ups among them", () => {

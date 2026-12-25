@@ -1,4 +1,5 @@
 import type { EntryToLog, LastTime, PlannedSet, WeightUnit, WorkoutSet } from '@/core/tracker';
+import { doubleTapMs } from '@/double-tap';
 import { nextPlace, placeLabel, setPlaces, type SetPlace } from '@/workout-labels';
 
 // The current Exercise's Next set: the one Set its card shows to be logged,
@@ -139,6 +140,15 @@ export function dropSetOffer(page: EntryToLog[]): string | undefined {
   if (set.isWarmUp || set.id !== entry.sets[entry.sets.length - 1].id) return undefined;
   if (entry.plannedSets[0]?.isDrop) return undefined;
   return entry.id;
+}
+
+// Whether this Exercise's last Set was logged so lately that a tap now can be
+// the second of a double tap on Log, which Drop set can come up under.
+export function justLogged(entry: Pick<EntryToLog, 'sets'>, now: Date): boolean {
+  const last = entry.sets.at(-1);
+  if (!last) return false;
+  const since = now.getTime() - last.loggedAt.getTime();
+  return since >= 0 && since < doubleTapMs;
 }
 
 // The mark on a new Set's row, whether or not it's the Next set: W for a

@@ -116,3 +116,23 @@ Once a Set was logged, each page also had "Discard workout" at its foot, as Fini
 
 - "Next" stays Done's, which reads "Next exercise: …", and "Skip" stays retired (#78, #92), so the name uses neither.
 - It's two pixels wider than "Switch exercise" on a 360-wide phone, so the stepper's line fits it as it did.
+
+## Amendment: the plan becoming done asks before moving on (2026-12-24)
+
+The lifter asked that the app not move on by itself once an Exercise's planned Sets are done, but ask whether they'd like to stay. So where #78 moved on after a second, the Workout screen now asks "Stay on Bench Press?" and counts down 10 seconds. Next exercise, or no answer by then, moves on as Done does, from the last page to the end; it never finishes the Workout. Stay leaves the lifter on the page for a Set more.
+
+This takes up an option rejected in the #63 amendment above, a dialog between every two Exercises. It differs in needing no answer: a lifter who has put the phone down is moved on all the same.
+
+- **When it asks is when the app moved on by itself:** the moment the latest page's plan becomes done, once for a Superset, and never for an Exercise with nothing planned, for an Interval block or on a page swiped back to. Only a repeat has planned Sets, so a Workout started empty never asks.
+- **It asks once.** After Stay, a Set more doesn't bring it back: Next exercise is the way on.
+- **Tapping outside it, or Android's Back, stays.** Moving on takes the button or the count.
+- **A Drop set button on it.** Rejected: Stay, then Drop set, keeps it to one question with two answers.
+- **A setting for how long it counts, a sound or a buzz.** Rejected: 10 seconds suits everyone but those who need longer. It lasts as long as Android's own "Time to take action" where the phone is set to more than 10 seconds, and with TalkBack on it doesn't count but waits for an answer.
+
+Consequences:
+
+- The count is on the clock's time, as a rest is: with the phone locked it runs out, and the lifter comes back to the next Exercise. Should Android close Notch meanwhile, the Workout opens on the Exercise it was on and doesn't ask.
+- The rest that the last Set started keeps counting behind it, and its ±15 s wait until it closes.
+- It comes up by itself, just after a tap on Log, where the second of a double tap would dismiss it unread. So no dialog of the app's takes an answer for as long as Android waits for a second tap, 0.3 seconds, nor does the page a dialog was over once it closes, nor Drop set just after a Set.
+- Coming up by itself, it gives way: with anything else asked or told as it comes up, as when Finish was pressed just before, it isn't asked and the lifter stays.
+- A finger on it holds the count at its end until it lifts, so pressing Stay at the last moment stays.

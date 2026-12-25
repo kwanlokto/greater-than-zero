@@ -198,21 +198,21 @@ export function planWatchOf(workout: WorkoutToLog): PlanWatch {
   const page = pageHolding(workout.entries, currentEntryId);
   if (!page.some(entry => entry.id === latestEntryId) || page[0].inBlock) return null;
   return {
-    pageKey: page[0].id,
+    pageKey: page.map(entry => entry.id).join(),
     entryId: currentEntryId,
     planDone: page.every(entry => nextSetOf(drawn(entry))?.planDone ?? false),
     dropUnderWay: page.some(entry => entry.dropUnderWay),
   };
 }
 
-// Whether the Workout moves on by itself, as Done would: the moment the latest
-// page's plan becomes done, the last planned Set of its last Exercise to
-// finish one logged, or a planned drop ending it cancelled, with a Set from
-// each plan logged (see NextSet.planDone). Not for a Set more, nor for a page
-// with an Exercise that had nothing planned, nor on an earlier page, nor with
-// a drop set under way, the lifter having pressed Drop set after the last
-// planned Set.
-export function movesOnByItself(before: PlanWatch, after: PlanWatch): boolean {
+// Whether it's time to ask the lifter to stay or move on (see stayOrMoveOn):
+// the moment the latest page's plan becomes done, the last planned Set of its
+// last Exercise to finish one logged, or a planned drop ending it cancelled,
+// with a Set from each plan logged (see NextSet.planDone). Not for a Set more,
+// so a lifter who stays isn't asked again, nor for a page with an Exercise
+// that had nothing planned, nor on an earlier page, nor with a drop set under
+// way, the lifter having pressed Drop set after the last planned Set.
+export function asksToStay(before: PlanWatch, after: PlanWatch): boolean {
   return (
     before !== null &&
     after !== null &&
@@ -222,7 +222,3 @@ export function movesOnByItself(before: PlanWatch, after: PlanWatch): boolean {
     !after.dropUnderWay
   );
 }
-
-// How long the screen waits after the plan becomes done before moving on, so
-// the lifter sees the Set they logged land.
-export const moveOnDelayMs = 1000;

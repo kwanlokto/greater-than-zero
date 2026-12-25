@@ -26,17 +26,18 @@ import {
 } from '@/core/tracker';
 import { tracker } from '@/database';
 import { discardWorkout, finishWorkout, type Landing } from '@/leave-workout';
+import { justLogged } from '@/next-set';
 import { runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
+import { stayOrMoveOn } from '@/stay-or-move-on';
 import { space, textInset } from '@/theme';
 import { useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 import { useNowUntil } from '@/use-now-until';
 import { inProgressTitle } from '@/workout-labels';
 import {
+  asksToStay,
   blockPageAt,
-  moveOnDelayMs,
-  movesOnByItself,
   planWatchOf,
   workoutPages,
   type DoneButton,
@@ -51,7 +52,7 @@ export default function WorkoutScreen() {
   const router = useRouter();
   const workout = useWorkoutInProgress();
   const displayUnit = useTrackerQuery(() => tracker.getDisplayUnit(), []);
-  const cancelMoveOn = useMoveOnByItself(workout ?? undefined);
+  useAskingToStay(workout ?? undefined);
 
   if (workout === undefined || displayUnit === undefined) return null;
   if (workout === null) {
@@ -131,7 +132,6 @@ export default function WorkoutScreen() {
         canFinish={canFinish}
         onFinish={confirmFinish}
         onChooseNext={chooseNext}
-        onCallOffMoveOn={cancelMoveOn}
       />
     </>
   );
@@ -193,8 +193,6 @@ type WorkoutBodyProps = {
   canFinish: boolean;
   onFinish: () => Promise<void>;
   onChooseNext: () => void;
-  // A swipe begun, or Drop set pressed: the Workout stays where it is.
-  onCallOffMoveOn: () => void;
 };
 
 // Under the bar: the stepper and the pages, which a swipe changes, and the
@@ -206,7 +204,6 @@ function WorkoutBody({
   canFinish,
   onFinish,
   onChooseNext,
-  onCallOffMoveOn,
 }: WorkoutBodyProps) {
   // The page a swipe has turned to, from the page the Workout was on, until
   // the Workout has moved: the stepper follows the swipe meanwhile.
@@ -245,12 +242,7 @@ function WorkoutBody({
         </ScreenPage>
       ) : (
         <ScreenPage>
-          <ExercisePage
-            page={page}
-            workoutId={workout.id}
-            displayUnit={displayUnit}
-            onDropStart={onCallOffMoveOn}
-          />
+          <ExercisePage page={page} workoutId={workout.id} displayUnit={displayUnit} />
           {page.done && <Done entryId={page.entry.id} done={page.done} />}
         </ScreenPage>
       );
@@ -260,7 +252,6 @@ function WorkoutBody({
       displayUnit,
       onFinish,
       onChooseNext,
-      onCallOffMoveOn,
       otherPages,
       workout.id,
     ],
@@ -279,12 +270,7 @@ function WorkoutBody({
   // The stepper turns the page as a swipe would, for those who can't swipe;
   // one at a time, so a second turn goes on from where the first landed.
   const turnTo = (page: WorkoutPage | undefined) =>
-    page && !held && !swipe
-      ? () => {
-          onCallOffMoveOn();
-          void goTo(page);
-        }
-      : undefined;
+    page && !held && !swipe ? () => void goTo(page) : undefined;
 
   return shown === -1 ? (
     <Screen>
@@ -334,7 +320,6 @@ function WorkoutBody({
         shownKey={pages[shown].key}
         renderPage={renderPage}
         onSwipe={goTo}
-        onSwipeStart={onCallOffMoveOn}
         locked={held}
       />
     </Screen>
@@ -354,8 +339,6 @@ type ExercisePageProps = {
   page: ExercisePageOf;
   workoutId: string;
   displayUnit: WeightUnit;
-  // Drop set pressed, before the drop starts.
-  onDropStart: () => void;
 };
 
 type ExercisePageOf = Extract<WorkoutPage, { kind: 'exercise' }>;
@@ -365,17 +348,15 @@ type ExercisePageOf = Extract<WorkoutPage, { kind: 'exercise' }>;
 // another is due, unseen, so what's typed in its boxes waits for its turn.
 // Drop set, once pressed, makes the Next set a drop of the Set logged last,
 // which the Workout keeps under way until the drop is logged or cancelled,
-// or another Exercise is current (see EntryToLog.dropUnderWay). Pressing it
-// also calls off moving on by itself at once, which the plan becoming done
-// with that Set would otherwise do a moment later, before the Workout is
-// read again.
-function ExercisePage({ page, workoutId, displayUnit, onDropStart }: ExercisePageProps) {
+// or another Exercise is current (see EntryToLog.dropUnderWay). Logging the
+// last planned Set moves it under the thumb, so the second of a double tap on
+// Log doesn't press it.
+function ExercisePage({ page, workoutId, displayUnit }: ExercisePageProps) {
   const offeredFor = page.entries.find(entry => entry.id === page.dropSetFor);
   const superset = page.entries.length > 1 ? page.entries : undefined;
 
   function startDrop() {
-    if (!offeredFor) return;
-    onDropStart();
+    if (!offeredFor || justLogged(offeredFor, new Date())) return;
     void runOrAlert("Couldn't start the drop set", () => tracker.startDropSet(offeredFor.id));
   }
 
@@ -433,36 +414,24 @@ function SupersetChips({ entries, dueId }: SupersetChipsProps) {
   );
 }
 
-// Moves on from the latest page by itself, a moment after its plan becomes
-// done (see movesOnByItself), as Done would, through the Exercise due by
-// then. A swipe, a drop set under way, or the screen going out of sight,
-// calls it off. Gives what calls it off.
-function useMoveOnByItself(workout: WorkoutToLog | undefined): () => void {
+// Asks whether to stay on the latest page or move on, the moment its plan
+// becomes done (see asksToStay). What the lifter pressed as it came up, before
+// it covered the screen, takes it back: a swipe to another page, Drop set, a
+// Superset's chip, or a way off the screen. So does anything asked instead, as
+// Finish asks (see Question.givesWay).
+function useAskingToStay(workout: WorkoutToLog | undefined) {
   const focused = useIsFocused();
   const watch = workout ? planWatchOf(workout) : null;
   const before = useRef(watch);
-  const latest = useRef(watch);
-  latest.current = watch;
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  const cancel = () => {
-    clearTimeout(timer.current);
-    timer.current = undefined;
-  };
 
   useEffect(() => {
     const was = before.current;
     before.current = watch;
-    if (!focused || !watch || !movesOnByItself(was, watch)) return;
-    timer.current = setTimeout(() => {
-      timer.current = undefined;
-      const entryId = latest.current?.entryId;
-      if (entryId) void runOrAlert("Couldn't move on", () => tracker.endExercise(entryId));
-    }, moveOnDelayMs);
-    return cancel;
-  }, [watch?.pageKey, watch?.planDone, watch?.dropUnderWay, focused]);
-
-  return cancel;
+    if (!workout || !focused || !asksToStay(was, watch)) return;
+    const asking = new AbortController();
+    void stayOrMoveOn(tracker, alertPrompter, workout, asking.signal);
+    return () => asking.abort();
+  }, [watch?.pageKey, watch?.entryId, watch?.planDone, watch?.dropUnderWay, focused]);
 }
 
 type DoneProps = { entryId: string; done: DoneButton };
