@@ -7,7 +7,7 @@ import { ActionSheet, type SheetAction } from '@/components/action-sheet';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
-import { AssistChip, Chip } from '@/components/chip';
+import { AssistChip, Chip, chosenGrowth } from '@/components/chip';
 import { DoneLine } from '@/components/done-line';
 import { Icon, type IconName } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
@@ -160,6 +160,7 @@ export function ExerciseEntryCard({
     // typed in it, in that unit.
   }, [nextSet?.planDone]);
   const { hint } = setPresentationFor[trackingType];
+  const canRepeat = entry.sets.length > 0;
   // Last time's Sets, to beat: being logged, only the one the Next set
   // matches, and none when nothing matches it.
   const lastTimeShown = logging
@@ -365,24 +366,34 @@ export function ExerciseEntryCard({
             onLog={logSet}
           />
           <View style={styles.options}>
-            <Chip
-              label="Warm-up"
-              selected={next.isWarmUp}
-              onPress={() => next.setIsWarmUp(!next.isWarmUp)}
-            />
-            {entry.sets.length > 0 && (
+            <View style={!next.isWarmUp && styles.tickRoom}>
+              <Chip
+                label="Warm-up"
+                selected={next.isWarmUp}
+                onPress={() => next.setIsWarmUp(!next.isWarmUp)}
+              />
+            </View>
+            {/* Its room is kept until there's a Set to repeat: where it takes
+                a line of its own, the first Set would push down what's under
+                the card. */}
+            <View
+              style={[styles.repeat, !canRepeat && styles.unseen]}
+              pointerEvents={canRepeat ? 'auto' : 'none'}
+              importantForAccessibility={canRepeat ? 'auto' : 'no-hide-descendants'}
+            >
               <Button
                 variant="text"
                 size="small"
                 icon="content_copy"
                 label="Repeat last set"
+                disabled={!canRepeat}
                 onPress={async () => {
                   await runOrAlert("Couldn't copy the last Set", () =>
                     tracker.logSameAsLastSet(entry.id),
                   );
                 }}
               />
-            )}
+            </View>
           </View>
           {hint && (
             <AppText variant="bodySmall" tone="muted">
@@ -939,11 +950,22 @@ const styles = StyleSheet.create({
     paddingTop: space.md,
     borderTopWidth: 1,
   },
+  // Repeat last set goes under Warm-up where the two don't fit side by side,
+  // the same whether or not Warm-up is chosen.
   options: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space.sm,
+    rowGap: space.xs,
+  },
+  tickRoom: {
+    marginRight: chosenGrowth,
+  },
+  // At the row's end on either line, where the text button's own padding lines
+  // its label up with the card's edge, as a HeadingButton's does.
+  repeat: {
+    marginLeft: 'auto',
+    marginRight: -space.md,
   },
   editor: {
     borderRadius: radius.md,

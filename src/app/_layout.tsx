@@ -132,7 +132,7 @@ export default function RootLayout() {
                 {/* The Workout takes over the screen, covering the tabs. */}
                 <Stack.Screen
                   name="workout/index"
-                  options={{ title: 'Workout', presentation: 'fullScreenModal' }}
+                  options={{ title: '', presentation: 'fullScreenModal' }}
                 />
                 <Stack.Screen name="workout/choose-exercise" options={{ presentation: 'modal' }} />
                 <Stack.Screen

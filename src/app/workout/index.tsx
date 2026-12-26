@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { alertPrompter } from '@/alert-prompter';
+import { AppBarTitle } from '@/components/app-bar';
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
@@ -49,6 +50,7 @@ export default function WorkoutScreen() {
   if (workout === null) {
     return (
       <Screen>
+        <Stack.Screen options={{ title: 'Workout' }} />
         <EmptyState icon="fitness_center" title="No workout in progress." />
       </Screen>
     );
@@ -86,11 +88,7 @@ export default function WorkoutScreen() {
       <Stack.Screen
         options={{
           title: inProgressTitle(workout),
-          // Tapping the title chooses the Workout's Category, unless it
-          // started in one.
-          headerTitle: canChangeCategory(workout)
-            ? () => <WorkoutTitle workoutId={workout.id} title={inProgressTitle(workout)} />
-            : undefined,
+          headerTitle: () => <TitleAndClock workout={workout} />,
           // Back like any other screen's bar, though it slid up: it leaves the
           // Workout without ending it, and the Workout bar brings it back.
           headerLeft: () => (
@@ -100,20 +98,15 @@ export default function WorkoutScreen() {
               onPress={() => router.back()}
             />
           ),
-          // How long the Workout has run, beside the bar's title rather than
-          // under it, so the bar stays one line high at any font size. Then
-          // the exit that works now: one started by mistake is discarded from
+          // The exit that works now: one started by mistake is discarded from
           // here. Once a Set is logged it's finished from here, and discarded
           // only from Today's In progress card.
           headerRight: () => (
-            <View style={styles.headerRight}>
-              <WorkoutClock workout={workout} />
-              <ExitButton
-                canFinish={canFinish}
-                onFinish={confirmFinish}
-                onDiscard={confirmDiscard}
-              />
-            </View>
+            <ExitButton
+              canFinish={canFinish}
+              onFinish={confirmFinish}
+              onDiscard={confirmDiscard}
+            />
           ),
         }}
       />
@@ -128,6 +121,25 @@ export default function WorkoutScreen() {
   );
 }
 
+// The bar's title, and under it how long the Workout has run, as on the Workout
+// bar and Today's card. Beside the title, the time left "Workout" no room on a
+// narrow phone, and less once it reached an hour. Tapping the title chooses the
+// Workout's Category, unless it started in one.
+function TitleAndClock({ workout }: { workout: WorkoutToLog }) {
+  const title = inProgressTitle(workout);
+
+  return (
+    <>
+      {canChangeCategory(workout) ? (
+        <WorkoutTitle workoutId={workout.id} title={title} />
+      ) : (
+        <AppBarTitle title={title} />
+      )}
+      <WorkoutClock workout={workout} />
+    </>
+  );
+}
+
 type ExitButtonProps = {
   canFinish: boolean;
   onFinish: () => Promise<void>;
@@ -137,7 +149,7 @@ type ExitButtonProps = {
 // The bar's way to end the Workout: Discard, red text with no fill, as Delete
 // workout is, or Finish once a Set is logged, tonal so the screen's one filled
 // button is what's to do next. Each is as wide as the wider of the two at any
-// font size, so the time and the title stay put as one gives way to the other:
+// font size, so the title stays put as one gives way to the other:
 // the one not offered is laid out under it, with no height, and disabled so
 // not even a keyboard presses it.
 function ExitButton({ canFinish, onFinish, onDiscard }: ExitButtonProps) {
@@ -162,6 +174,7 @@ function ExitButton({ canFinish, onFinish, onDiscard }: ExitButtonProps) {
       accessibilityLabel="Discard workout"
       disabled={canFinish}
       onPress={onDiscard}
+      style={styles.discard}
     />
   );
   return (
@@ -472,13 +485,13 @@ function EndPage({ canFinish, onFinish, onAdd }: EndPageProps) {
 
 const styles = StyleSheet.create({
   // Clear of the bar's edge, where an icon button would bring its own room.
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
   exit: {
     marginRight: space.sm,
+  },
+  // The longer word, with no fill to keep it inside: less padding than
+  // Finish's, so the title beside it has more room.
+  discard: {
+    paddingHorizontal: space.md,
   },
   widthOnly: {
     height: 0,

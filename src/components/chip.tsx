@@ -20,6 +20,12 @@ type Props = {
 // area, and the distance between rows of chips, up to 48.
 const height = 32;
 
+// How much wider a chip is once chosen: its tick and the gap after it, less
+// what the tick takes off the padding before it. A chip that shares its row
+// leaves this room after it until then, so choosing it moves nothing.
+const tickSize = 18;
+export const chosenGrowth = tickSize + space.sm - (space.lg - space.sm);
+
 // A small choice that's on or off, such as a filter: outlined, and filled
 // with a tick once chosen.
 export function Chip({ label, selected, onPress }: Props) {
@@ -41,7 +47,7 @@ export function Chip({ label, selected, onPress }: Props) {
             : { borderColor: colors.outlineVariant },
         ]}
       >
-        {selected && <Icon name="check" size={18} color={content} />}
+        {selected && <Icon name="check" size={tickSize} color={content} />}
         <Text maxFontSizeMultiplier={maxFontScale} style={[type.labelLarge, { color: content }]}>
           {label}
         </Text>

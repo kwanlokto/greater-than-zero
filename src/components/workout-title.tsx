@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { maxFontScale, minTouch, radius, ripple, space, type, useAppTheme } from '@/theme';
@@ -18,46 +18,53 @@ export function WorkoutTitle({ workoutId, title }: Props) {
   const { colors } = useAppTheme();
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityHint="Chooses this workout's category"
-      // Touched 48 high, about a line of the title's.
-      hitSlop={(minTouch - type.titleLarge.lineHeight) / 2}
-      android_ripple={ripple(colors.onSurface)}
-      // navigate, not push, so a double tap opens the chooser once.
-      onPress={() => router.navigate({ pathname: '/workout/category', params: { workoutId } })}
-      style={styles.title}
-    >
-      <Text
-        maxFontSizeMultiplier={maxFontScale}
-        numberOfLines={1}
-        // A long name is cut in the middle, so a backfilled Workout's still
-        // says the day it's for: "Shoulders…for 10 Sep".
-        ellipsizeMode="middle"
-        // As the other screens' titles are.
-        style={[type.titleLarge, styles.text, { color: colors.onSurface }]}
+    <View style={styles.line}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityHint="Chooses this workout's category"
+        // Touched 48 high, about a line of the title's.
+        hitSlop={(minTouch - type.titleLarge.lineHeight) / 2}
+        android_ripple={ripple(colors.onSurface)}
+        // navigate, not push, so a double tap opens the chooser once.
+        onPress={() => router.navigate({ pathname: '/workout/category', params: { workoutId } })}
+        style={styles.title}
       >
-        {title}
-      </Text>
-      <Icon name="sell" size={20} color={colors.primary} />
-    </Pressable>
+        <Text
+          maxFontSizeMultiplier={maxFontScale}
+          numberOfLines={1}
+          // A long name is cut in the middle, so a backfilled Workout's still
+          // says the day it's for: "Shoulders…for 10 Sep".
+          ellipsizeMode="middle"
+          // As the other screens' titles are.
+          style={[type.titleLarge, styles.text, { color: colors.onSurface }]}
+        >
+          {title}
+        </Text>
+        <Icon name="sell" size={20} color={colors.primary} />
+      </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // The room the bar gives the title, and a little more on either side for its
+  // ripple to reach into, so none of that comes off the title's own room.
+  line: {
+    flexDirection: 'row',
+    marginHorizontal: -space.sm,
+  },
+  // As wide as its name, up to all of the line. The shape its ripple fills
+  // reaches a little past the title on either side, while the title stays
+  // level with the other screens' titles.
   title: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
+    flexShrink: 1,
     gap: space.sm,
-    maxWidth: '100%',
-    // The shape its ripple fills, reaching a little past the title on either
-    // side, while the title stays level with the other screens' titles.
     borderRadius: radius.sm,
     overflow: 'hidden',
     paddingHorizontal: space.sm,
-    marginHorizontal: -space.sm,
   },
   text: {
     flexShrink: 1,

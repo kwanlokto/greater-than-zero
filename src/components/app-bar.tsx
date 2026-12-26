@@ -11,7 +11,8 @@ type Props = {
   subtitle?: string;
   // A tab's bar: its title larger, as there's no way back beside it.
   large?: boolean;
-  // Shown in place of the title's text, e.g. a title that's a button.
+  // Shown in place of the title's text, e.g. a title that's a button, or one
+  // with something of its own under it.
   titleElement?: ReactNode;
   // Before the title: the way back, as an icon button.
   left?: ReactNode;
@@ -30,15 +31,7 @@ export function AppBar({ title, subtitle, large = false, titleElement, left, rig
       <View style={[styles.bar, !left && styles.noLeft]}>
         {left}
         <View style={styles.title}>
-          {titleElement ?? (
-            <AppText
-              accessibilityRole="header"
-              variant={large ? 'headlineMedium' : 'titleLarge'}
-              numberOfLines={1}
-            >
-              {title}
-            </AppText>
-          )}
+          {titleElement ?? <AppBarTitle title={title} large={large} />}
           {subtitle !== undefined && (
             <AppText variant="bodyMedium" tone="muted" numberOfLines={1}>
               {subtitle}
@@ -48,6 +41,19 @@ export function AppBar({ title, subtitle, large = false, titleElement, left, rig
         {right}
       </View>
     </View>
+  );
+}
+
+// A bar's title as text: the bar's own, or part of a titleElement.
+export function AppBarTitle({ title, large = false }: Pick<Props, 'title' | 'large'>) {
+  return (
+    <AppText
+      accessibilityRole="header"
+      variant={large ? 'headlineMedium' : 'titleLarge'}
+      numberOfLines={1}
+    >
+      {title}
+    </AppText>
   );
 }
 
