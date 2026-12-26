@@ -69,7 +69,7 @@ export function IntervalBlockPage({ page, workoutId, otherPages, renderDone }: P
       {!started ? (
         <BeforeStart block={block} entries={entries} workoutId={workoutId} />
       ) : over ? (
-        <Card>
+        <Card prominent>
           <AppText ref={heading} variant="titleLarge">
             {blockTitle(block.settings, entries.length)}
           </AppText>
@@ -133,7 +133,7 @@ function BeforeStart({ block, entries, workoutId }: PartProps & { workoutId: str
 
   return (
     <>
-      <Card>
+      <Card prominent>
         <AppText variant="titleLarge">{blockTitle(block.settings, entries.length)}</AppText>
         <AppText variant="bodyMedium" tone="muted">
           {settingsLine(block.settings)}
@@ -451,7 +451,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
     paddingVertical: space.xl,
     paddingHorizontal: space.lg,
-    borderRadius: radius.xl,
+    borderRadius: radius.xxl,
   },
   // Equal-width digits, for numbers that change as the lifter looks on.
   tabular: {

@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { ButtonGroup } from '@/components/button-group';
 import { Card } from '@/components/card';
 import { DailyTotalsCard } from '@/components/daily-totals-card';
 import { EmptyState } from '@/components/empty-state';
@@ -14,7 +14,6 @@ import { tracker } from '@/database';
 import { formatTimeOfDay } from '@/dates';
 import { formatCalories } from '@/food-labels';
 import { runOrAlert } from '@/run-or-alert';
-import { space } from '@/theme';
 import { useToday } from '@/use-today';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 
@@ -47,22 +46,20 @@ export default function FoodScreen() {
   return (
     <Screen onTab fab={<Fab label="Add meal" onTab onPress={addMeal} />}>
       {dailyTotals && <DailyTotalsCard totals={dailyTotals} />}
-      <View style={styles.shortcuts}>
+      <ButtonGroup>
         <Button
           variant="outlined"
           icon="content_copy"
           label="Copy a meal"
           onPress={() => router.navigate('/meals/choose-past-meal')}
-          style={styles.shortcut}
         />
         <Button
           variant="outlined"
           icon="bookmark"
           label="Saved foods"
           onPress={() => router.navigate('/saved-foods')}
-          style={styles.shortcut}
         />
-      </View>
+      </ButtonGroup>
       {meals && (
         <Section title="Today's meals">
           {meals.length === 0 ? (
@@ -95,15 +92,3 @@ export default function FoodScreen() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  shortcuts: {
-    flexDirection: 'row',
-    gap: space.sm,
-  },
-  // Each takes half the row, its padding given up so its label fits.
-  shortcut: {
-    flex: 1,
-    paddingHorizontal: space.sm,
-  },
-});

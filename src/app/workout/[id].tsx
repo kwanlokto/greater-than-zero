@@ -19,7 +19,7 @@ import { tracker } from '@/database';
 import { blockTitle } from '@/interval-block-labels';
 import { confirmThenRun, runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
-import { radius, ripple, space, useAppTheme } from '@/theme';
+import { radius, ripple, rippleRoom, space, useAppTheme } from '@/theme';
 import { useAllLoaded, useTrackerQuery } from '@/use-tracker-query';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 import { finishedWorkoutWhen, usuallyTakes, workoutName } from '@/workout-labels';
@@ -213,6 +213,7 @@ function ToOpen({
       accessibilityHint="Opens its sets, to correct them"
       onPress={onPress}
       android_ripple={ripple(colors.onSurface)}
+      style={styles.toOpen}
     >
       {children}
     </Pressable>
@@ -247,6 +248,13 @@ function PastBlock({ entries, onDone }: { entries: EntryToLog[]; onDone: () => v
 const styles = StyleSheet.create({
   list: {
     gap: 0,
+  },
+  // Room for its ripple above and below too, without moving its text, and
+  // short of the next one in a Superset.
+  toOpen: {
+    paddingVertical: space.xs,
+    marginVertical: -space.xs,
+    ...rippleRoom,
   },
   // Opened, it stands out from the list on a lighter panel, its text still
   // in line with the list's.

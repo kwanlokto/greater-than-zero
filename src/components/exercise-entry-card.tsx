@@ -36,7 +36,7 @@ import {
 import { nextSetOf, type NextSet } from '@/next-set';
 import { runOrAlert } from '@/run-or-alert';
 import { unbroken } from '@/text';
-import { buttonHeight, minTouch, radius, ripple, space, type, useAppTheme } from '@/theme';
+import { buttonHeight, minTouch, radius, ripple, rippleRoom, space, type, useAppTheme } from '@/theme';
 import { loggedSetCount, setLabels, unloggedLine } from '@/workout-labels';
 
 // What a card offers goes by where its Exercise stands:
@@ -806,16 +806,6 @@ function ReadyToGoHeavierLine({ entry, onPress }: { entry: EntryToLog; onPress: 
     />
   );
 }
-
-// A tappable line with no shape of its own gets one for its ripple, reaching
-// a little past its text on either side, so the ripple doesn't run right up to
-// it, while the text stays where it was.
-const rippleRoom = {
-  borderRadius: radius.sm,
-  overflow: 'hidden',
-  paddingHorizontal: space.sm,
-  marginHorizontal: -space.sm,
-} as const;
 
 const styles = StyleSheet.create({
   card: {

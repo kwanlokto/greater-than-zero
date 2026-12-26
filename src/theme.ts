@@ -34,6 +34,16 @@ export const supportingInset = space.lg;
 // that lead a screen, sheets and dialogs. full: buttons.
 export const radius = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, full: 999 } as const;
 
+// A tappable line with no shape of its own gets one for its ripple, reaching
+// a little past its text on either side, so the ripple doesn't run right up to
+// it, while the text stays where it was.
+export const rippleRoom = {
+  borderRadius: radius.sm,
+  overflow: 'hidden',
+  paddingHorizontal: space.sm,
+  marginHorizontal: -space.sm,
+} as const;
+
 // The smallest a control's touch area may be, in each direction.
 export const minTouch = 48;
 
