@@ -172,6 +172,7 @@ describe('Warm-ups', () => {
     await tracker.logSet(done.entries[0].id, { weight: 80, reps: 8 }, 'kg');
     await tracker.endExercise(done.entries[0].id);
     await tracker.logSet(done.entries[1].id, warmUp(null, 5), 'kg');
+    await tracker.logSet(done.entries[1].id, { weight: null, reps: 10 }, 'kg');
     await tracker.finishWorkout(done.workout.id);
     const repeat = await tracker.startWorkout({ repeatOf: done.workout.id });
     const [, dip] = await entriesOf(tracker, repeat.id);
@@ -188,6 +189,7 @@ describe('Warm-ups', () => {
     const tracker = createTracker(createTestDatabase());
     const { workout, entry } = await startWorkoutWith(tracker, 'Bench Press');
     await tracker.logSet(entry.id, warmUp(40, 10), 'kg');
+    await tracker.logSet(entry.id, { weight: 80, reps: 8 }, 'kg');
     await tracker.finishWorkout(workout.id);
 
     for (const command of [tracker.startWarmUp, tracker.cancelWarmUp]) {

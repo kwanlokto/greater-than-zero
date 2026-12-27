@@ -18,17 +18,22 @@
 
 // Where an Exercise stands in a Workout. In one in progress, one Exercise at a
 // time is current: the one on screen, and the only one a Set can be logged
-// for. Any other is done once it has Sets and to do while it has none. In a
-// finished Workout an Exercise is done or skipped, by whether it has Sets.
+// for. Any other is done (see isDone) or still to do, warmed up or not. In a
+// finished Workout an Exercise is done or skipped, by whether it has Sets, a
+// warm-up's enough: finishing leaves out one that isn't done, so one with
+// warm-ups alone is from before it did, or was corrected since, and stays as
+// it is.
 export type ExerciseState = 'to do' | 'current' | 'done' | 'skipped';
 
-// What decides an Exercise entry's state, whether it has Sets, and the
-// Superset or Interval block it's in, if any. An Exercise of a block takes no
-// Sets: it counts as having them once its block has started, as what it did
-// is the block's. Wherever entries are asked for here, they're the ones still
-// in the Workout, in the Workout's order.
+// What decides an Exercise entry's state, and the Superset or Interval block
+// it's in, if any: whether it's done (see isDone), and whether it has any Set,
+// a warm-up's included. An Exercise of a block takes no Sets: it counts as
+// both once its block has started, as what it did is the block's. Wherever
+// entries are asked for here, they're the ones still in the Workout, in the
+// Workout's order.
 export type EntryFacts = {
   id: string;
+  isDone: boolean;
   hasSets: boolean;
   supersetId: string | null;
   intervalBlockId: string | null;
@@ -59,6 +64,7 @@ export function turnFactsOf(entry: {
     id: entry.id,
     supersetId: entry.supersetId,
     intervalBlockId: entry.intervalBlockId,
+    isDone: isDoneWith(entry.sets, entry.blockStarted),
     hasSets: entry.sets.length > 0 || entry.blockStarted,
     workingSets: entry.sets.filter(set => !set.isWarmUp && !set.isDrop).length,
     plannedLeft: entry.plannedSets.length,
@@ -177,34 +183,25 @@ function landOn(entries: TurnFacts[], id: string | null): string | null {
   return dueOn(pageHolding(entries, id)).id;
 }
 
-// What ending an Exercise makes it: done with a Set logged, or in an
-// Interval block started, and skipped otherwise. A finished Workout's
-// Exercises stand this way, and finishing leaves out of a Workout what it
-// says is skipped. It takes an entry as it's read, with its Sets and its
-// block, or just whether it has Sets (see EntryFacts).
-export function endsAs(
-  entry:
-    | {
-        sets: readonly unknown[];
-        inBlock?: { block: { clock: { startedAt: Date | null } } } | null;
-      }
-    | { hasSets: boolean },
-): 'done' | 'skipped' {
-  const hasSets =
-    'sets' in entry
-      ? entry.sets.length > 0 || Boolean(entry.inBlock?.block.clock.startedAt)
-      : entry.hasSets;
-  return hasSets ? 'done' : 'skipped';
+// Whether an Exercise is done: it has a working Set, as warming up for it isn't
+// doing it, or its Interval block has started. Done, the button, waits for it,
+// and finishing leaves out of the Workout an Exercise that isn't, any warm-ups
+// with it. It takes an entry as it's read, with its Sets and its block.
+export function isDone(entry: {
+  sets: readonly { isWarmUp: boolean }[];
+  inBlock?: { block: { clock: { startedAt: Date | null } } } | null;
+}): boolean {
+  return isDoneWith(entry.sets, Boolean(entry.inBlock?.block.clock.startedAt));
 }
 
-// See ExerciseState.
-function stateOf(
-  entry: EntryFacts,
-  workout: { isFinished: boolean; currentEntryId: string | null },
-): ExerciseState {
-  if (workout.isFinished) return endsAs(entry);
-  if (entry.id === workout.currentEntryId) return 'current';
-  return entry.hasSets ? 'done' : 'to do';
+function isDoneWith(sets: readonly { isWarmUp: boolean }[], blockStarted: boolean): boolean {
+  return blockStarted || sets.some(set => !set.isWarmUp);
+}
+
+// Where an Exercise of a Workout in progress stands (see ExerciseState).
+function stateOf(entry: EntryFacts, currentEntryId: string | null): ExerciseState {
+  if (entry.id === currentEntryId) return 'current';
+  return entry.isDone ? 'done' : 'to do';
 }
 
 // Whether the lifter has been past the Workout's last Exercise.
@@ -223,7 +220,7 @@ function reached(standing: Standing, entries: EntryFacts[]): number {
 // The Exercise Done goes to from the page ending at `index`: the next one
 // after it still to do. Null with none, which is the end.
 function nextToDoAfter(entries: EntryFacts[], index: number): string | null {
-  return entries.slice(index + 1).find(entry => !entry.hasSets)?.id ?? null;
+  return entries.slice(index + 1).find(entry => !entry.isDone)?.id ?? null;
 }
 
 // A list's order, by ID, with the rows `moving` taken out and put back
@@ -235,16 +232,16 @@ export function orderWith(list: { id: string }[], moving: string[], place: numbe
 }
 
 // Where Exercises brought to the place reached go, among `others`, the
-// Workout's entries but those: just after the latest page when it has Sets,
-// as what's done stays done; just before it when it has none, as the new
-// one is done first and the one put off comes next. At the end once the end
-// is reached.
+// Workout's entries but those: just after the latest page once one of its
+// Exercises is done, as what's done stays done; just before it until then, as
+// the new one is done first and the one put off, warmed up or not, comes next.
+// At the end once the end is reached.
 function placeReached(standing: Standing, others: EntryFacts[]): number {
   const latest = indexOf(others, standing.latestEntryId);
   if (latest === -1) return others.length;
   const { start, end } = spanAt(others, latest);
-  const hasSets = others.slice(start, end + 1).some(entry => entry.hasSets);
-  return hasSets ? end + 1 : start;
+  const begun = others.slice(start, end + 1).some(entry => entry.isDone);
+  return begun ? end + 1 : start;
 }
 
 // The moves. Each takes where the Workout in progress stands and hands back
@@ -324,12 +321,12 @@ export function goToEnd(standing: Standing, entries: EntryFacts[]): Standing {
   return { currentEntryId: null, latestEntryId: null };
 }
 
-// Done: moving on from the latest page once each of its Exercises has a Set.
-// The next Exercise after it still to do becomes current and the latest, the
-// one due when it's in a Superset, and with none left the end is reached and
+// Done: moving on from the latest page once each of its Exercises is done. The
+// next Exercise after it still to do becomes current and the latest, the one
+// due when it's in a Superset, and with none left the end is reached and
 // shown. Refused from any other page, so a second tap can't end the next one
-// too, and while an Exercise on it has no Set: one is put off or removed
-// instead.
+// too, and while an Exercise on it has no working Set, warmed up or not: one is
+// put off or removed instead.
 export function end(
   standing: Standing | undefined,
   entries: TurnFacts[],
@@ -342,9 +339,11 @@ export function end(
     throw new Error('Only the latest exercise can move on');
   }
   const page = pageHolding(entries, entryId);
-  if (!page.every(entry => entry.hasSets)) {
+  if (!page.every(entry => entry.isDone)) {
     throw new Error(
-      page.length > 1 ? 'Log a set of each exercise before moving on' : 'Log a set before moving on',
+      page.length > 1
+        ? 'Log a working set of each exercise before moving on'
+        : 'Log a working set before moving on',
     );
   }
   const next = landOn(entries, nextToDoAfter(entries, indexOf(entries, page[page.length - 1].id)));
@@ -364,7 +363,7 @@ export function doNow(
 ): Moved {
   const chosen = entryOf(entries, entryId);
   if (!standing || !chosen) throw new Error('No such Exercise in a Workout in progress');
-  if (chosen.hasSets) throw new Error('That Exercise is done: add it again to do more');
+  if (chosen.isDone) throw new Error('That Exercise is done: add it again to do more');
   if (standing.currentEntryId === entryId && standing.latestEntryId === entryId) return standing;
   const page = pageHolding(entries, entryId);
   if (page.length > 1 && indexOf(entries, page[0].id) <= reached(standing, entries)) {
@@ -415,15 +414,15 @@ export function join(
   }
   const page = pageHolding(entries, entryId);
   if (page.includes(joining)) throw new Error('That Exercise is in the superset already');
-  if (joining.hasSets) throw new Error("An exercise with sets can't join a superset");
+  if (joining.isDone) throw new Error("An exercise with working sets can't join a superset");
   const others = entries.filter(entry => entry.id !== joiningId);
   const last = indexOf(others, page[page.length - 1].id);
   return { ...standing, order: orderWith(entries, [joiningId], last + 1) };
 }
 
-// Taking an Exercise out of its Superset: done, with Sets, it goes just
-// before the Superset, among what's been done; still to do, just after it,
-// to come next. When it was current, the turn passes to another of the
+// Taking an Exercise out of its Superset: done, it goes just before the
+// Superset, among what's been done; still to do, warmed up or not, just after
+// it, to come next. When it was current, the turn passes to another of the
 // Superset's Exercises, and one of them is the latest when it was.
 export function takeOut(standing: Standing, entries: TurnFacts[], entryId: string): Moved {
   const leaving = entryOf(entries, entryId);
@@ -433,7 +432,7 @@ export function takeOut(standing: Standing, entries: TurnFacts[], entryId: strin
   }
   const staying = page.filter(entry => entry !== leaving);
   const others = entries.filter(entry => entry !== leaving);
-  const place = leaving.hasSets
+  const place = leaving.isDone
     ? indexOf(others, staying[0].id)
     : indexOf(others, staying[staying.length - 1].id) + 1;
   return {
@@ -533,7 +532,7 @@ export function standingToShow(
 ): ShownStanding {
   if (workout.isFinished) {
     return {
-      states: entries.map(entry => endsAs(entry)),
+      states: entries.map(entry => (entry.hasSets ? 'done' : 'skipped')),
       currentEntryId: null,
       latestEntryId: null,
       endReached: false,
@@ -543,7 +542,7 @@ export function standingToShow(
   const currentEntryId = entryOf(entries, workout.currentEntryId)?.id ?? null;
   const latest = indexOf(entries, workout.latestEntryId);
   return {
-    states: entries.map(entry => stateOf(entry, { isFinished: false, currentEntryId })),
+    states: entries.map(entry => stateOf(entry, currentEntryId)),
     currentEntryId,
     latestEntryId: latest === -1 ? null : entries[latest].id,
     endReached: endReached(workout, entries),

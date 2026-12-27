@@ -28,7 +28,7 @@ function recording(prompter: Prompter, events: string[]): Prompter {
 }
 
 describe('Finishing a Workout', () => {
-  it("never offers to discard instead: with nothing logged, the core's refusal is told", async () => {
+  it("never offers to discard instead: with no working Set, the core's refusal is told", async () => {
     const tracker = createTracker(createTestDatabase());
     await startWorkoutWith(tracker, 'Squat');
     const { prompter, asked, told } = scriptedPrompter([true]);
@@ -40,7 +40,7 @@ describe('Finishing a Workout', () => {
     expect(told).toEqual([
       {
         title: "Couldn't finish the workout",
-        message: 'A Workout needs a Set, or an Interval block started, to be finished',
+        message: 'A Workout needs a working Set, or an Interval block started, to be finished',
       },
     ]);
     expect(closeWorkout).not.toHaveBeenCalled();
@@ -80,7 +80,7 @@ describe('Finishing a Workout', () => {
     expect(await tracker.getWorkoutInProgress()).toBeNull();
   });
 
-  it('says first how many Exercises have no Set, as they will be left out', async () => {
+  it('says first how many Exercises have no working Set, as they will be left out', async () => {
     const tracker = createTracker(createTestDatabase());
     const done = await doWorkoutWithEach(tracker, ['Squat', 'Lunge', 'Leg Press']);
     await tracker.startWorkout({ repeatOf: done.id });
@@ -93,7 +93,7 @@ describe('Finishing a Workout', () => {
     expect(asked).toEqual([
       expect.objectContaining({
         title: 'Finish workout?',
-        message: '2 exercises with no sets will be left out.',
+        message: '2 exercises with no working sets will be left out.',
       }),
     ]);
   });
@@ -125,12 +125,14 @@ describe('Finishing a Workout', () => {
     ]);
   });
 
-  it('says so when one Exercise has no Set', async () => {
+  it('says so of one only warmed up, and leaves it out', async () => {
     const tracker = createTracker(createTestDatabase());
     const done = await doWorkoutWithEach(tracker, ['Squat', 'Lunge']);
-    await tracker.startWorkout({ repeatOf: done.id });
-    const [squat] = (await workoutInProgress(tracker)).entries;
+    const { id } = await tracker.startWorkout({ repeatOf: done.id });
+    const [squat, lunge] = (await workoutInProgress(tracker)).entries;
     await tracker.confirmPlannedSet(squat.plannedSets[0].id, { weight: 100, reps: 5 });
+    await tracker.endExercise(squat.id);
+    await tracker.logSet(lunge.id, { weight: 10, reps: 10, isWarmUp: true }, 'kg');
     const { prompter, asked } = scriptedPrompter([true]);
 
     await finishWorkout(tracker, prompter, await workoutInProgress(tracker), new Date(), jest.fn());
@@ -138,9 +140,11 @@ describe('Finishing a Workout', () => {
     expect(asked).toEqual([
       expect.objectContaining({
         title: 'Finish workout?',
-        message: '1 exercise with no sets will be left out.',
+        message: '1 exercise with no working sets will be left out.',
       }),
     ]);
+    const finished = await tracker.getWorkout(id);
+    expect(finished?.entries.map(entry => entry.exercise.name)).toEqual(['Squat']);
   });
 
   it('lands on Today once finished', async () => {

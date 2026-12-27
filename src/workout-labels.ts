@@ -1,8 +1,8 @@
 import {
   dayNumberOf,
   describeLoad,
-  endsAs,
   groupsOf,
+  isDone,
   readClock,
   type ExerciseEntry,
   type TrackingType,
@@ -248,14 +248,15 @@ export function inProgressLine(workout: Workout, now: Date): string {
 }
 
 // What finishing a Workout leaves out, for the lifter to hear first: the
-// Exercises with no Set logged, and the Interval blocks not started, which
-// aren't kept in it. Undefined when every one has a Set or was started.
+// Exercises with no working Set, any warm-ups with them, and the Interval
+// blocks not started, which aren't kept in it. Undefined when every one is
+// done.
 export function exercisesLeftOut(workout: Pick<Workout, 'entries'>): string | undefined {
-  const skipped = workout.entries.filter(entry => endsAs(entry) === 'skipped');
-  const exercises = skipped.filter(entry => !entry.inBlock).length;
-  const blocks = blockIdsOf(skipped).size;
+  const leftOut = workout.entries.filter(entry => !isDone(entry));
+  const exercises = leftOut.filter(entry => !entry.inBlock).length;
+  const blocks = blockIdsOf(leftOut).size;
   const parts = [
-    ...(exercises > 0 ? [`${counted(exercises, 'exercise')} with no sets`] : []),
+    ...(exercises > 0 ? [`${counted(exercises, 'exercise')} with no working sets`] : []),
     ...(blocks > 0 ? [`${counted(blocks, 'interval block')} not started`] : []),
   ];
   if (parts.length === 0) return undefined;

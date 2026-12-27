@@ -9,7 +9,7 @@ import {
   startWorkoutWithEach,
   weightsAndReps,
 } from './test-helpers';
-import { createTracker, type Tracker } from './tracker';
+import { canFinishWorkout, createTracker, type Tracker } from './tracker';
 
 describe('Workouts', () => {
   it('start empty and stay in progress until finished', async () => {
@@ -92,14 +92,27 @@ describe('Workouts', () => {
     );
   });
 
-  it("can't be finished until a Set is logged, and stay in progress", async () => {
+  it("can't be finished until a working Set is logged, and stay in progress", async () => {
     const tracker = createTracker(createTestDatabase());
-    const { workout } = await startWorkoutWith(tracker, 'Squat');
+    const { workout, entry } = await startWorkoutWith(tracker, 'Squat');
+    const refused = 'A Workout needs a working Set, or an Interval block started, to be finished';
+    const canFinish = async () => canFinishWorkout((await tracker.getWorkout(workout.id))!);
 
-    await expect(tracker.finishWorkout(workout.id)).rejects.toThrow(
-      'A Workout needs a Set, or an Interval block started, to be finished',
-    );
+    expect(await canFinish()).toBe(false);
+    await expect(tracker.finishWorkout(workout.id)).rejects.toThrow(refused);
+    // Warm-ups alone aren't recorded.
+    await tracker.logSet(entry.id, { weight: 60, reps: 10, isWarmUp: true }, 'kg');
+    expect(await canFinish()).toBe(false);
+    await expect(tracker.finishWorkout(workout.id)).rejects.toThrow(refused);
     expect((await tracker.getWorkoutInProgress())?.id).toBe(workout.id);
+
+    await tracker.logSet(entry.id, { weight: 100, reps: 5 }, 'kg');
+    expect(await canFinish()).toBe(true);
+    await tracker.finishWorkout(workout.id);
+    expect(weightsAndReps(await setsOf(tracker, workout.id))).toEqual([
+      [60, 10],
+      [100, 5],
+    ]);
   });
 
   it("can't be finished once every Set logged has been deleted or gone with its Exercise", async () => {
@@ -113,18 +126,30 @@ describe('Workouts', () => {
     await tracker.removeExerciseFromWorkout(entries[1].id);
 
     await expect(tracker.finishWorkout(workout.id)).rejects.toThrow(
-      'A Workout needs a Set, or an Interval block started, to be finished',
+      'A Workout needs a working Set, or an Interval block started, to be finished',
     );
   });
 
-  it('can be finished with only warm-ups logged', async () => {
+  it('leave out an Exercise only warmed up once finished, its warm-ups with it', async () => {
     const tracker = createTracker(createTestDatabase());
-    const { workout, entry } = await startWorkoutWith(tracker, 'Squat');
-    await tracker.logSet(entry.id, { weight: 60, reps: 10, isWarmUp: true }, 'kg');
+    const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Bench Press']);
+    const [squat, bench] = entries;
+    await tracker.logSet(squat.id, { weight: 60, reps: 10, isWarmUp: true }, 'kg');
+    await tracker.logSet(squat.id, { weight: 100, reps: 5 }, 'kg');
+    await tracker.endExercise(squat.id);
+    await tracker.logSet(bench.id, { weight: 40, reps: 10, isWarmUp: true }, 'kg');
+    const [, { sets: benchSets }] = (await tracker.getWorkout(workout.id))!.entries;
 
     await tracker.finishWorkout(workout.id);
 
-    expect(await tracker.getWorkoutInProgress()).toBeNull();
+    expect(await exerciseNamesOf(tracker, workout.id)).toEqual(['Squat']);
+    expect(weightsAndReps(await setsOf(tracker, workout.id))).toEqual([
+      [60, 10],
+      [100, 5],
+    ]);
+    await expect(tracker.editSet(benchSets[0].id, { weight: 40, reps: 10 })).rejects.toThrow(
+      'No such Set',
+    );
   });
 
   it('are found as the Workout in progress until finished', async () => {

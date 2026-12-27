@@ -323,10 +323,11 @@ export function createSessionHistory(
     },
 
     // The Sets of each of these Exercises, warm-ups included, as logged in
-    // the most recent finished Workout with one of them: what a repeat goes by
-    // for an Exercise with no Set in the Workout it repeats. An Exercise can be
-    // in a Workout twice, so they come entry by entry, in the Workout's order.
-    // One never done has none.
+    // the most recent finished Workout with a working one of them: what a
+    // repeat goes by for an Exercise with none in the Workout it repeats. An
+    // Exercise can be in a Workout twice, so they come entry by entry, in the
+    // Workout's order, leaving out one only warmed up. An Exercise never done
+    // has none.
     async latestSetsOf(exerciseIds: string[]): Promise<Map<string, LoggedSet[][]>> {
       const found = new Map<string, LoggedSet[][]>();
       if (exerciseIds.length === 0) return found;
@@ -345,7 +346,7 @@ export function createSessionHistory(
         .where(
           and(
             inArray(exerciseEntries.exerciseId, [...new Set(exerciseIds)]),
-            setStillLogged(),
+            workingSetStillLogged(),
             finished(),
           ),
         )
@@ -384,7 +385,8 @@ export function createSessionHistory(
             { weight, weightUnit, reps, isWarmUp, isDrop },
           ]);
         }
-        found.set(exerciseId, [...entries.values()]);
+        const done = [...entries.values()].filter(each => workingSetsOf(each).length > 0);
+        found.set(exerciseId, done);
       }
       return found;
     },

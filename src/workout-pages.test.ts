@@ -44,6 +44,7 @@ function dueOn(pages: ReturnType<typeof workoutPages>) {
 }
 
 const set = { weight: 60, reps: 8 };
+const warmUp = { weight: 40, reps: 10, isWarmUp: true };
 
 // A Workout in progress: Bench Press and Barbell Row in a Superset, then
 // Dip, nothing logged.
@@ -196,7 +197,7 @@ describe('A Superset', () => {
     expect(pages).toMatchObject({ shown: 1, steps: ['done', 'here'], stepLine: '2 of 2' });
   });
 
-  it('has Done once each of its Exercises has a Set, filled once each would take a Set more', async () => {
+  it('has Done once each of its Exercises has a working Set, filled once each would take a Set more', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench, row } = await repeatOfBenchAndRow(tracker);
     const done = async () =>
@@ -208,6 +209,7 @@ describe('A Superset', () => {
       filled: false,
     });
     await tracker.confirmPlannedSet(bench.plannedSets[0].id, set);
+    await tracker.logSet(row.id, warmUp, 'kg');
     expect(await done()).toEqual({
       label: 'Next exercise: Dip',
       enabled: false,
@@ -238,15 +240,21 @@ describe('A Superset', () => {
 });
 
 describe('Done and Do another first', () => {
-  it('show on the latest Exercise, Done pressable once it has a Set', async () => {
+  it('show on the latest Exercise, Done pressable once it has a working Set', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench } = await repeatOfPushDay(tracker);
+    const notYet = {
+      'Bench Press': { label: 'Next exercise: Dip', enabled: false, filled: false },
+    };
 
     const before = await pagesOf(tracker, repeat.id);
-    expect(doneOn(before)).toEqual({
-      'Bench Press': { label: 'Next exercise: Dip', enabled: false, filled: false },
-    });
+    expect(doneOn(before)).toEqual(notYet);
     expect(before.doAnotherFirst).toBe('Picks an exercise to do now, with Bench Press after it');
+    // Warming up changes neither, so there's always a way on.
+    await tracker.logSet(bench.id, warmUp, 'kg');
+    const warmedUp = await pagesOf(tracker, repeat.id);
+    expect(doneOn(warmedUp)).toEqual(notYet);
+    expect(warmedUp.doAnotherFirst).toBe(before.doAnotherFirst);
 
     await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
     expect(doneOn(await pagesOf(tracker, repeat.id))['Bench Press']).toMatchObject({
@@ -254,11 +262,23 @@ describe('Done and Do another first', () => {
     });
   });
 
-  it("take Do another first away once the page on screen has a Set, a warm-up's too, and bring it back on the next", async () => {
+  it('leave Done greyed for an Exercise with nothing planned and only warm-ups', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout, entry } = await startWorkoutWith(tracker, 'Squat');
+    const done = async () => doneOn(await pagesOf(tracker, workout.id)).Squat;
+
+    await tracker.logSet(entry.id, warmUp, 'kg');
+    expect(await done()).toEqual({ label: 'Next', enabled: false, filled: false });
+
+    await tracker.logSet(entry.id, set, 'kg');
+    expect(await done()).toEqual({ label: 'Next', enabled: true, filled: true });
+  });
+
+  it('take Do another first away once the page on screen has a working Set, and bring it back on the next', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench, dip } = await repeatOfPushDay(tracker);
 
-    await tracker.logSet(bench.id, { weight: 40, reps: 10, isWarmUp: true }, 'kg');
+    await tracker.logSet(bench.id, set, 'kg');
     expect((await pagesOf(tracker, repeat.id)).doAnotherFirst).toBeNull();
 
     await tracker.endExercise(bench.id);
@@ -269,7 +289,7 @@ describe('Done and Do another first', () => {
     expect((await pagesOf(tracker, repeat.id)).doAnotherFirst).toBeNull();
   });
 
-  it("take Do another first away from a Superset's page once any of its Exercises has a Set", async () => {
+  it("take Do another first away from a Superset's page once any of its Exercises has a working Set", async () => {
     const tracker = createTracker(createTestDatabase());
     const { workout, bench } = await startBenchAndRow(tracker);
     expect((await pagesOf(tracker, workout.id)).doAnotherFirst).toBe(
@@ -282,6 +302,26 @@ describe('Done and Do another first', () => {
     const pages = await pagesOf(tracker, workout.id);
     expect(dueOn(pages)).toEqual(['Barbell Row']);
     expect(pages.doAnotherFirst).toBeNull();
+  });
+
+  it("are both off a Superset's page with one done and one only warmed up, until that's taken out", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout, bench, rowId } = await startBenchAndRow(tracker);
+    await tracker.logSet(bench.id, set, 'kg');
+    await tracker.logSet(rowId, warmUp, 'kg');
+    const waiting = await pagesOf(tracker, workout.id);
+    expect(waiting.doAnotherFirst).toBeNull();
+    expect(doneOn(waiting)['Bench Press + Barbell Row']).toMatchObject({ enabled: false });
+
+    await tracker.takeOutOfSuperset(rowId);
+
+    // Barbell Row comes next, with its warm-up.
+    expect(doneOn(await pagesOf(tracker, workout.id))).toEqual({
+      'Bench Press': { label: 'Next exercise: Barbell Row', enabled: true, filled: true },
+    });
+    await tracker.endExercise(bench.id);
+    const [, row] = (await tracker.getWorkout(workout.id))!.entries;
+    expect(row).toMatchObject({ id: rowId, state: 'current', sets: [{ isWarmUp: true }] });
   });
 
   it('fill Done once another Set would be a Set more', async () => {
@@ -337,6 +377,19 @@ describe('The stepper', () => {
     });
 
     await tracker.goToExercise(bench.id);
+    expect(await pagesOf(tracker, repeat.id)).toMatchObject({
+      steps: ['here', 'to do', 'to do'],
+      stepLine: '1 of 3',
+    });
+  });
+
+  it('has an Exercise put off after warming up as to do, until it has a working Set', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench, fly } = await repeatOfPushDay(tracker);
+    await tracker.logSet(bench.id, warmUp, 'kg');
+
+    await tracker.doExerciseNow(fly.id);
+
     expect(await pagesOf(tracker, repeat.id)).toMatchObject({
       steps: ['here', 'to do', 'to do'],
       stepLine: '1 of 3',

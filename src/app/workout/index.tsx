@@ -73,7 +73,8 @@ export default function WorkoutScreen() {
     await discardWorkout(tracker, alertPrompter, workout, close);
   };
 
-  // Nothing to record until a Set is logged, so the way out is discarding.
+  // Nothing to record until a working Set is logged, so the way out is
+  // discarding.
   const canFinish = canFinishWorkout(workout);
 
   // The chooser, to choose what to do next: the Workout's own Exercises still
@@ -98,8 +99,8 @@ export default function WorkoutScreen() {
             />
           ),
           // The exit that works now: one started by mistake is discarded from
-          // here. Once a Set is logged it's finished from here, and discarded
-          // only from Today's In progress card.
+          // here. Once a working Set is logged it's finished from here, and
+          // discarded only from Today's In progress card.
           headerRight: () => (
             <ExitButton
               canFinish={canFinish}
@@ -146,11 +147,11 @@ type ExitButtonProps = {
 };
 
 // The bar's way to end the Workout: Discard, red text with no fill, as Delete
-// workout is, or Finish once a Set is logged, tonal so the screen's one filled
-// button is what's to do next. Each is as wide as the wider of the two at any
-// font size, so the title stays put as one gives way to the other:
-// the one not offered is laid out under it, with no height, and disabled so
-// not even a keyboard presses it.
+// workout is, or Finish once a working Set is logged, tonal so the screen's one
+// filled button is what's to do next. Each is as wide as the wider of the two
+// at any font size, so the title stays put as one gives way to the other: the
+// one not offered is laid out under it, with no height, and disabled so not
+// even a keyboard presses it.
 function ExitButton({ canFinish, onFinish, onDiscard }: ExitButtonProps) {
   const finish = (
     <Button
@@ -412,9 +413,9 @@ function SupersetChips({ entries, dueId }: SupersetChipsProps) {
 type DoneProps = { entryId: string; done: DoneButton };
 
 // Done, under the latest page, reading "Next exercise: …", or just "Next" on
-// the last: the way past it, once each of its Exercises has a Set, through the
-// one due. Nothing else moves the Workout on. Made afresh for each page, so a
-// second tap before the next one shows can't end that one too.
+// the last: the way past it, once each of its Exercises has a working Set,
+// through the one due. Nothing else moves the Workout on. Made afresh for each
+// page, so a second tap before the next one shows can't end that one too.
 function Done({ entryId, done }: DoneProps) {
   const moving = useRef(false);
 
@@ -453,7 +454,7 @@ function EndPage({ canFinish, onFinish, onAdd }: EndPageProps) {
         message={
           canFinish
             ? 'Finish the workout, or add another exercise.'
-            : 'Nothing is logged yet: add an exercise, or discard the workout.'
+            : 'No working sets yet: add an exercise, or discard the workout.'
         }
       />
       {canFinish && <Button size="large" icon="check" label="Finish workout" onPress={onFinish} />}

@@ -11,7 +11,6 @@ import {
   eq,
   inArray,
   isNotNull,
-  notInArray,
   sql,
   type SQL,
 } from 'drizzle-orm';
@@ -46,7 +45,6 @@ import {
 import {
   finished,
   inProgress,
-  setStillLogged,
   workingSetsOf,
   type LoggedSet,
   type SessionHistory,
@@ -257,13 +255,13 @@ export function canWarmUp({ sets: logged }: { sets: Pick<WorkoutSet, 'isWarmUp'>
   return workingSetsOf(logged).length === 0;
 }
 
-// A Workout can be finished only once a Set is logged in it, warm-ups
-// included, or an Interval block is started; one with nothing done is
-// discarded instead, so History never marks a day with nothing done.
-// finishWorkout enforces it; screens use it to decide whether to offer Finish
-// or Discard.
+// A Workout can be finished only once one of its Exercises is done: a working
+// Set logged, or an Interval block started. One with nothing done, or only
+// warm-ups, is discarded instead, so History never marks a day with nothing
+// done. finishWorkout enforces it; screens use it to decide whether to offer
+// Finish or Discard.
 export function canFinishWorkout(workout: Pick<Workout, 'entries'>): boolean {
-  return workout.entries.some(entry => currentExercise.endsAs(entry) === 'done');
+  return workout.entries.some(entry => currentExercise.isDone(entry));
 }
 
 // A Workout can be added to a date before today's, to backfill a session that
@@ -325,7 +323,9 @@ function plannedBlockOf(inBlock: InBlock): PlannedBlock {
 // ahead of them, and drops after the Set they dropped from, as they were done.
 // Those of a day heavier than the best, for fewer reps, may be too heavy to be
 // either beside it: a warm-up heavier than it, or a drop no lighter, is left out.
+// With no working Set there are none to plan, nor to warm up for.
 function plannedFrom(logged: LoggedSet[], best: SessionSet | undefined): LoggedSet[] {
+  if (workingSetsOf(logged).length === 0) return [];
   const planned = logged.flatMap(({ weight, weightUnit, reps, isWarmUp, isDrop }): LoggedSet[] => {
     const done = { weight, weightUnit, reps, isWarmUp, isDrop };
     if (!best) return [done];
@@ -580,38 +580,11 @@ export function createWorkouts({
       .where(eq(exerciseEntries.workoutId, workoutId));
   }
 
-  // Whether anything is done in the Workout: a Set logged, or an Interval
-  // block started.
-  function hasSomethingDone(tx: TrackerDatabase, workoutId: string): boolean {
-    const logged = tx
-      .select({ id: sets.id })
-      .from(sets)
-      .innerJoin(exerciseEntries, eq(sets.exerciseEntryId, exerciseEntries.id))
-      .where(and(eq(exerciseEntries.workoutId, workoutId), setStillLogged()))
-      .get();
-    return logged !== undefined || startedBlockEntriesOf(tx, workoutId).length > 0;
-  }
-
-  // The Workout's Exercise entries in an Interval block that's started.
-  function startedBlockEntriesOf(tx: TrackerDatabase, workoutId: string): string[] {
-    return tx
-      .select({ id: exerciseEntries.id })
-      .from(exerciseEntries)
-      .innerJoin(intervalBlocks, eq(exerciseEntries.intervalBlockId, intervalBlocks.id))
-      .where(
-        and(
-          eq(exerciseEntries.workoutId, workoutId),
-          notDeleted(exerciseEntries),
-          isNotNull(intervalBlocks.startedAt),
-        ),
-      )
-      .all()
-      .map(({ id }) => id);
-  }
-
   // For a transaction that has just taken Sets from an Exercise entry: throws,
-  // rolling it back, if that left the entry's Workout finished with no Set,
-  // since a finished Workout keeps at least one.
+  // rolling it back, if that left the entry's Workout finished with no Set nor
+  // Interval block, since a finished Workout keeps at least one. A warm-up is
+  // enough: once it's in History, what's in a Workout is the lifter's to put
+  // right, and nothing goes by itself.
   function requireFinishedWorkoutKeepsASet(tx: TrackerDatabase, exerciseEntryId: string) {
     const workout = tx
       .select({ id: workouts.id })
@@ -619,7 +592,7 @@ export function createWorkouts({
       .innerJoin(workouts, eq(exerciseEntries.workoutId, workouts.id))
       .where(and(eq(exerciseEntries.id, exerciseEntryId), finished()))
       .get();
-    if (workout && !hasSomethingDone(tx, workout.id)) {
+    if (workout && !entryFactsOf(tx, workout.id).some(entry => entry.hasSets)) {
       throw new Error(
         'A finished Workout keeps a Set or an Interval block: delete the Workout instead',
       );
@@ -857,24 +830,24 @@ export function createWorkouts({
 
   // What repeating a finished Workout starts with: its Exercises in its order,
   // each with as many Sets planned as were logged there, its working Sets at
-  // the Exercise's best Set ever (see plannedFrom). An Exercise with no Set in
-  // it, added from History since, as finishing leaves out those skipped, has
-  // the Sets of the most recent Workout it was done in instead, entry by entry.
-  // One never done comes along with nothing planned. It stays in the Workout's
-  // Category.
+  // the Exercise's best Set ever (see plannedFrom). An Exercise not done in it
+  // (see currentExercise.isDone), added from History since, as finishing leaves
+  // those out, or finished with warm-ups alone before it did, has the Sets of
+  // the most recent Workout it was done in instead, entry by entry. One never
+  // done comes along with nothing planned. It stays in the Workout's Category.
   async function repeatPlanOf(workoutId: string) {
     const [source] = await reads.findWorkouts(and(eq(workouts.id, workoutId), finished()));
     if (!source) throw new Error('No such finished Workout');
     const withSets = source.entries.filter(entry => !entry.inBlock);
     const done = new Set(
-      withSets.filter(entry => entry.state === 'done').map(entry => entry.exercise.id),
+      withSets.filter(entry => currentExercise.isDone(entry)).map(entry => entry.exercise.id),
     );
-    const skipped = withSets
+    const notDone = withSets
       .map(entry => entry.exercise.id)
       .filter(exerciseId => !done.has(exerciseId));
-    const lastDone = await history.latestSetsOf(skipped);
+    const lastDone = await history.latestSetsOf(notDone);
     const best = await history.bestSetsOf(withSets.map(entry => entry.exercise.id));
-    // How many of each skipped Exercise's entries are planned so far.
+    // How many of the entries of each Exercise not done are planned so far.
     const planned = new Map<string, number>();
     const plan: WorkoutPlan = source.entries.map(entry => {
       const { exercise, supersetId, inBlock, sets: logged } = entry;
@@ -1078,7 +1051,7 @@ export function createWorkouts({
   // Soft-deletes these Exercise entries and their Sets, one after another,
   // taking them out of their Workout. In one in progress, where it stands
   // moves on as removing each one moves it (see currentExercise.remove).
-  // Refused when it leaves a finished Workout with nothing done.
+  // Refused when it leaves a finished Workout with nothing in it.
   function removeEntries(tx: TrackerDatabase, entryIds: string[]) {
     let workoutId: string | undefined;
     for (const entryId of entryIds) {
@@ -1176,10 +1149,10 @@ export function createWorkouts({
       });
     },
 
-    // Done: moves on from the latest Exercise once a Set is logged for it, to
-    // the next one still to do, which becomes current and the latest, or to
-    // the end with none left. Refused for any other Exercise, so a second tap
-    // can't end the next one too, and for one with no Set.
+    // Done: moves on from the latest Exercise once a working Set is logged for
+    // it, to the next one still to do, which becomes current and the latest, or
+    // to the end with none left. Refused for any other Exercise, so a second
+    // tap can't end the next one too, and for one with no working Set.
     async endExercise(exerciseEntryId: string): Promise<void> {
       const at = now();
       db.transaction(tx => {
@@ -1195,7 +1168,7 @@ export function createWorkouts({
 
     // Does an Exercise still to do now, out of the Workout's order: it moves to
     // the place the lifter has reached and becomes current and the latest, the
-    // one put off coming next when it has no Set. Refused for a done
+    // one put off coming next when it has no working Set. Refused for a done
     // Exercise: adding the same Exercise again does more of it.
     async doExerciseNow(exerciseEntryId: string): Promise<void> {
       db.transaction(tx => makeMove(tx, exerciseEntryId, currentExercise.doNow));
@@ -1242,7 +1215,7 @@ export function createWorkouts({
     // the Workout in progress, as "Superset with…" does: one from the library,
     // added, or one of the Workout's still to do, which leaves any Superset
     // it was in. It goes right after the Superset's Exercises, or after the
-    // Exercise, which starts a Superset with it. Refused for one with Sets.
+    // Exercise, which starts a Superset with it. Refused for one that's done.
     // Gives back the entry that joined.
     async supersetWith(
       exerciseEntryId: string,
@@ -1422,9 +1395,9 @@ export function createWorkouts({
 
     // Adds the Exercise to the Workout. In one in progress it becomes current
     // and the latest, at the place the lifter has reached in its order: just
-    // after the latest Exercise when that has Sets, just before it when it has
-    // none, as the new one is done first, and at the end once the end is
-    // reached. A finished Workout gets it at the end.
+    // after the latest Exercise when that has a working Set, just before it
+    // when it has none, as the new one is done first, and at the end once the
+    // end is reached. A finished Workout gets it at the end.
     async addExerciseToWorkout(workoutId: string, exerciseId: string): Promise<{ id: string }> {
       return db.transaction(tx => {
         const [id] = addEntries(tx, workoutId, [{ exerciseId }]);
@@ -1593,33 +1566,24 @@ export function createWorkouts({
           .where(and(eq(workouts.id, id), inProgress()))
           .get();
         if (!workout) throw new Error('That Workout is not in progress');
-        if (!hasSomethingDone(tx, id))
-          throw new Error('A Workout needs a Set, or an Interval block started, to be finished');
+        const entries = entryFactsOf(tx, id);
+        if (!entries.some(entry => entry.isDone)) {
+          throw new Error(
+            'A Workout needs a working Set, or an Interval block started, to be finished',
+          );
+        }
         endRunningBlocks(tx, id, finishedAt);
         // Only what was done is recorded: no planned Sets, and no Exercise
-        // with no Set logged nor in a block started, so History and the next
-        // repeat leave out what was skipped (ADR 0003's amendment).
+        // that isn't done, whose warm-ups go with it, so History and the next
+        // repeat leave out what was skipped (ADR 0003's amendments).
         softDelete(
           tx,
           plannedSets,
           inArray(plannedSets.exerciseEntryId, entryIdsOf(tx, id)),
           finishedAt,
         );
-        const withASet = tx
-          .select({ id: sets.exerciseEntryId })
-          .from(sets)
-          .where(and(inArray(sets.exerciseEntryId, entryIdsOf(tx, id)), notDeleted(sets)));
-        const kept = startedBlockEntriesOf(tx, id);
-        softDelete(
-          tx,
-          exerciseEntries,
-          and(
-            eq(exerciseEntries.workoutId, id),
-            notInArray(exerciseEntries.id, withASet),
-            notInArray(exerciseEntries.id, kept),
-          ),
-          finishedAt,
-        );
+        const leftOut = entries.filter(entry => !entry.isDone).map(entry => entry.id);
+        softDelete(tx, exerciseEntries, inArray(exerciseEntries.id, leftOut), finishedAt);
         endLoneSupersets(tx, { workoutId: id });
         // The rest and the current Exercise belong to the Workout in
         // progress, so they end here too.

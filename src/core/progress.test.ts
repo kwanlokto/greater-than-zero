@@ -1,6 +1,7 @@
 import { createTestDatabase } from './test-database';
 import {
   clockAt,
+  doWarmUpOnly,
   doWorkout,
   findExerciseByName,
   startWorkoutWith,
@@ -52,7 +53,7 @@ describe('Progress of a weighted Exercise', () => {
       { weight: 105, reps: 3 },
     ]);
     clock.setTime('2026-09-21T18:00:00');
-    await doWorkout(tracker, 'Bench Press', [{ weight: 60, reps: 10, isWarmUp: true }]);
+    await doWarmUpOnly(tracker, 'Bench Press', { weight: 60, reps: 10 });
     clock.setTime('2026-09-22T18:00:00');
     const deleted = await doWorkout(tracker, 'Bench Press', [{ weight: 150, reps: 1 }]);
     await tracker.deleteWorkout(deleted.id);
@@ -199,7 +200,7 @@ describe('Exercises to chart', () => {
     clock.setTime('2026-09-21T18:00:00');
     await doWorkout(tracker, 'Squat', [{ weight: 140, reps: 5 }]);
     clock.setTime('2026-09-22T18:00:00');
-    await doWorkout(tracker, 'Deadlift', [{ weight: 60, reps: 5, isWarmUp: true }]);
+    await doWarmUpOnly(tracker, 'Deadlift', { weight: 60, reps: 5 });
     const { entry } = await startWorkoutWith(tracker, 'Pull-up');
     await tracker.logSet(entry.id, { weight: null, reps: 8 }, 'kg');
 

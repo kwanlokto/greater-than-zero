@@ -138,7 +138,7 @@ describe('The Next set', () => {
     const tracker = createTracker(createTestDatabase());
     const { workoutId, bench, dip } = await repeatOfBenchDay(tracker);
     expect(await nextOf(tracker, workoutId, dip.id)).toBeUndefined();
-    await confirmNext(tracker, workoutId, bench.id);
+    await tracker.logSet(bench.id, { weight: 60, reps: 8 }, 'kg');
 
     await tracker.finishWorkout(workoutId);
 
@@ -202,7 +202,7 @@ describe('The plan running out', () => {
     expect([drop?.kind, drop?.setMoreFrom]).toEqual(['drop', setMore]);
   });
 
-  it("starts the Set more blank when only the plan's warm-ups were logged", async () => {
+  it("isn't done with only the plan's warm-ups logged: the next Set is the first", async () => {
     const tracker = createTracker(createTestDatabase());
     const { workoutId, bench } = await repeatOfBenchDay(tracker);
     for (let set = 0; set < 5; set++) await confirmNext(tracker, workoutId, bench.id);
@@ -210,11 +210,15 @@ describe('The plan running out', () => {
     const [logged] = await entriesOf(tracker, workoutId);
     for (const set of logged.sets.filter(each => !each.isWarmUp)) await tracker.deleteSet(set.id);
 
-    const next = await nextOf(tracker, workoutId, bench.id);
-    expect([next?.planDone, next?.setMoreFrom]).toEqual([true, undefined]);
+    expect(await nextOf(tracker, workoutId, bench.id)).toMatchObject({
+      heading: 'Set 1',
+      planDone: false,
+      isSetMore: false,
+      setMoreFrom: undefined,
+    });
   });
 
-  it('makes another Set a Set more once there are Sets and nothing planned is left', async () => {
+  it('makes another Set a Set more once there is a working Set and nothing planned is left', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workoutId, bench } = await repeatOfBenchDay(tracker);
     const isSetMore = async (entryId: string, workout = workoutId) =>
@@ -225,11 +229,12 @@ describe('The plan running out', () => {
     expect(await isSetMore(bench.id)).toBe(true);
     await tracker.discardWorkout(workoutId);
 
-    // With nothing ever planned, from the first Set on.
+    // With nothing ever planned, from the first working Set on.
     const {
       workout,
       entries: [squat],
     } = await startWorkoutWithEach(tracker, ['Squat']);
+    await tracker.logSet(squat.id, { weight: 60, reps: 5, isWarmUp: true }, 'kg');
     expect(await isSetMore(squat.id, workout.id)).toBe(false);
     await tracker.logSet(squat.id, { weight: 100, reps: 5 }, 'kg');
     expect(await isSetMore(squat.id, workout.id)).toBe(true);
@@ -448,6 +453,7 @@ describe('A warm-up', () => {
     const known = await nextOf(tracker, workout.id, bench.id);
     expect(known?.startsFrom).toEqual({ weight: 50, weightUnit: 'kg', reps: 10 });
     await tracker.logSet(bench.id, { weight: 50, reps: 10, isWarmUp: true }, 'kg');
+    await tracker.logSet(bench.id, { weight: 100, reps: 8 }, 'kg');
     await tracker.endExercise(bench.id);
 
     await tracker.startWarmUp(squat.id);

@@ -1,5 +1,12 @@
 import { createTestDatabase } from './test-database';
-import { clockAt, doWorkout, entryToLog, startWorkoutWith, weightsAndReps } from './test-helpers';
+import {
+  clockAt,
+  doWarmUpOnly,
+  doWorkout,
+  entryToLog,
+  startWorkoutWith,
+  weightsAndReps,
+} from './test-helpers';
 import { createTracker, type Tracker } from './tracker';
 
 describe('Last time', () => {
@@ -67,7 +74,7 @@ describe('Last time', () => {
     const tracker = createTracker(createTestDatabase(), { now: clock.now });
     await doWorkout(tracker, 'Deadlift', [{ weight: 140, reps: 3 }]);
     clock.setTime('2026-09-11T18:00:00-04:00');
-    await doWorkout(tracker, 'Deadlift', [{ weight: 60, reps: 5, isWarmUp: true }]);
+    await doWarmUpOnly(tracker, 'Deadlift', { weight: 60, reps: 5 });
 
     const lastTime = await lastTimeInNewWorkout(tracker, 'Deadlift');
 

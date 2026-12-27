@@ -1,6 +1,6 @@
 import {
-  endsAs,
   groupsOf,
+  isDone,
   readClock,
   type ClockReading,
   type EntryToLog,
@@ -48,13 +48,14 @@ export type WorkoutPage =
   | { kind: 'end'; key: 'end' };
 
 // Done, under the latest page: what it says, naming the page it goes to (see
-// doneLabel); whether it can be pressed, once each of its Exercises has a Set;
-// and whether it's filled, once another Set of each would be a Set more and
-// moving on is the thing to do.
+// doneLabel); whether it can be pressed, once each of its Exercises is done,
+// with a working Set; and whether it's filled, once another Set of each would
+// be a Set more and moving on is the thing to do.
 export type DoneButton = { label: string; enabled: boolean; filled: boolean };
 
-// Where each page stands on the stepper: done once it has Sets, or its block
-// is started, here when it's on screen, to do otherwise.
+// Where each page stands on the stepper: done once one of its Exercises is,
+// with a working Set, or its block is started; here when it's on screen; to do
+// otherwise, warmed up or not.
 export type Step = 'done' | 'here' | 'to do';
 
 export type WorkoutPages = {
@@ -67,8 +68,11 @@ export type WorkoutPages = {
   // Do another first, the button that puts the latest page off for another
   // Exercise, by its TalkBack hint; null where it isn't offered. It's on the
   // latest page only while it's on screen, and only until something is done
-  // there: a Set of any of its Exercises, or its block started. From then on
-  // Done is the way on (#94).
+  // there: a working Set of any of its Exercises, or its block started. From
+  // then on Done is the way on (#94). Warming up takes it away no more than it
+  // lets Done be pressed. In a Superset one Exercise done takes it away while
+  // Done waits for the rest: one that can't be done now is taken out of the
+  // Superset, to come next.
   doAnotherFirst: string | null;
   // One step for each of the Workout's pages, in its order, and the line
   // under them: "3 of 6", or "All 6" at the end. Like Do another first, they
@@ -110,7 +114,7 @@ export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutP
           index === latest
             ? {
                 label,
-                enabled: entries.every(entry => entry.sets.length > 0),
+                enabled: entries.every(isDone),
                 filled: entries.every(entry => nextSetOf(entry)?.isSetMore ?? false),
               }
             : null,
@@ -129,17 +133,17 @@ export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutP
   return {
     pages,
     shown,
-    // On the latest page, before a Set is logged there or its block started,
-    // as Done moves on from then.
+    // On the latest page, before a working Set is logged there or its block
+    // started, as Done moves on from then.
     doAnotherFirst:
       page !== undefined &&
       page.kind !== 'end' &&
       onScreen === latest &&
-      !page.entries.some(somethingDone)
+      !page.entries.some(isDone)
         ? doAnotherFirstHint(page.entries)
         : null,
     steps: all.map((page, index) =>
-      index === onScreen ? 'here' : page.some(somethingDone) ? 'done' : 'to do',
+      index === onScreen ? 'here' : page.some(isDone) ? 'done' : 'to do',
     ),
     stepLine: onScreen !== -1 ? `${onScreen + 1} of ${count}` : count === 1 ? '1 of 1' : `All ${count}`,
   };
@@ -148,11 +152,6 @@ export function workoutPages(workout: WorkoutToLog, swipedTo?: string): WorkoutP
 // An Exercise drawn as the current one (see WorkoutPage).
 function drawn(entry: EntryToLog): EntryToLog {
   return { ...entry, state: 'current' };
-}
-
-// Whether an Exercise has a Set, or its block is started.
-function somethingDone(entry: EntryToLog): boolean {
-  return endsAs(entry) === 'done';
 }
 
 // A block's page at a moment: where its clock stands; Done, on the latest

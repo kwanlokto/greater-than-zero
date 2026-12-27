@@ -2,6 +2,7 @@ import { createTestDatabase } from '@/core/test-database';
 import {
   clockAt,
   createCategoryCalled,
+  doWarmUpOnly,
   doWorkoutWithEach,
   findExerciseByName,
   startTestWorkout,
@@ -190,7 +191,7 @@ describe('Workout labels', () => {
     );
   });
 
-  it('says how many Exercises finishing leaves out, and nothing when they all have a Set', async () => {
+  it('says how many Exercises finishing leaves out, and nothing when they all have a working Set', async () => {
     const tracker = createTracker(createTestDatabase());
     const done = await doWorkoutWithEach(tracker, ['Squat', 'Lunge', 'Leg Press']);
     const { id } = await tracker.startWorkout({ repeatOf: done.id });
@@ -198,12 +199,14 @@ describe('Workout labels', () => {
     const leftOut = async () => exercisesLeftOut(await read(tracker, id));
     const set = { weight: 100, reps: 5 };
 
-    // The two still to do have no Set.
+    // The two still to do have no Set, or only a warm-up.
     await tracker.logSet(squat.id, set, 'kg');
-    expect(await leftOut()).toBe('2 exercises with no sets will be left out.');
+    expect(await leftOut()).toBe('2 exercises with no working sets will be left out.');
     await tracker.endExercise(squat.id);
+    await tracker.logSet(lunge.id, { ...set, isWarmUp: true }, 'kg');
+    expect(await leftOut()).toBe('2 exercises with no working sets will be left out.');
     await tracker.logSet(lunge.id, set, 'kg');
-    expect(await leftOut()).toBe('1 exercise with no sets will be left out.');
+    expect(await leftOut()).toBe('1 exercise with no working sets will be left out.');
     await tracker.endExercise(lunge.id);
     await tracker.logSet(legPress.id, set, 'kg');
     expect(await leftOut()).toBeUndefined();
@@ -220,7 +223,7 @@ describe('Workout labels', () => {
     await tracker.addExerciseToWorkout(workout.id, dip.id);
     await addBurpeeBlock(tracker, workout.id);
     expect(await leftOut()).toBe(
-      '1 exercise with no sets and 2 interval blocks not started will be left out.',
+      '1 exercise with no working sets and 2 interval blocks not started will be left out.',
     );
 
     const { entries } = await read(tracker, workout.id);
@@ -228,7 +231,7 @@ describe('Workout labels', () => {
     await tracker.doExerciseNow(blockEntry.id);
     await tracker.startIntervalBlock(block.id);
     expect(await leftOut()).toBe(
-      '1 exercise with no sets and 1 interval block not started will be left out.',
+      '1 exercise with no working sets and 1 interval block not started will be left out.',
     );
   });
 
@@ -281,6 +284,13 @@ describe('Workout labels', () => {
     ]);
     expect(dipSkipped.entries.map(entry => entry.state)).toEqual(['done']);
     expect(doneWorkoutSummary(dipSkipped)).toBe(`${times} · 1 exercise · 2 sets`);
+  });
+
+  it('counts an Exercise only warmed up in a Workout already in History, as it always has', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { id } = await doWarmUpOnly(tracker, 'Squat', { weight: 60, reps: 10 });
+
+    expect(doneWorkoutSummary(await read(tracker, id))).toContain(' · 1 exercise · 1 set');
   });
 
   it("leaves a finished Workout's Interval blocks out of its summary, which has a line each", async () => {

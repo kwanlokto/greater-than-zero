@@ -121,7 +121,20 @@ describe('Making a Superset', () => {
     ]);
   });
 
-  it('refuses an Exercise that already has Sets', async () => {
+  it('takes one put off after warming up, its warm-ups with it', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Bench Press']);
+    const [squat, bench] = entries;
+    await tracker.logSet(squat.id, { ...set, isWarmUp: true }, 'kg');
+    await tracker.doExerciseNow(bench.id);
+
+    await tracker.supersetWith(bench.id, { entryId: squat.id });
+
+    expect(await shapeOf(tracker, workout.id)).toEqual([['Bench Press', 'Squat']]);
+    expect((await entryNamed(tracker, workout.id, 'Squat')).sets).toHaveLength(1);
+  });
+
+  it('refuses an Exercise that already has a working Set', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Bench Press']);
     const [squat, bench] = entries;
@@ -129,7 +142,7 @@ describe('Making a Superset', () => {
     await tracker.endExercise(squat.id);
 
     await expect(tracker.supersetWith(bench.id, { entryId: squat.id })).rejects.toThrow(
-      "An exercise with sets can't join a superset",
+      "An exercise with working sets can't join a superset",
     );
     expect(await shapeOf(tracker, workout.id)).toEqual(['Squat', 'Bench Press']);
   });
@@ -232,14 +245,16 @@ describe('Doing a Superset', () => {
     expect(await restEnd()).toBeNull();
   });
 
-  it('moves on with Done only once each of its Exercises has a Set', async () => {
+  it('moves on with Done only once each of its Exercises has a working Set', async () => {
     const tracker = createTracker(createTestDatabase());
     const workout = await startSuperset(tracker, ['Bench Press', 'Barbell Row'], ['Squat']);
     await logCurrent(tracker, workout.id);
+    // Barbell Row, due now, is only warmed up.
+    await logCurrent(tracker, workout.id, { ...set, isWarmUp: true });
     const current = async () => (await tracker.getWorkout(workout.id))?.currentEntryId ?? '';
 
     await expect(tracker.endExercise(await current())).rejects.toThrow(
-      'Log a set of each exercise before moving on',
+      'Log a working set of each exercise before moving on',
     );
 
     await logCurrent(tracker, workout.id);
@@ -300,11 +315,14 @@ describe('Doing a Superset', () => {
 });
 
 describe('Undoing a Superset', () => {
-  it('takes out an Exercise still to do, which comes next after it', async () => {
+  it('takes out an Exercise still to do, warmed up or not, which comes next after it', async () => {
     const tracker = createTracker(createTestDatabase());
     const workout = await startSuperset(tracker, ['Bench Press', 'Barbell Row', 'Barbell Curl']);
+    const row = await entryNamed(tracker, workout.id, 'Barbell Row');
+    await tracker.goToExercise(row.id);
+    await tracker.logSet(row.id, { ...set, isWarmUp: true }, 'kg');
 
-    await tracker.takeOutOfSuperset((await entryNamed(tracker, workout.id, 'Barbell Row')).id);
+    await tracker.takeOutOfSuperset(row.id);
 
     expect(await shapeOf(tracker, workout.id)).toEqual([
       ['Bench Press', 'Barbell Curl'],
@@ -338,10 +356,11 @@ describe('Undoing a Superset', () => {
     expect((await standingOf(tracker, workout.id)).current).toBe('Barbell Row');
   });
 
-  it('leaves an Exercise with no Set out at Finish, and the Superset with it', async () => {
+  it('leaves an Exercise only warmed up out at Finish, and the Superset with it', async () => {
     const tracker = createTracker(createTestDatabase());
     const workout = await startSuperset(tracker, ['Bench Press', 'Barbell Row'], ['Squat']);
     await logCurrent(tracker, workout.id);
+    await logCurrent(tracker, workout.id, { ...set, isWarmUp: true });
     await tracker.goToExercise((await entryNamed(tracker, workout.id, 'Bench Press')).id);
     await logCurrent(tracker, workout.id);
 

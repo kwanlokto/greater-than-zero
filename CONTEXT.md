@@ -25,7 +25,7 @@ A Split Notch comes with, switched on and off as it is and never copied: its nam
 _Avoid_: Template, preset, program
 
 **Repeat**:
-To start a Workout from a finished one. The new Workout is an editable copy that keeps the Category and its Supersets and plans Sets for each Exercise from those logged that day, or for an Exercise added to it since with no Set, in the last Workout it was done in: the warm-ups first, as they were done, then as many working Sets, each at the Exercise's Best set, with any drops after the Set they dropped from, as they were done. A warm-up heavier than the Best set, or a drop no lighter, is left out. An Exercise with no Set that day was left out, so isn't in it to bring.
+To start a Workout from a finished one. The new Workout is an editable copy that keeps the Category and its Supersets and plans Sets for each Exercise from those logged that day, or for an Exercise with no working Set there, such as one added to it since, in the last Workout it was done in: the warm-ups first, as they were done, then as many working Sets, each at the Exercise's Best set, with any drops after the Set they dropped from, as they were done. A warm-up heavier than the Best set, or a drop no lighter, is left out. An Exercise with no working Set that day was left out at Finish, so isn't in it to bring.
 _Avoid_: Copy, clone, template
 
 **Best set**:
@@ -37,7 +37,7 @@ About how long a Workout takes, as a range of minutes, shown wherever one is sta
 _Avoid_: Duration, estimate, average time
 
 **Planned set**:
-A Set filled in ahead in a Workout in progress, warm-ups and Drop sets among them. It becomes a Set only when the lifter confirms it; there's no skipping a working one, as Next exercise ends the Exercise with the rest unlogged, and they stay planned for going back to. A planned warm-up or drop the lifter doesn't want is dropped for good by Cancel warm-up or Cancel drop, and the drops planned after a drop go with it. The current Exercise's plan is done once none is left and one of its logged Sets came from the plan.
+A Set filled in ahead in a Workout in progress, warm-ups and Drop sets among them. It becomes a Set only when the lifter confirms it; there's no skipping a working one, as Next exercise ends the Exercise with the rest unlogged, and they stay planned for going back to. A planned warm-up or drop the lifter doesn't want is dropped for good by Cancel warm-up or Cancel drop, and the drops planned after a drop go with it. The current Exercise's plan is done once none is left and one of its logged working Sets came from the plan.
 _Avoid_: Target, draft set
 
 **Next set**:
@@ -53,7 +53,7 @@ Exercises done against a clock rather than as Sets: HIIT, Tabata, EMOM or AMRAP,
 _Avoid_: Circuit (that's a Superset), Timer, workout (it's part of one)
 
 **Warm-up**:
-A Set done ahead of an Exercise's working Sets, lighter than they are, to get ready for them. It's a Set like any other, with a rest after it, but it has no number among the working Sets and stays out of the Best set, Last time, "Ready to go heavier" and Progress. Pressing Warm-up, there until the Exercise has a working Set, puts one under way: it's the Next set, ahead of those planned and using up none of them, and the Workout keeps it as it keeps a drop, until it's logged, the lifter cancels it or another Exercise is current. It starts a step up to the first working Set planned, or with none to the Best set: at half its weight for 10 reps, the second at 70% for 5, any after at 85% for 3.
+A Set done ahead of an Exercise's working Sets, lighter than they are, to get ready for them. It's a Set like any other, with a rest after it, but it has no number among the working Sets and stays out of the Best set, Last time, "Ready to go heavier" and Progress. Warming up for an Exercise isn't doing it: with only warm-ups it's still to do, and Finish leaves it out with them. Pressing Warm-up, there until the Exercise has a working Set, puts one under way: it's the Next set, ahead of those planned and using up none of them, and the Workout keeps it as it keeps a drop, until it's logged, the lifter cancels it or another Exercise is current. It starts a step up to the first working Set planned, or with none to the Best set: at half its weight for 10 reps, the second at 70% for 5, any after at 85% for 3.
 _Avoid_: Warm-up set, feeder set
 
 **Drop set**:
@@ -71,7 +71,7 @@ _Avoid_: Cue, tip, instructions; notes on a Workout's Exercise (those were remov
 One Exercise as done in one Workout, holding the Sets logged for it. "Entry" on its own always means this.
 
 **The Workout's order**:
-The order of a Workout's Exercises, which a repeat follows. It becomes the order they were done in: an Exercise done ahead of its place, or added, moves to the place the lifter has reached. A Superset's Exercises stay together in it, in the Superset's order: one joining goes after the last of them, and one taken out goes right after the Superset, or right before it once it has Sets. So the order falls into groups, each an Exercise on its own, or a Superset's or an Interval block's Exercises together, which moves as one (a group of the order, never a Muscle group). On the Workout screen a group is a page.
+The order of a Workout's Exercises, which a repeat follows. It becomes the order they were done in: an Exercise done ahead of its place, or added, moves to the place the lifter has reached. A Superset's Exercises stay together in it, in the Superset's order: one joining goes after the last of them, and one taken out goes right after the Superset, or right before it once it has a working Set. So the order falls into groups, each an Exercise on its own, or a Superset's or an Interval block's Exercises together, which moves as one (a group of the order, never a Muscle group). On the Workout screen a group is a page.
 _Avoid_: Routine (that's a Category)
 
 **Current Exercise**:
@@ -79,11 +79,11 @@ The one Exercise of a Workout in progress on its screen, and the only one a Set 
 _Avoid_: Active exercise, next up (that's a Category)
 
 **Latest Exercise**:
-The furthest Exercise the lifter has reached in a Workout in progress, and the only one with Next exercise, the button that moves on; a Superset or an Interval block is reached as one, all of its Exercises together, and its page has the button. It names what's next, or reads just Next when nothing is; the code and the ADRs call it Done. Next exercise, once each of its Exercises has a Set, or once the block is over, makes the next Exercise still to do both current and latest, or with none reaches the end. Nothing does so by itself: once the plan is done the Workout stays on the Exercise until the lifter presses it. Swiping forward goes no further than it, or than the end once that's reached.
+The furthest Exercise the lifter has reached in a Workout in progress, and the only one with Next exercise, the button that moves on; a Superset or an Interval block is reached as one, all of its Exercises together, and its page has the button. It names what's next, or reads just Next when nothing is; the code and the ADRs call it Done. Next exercise, once each of its Exercises has a working Set, or once the block is over, makes the next Exercise still to do both current and latest, or with none reaches the end. Nothing does so by itself: once the plan is done the Workout stays on the Exercise until the lifter presses it. Swiping forward goes no further than it, or than the end once that's reached.
 _Avoid_: Last exercise (that's the last in the Workout's order), Exercise left, closed (both gone with #78)
 
 **To do, done, skipped**:
-Where the Exercises of a Workout in progress stand besides the current one: to do with no Set, done with Sets, or in an Interval block once it's started. Finishing leaves out every Exercise with no Set, so a finished Workout's Exercises are done, but for one added to it from History that has none yet, which is skipped.
+Where the Exercises of a Workout in progress stand besides the current one: done with a working Set, or in an Interval block once it's started, and to do until then, warmed up or not. Finishing leaves out every Exercise still to do, any warm-ups with it, so a finished Workout's Exercises are done, but for one added to it from History that has no Set yet, which is skipped. Only finishing leaves any out: one corrected in History to warm-ups alone stays, and counts as done there.
 
 **Meal**:
 Something eaten at one time, made of Food items. It counts once it has a Food item: until then it's listed on its day, adds nothing to the day's totals and isn't offered to copy.

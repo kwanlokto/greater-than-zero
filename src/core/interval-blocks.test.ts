@@ -543,13 +543,13 @@ describe('Finishing a Workout with blocks', () => {
     });
   });
 
-  it('needs a Set or a started block', async () => {
+  it('needs a working Set or a started block', async () => {
     const { tracker } = fresh();
     const workout = await tracker.startWorkout();
     await tracker.addIntervalBlock(workout.id, await setUp(tracker, hiit, ['Burpee']));
 
     await expect(tracker.finishWorkout(workout.id)).rejects.toThrow(
-      'A Workout needs a Set, or an Interval block started, to be finished',
+      'A Workout needs a working Set, or an Interval block started, to be finished',
     );
   });
 });

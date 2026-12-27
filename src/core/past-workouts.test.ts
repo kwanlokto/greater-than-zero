@@ -2,6 +2,7 @@ import { createTestDatabase } from './test-database';
 import {
   clockAt,
   doWorkout,
+  entriesOf,
   entryToLog,
   findExerciseByName,
   names,
@@ -80,6 +81,23 @@ describe('A finished Workout', () => {
       'A finished Workout keeps a Set or an Interval block: delete the Workout instead',
     );
     expect(weightsAndReps(await setsOf(tracker, workout.id))).toEqual([[100, 5]]);
+  });
+
+  it("keeps an Exercise's warm-ups once its working Sets are deleted, and one of them at least", async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await doWorkout(tracker, 'Squat', [
+      { weight: 60, reps: 10, isWarmUp: true },
+      { weight: 100, reps: 5 },
+    ]);
+    const [warmUp, working] = await setsOf(tracker, workout.id);
+
+    await tracker.deleteSet(working.id);
+
+    const [squat] = await entriesOf(tracker, workout.id);
+    expect(squat).toMatchObject({ state: 'done', sets: [{ weight: 60, reps: 10, isWarmUp: true }] });
+    await expect(tracker.deleteSet(warmUp.id)).rejects.toThrow(
+      'A finished Workout keeps a Set or an Interval block: delete the Workout instead',
+    );
   });
 
   it('keeps its last Sets when the Exercise holding them all would be removed', async () => {

@@ -52,7 +52,7 @@ export async function findExerciseByName(tracker: Tracker, name: string) {
 
 // Starts a Workout with these Exercises, in order, nothing logged and the
 // first current. They're added last first: an Exercise added while the
-// current one has no Set goes before it.
+// current one has no working Set goes before it.
 export async function startWorkoutWithEach(
   tracker: Tracker,
   exerciseNames: string[],
@@ -64,7 +64,7 @@ export async function startWorkoutWithEach(
 
 // Adds these Exercises to a Workout with none current, in order, the first
 // current. They're added last first: an Exercise added while the current one
-// has no Set goes before it.
+// has no working Set goes before it.
 export async function addEach(tracker: Tracker, workoutId: string, exerciseNames: string[]) {
   const entries = [];
   for (const name of [...exerciseNames].reverse()) {
@@ -128,6 +128,20 @@ export async function doWorkout(
   const { workout, entry } = await startWorkoutWith(tracker, exerciseName);
   for (const set of loggedSets) await tracker.logSet(entry.id, set, weightUnit);
   await tracker.finishWorkout(workout.id);
+  return workout;
+}
+
+// A finished Workout in which its one Exercise was only warmed up, by this
+// Set. Finishing doesn't make one, as it leaves out an Exercise with no working
+// Set, but an older app's did, and correcting one in History still does.
+export async function doWarmUpOnly(
+  tracker: Tracker,
+  exerciseName: string,
+  set: Omit<SetValues, 'isWarmUp'>,
+) {
+  const workout = await doWorkout(tracker, exerciseName, [set]);
+  const [logged] = await setsOf(tracker, workout.id);
+  await tracker.editSet(logged.id, { ...set, isWarmUp: true });
   return workout;
 }
 

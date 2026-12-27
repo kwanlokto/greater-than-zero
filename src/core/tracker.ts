@@ -48,7 +48,7 @@ export {
   type ChoosingFor,
   type NewCategory,
 } from './categories';
-export { endsAs, groupsOf, pageHolding, type ExerciseState } from './current-exercise';
+export { groupsOf, isDone, pageHolding, type ExerciseState } from './current-exercise';
 export {
   blockLimits,
   problemWithBlock,

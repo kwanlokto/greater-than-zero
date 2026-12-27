@@ -11,10 +11,10 @@ function landingAfter(workout: Pick<Workout, 'isBackfilled' | 'localDate'>): Lan
 }
 
 // Finishing the Workout in progress, from the Workout screen, after asking.
-// The screen offers it once a Set is logged; before that the core refuses, as
-// there's nothing to record. Once it's finished, `closeWorkout` closes the
-// screen. Nothing is asked afterwards. Says how it ended. `now` is when it's
-// asked, to tell whether an Interval block is under way.
+// The screen offers it once a working Set is logged; before that the core
+// refuses, as there's nothing to record. Once it's finished, `closeWorkout`
+// closes the screen. Nothing is asked afterwards. Says how it ended. `now` is
+// when it's asked, to tell whether an Interval block is under way.
 export async function finishWorkout(
   tracker: Tracker,
   prompter: Prompter,
@@ -26,8 +26,8 @@ export async function finishWorkout(
     prompter,
     {
       title: 'Finish workout?',
-      // Exercises with no Set are left out of it, and a block running ends,
-      // so say so first.
+      // Exercises with no working Set are left out of it, and a block running
+      // ends, so say so first.
       message: finishingMessage(workout, now),
       decline: 'Cancel',
       accept: 'Finish',

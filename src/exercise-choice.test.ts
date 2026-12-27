@@ -244,7 +244,7 @@ describe('Choosing an Exercise to superset with', () => {
     expect(await shapeOf(tracker, workout.id)).toEqual([['Squat', 'Landmine Press']]);
   });
 
-  it('says why when the one picked has Sets, and changes nothing', async () => {
+  it('says why when the one picked has a working Set, and changes nothing', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Lunge']);
     await tracker.logSet(entries[0].id, { weight: 100, reps: 5 }, 'kg');
@@ -257,7 +257,7 @@ describe('Choosing an Exercise to superset with', () => {
     expect(told).toEqual([
       {
         title: "Couldn't make the superset",
-        message: "An exercise with sets can't join a superset",
+        message: "An exercise with working sets can't join a superset",
       },
     ]);
     expect(await shapeOf(tracker, workout.id)).toEqual(['Squat', 'Lunge']);

@@ -162,3 +162,22 @@ Consequences:
 
 - Planned warm-ups always come ahead of the working Sets, one logged between them that day included.
 - Log and the button beside the heading each bring up another control under the thumb, where the second of a double tap logged the next planned Set too, or cancelled the drop it had just started. Neither takes a tap now for 0.3 seconds after a Set is logged or the button is pressed, on any card of a Superset's page.
+
+## Amendment: moving on takes a working Set (2026-12-27)
+
+Done, the Next exercise button, took any Set, so a warm-up alone was enough to move on, and the Exercise went into History as done with nothing but its warm-up. The lifter asked that there be no going on to the next Exercise with no working Set logged. So an Exercise of a Workout in progress is now done with a working Set, or once its Interval block has started, and with only warm-ups it's still to do.
+
+- **Done waits for a working Set,** of each of its Exercises on a Superset's page. One is enough, whatever is left of the plan, so an Exercise can still be ended early.
+- **Do another first stays until the page has a working Set.** This reverses "a warm-up included" in the #94 amendment above: Done no longer takes a lifter who has only warmed up past a bench that's been taken, so this has to. The Exercise put off keeps its warm-ups and comes next.
+- **Keep Do another first on a Superset's page until each of its Exercises has a working Set.** Rejected: once one has, what's picked goes after the Superset and leaves the others behind, a way past an Exercise with no working Set. So it still goes with the first working Set on the page, as #94 had it, and an Exercise that can't be done then is taken out of the Superset, to come next.
+- **Finishing leaves out an Exercise with no working Set, its warm-ups with it,** and Finish workout? counts it among those left out.
+- **Keep an Exercise only warmed up, as History records what was done.** Rejected by the lifter: with no working Sets, the warm-ups go too.
+- **The bar has Discard until a working Set is logged,** or a block started, as there's nothing to finish before then. It asks first, as ever.
+- **An Exercise only warmed up can join a Superset,** and one taken out goes after it, as any still to do.
+
+Consequences:
+
+- Correcting an Exercise's only working Set to a warm-up, or deleting it and leaving warm-ups, makes it still to do again: on the latest page Done waits and Do another first is back.
+- Workouts in History stay as they are. No migration takes out the Exercises only warmed up in them, and correcting a Set there leaves nothing out, as only finishing does.
+- Repeating a Workout with such an Exercise plans it from the last one it had a working Set in, as it does one added from History, rather than warm-ups with nothing after them.
+- In a Workout in progress at the update, an Exercise passed with only warm-ups is to do again. A swipe goes back to it, for a working Set, or finishing leaves it out.

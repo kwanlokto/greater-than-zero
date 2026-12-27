@@ -28,9 +28,9 @@ export type NextSet = {
   // None for a warm-up, as last time keeps working Sets only, nor past the
   // Sets it had.
   lastTime: LastTime['sets'][number] | undefined;
-  // Nothing planned is left and one of the logged Sets came from the plan, so
-  // the card says every planned Set is done. With every Set from the plan
-  // deleted, it isn't done.
+  // Nothing planned is left and one of the working Sets logged came from the
+  // plan, so the card says every planned Set is done. With those deleted it
+  // isn't done, whatever warm-ups of the plan's are logged.
   planDone: boolean;
   // Where the boxes of a warm-up or a drop the lifter has started begin: the
   // warm-up a step up to its Exercise's working weight (see warmUpFrom), the
@@ -40,11 +40,11 @@ export type NextSet = {
   startsFrom: SetStart | undefined;
   // Where the row for a Set more begins once the plan is done: the weight the
   // last working Set was logged at, in its unit. The same while a drop is the
-  // Next set, as the row is there again after it. Undefined until then, and
-  // when only warm-ups were logged: blank, in the display unit.
+  // Next set, as the row is there again after it. Undefined until then: blank,
+  // in the display unit.
   setMoreFrom: Pick<WorkoutSet, 'weight' | 'weightUnit'> | undefined;
-  // A Set more: the Exercise has Sets and nothing planned is left, so another
-  // is the lifter's choice, and ending the Exercise is the thing to do.
+  // A Set more: the Exercise has a working Set and nothing planned is left, so
+  // another is the lifter's choice, and ending the Exercise is the thing to do.
   isSetMore: boolean;
 };
 
@@ -67,7 +67,7 @@ export function nextSetOf(entry: EntryToLog): NextSet | undefined {
   const planned = started ? undefined : plannedNext;
   const kind = started ?? (planned ? kindOf(planned) : 'working');
   const place = nextPlace(sets, kind);
-  const planDone = !plannedNext && sets.some(set => set.fromPlan);
+  const planDone = !plannedNext && sets.some(set => set.fromPlan && !set.isWarmUp);
   const lastWorking = [...sets].reverse().find(set => kindOf(set) === 'working');
   return {
     planned,
@@ -80,7 +80,7 @@ export function nextSetOf(entry: EntryToLog): NextSet | undefined {
       planDone && lastWorking
         ? { weight: lastWorking.weight, weightUnit: lastWorking.weightUnit }
         : undefined,
-    isSetMore: !plannedNext && sets.length > 0,
+    isSetMore: !plannedNext && lastWorking !== undefined,
   };
 }
 

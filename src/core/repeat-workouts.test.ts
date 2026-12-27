@@ -4,6 +4,7 @@ import {
   createCategoryCalled,
   createSplitWith,
   doCategoryWorkout,
+  doWarmUpOnly,
   doWorkout,
   entriesOf,
   findExerciseByName,
@@ -147,7 +148,43 @@ describe('Repeating a Workout', () => {
     ]);
   });
 
-  it('plans nothing for an entry left empty when its Exercise was done elsewhere in it', async () => {
+  it('plans one only warmed up that day the same, from the last Workout with a working Set', async () => {
+    const clock = clockAt('2026-11-02T18:00:00-05:00');
+    const tracker = createTracker(createTestDatabase(), clock);
+    await doWorkout(tracker, 'Squat', [
+      { weight: 60, reps: 10, isWarmUp: true },
+      { weight: 100, reps: 8 },
+      { weight: 100, reps: 7 },
+    ]);
+    clock.setTime('2026-11-09T18:00:00-05:00');
+    await doWarmUpOnly(tracker, 'Squat', { weight: 50, reps: 10 });
+    clock.setTime('2026-11-16T18:00:00-05:00');
+    const warmedUp = await doWarmUpOnly(tracker, 'Squat', { weight: 40, reps: 12 });
+
+    const repeat = await tracker.startWorkout({ repeatOf: warmedUp.id });
+
+    expect(planOf(await tracker.getWorkout(repeat.id))).toEqual([
+      [
+        'Squat',
+        [
+          [60, 'kg', 10, true],
+          [100, 'kg', 8, false],
+          [100, 'kg', 8, false],
+        ],
+      ],
+    ]);
+  });
+
+  it('plans nothing, not even its warm-ups, for an Exercise only ever warmed up', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const warmedUp = await doWarmUpOnly(tracker, 'Squat', { weight: 40, reps: 12 });
+
+    const repeat = await tracker.startWorkout({ repeatOf: warmedUp.id });
+
+    expect(planOf(await tracker.getWorkout(repeat.id))).toEqual([['Squat', []]]);
+  });
+
+  it('plans nothing for an entry with no working Set when its Exercise was done elsewhere in it', async () => {
     const tracker = createTracker(createTestDatabase());
     const bench = await findExerciseByName(tracker, 'Bench Press');
     const done = await tracker.startWorkout();
@@ -156,11 +193,14 @@ describe('Repeating a Workout', () => {
     await tracker.endExercise(main.id);
     await tracker.finishWorkout(done.id);
     await tracker.addExerciseToWorkout(done.id, bench.id);
+    const warmedUp = await tracker.addExerciseToWorkout(done.id, bench.id);
+    await tracker.logSet(warmedUp.id, { weight: 40, reps: 10, isWarmUp: true }, 'kg');
 
     const repeat = await tracker.startWorkout({ repeatOf: done.id });
 
     expect(planOf(await tracker.getWorkout(repeat.id))).toEqual([
       ['Bench Press', [[100, 'kg', 5, false]]],
+      ['Bench Press', []],
       ['Bench Press', []],
     ]);
   });
@@ -192,6 +232,30 @@ describe('Repeating a Workout', () => {
       ['Dip', [[null, 'kg', 10, false]]],
       ['Bench Press', [[100, 'kg', 5, false]]],
       ['Bench Press', [[60, 'kg', 4, false]]],
+    ]);
+  });
+
+  it('looks past an entry only warmed up in that last Workout, to the one done there', async () => {
+    const clock = clockAt('2026-11-02T18:00:00-05:00');
+    const tracker = createTracker(createTestDatabase(), clock);
+    const bench = await findExerciseByName(tracker, 'Bench Press');
+    const first = await tracker.startWorkout();
+    const warmedUp = await tracker.addExerciseToWorkout(first.id, bench.id);
+    await tracker.logSet(warmedUp.id, { weight: 40, reps: 10 }, 'kg');
+    const main = await tracker.addExerciseToWorkout(first.id, bench.id);
+    await tracker.logSet(main.id, { weight: 60, reps: 8 }, 'kg');
+    await tracker.finishWorkout(first.id);
+    const [{ sets }] = await entriesOf(tracker, first.id);
+    await tracker.editSet(sets[0].id, { weight: 40, reps: 10, isWarmUp: true });
+    clock.setTime('2026-11-09T18:00:00-05:00');
+    const second = await doWorkout(tracker, 'Squat', [{ weight: 100, reps: 8 }]);
+    await tracker.addExerciseToWorkout(second.id, bench.id);
+
+    const third = await tracker.startWorkout({ repeatOf: second.id });
+
+    expect(planOf(await tracker.getWorkout(third.id))).toEqual([
+      ['Squat', [[100, 'kg', 8, false]]],
+      ['Bench Press', [[60, 'kg', 8, false]]],
     ]);
   });
 

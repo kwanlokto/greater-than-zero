@@ -37,6 +37,8 @@ async function repeatOfPushDay(tracker: Tracker) {
   return { repeat, bench, dip, fly };
 }
 
+const warmUp = { weight: 40, reps: 10, isWarmUp: true };
+
 // Logs a Set for the Exercise, then Done on it.
 async function doAndMoveOn(tracker: Tracker, entryId: string) {
   await tracker.logSet(entryId, { weight: 20, reps: 10 }, 'kg');
@@ -82,16 +84,22 @@ describe('Done on the latest Exercise', () => {
     });
   });
 
-  it('is refused with no Set logged: an Exercise is put off or removed instead', async () => {
+  it('is refused with no working Set logged: an Exercise is put off or removed instead', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench } = await repeatOfPushDay(tracker);
+    const refused = 'Log a working set before moving on';
 
-    await expect(tracker.endExercise(bench.id)).rejects.toThrow('Log a set before moving on');
+    await expect(tracker.endExercise(bench.id)).rejects.toThrow(refused);
+    // Warming up for it isn't doing it.
+    await tracker.logSet(bench.id, warmUp, 'kg');
+    await expect(tracker.endExercise(bench.id)).rejects.toThrow(refused);
 
     expect(await standingOf(tracker, repeat.id)).toMatchObject({
       current: 'Bench Press',
       latest: 'Bench Press',
     });
+    await doAndMoveOn(tracker, bench.id);
+    expect(await standingOf(tracker, repeat.id)).toMatchObject({ current: 'Dip' });
   });
 
   it('reaches the end from the last Exercise, with none current and none latest', async () => {
@@ -120,7 +128,7 @@ describe('Done on the latest Exercise', () => {
     await expect(tracker.endExercise(bench.id)).rejects.toThrow(
       "That Exercise isn't the current one",
     );
-    await expect(tracker.endExercise(dip.id)).rejects.toThrow('Log a set before moving on');
+    await expect(tracker.endExercise(dip.id)).rejects.toThrow('Log a working set before moving on');
     expect(await standingOf(tracker, repeat.id)).toMatchObject({ current: 'Dip', latest: 'Dip' });
   });
 
@@ -273,7 +281,7 @@ describe('Adding an Exercise to a Workout in progress', () => {
     });
   });
 
-  it('puts it just after a latest Exercise with Sets, which is then done', async () => {
+  it('puts it just after a latest Exercise with a working Set, which is then done', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench } = await repeatOfPushDay(tracker);
     await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
@@ -290,9 +298,10 @@ describe('Adding an Exercise to a Workout in progress', () => {
     expect(await standingOf(tracker, repeat.id)).toMatchObject({ latest: 'Incline Bench Press' });
   });
 
-  it('puts it just before a latest Exercise with none, which comes next', async () => {
+  it('puts it just before a latest Exercise only warmed up, which comes next', async () => {
     const tracker = createTracker(createTestDatabase());
-    const { repeat } = await repeatOfPushDay(tracker);
+    const { repeat, bench } = await repeatOfPushDay(tracker);
+    await tracker.logSet(bench.id, warmUp, 'kg');
     const pushUp = await findExerciseByName(tracker, 'Push-up');
 
     await tracker.addExerciseToWorkout(repeat.id, pushUp.id);
@@ -365,7 +374,42 @@ describe('Doing another Exercise first', () => {
     expect(await standingOf(tracker, repeat.id)).toMatchObject({ current: 'Bench Press' });
   });
 
-  it('brings it after the latest once that has a Set, as choosing what comes next', async () => {
+  it('puts off one only warmed up too, which comes next with its warm-ups', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench, fly } = await repeatOfPushDay(tracker);
+    await tracker.logSet(bench.id, warmUp, 'kg');
+
+    await tracker.doExerciseNow(fly.id);
+
+    expect(await statesIn(tracker, repeat.id)).toEqual([
+      ['Cable Fly', 'current'],
+      ['Bench Press', 'to do'],
+      ['Dip', 'to do'],
+    ]);
+    await doAndMoveOn(tracker, fly.id);
+    expect(await standingOf(tracker, repeat.id)).toMatchObject({
+      current: 'Bench Press',
+      next: 'Dip',
+    });
+    expect((await entriesOf(tracker, repeat.id))[1].sets).toMatchObject([warmUp]);
+  });
+
+  it('brings back one put off after warming up, as it is still to do', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench, fly } = await repeatOfPushDay(tracker);
+    await tracker.logSet(bench.id, warmUp, 'kg');
+    await tracker.doExerciseNow(fly.id);
+
+    await tracker.doExerciseNow(bench.id);
+
+    expect(await statesIn(tracker, repeat.id)).toEqual([
+      ['Bench Press', 'current'],
+      ['Cable Fly', 'to do'],
+      ['Dip', 'to do'],
+    ]);
+  });
+
+  it('brings it after the latest once that has a working Set, as choosing what comes next', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench, fly } = await repeatOfPushDay(tracker);
     await tracker.logSet(bench.id, { weight: 60, reps: 10 }, 'kg');
@@ -481,6 +525,21 @@ describe('A done Exercise in a Workout in progress', () => {
     expect((await entriesOf(tracker, repeat.id))[0].sets[0].weight).toBe(62.5);
 
     await tracker.deleteSet(benchSets[0].id);
+    expect(await statesIn(tracker, repeat.id)).toEqual([
+      ['Bench Press', 'to do'],
+      ['Dip', 'current'],
+      ['Cable Fly', 'to do'],
+    ]);
+  });
+
+  it('is to do again once its only working Set is corrected to a warm-up', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { repeat, bench } = await repeatOfPushDay(tracker);
+    await doAndMoveOn(tracker, bench.id);
+    const [{ sets: benchSets }] = await entriesOf(tracker, repeat.id);
+
+    await tracker.editSet(benchSets[0].id, warmUp);
+
     expect(await statesIn(tracker, repeat.id)).toEqual([
       ['Bench Press', 'to do'],
       ['Dip', 'current'],

@@ -179,7 +179,7 @@ describe('Done with planned Sets left', () => {
     const tracker = createTracker(createTestDatabase());
     const workout = await repeatOfPushDay(tracker);
     const [{ id, plannedSets }] = await entriesOf(tracker, workout.id);
-    await expect(tracker.endExercise(id)).rejects.toThrow('Log a set before moving on');
+    await expect(tracker.endExercise(id)).rejects.toThrow('Log a working set before moving on');
     await tracker.confirmPlannedSet(plannedSets[0].id, { weight: 60, reps: 8 });
 
     await tracker.endExercise(id);
@@ -229,14 +229,14 @@ describe('Finishing a Workout with planned Sets', () => {
     ).toEqual([['Bench Press', 1, 0]]);
   });
 
-  it('needs a logged Set: planned ones alone are nothing done', async () => {
+  it('needs a working Set logged: planned ones alone are nothing done', async () => {
     const tracker = createTracker(createTestDatabase());
     const workout = await repeatOfPushDay(tracker);
     const started = { entries: await entriesOf(tracker, workout.id) };
 
     expect(canFinishWorkout(started)).toBe(false);
     await expect(tracker.finishWorkout(workout.id)).rejects.toThrow(
-      'A Workout needs a Set, or an Interval block started, to be finished',
+      'A Workout needs a working Set, or an Interval block started, to be finished',
     );
   });
 

@@ -1,6 +1,7 @@
 import { createTestDatabase } from './test-database';
 import {
   clockAt,
+  doWarmUpOnly,
   doWorkout,
   entryToLog,
   findExerciseByName,
@@ -56,7 +57,7 @@ describe('The "ready to go heavier" hint', () => {
 
   it("doesn't show after a session where the Exercise was only warmed up", async () => {
     const { tracker, clock } = await trackerAfter('Bench Press', [{ weight: 60, reps: 12 }]);
-    await doWorkout(tracker, 'Bench Press', [{ weight: 20, reps: 15, isWarmUp: true }]);
+    await doWarmUpOnly(tracker, 'Bench Press', { weight: 20, reps: 15 });
     clock.setTime('2026-11-18T18:00:00-05:00');
 
     expect(await hintFor(tracker, 'Bench Press')).toBe(false);
