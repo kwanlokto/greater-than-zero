@@ -1,6 +1,13 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 
 import { alertPrompter } from '@/alert-prompter';
 import { ActionSheet, type SheetAction } from '@/components/action-sheet';
@@ -19,13 +26,13 @@ import {
   describeSet,
   type EntryToLog,
   type LastTime,
-  type PlannedSet,
   type TrackingType,
   type WeightUnit,
   type WorkoutSet,
 } from '@/core/tracker';
 import { tracker } from '@/database';
 import { formatLocalDate } from '@/dates';
+import { canBeSecondTap } from '@/double-tap';
 import { weightBoxOf } from '@/form-values';
 import {
   actionsFor,
@@ -34,10 +41,26 @@ import {
   type CardPlace,
   type ExerciseAction,
 } from '@/exercise-actions';
-import { nextSetOf, type NextSet } from '@/next-set';
+import {
+  headingActionOf,
+  justLogged,
+  nextSetOf,
+  type HeadingAction,
+  type NextSet,
+} from '@/next-set';
 import { runOrAlert } from '@/run-or-alert';
 import { unbroken } from '@/text';
-import { buttonHeight, minTouch, radius, ripple, rippleRoom, space, type, useAppTheme } from '@/theme';
+import {
+  buttonHeight,
+  maxFontScale,
+  minTouch,
+  radius,
+  ripple,
+  rippleRoom,
+  space,
+  type,
+  useAppTheme,
+} from '@/theme';
 import { loggedSetCount, setLabels, unloggedLine } from '@/workout-labels';
 
 // What a card offers goes by where its Exercise stands:
@@ -63,23 +86,17 @@ type Props = {
   // On a Superset's page, its Exercises, this one among them: the logged Sets
   // the card folds are all of theirs, opened to a list for each.
   superset?: EntryToLog[];
-  // On the Workout screen, Drop set (see DropSet).
-  drop?: DropSet;
+  // On the Workout screen, the Exercise Drop set is offered for (see
+  // dropSetOffer): this one, or in a Superset another of its Exercises.
+  dropSetFor?: EntryToLog;
+  // On the Workout screen, when the button beside a next Set's heading was last
+  // pressed, on any of the page's cards: in a Superset, Drop set and Cancel
+  // drop can each bring up another's (see isSecondTap).
+  besidePressed?: RefObject<Date | undefined>;
   // On Past Workout (S11), where it's opened from its recorded lines to be
   // corrected: Done, at its end, closes it again.
   onDone?: () => void;
   style?: StyleProp<ViewStyle>;
-};
-
-// Drop set, beside the Next set of the Exercise due: offered for the Exercise
-// whose Set was logged last on the page (see dropSetOffer), which in a
-// Superset may be another. Once pressed, a drop set is under way for that
-// one (see EntryToLog.dropUnderWay), its Next set a drop until one is logged
-// or the lifter cancels it.
-export type DropSet = {
-  offeredFor: EntryToLog | undefined;
-  onStart: () => void;
-  onCancel: () => void;
 };
 
 // One Exercise in a Workout: its Sets, each open to correction, its next Set
@@ -90,7 +107,8 @@ export function ExerciseEntryCard({
   displayUnit,
   place,
   superset,
-  drop,
+  dropSetFor,
+  besidePressed,
   onDone,
   style,
 }: Props) {
@@ -109,7 +127,6 @@ export function ExerciseEntryCard({
   const logged = superset ?? [entry];
   const loggedCount = logged.reduce((count, each) => count + each.sets.length, 0);
   const setsShown = loggedCount > 0 && (!folded || showingSets);
-  const dropping = logging && entry.dropUnderWay;
   // In a finished Workout the row for another Set waits behind a button, so a
   // stray tap can't add a Set to History.
   const [addingAnother, setAddingAnother] = useState(false);
@@ -121,47 +138,93 @@ export function ExerciseEntryCard({
   // stay; reps clear, so a stray tap can't log a duplicate Set. "Repeat last
   // set" is for repeating one.
   const next = useSetFields(trackingType, startedIn ?? displayUnit);
-  // Being logged, the one Set to log, its heading and Last time: a
-  // drop, once Drop set is pressed.
-  const nextSet = logging ? nextSetOf(entry, { isWarmUp: next.isWarmUp }) : undefined;
-  // With nothing planned, the row for a new Set is the Next set: once every
-  // planned Set is done, it's there for a Set more, under a line saying so.
-  // While Sets are planned there's none: they're logged one at a time. A drop
-  // has a row of its own.
-  const newNext = nextSet && !nextSet.planned && !dropping ? nextSet : undefined;
-  const showsNewRow = newNext !== undefined || !logging;
-  // A drop the plan brought, which Cancel drop drops, as it ends one under way.
-  const dropPlanned = nextSet?.planned?.isDrop === true;
-  // Beside the Next set's heading: Drop set, or, while a drop is the Next
-  // set, the way back from it.
-  const dropButton = dropping || dropPlanned ? (
-    <HeadingButton icon="close" label="Cancel drop" onPress={() => drop?.onCancel()} />
-  ) : drop?.offeredFor ? (
+  // Being logged, the one Set to log, its heading and Last time.
+  const nextSet = logging ? nextSetOf(entry) : undefined;
+  // The button beside its heading: Warm-up, Drop set, or the way back from one
+  // of them. Which it is comes from headingActionOf; how each looks and what it
+  // does is here. In a Superset, Drop set may be of another of its Exercises.
+  const dropFrom = dropSetFor ?? entry;
+  const headingButtons: Record<HeadingAction, Omit<HeadingButtonProps, 'label'>> = {
+    'Warm-up': {
+      icon: 'mode_heat',
+      accessibilityHint: 'Adds a warm-up before this set',
+      onPress: () =>
+        runOrAlert("Couldn't start the warm-up", () => tracker.startWarmUp(entry.id)),
+    },
+    'Cancel warm-up': {
+      icon: 'close',
+      short: 'Cancel',
+      onPress: () =>
+        runOrAlert("Couldn't cancel the warm-up", () => tracker.cancelWarmUp(entry.id)),
+    },
+    'Drop set': {
+      icon: 'trending_down',
+      accessibilityLabel: `Drop set of ${dropFrom.exercise.name}`,
+      onPress: () =>
+        runOrAlert("Couldn't start the drop set", () => tracker.startDropSet(dropFrom.id)),
+    },
+    'Cancel drop': {
+      icon: 'close',
+      short: 'Cancel',
+      onPress: () =>
+        runOrAlert("Couldn't cancel the drop set", () => tracker.cancelDropSet(entry.id)),
+    },
+  };
+  const action = nextSet && headingActionOf(entry, nextSet, dropSetFor !== undefined);
+  const beside = action && (
     <HeadingButton
-      icon="trending_down"
-      label="Drop set"
-      accessibilityLabel={`Drop set of ${drop.offeredFor.exercise.name}`}
-      onPress={drop.onStart}
+      label={action}
+      {...headingButtons[action]}
+      onPress={() => {
+        if (isSecondTap()) return;
+        if (besidePressed) besidePressed.current = new Date();
+        headingButtons[action].onPress();
+      }}
     />
-  ) : undefined;
+  );
+  // A planned Set, or a warm-up or a drop the lifter has started, has a row of
+  // its own, made afresh for each, so its boxes hold its own numbers.
+  const rowOf = (each: NextSet) => (
+    <NextSetRow
+      key={each.planned?.id ?? each.kind}
+      entry={entry}
+      nextSet={each}
+      displayUnit={displayUnit}
+      isSecondTap={isSecondTap}
+      beside={beside}
+      waiting={each !== nextSet}
+    />
+  );
+  const started = nextSet !== undefined && !nextSet.planned && nextSet.kind !== 'working';
+  const ownRow = nextSet && (nextSet.planned || started) ? rowOf(nextSet) : undefined;
+  // The planned Set a started one goes ahead of: next once that's dealt with.
+  const heldBack = started
+    ? nextSetOf({ ...entry, warmUpUnderWay: false, dropUnderWay: false })
+    : undefined;
+  // With nothing planned, the row for a new Set is the Next set: once every
+  // planned Set is done, it's there for a Set more, under a line saying so. A
+  // warm-up or a drop takes its place there, so what's under it stays where it
+  // is. While Sets are planned there's none: they're logged one at a time.
+  const showsNewRow = !logging || entry.plannedSets.length === 0;
   const addRowFolded = !logging && !addingAnother;
   // At its end on Past Workout, beside Add a set, closing it.
   const doneButton = onDone && (
     <Button variant="text" size="small" label="Done" onPress={onDone} style={styles.done} />
   );
   // Once the plan is done, the row for a Set more starts at the last working
-  // Set's weight, in its unit (see NextSet.startsFrom).
-  const startsFrom = nextSet?.startsFrom;
+  // Set's weight, in its unit (see NextSet.setMoreFrom).
+  const setMoreFrom = nextSet?.setMoreFrom;
   const { onChangeWeight } = next.fields;
   useEffect(() => {
-    if (!startsFrom) return;
-    onChangeWeight(weightBoxOf(startsFrom.weight));
-    setStartedIn(startsFrom.weightUnit);
+    if (!setMoreFrom) return;
+    onChangeWeight(weightBoxOf(setMoreFrom.weight));
+    setStartedIn(setMoreFrom.weightUnit);
     // Only as the plan comes to be done: from then on the box keeps what's
     // typed in it, in that unit.
   }, [nextSet?.planDone]);
   const { hint } = setPresentationFor[trackingType];
-  const canRepeat = entry.sets.length > 0;
+  // Not while a warm-up or a drop is under way, as that's the Set to log.
+  const canRepeat = entry.sets.length > 0 && !ownRow;
   // Last time's Sets, to beat: being logged, only the one the Next set
   // matches, and none when nothing matches it.
   const lastTimeShown = logging
@@ -170,9 +233,19 @@ export function ExerciseEntryCard({
       : []
     : (entry.lastTime?.sets ?? []);
 
+  // Whether a tap now can be the second of a double tap that has changed what's
+  // under it: on Log, which brings up the Set after it, in a Superset another
+  // Exercise's, or on the button beside the heading, which brings up another in
+  // its place.
+  function isSecondTap() {
+    const now = new Date();
+    const setLogged = logged.some(each => justLogged(each, now));
+    return setLogged || canBeSecondTap(besidePressed?.current, now);
+  }
+
   async function logSet() {
     const { values } = next;
-    if (!values) return;
+    if (!values || isSecondTap()) return;
     // In the unit its box showed.
     const logged = await runOrAlert("Couldn't log the Set", () =>
       tracker.logSet(entry.id, values, next.fields.unit),
@@ -309,27 +382,11 @@ export function ExerciseEntryCard({
               </View>
             ),
         )}
-      {nextSet?.planned && (
-        <NextPlannedSet
-          // Made afresh for each planned Set, so its boxes hold its own numbers
-          // and a second tap can't log the one after it.
-          key={nextSet.planned.id}
-          planned={nextSet.planned}
-          heading={nextSet.heading}
-          trackingType={trackingType}
-          beside={dropButton}
-        />
-      )}
-      {dropping && nextSet && (
-        <NewDrop
-          // Made afresh for each drop, starting from the Set before it.
-          key={entry.sets.length}
-          entryId={entry.id}
-          nextSet={nextSet}
-          trackingType={trackingType}
-          displayUnit={displayUnit}
-          beside={dropButton}
-        />
+      {!showsNewRow && (
+        <>
+          {heldBack && rowOf(heldBack)}
+          {ownRow}
+        </>
       )}
       {/* Above the row for a Set more: what's left is a Set more, or Done. */}
       {nextSet?.planDone && <DoneLine label="All planned sets done" />}
@@ -351,50 +408,51 @@ export function ExerciseEntryCard({
             styles.another,
             // Set apart from the Sets of a finished Workout; as the next Set,
             // it's the card's main row.
-            !newNext && [styles.anotherApart, { borderTopColor: colors.outlineVariant }],
+            !logging && [styles.anotherApart, { borderTopColor: colors.outlineVariant }],
           ]}
         >
-          <SetHeading
-            heading={newNext?.heading ?? 'Add a set'}
-            muted={!newNext}
-            problem={next.problem}
-            beside={dropButton}
-          />
-          <SetToLog
-            fields={next.fields}
-            logName={next.isWarmUp ? 'Log warm-up' : 'Log set'}
-            disabled={!next.values}
-            onLog={logSet}
-          />
+          {ownRow ?? (
+            <>
+              <SetHeading
+                heading={nextSet?.heading ?? 'Add a set'}
+                muted={!logging}
+                problem={next.problem}
+                beside={beside}
+              />
+              <SetToLog
+                fields={next.fields}
+                logName={next.isWarmUp ? 'Log warm-up' : 'Log set'}
+                disabled={!next.values}
+                onLog={logSet}
+              />
+            </>
+          )}
           <View style={styles.options}>
-            <View style={!next.isWarmUp && styles.tickRoom}>
-              <Chip
-                label="Warm-up"
-                selected={next.isWarmUp}
-                onPress={() => next.setIsWarmUp(!next.isWarmUp)}
-              />
-            </View>
-            {/* Its room is kept until there's a Set to repeat: where it takes
-                a line of its own, the first Set would push down what's under
-                the card. */}
-            <View
-              style={[styles.repeat, !canRepeat && styles.unseen]}
-              pointerEvents={canRepeat ? 'auto' : 'none'}
-              importantForAccessibility={canRepeat ? 'auto' : 'no-hide-descendants'}
-            >
-              <Button
-                variant="text"
-                size="small"
-                icon="content_copy"
-                label="Repeat last set"
-                disabled={!canRepeat}
-                onPress={async () => {
-                  await runOrAlert("Couldn't copy the last Set", () =>
-                    tracker.logSameAsLastSet(entry.id),
-                  );
-                }}
-              />
-            </View>
+            {/* Being logged, Warm-up is beside the heading instead. */}
+            {!logging && (
+              <View style={!next.isWarmUp && styles.tickRoom}>
+                <Chip
+                  label="Warm-up"
+                  selected={next.isWarmUp}
+                  onPress={() => next.setIsWarmUp(!next.isWarmUp)}
+                />
+              </View>
+            )}
+            {/* Greyed, not gone, until there's a Set to repeat, so the first
+                Set moves nothing. */}
+            <Button
+              variant="text"
+              size="small"
+              icon="content_copy"
+              label="Repeat last set"
+              disabled={!canRepeat}
+              onPress={async () => {
+                await runOrAlert("Couldn't copy the last Set", () =>
+                  tracker.logSameAsLastSet(entry.id),
+                );
+              }}
+              style={styles.repeat}
+            />
           </View>
           {hint && (
             <AppText variant="bodySmall" tone="muted">
@@ -489,44 +547,61 @@ function SetRow({ set, label, trackingType, onPress }: SetRowProps) {
   );
 }
 
-type NextPlannedSetProps = {
-  planned: PlannedSet;
-  // Where it stands, e.g. "Set 2 of 4" (see NextSet).
-  heading: string;
-  trackingType: TrackingType;
-  // Beside its heading: Drop set, when it's offered.
-  beside?: ReactNode;
+type NextSetRowProps = {
+  entry: EntryToLog;
+  // Planned, or a warm-up or a drop the lifter has started (see NextSet).
+  nextSet: NextSet;
+  // Its unit when there's no weight for it to start at.
+  displayUnit: WeightUnit;
+  // Whether a tap now can be the second of a double tap (see the card's).
+  isSecondTap: () => boolean;
+  // Beside its heading: a HeadingButton.
+  beside: ReactNode;
+  // Whether it waits, unseen, for a warm-up or a drop that goes ahead of it.
+  waiting: boolean;
 };
 
-// The current Exercise's next Set while Sets are planned: the first planned
-// one, pre-filled from the Set it repeats, in that Set's unit. Logging it
-// confirms it, with any numbers changed on the day, and the next planned Set
-// takes its place, or with none left, the row for a Set more. There's no
-// skipping one: Done ends the Exercise with the rest unlogged (#92).
-function NextPlannedSet({ planned, heading, trackingType, beside }: NextPlannedSetProps) {
-  const fields = useSetFields(trackingType, planned.weightUnit, planned);
+// The current Exercise's Next set when it's planned, or a warm-up or a drop the
+// lifter has started, which goes ahead of any planned. A planned one is
+// pre-filled, in its own unit, and logging it confirms it, with any numbers
+// changed on the day. A started one is a new Set, its boxes starting at numbers
+// worked out for it (see NextSet.startsFrom). The planned one it goes ahead of
+// stays drawn meanwhile, unseen, so what's typed in its boxes waits for its
+// turn. Once a Set is logged, the next planned one takes its place, or with none
+// left, the row for a new one. A planned working Set isn't skipped: Done ends
+// the Exercise with the rest unlogged (#92).
+function NextSetRow(props: NextSetRowProps) {
+  const { entry, nextSet, displayUnit, isSecondTap, beside, waiting } = props;
+  const { planned, kind, heading } = nextSet;
+  const start = planned ?? nextSet.startsFrom;
+  const { fields, values, problem } = useSetFields(
+    entry.exercise.trackingType,
+    start?.weightUnit ?? displayUnit,
+    start,
+  );
   // One tap does it: once logged, the row gives way to the next.
   const logging = useRef(false);
 
-  async function confirm() {
-    const { values } = fields;
-    if (!values || logging.current) return;
+  async function log() {
+    if (!values || logging.current || isSecondTap()) return;
     logging.current = true;
-    const logged = await runOrAlert("Couldn't log the Set", () =>
-      tracker.confirmPlannedSet(planned.id, values),
+    const logged = await runOrAlert(`Couldn't log the ${kind === 'working' ? 'Set' : kind}`, () =>
+      planned
+        ? tracker.confirmPlannedSet(planned.id, values)
+        : tracker.logSet(entry.id, { ...values, isWarmUp: kind === 'warm-up' }, fields.unit),
     );
     if (!logged) logging.current = false;
   }
 
   return (
-    <View style={styles.next}>
-      <SetHeading heading={heading} problem={fields.problem} beside={beside} />
+    <View style={[styles.next, waiting && styles.waiting]}>
+      <SetHeading heading={heading} problem={problem} beside={beside} />
       <SetToLog
-        fields={fields.fields}
-        // e.g. "Log set 2 of 4".
-        logName={planned.isDrop ? 'Log drop' : `Log ${heading.toLowerCase()}`}
-        disabled={!fields.values}
-        onLog={confirm}
+        fields={fields}
+        // e.g. "Log set 2 of 4", "Log warm-up".
+        logName={kind === 'drop' ? 'Log drop' : `Log ${heading.toLowerCase()}`}
+        disabled={!values}
+        onLog={log}
       />
     </View>
   );
@@ -579,66 +654,43 @@ function SetHeadingText({ heading, muted, problem }: Omit<SetHeadingProps, 'besi
 type HeadingButtonProps = {
   icon: IconName;
   label: string;
+  // What it says where the whole label would cut the heading short.
+  short?: string;
   accessibilityLabel?: string;
+  accessibilityHint?: string;
   onPress: () => void;
 };
 
 // A small text button at the end of a Set's heading line, drawn into the
-// line's own height so the line is as tall with it as without.
-function HeadingButton(props: HeadingButtonProps) {
+// line's own height so the line is as tall with it as without. Where the phone
+// has no room for the longest heading beside the longest label, it says its
+// short one, TalkBack still the whole. That goes by the phone's width and font
+// size alone, so it never changes from one Set to the next.
+function HeadingButton({ label, short = label, ...props }: HeadingButtonProps) {
+  const { width, fontScale } = useWindowDimensions();
+  const fits = width >= longestLine * Math.min(fontScale, maxFontScale) + aroundLine;
+
   return (
     <View style={styles.headingButton}>
-      <Button variant="text" size="small" {...props} />
-    </View>
-  );
-}
-
-type NewDropProps = {
-  entryId: string;
-  // The drop: its heading and the weight it starts at (see NextSet).
-  nextSet: NextSet;
-  trackingType: TrackingType;
-  // Its unit when the Set it drops from has no weight to start from.
-  displayUnit: WeightUnit;
-  // Beside its heading: the way back from it.
-  beside: ReactNode;
-};
-
-// The Next set once Drop set is pressed: a drop of the Set logged last,
-// started 20% lighter in that Set's unit, the reps left to type. Logged, it's
-// a drop, as the Workout has one under way; Drop set is offered again after
-// it, for a drop of the drop.
-function NewDrop({ entryId, nextSet, trackingType, displayUnit, beside }: NewDropProps) {
-  const { startsFrom } = nextSet;
-  const fields = useSetFields(trackingType, startsFrom?.weightUnit ?? displayUnit);
-  const { onChangeWeight } = fields.fields;
-  useEffect(() => {
-    if (startsFrom) onChangeWeight(weightBoxOf(startsFrom.weight));
-  }, []);
-  const acting = useRef(false);
-
-  async function log() {
-    const { values } = fields;
-    if (!values || acting.current) return;
-    acting.current = true;
-    const logged = await runOrAlert("Couldn't log the drop", () =>
-      tracker.logSet(entryId, { ...values, isWarmUp: false }, fields.fields.unit),
-    );
-    if (!logged) acting.current = false;
-  }
-
-  return (
-    <View style={styles.next}>
-      <SetHeading heading={nextSet.heading} problem={fields.problem} beside={beside} />
-      <SetToLog
-        fields={fields.fields}
-        logName="Log drop"
-        disabled={!fields.values}
-        onLog={log}
+      <Button
+        variant="text"
+        size="small"
+        accessibilityLabel={label}
+        {...props}
+        label={fits ? label : short}
       />
     </View>
   );
 }
+
+// How wide "Warm-up 1 of 2" and "Cancel warm-up", the longest a heading line
+// holds, are together at the phone's normal font size. 2 more than they
+// measure, as Android rounds a font size up to a whole pixel.
+const longestLine = 205;
+// And what stands around them at any font size: the sides of the screen and of
+// the card, the gap between the two, and the button's icon, outline and
+// padding, as far as the card's edge.
+const aroundLine = 4 * space.lg + space.sm + (18 + 2 + space.md + space.sm + space.lg) - space.md;
 
 type SetEditorProps = {
   set: WorkoutSet;
@@ -936,6 +988,9 @@ const styles = StyleSheet.create({
   },
   next: {
     gap: space.sm,
+  },
+  waiting: {
+    display: 'none',
   },
   unseen: {
     opacity: 0,

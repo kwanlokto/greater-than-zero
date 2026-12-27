@@ -233,7 +233,7 @@ describe('Drop sets', () => {
     await tracker.cancelDropSet(planned.id);
 
     const [after] = await entriesOf(tracker, repeat.id);
-    expect(after.plannedSets.map(each => `${each.weight}×${each.reps}`)).toEqual(['100×7']);
+    expect(after.plannedSets.map(each => `${each.weight}×${each.reps}`)).toEqual(['100×8']);
     expect(await loggedOf(tracker, repeat.id)).toEqual(['100×8']);
     // Nothing more to cancel: the next planned Set is a working one.
     await tracker.cancelDropSet(planned.id);

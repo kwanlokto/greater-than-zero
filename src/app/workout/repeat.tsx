@@ -49,8 +49,8 @@ export default function RepeatWorkoutScreen() {
 }
 
 // One of each kind done before, the latest of it, the most recently done
-// first. Tapping one starts today's Workout from it, with what was logged
-// then planned, and opens it. Every other finished Workout is under "Show
+// first. Tapping one starts today's Workout from it, with its Sets planned
+// (see NewWorkout), and opens it. Every other finished Workout is under "Show
 // earlier workouts", so any of them can be started without knowing its date.
 function EveryKind() {
   const repeat = useRepeat();
@@ -84,9 +84,7 @@ function EveryKind() {
       )}
       {workouts && workouts.length > 0 && (
         <>
-          <Note>
-            Tap a workout to start it again today, with the sets you logged then filled in.
-          </Note>
+          <RepeatNote />
           <WorkoutRows
             workouts={workouts}
             usualLengths={latest.usualLengths}
@@ -183,9 +181,7 @@ function InCategory({ categoryId }: { categoryId: string }) {
         />
       ) : (
         <>
-          <Note>
-            Tap a workout to start it again today, with the sets you logged then filled in.
-          </Note>
+          <RepeatNote />
           <View style={styles.cards}>
             {workouts.map(workout => (
               <RepeatCard
@@ -229,11 +225,18 @@ function useStartHere() {
   };
 }
 
-// Starts today's Workout from a finished one, with what was logged then
-// planned (see useStartHere).
+// Starts today's Workout from a finished one, with its Sets planned (see
+// useStartHere).
 function useRepeat() {
   const startHere = useStartHere();
   return (workout: Workout) => startHere(() => tracker.startWorkout({ repeatOf: workout.id }));
+}
+
+// What tapping a Workout does, above those to pick from.
+function RepeatNote() {
+  return (
+    <Note>Tap a workout to start it again today, at your heaviest weight for 6 or more reps.</Note>
+  );
 }
 
 type RowsProps = {

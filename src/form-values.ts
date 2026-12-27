@@ -81,11 +81,12 @@ function filledNumberIn(text: string, show: Shown, opened?: number | null): numb
 // Sets
 
 export type SetBoxes = { weight: string; reps: string };
-type StoredSet = Pick<SetValues, 'weight' | 'reps'>;
+// What its boxes open with: `reps` null when they're left to type.
+type OpenedSet = Pick<SetValues, 'weight'> & { reps: number | null };
 
-// A logged Set's boxes, for correcting it, or a planned Set's, for confirming
-// it.
-export function setBoxesOf(set: StoredSet): SetBoxes {
+// A logged Set's boxes, for correcting it, a planned Set's, for confirming it,
+// or a new one's, starting at numbers of its own.
+export function setBoxesOf(set: OpenedSet): SetBoxes {
   return { weight: weightBoxOf(set.weight), reps: textOf(set.reps, asTyped) };
 }
 
@@ -100,7 +101,7 @@ export function readSet(
   trackingType: TrackingType,
   boxes: SetBoxes,
   isWarmUp: boolean,
-  opened?: StoredSet,
+  opened?: OpenedSet,
 ): Reading<SetValues> {
   if (isBlank(boxes.reps)) return notReady;
   if (trackingType === 'weighted' && isBlank(boxes.weight)) return notReady;

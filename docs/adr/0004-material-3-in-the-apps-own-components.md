@@ -102,3 +102,12 @@ A review of the Workout screen on phones 320 to 412 wide, at each font size, fou
 - The rest countdown grows with the font size only as far as "00:00" fits between its buttons, which are narrower on the narrowest phones. It's one size from the start of a rest to its end.
 - The time a Workout has run stands under its title in the Workout screen's bar, no longer beside it (2026-12-26). Beside it, "Workout" was cut at 360 with slightly larger text, and at 320 there was next to nothing left of it once the time reached an hour. The bar is still 64 high, but 6 to 11 higher from a font size of 1.3.
 - Repeat last set goes under Warm-up where the two don't fit side by side (2026-12-26). The chip's tick has its room before it's chosen, and the button has its own before there's a Set to repeat, so neither moves anything as it comes.
+
+## Amendment: one button beside the next Set (2026-12-27)
+
+Warm-up went from a chip under the next Set's boxes to a button beside its heading (ADR 0003, "Warm-up works like Drop set"). The last rule above, on the chip and Repeat last set, now holds only on a finished Workout's screen, which keeps the chip.
+
+- **One place for one button:** Warm-up, then Drop set, or while either is under way the way back from it.
+- **What's started stands in the row's own place.** With nothing planned, a drop took the place of the new Set's boxes and of the buttons under them, so Next exercise moved by 56 as it came and went. Now a warm-up or a drop takes the boxes' place alone.
+- **Repeat last set is greyed, not gone,** until there's a Set to repeat, and while a warm-up or a drop is under way. With the chip no longer beside it, the room it kept was a hole in the card.
+- **Where there isn't the room, the button says "Cancel".** "Cancel warm-up" cut "Warm-up 1 of 2" short at 320 wide with slightly larger text, and at 393 with the largest. Which it says goes by the phone's width and font size alone, so it never changes while the screen is open, and TalkBack says the whole label.

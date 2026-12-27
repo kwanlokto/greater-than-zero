@@ -31,7 +31,8 @@ async function pushDay(tracker: Tracker) {
 }
 
 describe('Repeating a Workout', () => {
-  it('starts with the same Exercises in order, each logged Set planned as it was done', async () => {
+  // The weight and reps they're planned at are in best-sets.test.ts.
+  it('starts with the same Exercises in order, as many Sets planned as were logged', async () => {
     const tracker = createTracker(createTestDatabase());
     const done = await pushDay(tracker);
 
@@ -44,7 +45,7 @@ describe('Repeating a Workout', () => {
       [
         'Bench Press',
         [
-          [60, 'kg', 10, false],
+          [62.5, 'kg', 8, false],
           [62.5, 'kg', 8, false],
         ],
       ],
@@ -72,14 +73,15 @@ describe('Repeating a Workout', () => {
     ]);
   });
 
-  it("keeps each Set's unit, and a bodyweight Set's added or assisted weight", async () => {
+  it("keeps each Set's unit, and a bodyweight Set's added or assisted weight, as it was done", async () => {
     const tracker = createTracker(createTestDatabase());
     await tracker.setDisplayUnit('kg');
     const { workout, entries } = await startWorkoutWithEach(tracker, ['Bench Press', 'Pull-up']);
     await tracker.logSet(entries[0].id, { weight: 135, reps: 8 }, 'lb');
     await tracker.endExercise(entries[0].id);
-    await tracker.logSet(entries[1].id, { weight: 10, reps: 6 }, 'kg');
-    await tracker.logSet(entries[1].id, { weight: -20, reps: 8 }, 'lb');
+    // Never done for 6 reps, so with no best Set to go by.
+    await tracker.logSet(entries[1].id, { weight: 10, reps: 3 }, 'kg');
+    await tracker.logSet(entries[1].id, { weight: -20, reps: 5 }, 'lb');
     await tracker.finishWorkout(workout.id);
 
     const repeat = await tracker.startWorkout({ repeatOf: workout.id });
@@ -89,8 +91,8 @@ describe('Repeating a Workout', () => {
       [
         'Pull-up',
         [
-          [10, 'kg', 6, false],
-          [-20, 'lb', 8, false],
+          [10, 'kg', 3, false],
+          [-20, 'lb', 5, false],
         ],
       ],
     ]);
@@ -173,7 +175,7 @@ describe('Repeating a Workout', () => {
     const main = await tracker.addExerciseToWorkout(first.id, bench.id);
     await tracker.logSet(main.id, { weight: 100, reps: 5 }, 'kg');
     const finisher = await tracker.addExerciseToWorkout(first.id, bench.id);
-    await tracker.logSet(finisher.id, { weight: 60, reps: 12 }, 'kg');
+    await tracker.logSet(finisher.id, { weight: 60, reps: 4 }, 'kg');
     await tracker.finishWorkout(first.id);
     clock.setTime('2026-11-09T18:00:00-05:00');
     const second = await tracker.startWorkout();
@@ -189,7 +191,7 @@ describe('Repeating a Workout', () => {
     expect(planOf(await tracker.getWorkout(third.id))).toEqual([
       ['Dip', [[null, 'kg', 10, false]]],
       ['Bench Press', [[100, 'kg', 5, false]]],
-      ['Bench Press', [[60, 'kg', 12, false]]],
+      ['Bench Press', [[60, 'kg', 4, false]]],
     ]);
   });
 
@@ -207,10 +209,13 @@ describe('Repeating a Workout', () => {
     ]);
   });
 
-  it("takes its numbers from the Workout picked, not the Exercise's latest session", async () => {
+  it("has the Sets of the Workout picked, not of the Exercise's latest session", async () => {
     const clock = clockAt('2026-11-02T18:00:00-05:00');
     const tracker = createTracker(createTestDatabase(), clock);
-    const earlier = await doWorkout(tracker, 'Bench Press', [{ weight: 60, reps: 10 }]);
+    const earlier = await doWorkout(tracker, 'Bench Press', [
+      { weight: 60, reps: 10 },
+      { weight: 60, reps: 10 },
+    ]);
     clock.setTime('2026-11-09T18:00:00-05:00');
     await doWorkout(tracker, 'Bench Press', [{ weight: 70, reps: 5 }]);
     clock.setTime('2026-11-16T18:00:00-05:00');
@@ -218,7 +223,10 @@ describe('Repeating a Workout', () => {
     const repeat = await tracker.startWorkout({ repeatOf: earlier.id });
 
     const [entry] = await entriesOf(tracker, repeat.id);
-    expect(entry.plannedSets.map(set => [set.weight, set.reps])).toEqual([[60, 10]]);
+    expect(entry.plannedSets.map(set => [set.weight, set.reps])).toEqual([
+      [60, 10],
+      [60, 10],
+    ]);
     expect(entry.lastTime?.sets.map(set => [set.weight, set.reps])).toEqual([[70, 5]]);
   });
 

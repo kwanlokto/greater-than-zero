@@ -1,0 +1,1 @@
+ALTER TABLE `workouts` ADD `warm_up_under_way` integer DEFAULT false NOT NULL;

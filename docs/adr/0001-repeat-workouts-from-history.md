@@ -25,3 +25,20 @@ Consequences:
 
 - A finished Workout in the wrong Category can't be moved. It counts toward that Category's list and Next up until it's deleted.
 - A Workout in progress as the app updates can change until it's finished, whichever way it started, as nothing recorded how.
+
+## Amendment: a repeat starts at the best Set (2026-12-27)
+
+A repeat planned every Set as it was done that day, so a worse session lowered the next one's starting numbers, as the second consequence above accepted. The lifter asked that repeating always start from the most they've lifted for 6 reps or more. So every working Set a repeat plans is now at the Exercise's Best set: the heaviest weight it's been done at for 6 reps or more, with the most reps done at it.
+
+- **As many working Sets as that day, all at the one weight.** 60 × 10, 80 × 8 and 85 × 4 come back as 80 × 8 three times.
+- **The best ever, in any finished Workout,** warm-ups and drops left out. Looking only at the Workout repeated, so that a weight from months ago doesn't come back, was rejected by the lifter.
+- **Even where that day was heavier for fewer reps.** 100 × 5 comes back as 80 × 8 when that's the best. It's one rule with no exception to remember, and whoever trains an Exercise at 5 reps or fewer types its weight again.
+- **Never done for 6 reps, it comes back as it was done.** There's nothing else to go by.
+- **Warm-ups and drops come back as they were done,** the warm-ups first, even as the working weight goes up. From a day that was heavier for fewer reps, one can be too heavy to go with the Best set: a warm-up heavier than it, or a drop no lighter, is left out.
+- **Every way of repeating, and nothing else.** Next up, its Category's list and History plan alike. An Exercise added by hand still starts blank, and an Interval block comes back with its own weights.
+
+Consequences:
+
+- The starting numbers never come down by themselves. After a long break the lifter lowers them on the day, a Set at a time.
+- The Best set is looked up as the Workout starts and stored nowhere, so correcting or deleting a Set in History changes what the next repeat plans. A mistyped one keeps coming back until it's put right there.
+- The 6 reps are the same for every Exercise and have nothing to do with its own rep range, which "Ready to go heavier" still goes by.

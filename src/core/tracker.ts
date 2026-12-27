@@ -150,6 +150,7 @@ export { describeLoad, describeSet, formatWeight, type Weight } from './weights'
 export {
   canAddWorkoutOn,
   canFinishWorkout,
+  canWarmUp,
   problemWithSet,
   restSecondsLeft,
   type EntryToLog,

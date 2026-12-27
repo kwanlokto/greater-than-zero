@@ -47,8 +47,9 @@ export const setPresentationFor: Record<TrackingType, SetPresentation> = {
   },
 };
 
-// A logged Set being corrected, or a planned Set being confirmed.
-type OpenedSet = Pick<WorkoutSet, 'weight' | 'reps'> & { isWarmUp?: boolean };
+// A logged Set being corrected, a planned Set being confirmed, or what a new
+// one starts at, its reps null when they're left to type.
+type OpenedSet = Pick<WorkoutSet, 'weight'> & { reps: number | null; isWarmUp?: boolean };
 
 // The text in a Set's boxes and its warm-up mark, read by form-values: the Set
 // they add up to once the core would accept it, or the problem to show under

@@ -4,7 +4,13 @@
 
 import { and, asc, eq, type SQL } from 'drizzle-orm';
 
-import { dueOnEachPage, isDropUnderWay, standingToShow, turnFactsOf } from './current-exercise';
+import {
+  dueOnEachPage,
+  isDropUnderWay,
+  isWarmUpUnderWay,
+  standingToShow,
+  turnFactsOf,
+} from './current-exercise';
 import { exerciseQueryColumns } from './exercises';
 import { blockOf, blockPartOf, type IntervalBlock } from './interval-blocks';
 import { notDeleted } from './records';
@@ -45,6 +51,7 @@ export function createWorkoutReads(
         currentEntryId: true,
         latestEntryId: true,
         dropFromSetId: true,
+        warmUpUnderWay: true,
       },
       with: {
         category: { columns: { name: true } },
@@ -101,7 +108,9 @@ export function createWorkoutReads(
       },
     });
     const displayUnit = await getDisplayUnit();
-    return found.map(({ category, currentEntryId, latestEntryId, dropFromSetId, ...workout }) => {
+    return found.map(row => {
+      const { category, currentEntryId, latestEntryId, dropFromSetId, warmUpUnderWay, ...workout } =
+        row;
       const isInProgress = workout.finishedAt === null;
       const facts = workout.entries.map(entry =>
         turnFactsOf({ ...entry, blockStarted: Boolean(entry.intervalBlock?.startedAt) }),
@@ -110,10 +119,10 @@ export function createWorkoutReads(
       const blocks = new Map<string, IntervalBlock>();
       const blockOfEntry = ({ intervalBlock }: (typeof workout.entries)[number]) => {
         if (!intervalBlock) return null;
-        const { periods, ...row } = intervalBlock;
-        const count = workout.entries.filter(each => each.intervalBlockId === row.id).length;
-        const block = blocks.get(row.id) ?? blockOf(row, periods, count);
-        blocks.set(row.id, block);
+        const { periods, ...blockRow } = intervalBlock;
+        const count = workout.entries.filter(each => each.intervalBlockId === blockRow.id).length;
+        const block = blocks.get(blockRow.id) ?? blockOf(blockRow, periods, count);
+        blocks.set(blockRow.id, block);
         return block;
       };
       const { states, ...standing } = standingToShow(
@@ -142,6 +151,10 @@ export function createWorkoutReads(
               { currentEntryId: standing.currentEntryId, dropFromSetId },
               entry.id,
               entry.sets[entry.sets.length - 1],
+            ),
+            warmUpUnderWay: isWarmUpUnderWay(
+              { currentEntryId: standing.currentEntryId, warmUpUnderWay },
+              entry.id,
             ),
           };
         }),

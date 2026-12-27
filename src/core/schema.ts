@@ -225,6 +225,10 @@ export const workouts = sqliteTable(
     // under way only while that Set is still its Exercise's last, and that
     // Exercise current (see currentExercise.isDropUnderWay).
     dropFromSetId: text('drop_from_set_id').references((): AnySQLiteColumn => sets.id),
+    // While a warm-up is under way: Warm-up was pressed, so the current
+    // Exercise's next Set is a new warm-up, ahead of any planned, until a Set
+    // is logged, it's cancelled, or another Exercise is current.
+    warmUpUnderWay: integer('warm_up_under_way', { mode: 'boolean' }).notNull().default(false),
   },
   table => [
     index('workouts_local_date').on(table.localDate),
@@ -360,8 +364,9 @@ export const sets = sqliteTable(
   ],
 );
 
-// A Set a Workout plans to do, pre-filled from what was logged in the finished
-// Workout it repeats. Confirming one logs a Set and deletes it; finishing the
+// A Set a Workout plans to do, pre-filled as it starts by repeating a finished
+// one: a working Set from the Exercise's best Set, a warm-up or a drop from the
+// one it repeats. Confirming one logs a Set and deletes it; finishing the
 // Workout deletes the rest, so only logged Sets are ever recorded.
 export const plannedSets = sqliteTable(
   'planned_sets',
@@ -371,7 +376,7 @@ export const plannedSets = sqliteTable(
       .notNull()
       .references(() => exerciseEntries.id),
     position: integer('position').notNull(),
-    // In the unit of the Set it repeats. Empty for plain bodyweight.
+    // In the unit of the Set it's filled in from. Empty for plain bodyweight.
     weight: real('weight'),
     weightUnit: text('weight_unit', { enum: weightUnits }).notNull(),
     reps: integer('reps').notNull(),

@@ -145,3 +145,20 @@ The question above, "Stay on Bench Press?" with its count of 10 seconds, is gone
 - **The button never says "Done".** On the last page still to do it reads just "Next", with the arrow it has on every other page in place of the tick, and goes to the end as before. It still names the next Exercise on the others. The amendments above, the code and the glossary go on calling it Done.
 - **What still changes by itself is within a page.** A Superset passes to its next Exercise after each Set, and an Interval block's clock runs through its own.
 - **What the question brought for double taps stays,** as any dialog can be tapped twice. None takes an answer for its first 0.3 seconds, the page under one takes no tap for as long after it closes, and Drop set takes none that soon after a Set.
+
+## Amendment: Warm-up works like Drop set (2026-12-27)
+
+A warm-up was marked by a chip under a new Set's boxes, and while Sets are planned there's no new Set to mark. So a repeat had no way to add one: the lifter logged a planned Set as their warm-up and corrected it after, which used up one of the plan. Warm-up is now a button beside the next Set's heading, where Drop set is later, and works as that does.
+
+- **It makes the next Set a new warm-up,** ahead of the planned Sets and using up none of them. Once it's logged the planned Set is back, what was typed in its boxes too, and Warm-up with it for another, until the Exercise has a working Set. From then on the place is Drop set's.
+- **The Workout keeps it under way,** through leaving the screen or closing Notch, until it's logged, Cancel warm-up ends it, or another Exercise is current.
+- **Its boxes start a step up to the working weight:** half of it for 10 reps, the second warm-up 70% for 5, the third and any after 85% for 3, rounded as a drop is. That's the weight of the first working Set planned, or with nothing planned of the Exercise's Best set (ADR 0001). With neither they're blank, as they are for a bodyweight Exercise, where a share of the added weight says little.
+- **A planned warm-up has Cancel warm-up,** which drops it for good. This reverses "a planned warm-up has nothing" above. It drops one at a time, starts no rest, as a warm-up holds none back, and in a Superset keeps the turn.
+- **In a Superset, an Exercise with no working Set has Warm-up** even while another's Set could take a drop. Drop set is then a tap on that one's chip away.
+- **A finished Workout keeps the chip,** under Add a set or warm-up: "until the first working Set" doesn't suit a Workout that's done. Correcting a Set keeps its Warm-up switch.
+- **The rest after a warm-up stays** as it is after any Set. A rest length of its own was left for when it's missed.
+
+Consequences:
+
+- Planned warm-ups always come ahead of the working Sets, one logged between them that day included.
+- Log and the button beside the heading each bring up another control under the thumb, where the second of a double tap logged the next planned Set too, or cancelled the drop it had just started. Neither takes a tap now for 0.3 seconds after a Set is logged or the button is pressed, on any card of a Superset's page.

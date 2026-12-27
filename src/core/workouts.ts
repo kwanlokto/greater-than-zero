@@ -47,12 +47,15 @@ import {
   finished,
   inProgress,
   setStillLogged,
+  workingSetsOf,
+  type LoggedSet,
   type SessionHistory,
+  type SessionSet,
   type UsualLength,
 } from './session-history';
 import { startsWith } from './starting-exercises';
 import type { TrackerDatabase } from './tracker';
-import { problemWithWeight, type Weight } from './weights';
+import { heavierBy, problemWithWeight, type EnteredWeight, type Weight } from './weights';
 import type { WorkoutReads } from './workout-reads';
 
 // What the lifter enters for a Set. Each command says which unit the weight is
@@ -88,12 +91,12 @@ export type WorkoutSet = {
 };
 
 // A Set a Workout plans to do, pre-filled for the lifter to confirm as they do
-// it, from what was logged in the finished Workout it repeats. It isn't a
+// it, when the Workout repeats a finished one (see plannedFrom). It isn't a
 // logged Set until then.
 export type PlannedSet = {
   id: string;
-  // In weightUnit, which it's shown and confirmed in: the unit of the Set it
-  // repeats. Null for plain bodyweight.
+  // In weightUnit, which it's shown and confirmed in: the unit of the Set it's
+  // filled in from. Null for plain bodyweight.
   weight: number | null;
   weightUnit: WeightUnit;
   reps: number;
@@ -128,6 +131,10 @@ export type ExerciseEntry = {
   // drop of that one. Only ever the current Exercise's (see
   // currentExercise.isDropUnderWay).
   dropUnderWay: boolean;
+  // Warm-up was pressed, so the Set it takes next is a new warm-up, ahead of
+  // any planned. Only ever the current Exercise's (see
+  // currentExercise.isWarmUpUnderWay).
+  warmUpUnderWay: boolean;
 };
 
 export type Workout = {
@@ -164,9 +171,9 @@ export type Workout = {
 
 // Where a new Workout goes: today, unless it's backfilling an earlier date.
 // Repeating a finished Workout, it's a copy of that Workout's Exercises, in
-// its Category, with the Sets logged then planned as they were done.
-// Otherwise it starts empty, in no Category. A Category's Workout is started
-// with startCategory.
+// its Category, with as many Sets planned as were logged then (see
+// plannedFrom). Otherwise it starts empty, in no Category. A Category's
+// Workout is started with startCategory.
 export type NewWorkout = {
   localDate?: string;
   // The finished Workout to repeat. On its own, and only onto today.
@@ -210,6 +217,11 @@ export type EntryToLog = ExerciseEntry & {
   // stored. False otherwise: after a session with no working Set of it, or
   // when it's never been done.
   readyToGoHeavier: boolean;
+  // The weight a warm-up of a weighted Exercise works up to: its first working
+  // Set planned's, or with none planned its best Set's ever (see
+  // SessionHistory.bestSetsOf). Null with neither, and once there's no warming
+  // up for it (see canWarmUp).
+  warmsUpTo: EnteredWeight | null;
   // In an Interval block, the block's last result, to beat; null with none,
   // and for an Exercise done with Sets.
   lastBlockResult: LastBlockResult | null;
@@ -236,6 +248,13 @@ export function problemWithSet(
   if (weightProblem) return weightProblem;
   if (!Number.isInteger(reps) || reps < 1) return 'A Set needs a whole number of reps, at least 1';
   return undefined;
+}
+
+// A new warm-up goes ahead of an Exercise's working Sets, so it's added only
+// until the first of them is logged. startWarmUp enforces it; screens use it to
+// decide whether to offer one.
+export function canWarmUp({ sets: logged }: { sets: Pick<WorkoutSet, 'isWarmUp'>[] }): boolean {
+  return workingSetsOf(logged).length === 0;
 }
 
 // A Workout can be finished only once a Set is logged in it, warm-ups
@@ -300,6 +319,23 @@ function plannedBlockOf(inBlock: InBlock): PlannedBlock {
   return { key: block.id, settings: block.settings, weight, weightUnit, targetReps };
 }
 
+// The Sets a repeat plans for an Exercise, from those it was done in: as many
+// working Sets, each at the weight and reps of the Exercise's best Set (see
+// SessionHistory.bestSetsOf), or as it was done when it has none. Warm-ups come
+// ahead of them, and drops after the Set they dropped from, as they were done.
+// Those of a day heavier than the best, for fewer reps, may be too heavy to be
+// either beside it: a warm-up heavier than it, or a drop no lighter, is left out.
+function plannedFrom(logged: LoggedSet[], best: SessionSet | undefined): LoggedSet[] {
+  const planned = logged.flatMap(({ weight, weightUnit, reps, isWarmUp, isDrop }): LoggedSet[] => {
+    const done = { weight, weightUnit, reps, isWarmUp, isDrop };
+    if (!best) return [done];
+    if (!isWarmUp && !isDrop) return [{ ...done, ...best }];
+    const heavier = heavierBy(done, best);
+    return (isWarmUp ? heavier > 0 : heavier >= 0) ? [] : [done];
+  });
+  return [...planned.filter(set => set.isWarmUp), ...planned.filter(set => !set.isWarmUp)];
+}
+
 // A planned Set not yet confirmed or dropped, whose Exercise is still in the
 // Workout. For queries joining planned Sets to their Exercise entries.
 function plannedSetStillThere() {
@@ -319,13 +355,17 @@ function requireBackfillDate(localDate: string, now: Date) {
   }
 }
 
-// Where a Workout stands, as its row keeps it (see Standing), and the Set a
-// drop set under way drops from, which is the current Exercise's.
+// Where a Workout stands, as its row keeps it (see Standing), and what's under
+// way for the current Exercise: the Set a drop set drops from, or a warm-up.
 const standingColumns = {
   currentEntryId: workouts.currentEntryId,
   latestEntryId: workouts.latestEntryId,
   dropFromSetId: workouts.dropFromSetId,
+  warmUpUnderWay: workouts.warmUpUnderWay,
 };
+
+// Neither a drop set nor a warm-up under way, for a Workout's row.
+const nothingUnderWay = { dropFromSetId: null, warmUpUnderWay: false };
 
 type WorkoutDependencies = {
   db: TrackerDatabase;
@@ -389,10 +429,12 @@ export function createWorkouts({
         plannedSetId,
       })
       .run();
-    // Any Set logged ends a drop set under way: it's the drop, or the lifter
-    // went on without one.
-    const endsDrop = workout?.dropFromSetId ? { dropFromSetId: null } : undefined;
-    if (workout) passTurn(tx, workout, exerciseEntryId, set.isWarmUp ?? false, endsDrop);
+    if (!workout) return;
+    // Any Set logged ends a drop set or a warm-up under way: it's the one, or
+    // the lifter went on without it.
+    const underWay = workout.dropFromSetId !== null || workout.warmUpUnderWay;
+    const ends = underWay ? nothingUnderWay : undefined;
+    passTurn(tx, workout, exerciseEntryId, set.isWarmUp ?? false, ends);
   }
 
   // Has the entry take a Set, or throws when it can't now. In a Workout in
@@ -664,12 +706,12 @@ export function createWorkouts({
   ) {
     const changed =
       currentEntryId !== workout.currentEntryId || latestEntryId !== workout.latestEntryId;
-    // A drop set under way is the current Exercise's, so it ends once another
-    // one is current.
-    const dropEnds = currentEntryId !== workout.currentEntryId ? { dropFromSetId: null } : {};
+    // What's under way is the current Exercise's, so it ends once another one
+    // is current.
+    const ends = currentEntryId !== workout.currentEntryId ? nothingUnderWay : {};
     if (changed || also) {
       tx.update(workouts)
-        .set({ ...dropEnds, ...also, currentEntryId, latestEntryId })
+        .set({ ...ends, ...also, currentEntryId, latestEntryId })
         .where(eq(workouts.id, workout.id))
         .run();
     }
@@ -694,8 +736,8 @@ export function createWorkouts({
   }
 
   // Planned Sets are a Workout in progress's, and only its current Exercise's
-  // are logged, or a planned drop cancelled: not another's, nor any left on a
-  // finished Workout.
+  // are logged, or a planned drop or warm-up cancelled: not another's, nor any
+  // left on a finished Workout.
   // As part of the transaction taking one off the plan; `refusal` says why
   // when it can't be.
   function requireCurrentToTakeFromPlan(
@@ -706,6 +748,22 @@ export function createWorkouts({
     if (workoutInProgressOf(tx, exerciseEntryId)?.currentEntryId !== exerciseEntryId) {
       throw new Error(refusal);
     }
+  }
+
+  // The entry's next planned Set, if it has one left.
+  function nextPlannedOf(tx: TrackerDatabase, exerciseEntryId: string) {
+    return tx
+      .select({
+        id: plannedSets.id,
+        position: plannedSets.position,
+        isWarmUp: plannedSets.isWarmUp,
+        isDrop: plannedSets.isDrop,
+      })
+      .from(plannedSets)
+      .where(and(eq(plannedSets.exerciseEntryId, exerciseEntryId), notDeleted(plannedSets)))
+      .orderBy(asc(plannedSets.position))
+      .limit(1)
+      .get();
   }
 
   // Deleted Sets can't change.
@@ -730,6 +788,28 @@ export function createWorkouts({
     return exercise.trackingType;
   }
 
+  // The weight a warm-up of each of the Workout's entries works up to, by
+  // entry ID (see EntryToLog.warmsUpTo). The best Sets are looked for only
+  // where no planned Set says it, so a repeat doesn't look at all.
+  async function warmUpWeightsIn(workout: Workout): Promise<Map<string, EnteredWeight>> {
+    const upTo = new Map<string, EnteredWeight>();
+    if (workout.finishedAt !== null) return upTo;
+    const unplanned: ExerciseEntry[] = [];
+    for (const entry of workout.entries) {
+      const { inBlock, exercise } = entry;
+      if (inBlock || exercise.trackingType !== 'weighted' || !canWarmUp(entry)) continue;
+      const planned = entry.plannedSets.find(set => !set.isWarmUp && !set.isDrop);
+      if (planned) upTo.set(entry.id, { weight: planned.weight, weightUnit: planned.weightUnit });
+      else unplanned.push(entry);
+    }
+    const best = await history.bestSetsOf(unplanned.map(entry => entry.exercise.id));
+    for (const { id, exercise } of unplanned) {
+      const set = best.get(exercise.id);
+      if (set) upTo.set(id, { weight: set.weight, weightUnit: set.weightUnit });
+    }
+    return upTo;
+  }
+
   // Each entry with its Last time and hint, looked back for once for the
   // whole Workout.
   async function toLog(workout: Workout): Promise<WorkoutToLog> {
@@ -747,10 +827,17 @@ export function createWorkouts({
         return [{ id: block.id, format: block.settings.format, exerciseIds: ids }];
       });
     const lastResults = await lastResultsOf(db, history, workout, blocks);
+    const warmUpWeights = await warmUpWeightsIn(workout);
     const entries = workout.entries.map((entry): EntryToLog => {
       if (entry.inBlock) {
         const lastBlockResult = lastResults.get(entry.inBlock.block.id) ?? null;
-        return { ...entry, lastTime: null, readyToGoHeavier: false, lastBlockResult };
+        return {
+          ...entry,
+          lastTime: null,
+          readyToGoHeavier: false,
+          warmsUpTo: null,
+          lastBlockResult,
+        };
       }
       const { lastTime = null, latestSession = [] } = before.get(entry.exercise.id) ?? {};
       return {
@@ -761,6 +848,7 @@ export function createWorkouts({
           isInProgress &&
           latestSession.length > 0 &&
           latestSession.every(set => set.reps >= entry.exercise.maxReps),
+        warmsUpTo: warmUpWeights.get(entry.id) ?? null,
         lastBlockResult: null,
       };
     });
@@ -768,12 +856,12 @@ export function createWorkouts({
   }
 
   // What repeating a finished Workout starts with: its Exercises in its order,
-  // each logged Set planned exactly as it was done, warm-ups and units
-  // included. The numbers are that Workout's, not each Exercise's latest,
-  // except for an Exercise with no Set in it, added from History since, as
-  // finishing leaves out those skipped: that's planned from the most recent
-  // Workout it was done in, entry by entry. One never done comes along with
-  // nothing planned. It stays in the Workout's Category.
+  // each with as many Sets planned as were logged there, its working Sets at
+  // the Exercise's best Set ever (see plannedFrom). An Exercise with no Set in
+  // it, added from History since, as finishing leaves out those skipped, has
+  // the Sets of the most recent Workout it was done in instead, entry by entry.
+  // One never done comes along with nothing planned. It stays in the Workout's
+  // Category.
   async function repeatPlanOf(workoutId: string) {
     const [source] = await reads.findWorkouts(and(eq(workouts.id, workoutId), finished()));
     if (!source) throw new Error('No such finished Workout');
@@ -785,6 +873,7 @@ export function createWorkouts({
       .map(entry => entry.exercise.id)
       .filter(exerciseId => !done.has(exerciseId));
     const lastDone = await history.latestSetsOf(skipped);
+    const best = await history.bestSetsOf(withSets.map(entry => entry.exercise.id));
     // How many of each skipped Exercise's entries are planned so far.
     const planned = new Map<string, number>();
     const plan: WorkoutPlan = source.entries.map(entry => {
@@ -803,13 +892,7 @@ export function createWorkouts({
           exerciseId: exercise.id,
           supersetId,
           block: null,
-          sets: logged.map(({ weight, weightUnit, reps, isWarmUp, isDrop }) => ({
-            weight,
-            weightUnit,
-            reps,
-            isWarmUp,
-            isDrop,
-          })),
+          sets: plannedFrom(logged, best.get(exercise.id)),
         };
       }
       const nth = planned.get(exercise.id) ?? 0;
@@ -818,7 +901,7 @@ export function createWorkouts({
         exerciseId: exercise.id,
         supersetId,
         block: null,
-        sets: lastDone.get(exercise.id)?.[nth] ?? [],
+        sets: plannedFrom(lastDone.get(exercise.id)?.[nth] ?? [], best.get(exercise.id)),
       };
     });
     return { categoryId: source.categoryId, plan };
@@ -1241,7 +1324,7 @@ export function createWorkouts({
           tx,
           workout,
           { currentEntryId: exerciseEntryId, latestEntryId: workout.latestEntryId },
-          { restEndsAt: null, dropFromSetId: from.id },
+          { ...nothingUnderWay, restEndsAt: null, dropFromSetId: from.id },
         );
       });
     },
@@ -1260,16 +1343,10 @@ export function createWorkouts({
         const workout = workoutInProgressOf(tx, exerciseEntryId);
         if (!workout) throw new Error('No such Exercise in a Workout in progress');
         if (dropUnderWayFor(tx, workout, exerciseEntryId)) {
-          passTurn(tx, workout, exerciseEntryId, false, { dropFromSetId: null });
+          passTurn(tx, workout, exerciseEntryId, false, nothingUnderWay);
           return true;
         }
-        const planned = tx
-          .select({ id: plannedSets.id, position: plannedSets.position, isDrop: plannedSets.isDrop })
-          .from(plannedSets)
-          .where(and(eq(plannedSets.exerciseEntryId, exerciseEntryId), notDeleted(plannedSets)))
-          .orderBy(asc(plannedSets.position))
-          .limit(1)
-          .get();
+        const planned = nextPlannedOf(tx, exerciseEntryId);
         if (!planned?.isDrop) return false;
         requireCurrentToTakeFromPlan(
           tx,
@@ -1295,6 +1372,52 @@ export function createWorkouts({
         return latest?.exerciseEntryId === exerciseEntryId;
       });
       if (cancelled) await startRest(exerciseEntryId, at);
+    },
+
+    // Warm-up: the current Exercise is to take a new warm-up next, ahead of any
+    // Set planned for it, none of which it uses up. It's under way until a Set
+    // is logged for the Exercise, or another one is current. Refused for one
+    // that can't take a Set, and once it has a working Set (see canWarmUp).
+    async startWarmUp(exerciseEntryId: string): Promise<void> {
+      db.transaction(tx => {
+        const workout = takeSet(tx, exerciseEntryId);
+        if (!workout) throw new Error('No such Exercise in a Workout in progress');
+        const logged = tx
+          .select({ isWarmUp: sets.isWarmUp })
+          .from(sets)
+          .where(and(eq(sets.exerciseEntryId, exerciseEntryId), notDeleted(sets)))
+          .all();
+        if (!canWarmUp({ sets: logged })) {
+          throw new Error('A warm-up comes before the first working set');
+        }
+        saveStanding(tx, workout, workout, { ...nothingUnderWay, warmUpUnderWay: true });
+      });
+    },
+
+    // Cancel warm-up: ends the warm-up under way for the Exercise, or, when its
+    // next planned Set is a warm-up, drops that one for good, so the plan goes
+    // on to the Set after it. It holds no rest back, as a drop does, so none
+    // starts, and the turn in a Superset stays. Nothing happens with neither.
+    // Refused for an Exercise in no Workout in progress, and for a planned
+    // warm-up of one that isn't current.
+    async cancelWarmUp(exerciseEntryId: string): Promise<void> {
+      const at = now();
+      db.transaction(tx => {
+        const workout = workoutInProgressOf(tx, exerciseEntryId);
+        if (!workout) throw new Error('No such Exercise in a Workout in progress');
+        if (currentExercise.isWarmUpUnderWay(workout, exerciseEntryId)) {
+          saveStanding(tx, workout, workout, nothingUnderWay);
+          return;
+        }
+        const planned = nextPlannedOf(tx, exerciseEntryId);
+        if (!planned?.isWarmUp) return;
+        requireCurrentToTakeFromPlan(
+          tx,
+          exerciseEntryId,
+          "Only the current Exercise's planned warm-ups can be cancelled",
+        );
+        softDelete(tx, plannedSets, eq(plannedSets.id, planned.id), at);
+      });
     },
 
     // Adds the Exercise to the Workout. In one in progress it becomes current

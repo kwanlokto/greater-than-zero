@@ -25,6 +25,17 @@ export function convertWeight(weight: number, from: WeightUnit, to: WeightUnit):
   return from === 'lb' ? weight * kilogramsPerPound : weight / kilogramsPerPound;
 }
 
+// How much heavier one weight is than another, in kilograms, whatever units
+// they were entered in: below 0 when it's the lighter. No added weight is 0 and
+// help from an assisted machine less than that, so less help is heavier.
+export function heavierBy(weight: EnteredWeight, than: EnteredWeight): number {
+  return inKilograms(weight) - inKilograms(than);
+}
+
+function inKilograms({ weight, weightUnit }: EnteredWeight): number {
+  return convertWeight(weight ?? 0, weightUnit, 'kg');
+}
+
 // A weight as shown: to one decimal place, halves away from zero, so help from
 // an assisted machine rounds the same way as added weight.
 export function roundedForDisplay(weight: number): number {

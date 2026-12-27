@@ -77,6 +77,17 @@ describe('Reading a Set', () => {
     expect(readSet('weighted', boxes, false, logged).values).toEqual({ ...logged, isWarmUp: false });
     expect(setBoxesOf({ weight: null, reps: 12 })).toEqual({ weight: '', reps: '12' });
   });
+
+  it('opens a new Set at the weight it starts at, waiting for its reps', () => {
+    const start = { weight: 80, reps: null };
+    const boxes = setBoxesOf(start);
+
+    expect(boxes).toEqual({ weight: '80', reps: '' });
+    expect(readSet('weighted', boxes, false, start)).toEqual({});
+    expect(readSet('weighted', { ...boxes, reps: '6' }, false, start)).toEqual({
+      values: { weight: 80, reps: 6, isWarmUp: false },
+    });
+  });
 });
 
 describe('Reading a rep range', () => {

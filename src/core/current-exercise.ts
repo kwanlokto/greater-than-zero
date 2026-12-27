@@ -513,6 +513,15 @@ export function isDropUnderWay(
   );
 }
 
+// Whether a warm-up is under way for the entry `entryId`: Warm-up was pressed
+// for it, and it's still current.
+export function isWarmUpUnderWay(
+  workout: { currentEntryId: string | null; warmUpUnderWay: boolean },
+  entryId: string,
+): boolean {
+  return workout.warmUpUnderWay && workout.currentEntryId === entryId;
+}
+
 // What a Workout shows of where it stands, finished or in progress, from
 // where its row says it stands. A finished Workout has no current Exercise,
 // no latest one, no end reached and none next, and an entry no longer in the

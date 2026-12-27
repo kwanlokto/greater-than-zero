@@ -27,7 +27,6 @@ import {
 } from '@/core/tracker';
 import { tracker } from '@/database';
 import { discardWorkout, finishWorkout, type Landing } from '@/leave-workout';
-import { justLogged } from '@/next-set';
 import { runOrAlert } from '@/run-or-alert';
 import { showToday } from '@/show-today';
 import { space, textInset } from '@/theme';
@@ -356,19 +355,11 @@ type ExercisePageOf = Extract<WorkoutPage, { kind: 'exercise' }>;
 // A page of Exercises: one on its own, or a Superset's, with a chip for each
 // above the card of the one due. Each of a Superset's cards stays drawn while
 // another is due, unseen, so what's typed in its boxes waits for its turn.
-// Drop set, once pressed, makes the Next set a drop of the Set logged last,
-// which the Workout keeps under way until the drop is logged or cancelled,
-// or another Exercise is current (see EntryToLog.dropUnderWay). Logging the
-// last planned Set moves it under the thumb, so the second of a double tap on
-// Log doesn't press it.
 function ExercisePage({ page, workoutId, displayUnit }: ExercisePageProps) {
-  const offeredFor = page.entries.find(entry => entry.id === page.dropSetFor);
+  const dropSetFor = page.entries.find(entry => entry.id === page.dropSetFor);
   const superset = page.entries.length > 1 ? page.entries : undefined;
-
-  function startDrop() {
-    if (!offeredFor || justLogged(offeredFor, new Date())) return;
-    void runOrAlert("Couldn't start the drop set", () => tracker.startDropSet(offeredFor.id));
-  }
+  // One for all its cards (see their props).
+  const besidePressed = useRef<Date>(undefined);
 
   return (
     <>
@@ -381,14 +372,8 @@ function ExercisePage({ page, workoutId, displayUnit }: ExercisePageProps) {
             displayUnit={displayUnit}
             place={page.done ? 'latest page' : 'earlier page'}
             superset={superset}
-            drop={{
-              offeredFor,
-              onStart: startDrop,
-              onCancel: () =>
-                void runOrAlert("Couldn't cancel the drop set", () =>
-                  tracker.cancelDropSet(entry.id),
-                ),
-            }}
+            dropSetFor={dropSetFor}
+            besidePressed={besidePressed}
           />
         </View>
       ))}

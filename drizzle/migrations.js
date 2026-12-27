@@ -48,6 +48,7 @@ import m0043 from './0043_active_built_in_split.sql';
 import m0044 from './0044_built_in_categories.sql';
 import m0045 from './0045_retire_starting_exercises.sql';
 import m0046 from './0046_started_in_category.sql';
+import m0047 from './0047_warm_up_under_way.sql';
 
   export default {
     journal,
@@ -98,7 +99,8 @@ m0042,
 m0043,
 m0044,
 m0045,
-m0046
+m0046,
+m0047
     }
   }
   

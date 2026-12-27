@@ -25,19 +25,23 @@ A Split Notch comes with, switched on and off as it is and never copied: its nam
 _Avoid_: Template, preset, program
 
 **Repeat**:
-To start a Workout from a finished one. The new Workout is an editable copy that keeps the Category and its Supersets and brings that day's Sets along as planned Sets, drops planned after their Set, and for an Exercise added to it since with no Set, the Sets of the last Workout it was done in. An Exercise with no Set that day was left out, so isn't in it to bring.
+To start a Workout from a finished one. The new Workout is an editable copy that keeps the Category and its Supersets and plans Sets for each Exercise from those logged that day, or for an Exercise added to it since with no Set, in the last Workout it was done in: the warm-ups first, as they were done, then as many working Sets, each at the Exercise's Best set, with any drops after the Set they dropped from, as they were done. A warm-up heavier than the Best set, or a drop no lighter, is left out. An Exercise with no Set that day was left out, so isn't in it to bring.
 _Avoid_: Copy, clone, template
+
+**Best set**:
+The heaviest weight an Exercise has ever been done at for 6 reps or more, in any finished Workout, with the most reps done at it. A repeat's working Sets all start there, even when that day's were heavier for fewer reps. Warm-ups and drops don't count. A bodyweight Exercise goes by its added weight, and less help from an assisted machine is heavier than more. An Exercise never done for 6 reps has none, so a repeat brings its working Sets as they were done.
+_Avoid_: Personal record, PR, max
 
 **Usual length**:
 About how long a Workout takes, as a range of minutes, shown wherever one is started from a finished one or in a Category (S38, S11, Next up). It's centred on the median of how long the latest 5 finished Workouts of its kind took, from start to finish: 5 minutes either side, "50–60 min". Two Workouts are of a kind when they're in the same Category, or both in none, and hold the same Exercises in the same order, each counted once. With none of its kind, or for an empty Workout in a Category, it goes by the latest 5 in its Category whatever their Exercises, 15 minutes either side, "40–70 min", and says so where there's room ("Push workouts take 40–70 min"). Backfilled Workouts don't count, as their times are only when they were entered, and only the latest 50 of the rest in the Category, or in none, are looked among. With nothing to go by, nothing is shown.
 _Avoid_: Duration, estimate, average time
 
 **Planned set**:
-A Set filled in ahead in a Workout in progress, a Drop set among them. It becomes a Set only when the lifter confirms it; there's no skipping one, as Next exercise ends the Exercise with the rest unlogged, and they stay planned for going back to. A planned drop the lifter doesn't want is dropped for good by Cancel drop, the drops planned after it with it. The current Exercise's plan is done once none is left and one of its logged Sets came from the plan.
+A Set filled in ahead in a Workout in progress, warm-ups and Drop sets among them. It becomes a Set only when the lifter confirms it; there's no skipping a working one, as Next exercise ends the Exercise with the rest unlogged, and they stay planned for going back to. A planned warm-up or drop the lifter doesn't want is dropped for good by Cancel warm-up or Cancel drop, and the drops planned after a drop go with it. The current Exercise's plan is done once none is left and one of its logged Sets came from the plan.
 _Avoid_: Target, draft set
 
 **Next set**:
-The one Set the current Exercise shows to be logged: its first planned Set, or a new one when none is planned, or a new drop while a drop set is under way.
+The one Set the current Exercise shows to be logged: its first planned Set, or a new one when none is planned, or a new warm-up or drop while one is under way.
 _Avoid_: Current set
 
 **Superset**:
@@ -47,6 +51,10 @@ _Avoid_: Circuit, giant set, pair
 **Interval block**:
 Exercises done against a clock rather than as Sets: HIIT, Tabata, EMOM or AMRAP, set up with the format's numbers and its Exercises in order, each with one weight and, for EMOM and AMRAP, its target reps. A block is one page of a Workout, its Exercises together in the Workout's order as a Superset's are. Start counts down 10 seconds, then the clock runs by itself through work and rest until its time is up or End block; only Pause stops it. Its result is its own (intervals and work time, periods and reps, or rounds and reps over) and its reps never become Sets, so they stay out of Last time, "Ready to go heavier" and Progress. A block started counts as done at Finish; one never started is left out. A repeat brings it back with its settings, not its result.
 _Avoid_: Circuit (that's a Superset), Timer, workout (it's part of one)
+
+**Warm-up**:
+A Set done ahead of an Exercise's working Sets, lighter than they are, to get ready for them. It's a Set like any other, with a rest after it, but it has no number among the working Sets and stays out of the Best set, Last time, "Ready to go heavier" and Progress. Pressing Warm-up, there until the Exercise has a working Set, puts one under way: it's the Next set, ahead of those planned and using up none of them, and the Workout keeps it as it keeps a drop, until it's logged, the lifter cancels it or another Exercise is current. It starts a step up to the first working Set planned, or with none to the Best set: at half its weight for 10 reps, the second at 70% for 5, any after at 85% for 3.
+_Avoid_: Warm-up set, feeder set
 
 **Drop set**:
 A Set marked as a drop of the Set before it, logged straight after with no rest between, at a lighter weight. It belongs to the nearest Set before it that isn't a drop, is shown under it, and goes with it when that Set is deleted or its plan skipped. Drops count as Sets everywhere but "Ready to go heavier", and number apart from the working Sets: "Set 3 · drop 1". Pressing Drop set after a Set puts a drop of it under way: the Workout keeps it as the Next set, even with Notch closed, until the drop is logged, the lifter cancels it, which starts the rest the Set held back, or another Exercise is current.

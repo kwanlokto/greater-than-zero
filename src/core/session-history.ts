@@ -8,6 +8,7 @@ import {
   asc,
   desc,
   eq,
+  gte,
   inArray,
   isNotNull,
   isNull,
@@ -30,7 +31,7 @@ import {
   type WeightUnit,
 } from './schema';
 import type { TrackerDatabase } from './tracker';
-import { withDisplayWeight, type EnteredWeight } from './weights';
+import { heavierBy, withDisplayWeight, type EnteredWeight } from './weights';
 import type { LastTime, Workout, WorkoutSet } from './workouts';
 
 // A Workout that's neither finished nor discarded. Starting, finishing and
@@ -117,6 +118,10 @@ export type SessionSet = EnteredWeight & { reps: number };
 
 // A Set of a past session as logged, warm-up or working, drop or not.
 export type LoggedSet = SessionSet & { isWarmUp: boolean; isDrop: boolean };
+
+// The fewest reps a Set is one of an Exercise's best with (see bestSetsOf): a
+// weight done for fewer isn't yet one to do Set after Set.
+const bestSetReps = 6;
 
 // What came before a Workout for one Exercise.
 export type LookBack = {
@@ -318,9 +323,9 @@ export function createSessionHistory(
     },
 
     // The Sets of each of these Exercises, warm-ups included, as logged in
-    // the most recent finished Workout with one of them: what a repeat plans
-    // for an Exercise with no Set in the Workout it repeats. An Exercise can be in
-    // a Workout twice, so they come entry by entry, in the Workout's order.
+    // the most recent finished Workout with one of them: what a repeat goes by
+    // for an Exercise with no Set in the Workout it repeats. An Exercise can be
+    // in a Workout twice, so they come entry by entry, in the Workout's order.
     // One never done has none.
     async latestSetsOf(exerciseIds: string[]): Promise<Map<string, LoggedSet[][]>> {
       const found = new Map<string, LoggedSet[][]>();
@@ -382,6 +387,47 @@ export function createSessionHistory(
         found.set(exerciseId, [...entries.values()]);
       }
       return found;
+    },
+
+    // The best Set of each of these Exercises, ever: the heaviest weight it's
+    // been done at for 6 reps or more, in any finished Workout, with the most
+    // reps done at it. Warm-ups and drops don't count. An Exercise never done
+    // for 6 reps has none.
+    async bestSetsOf(exerciseIds: string[]): Promise<Map<string, SessionSet>> {
+      const best = new Map<string, SessionSet>();
+      if (exerciseIds.length === 0) return best;
+      // Each weight once, the one lifted latest first: of two as heavy, such as
+      // no added weight in kg and in lb, that's the one taken.
+      const atEachWeight = await db
+        .select({
+          exerciseId: exerciseEntries.exerciseId,
+          weight: sets.weight,
+          weightUnit: sets.weightUnit,
+          reps: sql<number>`max(${sets.reps})`,
+        })
+        .from(sets)
+        .innerJoin(exerciseEntries, eq(sets.exerciseEntryId, exerciseEntries.id))
+        .innerJoin(workouts, eq(exerciseEntries.workoutId, workouts.id))
+        .where(
+          and(
+            inArray(exerciseEntries.exerciseId, [...new Set(exerciseIds)]),
+            workingSetStillLogged(),
+            eq(sets.isDrop, false),
+            gte(sets.reps, bestSetReps),
+            finished(),
+          ),
+        )
+        .groupBy(exerciseEntries.exerciseId, sets.weight, sets.weightUnit)
+        .orderBy(desc(sql`max(${sets.loggedAt})`));
+      for (const { exerciseId, ...set } of atEachWeight) {
+        const soFar = best.get(exerciseId);
+        if (soFar) {
+          const heavier = heavierBy(set, soFar);
+          if (heavier < 0 || (heavier === 0 && set.reps <= soFar.reps)) continue;
+        }
+        best.set(exerciseId, set);
+      }
+      return best;
     },
 
     // Which of these Categories was done last: the Category of the most recent

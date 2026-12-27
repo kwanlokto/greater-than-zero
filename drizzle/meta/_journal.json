@@ -330,6 +330,13 @@
       "when": 1798126055089,
       "tag": "0046_started_in_category",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1798406171547,
+      "tag": "0047_warm_up_under_way",
+      "breakpoints": true
     }
   ]
 }
