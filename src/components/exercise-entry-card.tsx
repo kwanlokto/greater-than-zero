@@ -9,6 +9,7 @@ import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { AssistChip, Chip, chosenGrowth } from '@/components/chip';
 import { DoneLine } from '@/components/done-line';
+import { FirstLineIcon } from '@/components/first-line-icon';
 import { Icon, type IconName } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import { ProblemLine } from '@/components/problem-line';
@@ -679,7 +680,14 @@ function SetEditor({ set, trackingType, onDone }: SetEditorProps) {
       )}
       {/* Save last, at the end, as in a dialog; Delete at the start, apart. */}
       <View style={styles.editorActions}>
-        <IconButton icon="delete" label="Delete" tone="danger" tonal onPress={remove} />
+        <IconButton
+          icon="delete"
+          label="Delete"
+          tone="danger"
+          tonal
+          onPress={remove}
+          style={styles.editorDelete}
+        />
         <Button variant="outlined" label="Cancel" onPress={onDone} style={styles.editorAction} />
         <Button label="Save" disabled={!edit.values} onPress={save} style={styles.editorAction} />
       </View>
@@ -704,9 +712,12 @@ function NoteLine({ note }: { note: string }) {
 
   const line = (
     <>
-      <View style={styles.lineIcon}>
-        <Icon name="sticky_note_2" size={18} color={colors.onSurfaceVariant} />
-      </View>
+      <FirstLineIcon
+        variant="bodyMedium"
+        name="sticky_note_2"
+        size={18}
+        color={colors.onSurfaceVariant}
+      />
       <View style={styles.setText}>
         <AppText
           variant="bodyMedium"
@@ -772,9 +783,12 @@ function LastTimeLine({ entry, sets, oneLine }: LastTimeLineProps) {
   const when = `Last time, ${formatLocalDate(lastTime.localDate)}`;
   return (
     <View style={styles.lastTime}>
-      <View style={styles.lineIcon}>
-        <Icon name="history" size={18} color={colors.onSurfaceVariant} />
-      </View>
+      <FirstLineIcon
+        variant="bodyMedium"
+        name="history"
+        size={18}
+        color={colors.onSurfaceVariant}
+      />
       <AppText
         variant="bodyMedium"
         tone="muted"
@@ -865,10 +879,6 @@ const styles = StyleSheet.create({
     right: 0,
     opacity: 0,
     pointerEvents: 'none',
-  },
-  // Level with the first line of the text beside it: an 18 icon in its line.
-  lineIcon: {
-    paddingTop: (type.bodyMedium.lineHeight - 18) / 2,
   },
   ready: {
     alignSelf: 'flex-start',
@@ -971,6 +981,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
+  },
+  // Its circle lines up with the boxes above; the touch area runs past it.
+  editorDelete: {
+    marginLeft: -space.xs,
   },
   // Its label centred in all of its width, which "Cancel" needs on a narrow
   // phone.

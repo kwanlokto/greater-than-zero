@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Card } from '@/components/card';
+import { FirstLineIcon } from '@/components/first-line-icon';
 import { Icon } from '@/components/icon';
 import { RecordedBlock, RecordedExercise } from '@/components/recorded-exercise';
 import { ExercisesInGroups } from '@/components/superset-group';
@@ -34,7 +35,7 @@ export function WorkoutCard({ workout, onPress }: Props) {
             </AppText>
           </View>
         </View>
-        <Icon name="chevron_right" color={colors.onSurfaceVariant} />
+        <FirstLineIcon variant="titleLarge" name="chevron_right" color={colors.onSurfaceVariant} />
       </View>
       {/* Its own box, so the card's gap isn't added either side of a line. */}
       <View>

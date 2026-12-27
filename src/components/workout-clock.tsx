@@ -21,7 +21,7 @@ export function WorkoutClock({ workout }: { workout: Workout }) {
     // Not touched itself: a touch goes through it to the title above, whose
     // touch area reaches down over it.
     <View pointerEvents="none" style={styles.line}>
-      <Icon name="timer" size={16} color={colors.onSurfaceVariant} />
+      <Icon name="timer" size={18} color={colors.onSurfaceVariant} />
       {/* Read when touched: TalkBack doesn't say it every second. */}
       <AppText
         variant="labelLarge"

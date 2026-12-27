@@ -7,7 +7,7 @@ import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
 import { ExerciseEntryCard } from '@/components/exercise-entry-card';
-import { Icon } from '@/components/icon';
+import { FirstLineIcon } from '@/components/first-line-icon';
 import { IntervalBlockResult, LastTimeLine } from '@/components/interval-block-result';
 import { Note } from '@/components/note';
 import { RecordedBlock, RecordedExercise } from '@/components/recorded-exercise';
@@ -223,7 +223,14 @@ function ToOpen({
 // The pencil at a recorded Exercise's name, saying a tap corrects it.
 function EditMark() {
   const { colors } = useAppTheme();
-  return <Icon name="edit" size={20} color={colors.onSurfaceVariant} />;
+  return (
+    <FirstLineIcon
+      variant="titleMedium"
+      name="edit"
+      size={20}
+      color={colors.onSurfaceVariant}
+    />
+  );
 }
 
 // An Interval block of the Workout, opened: what it was, and what it came

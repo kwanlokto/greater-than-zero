@@ -6,7 +6,7 @@ import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
-import { Icon } from '@/components/icon';
+import { FirstLineIcon } from '@/components/first-line-icon';
 import { ListGroup, ListRow } from '@/components/list-row';
 import { Note } from '@/components/note';
 import { Screen } from '@/components/screen';
@@ -302,7 +302,11 @@ function RepeatCard({ title, line, exercises, onPress }: RepeatCardProps) {
           )}
         </View>
       </View>
-      <Icon name="play_arrow" color={colors.primary} />
+      <FirstLineIcon
+        variant={title === undefined ? 'bodyMedium' : 'bodyLarge'}
+        name="play_arrow"
+        color={colors.primary}
+      />
     </Card>
   );
 }

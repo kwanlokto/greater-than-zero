@@ -66,10 +66,8 @@ const styles = StyleSheet.create({
     paddingRight: 20,
     borderRadius: radius.lg,
     overflow: 'hidden',
-    elevation: 3,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
+    // Material's level 3, a floating button's.
+    elevation: 6,
   },
   busy: {
     opacity: busyOpacity,

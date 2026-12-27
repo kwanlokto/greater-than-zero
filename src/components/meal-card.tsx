@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Card } from '@/components/card';
+import { FirstLineIcon } from '@/components/first-line-icon';
 import { Icon, type IconName } from '@/components/icon';
 import { MacroSummary } from '@/components/macro-summary';
 import type { Meal } from '@/core/tracker';
@@ -43,7 +44,11 @@ export function MealCard({ meal, hint = 'Opens this meal for editing', action, o
             </AppText>
           </View>
         ) : (
-          <Icon name="chevron_right" color={colors.onSurfaceVariant} />
+          <FirstLineIcon
+            variant="titleLarge"
+            name="chevron_right"
+            color={colors.onSurfaceVariant}
+          />
         )}
       </View>
       <MacroSummary macros={meal.totals} />

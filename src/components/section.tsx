@@ -3,12 +3,10 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
-import type { IconName } from '@/components/icon';
 import { space, textInset } from '@/theme';
 
 export type SectionAction = {
   label: string;
-  icon?: IconName;
   onPress: () => void | Promise<void>;
 };
 
@@ -35,7 +33,6 @@ export function Section({ title, action, children }: Props) {
             variant="text"
             size="small"
             label={each.label}
-            icon={each.icon}
             onPress={each.onPress}
             // Drawn 32 high to sit beside the title; touched like 48. Side by
             // side, they reach only up and down, so neither takes the other's
