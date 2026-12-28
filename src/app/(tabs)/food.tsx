@@ -24,8 +24,8 @@ function mealDetails(meal: Meal): string {
   return `${formatTimeOfDay(meal.eatenAt)} · ${foods}`;
 }
 
-// Today's totals, then today's Meals in the order eaten, one line each, and
-// ways to add one. A Meal's food is on its own screen.
+// Today's totals, then today's Meals: other ways to add one, and those eaten,
+// in order, one line each. A Meal's food is on its own screen.
 export default function FoodScreen() {
   const router = useRouter();
   const today = useToday();
@@ -46,23 +46,24 @@ export default function FoodScreen() {
   return (
     <Screen onTab fab={<Fab label="Add meal" onTab onPress={addMeal} />}>
       {dailyTotals && <DailyTotalsCard totals={dailyTotals} />}
-      <ButtonGroup>
-        <Button
-          variant="outlined"
-          icon="content_copy"
-          label="Copy a meal"
-          onPress={() => router.navigate('/meals/choose-past-meal')}
-        />
-        <Button
-          variant="outlined"
-          icon="bookmark"
-          label="Saved foods"
-          onPress={() => router.navigate('/saved-foods')}
-        />
-      </ButtonGroup>
-      {meals && (
-        <Section title="Today's meals">
-          {meals.length === 0 ? (
+      <Section title="Today's meals">
+        <ButtonGroup>
+          <Button
+            variant="outlined"
+            icon="content_copy"
+            label="Copy a meal"
+            onPress={() => router.navigate('/meals/choose-past-meal')}
+          />
+          <Button
+            variant="outlined"
+            icon="bookmark"
+            label="Saved foods"
+            onPress={() => router.navigate('/saved-foods')}
+          />
+        </ButtonGroup>
+        {/* Only these wait for the Meals: the ways to add one don't need them. */}
+        {meals &&
+          (meals.length === 0 ? (
             <Card>
               <EmptyState
                 icon="restaurant"
@@ -86,9 +87,8 @@ export default function FoodScreen() {
                 />
               ))}
             </ListGroup>
-          )}
-        </Section>
-      )}
+          ))}
+      </Section>
     </Screen>
   );
 }

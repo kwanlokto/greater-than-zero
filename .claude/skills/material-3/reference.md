@@ -28,7 +28,7 @@ Google's Material 3 values (m3.material.io), in dp, for building a component the
   - Outlined: a 1 outline with a `primary` label.
   - Text: a `primary` label.
   - Elevated: `surfaceContainerLow` at level 1, rarely used.
-- **In Notch** (`Button`'s `size`): small is Expressive's small and large is its medium, in height, padding and label. Medium, 48 high with 24 padding and `labelLarge`, sits between them for the gym (ADR 0004). The side with the icon is narrower than Expressive's, 12 on small and 16 on the others, and a small button's icon is 18. A large button's label takes more lines when it doesn't fit in one; the others are cut short.
+- **In Notch** (`Button`'s `size`): small is Expressive's small and large is its medium, in height, padding and label. Medium, 48 high with 24 padding and `labelLarge`, sits between them for the gym (ADR 0004). The side with the icon is narrower than Expressive's, 12 on small and 16 on the others, and a small button's icon is 18. A large button's label takes more lines when it doesn't fit in one; the others are cut short. In a `ButtonGroup`, every size pads its sides as small does.
 
 ## Icon button
 
@@ -42,6 +42,7 @@ Google's Material 3 values (m3.material.io), in dp, for building a component the
 - **Extended:** 56 high with 16 corners. Padding is 16 at the icon's side and 20 at the end, with 12 between icon and label.
 - **Placement:** 16 from the screen's edges.
 - **Colour:** `primaryContainer` / `onPrimaryContainer`, at level 3. Notch's is `surfaceContainerHighest` / `primary` (ADR 0004).
+- **In Notch** (`Fab`): the extended one alone, drawn as a large button that floats: a pill with a `titleMedium` label, 16 at the icon's side, 24 at the end and 8 between (ADR 0004).
 
 ## Top app bar
 

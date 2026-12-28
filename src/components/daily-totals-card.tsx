@@ -26,7 +26,7 @@ export function DailyTotalsCard({ totals, hint, onPress }: Props) {
   return (
     <Card onPress={onPress} accessibilityHint={hint}>
       <View style={styles.row}>
-        <AppText variant="bodySmall" tone="muted">
+        <AppText variant="bodyMedium" tone="muted">
           {macroNames.calories}
         </AppText>
         <Left macro="calories" progress={totals.calories} large />

@@ -32,7 +32,7 @@ Where the app and the spec differ, the app wins when ADR 0004 records the choice
 | FAB, extended FAB | `Fab`, through `Screen`'s `fab` |
 | Top app bar | `AppBar` |
 | Navigation bar | `NavBar` |
-| List and list items | `ListGroup`, `ListRow` (with `selected`, a radio list) |
+| List and list items | `ListGroup`, `ListRow` (with `selected`, a radio list), `GroupedRow` for a group too long to draw whole |
 | Card | `Card` |
 | Outlined text field | `Input` |
 | Filter chip | `Chip` |

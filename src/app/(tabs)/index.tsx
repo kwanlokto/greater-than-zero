@@ -194,7 +194,7 @@ export default function TodayScreen() {
               />
             )
           )}
-          {/* The other ways to start, small under the card, side by side on
+          {/* The other ways to start, under the card, side by side on
               every phone: "Repeat" is short for that, TalkBack saying it
               whole. With nothing next up, the card's Start is the empty
               Workout. Nothing to repeat until a Workout has been finished,
@@ -205,7 +205,6 @@ export default function TodayScreen() {
               {toRepeat.length > 0 && (
                 <Button
                   variant="tonal"
-                  size="small"
                   icon="repeat"
                   label="Repeat"
                   accessibilityLabel="Repeat a workout"
@@ -215,7 +214,6 @@ export default function TodayScreen() {
               {!startCard && (
                 <Button
                   variant="outlined"
-                  size="small"
                   icon="add"
                   label="Empty workout"
                   accessibilityLabel="Start empty workout"

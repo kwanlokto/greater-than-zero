@@ -39,8 +39,8 @@ type Props = {
   destructive?: boolean;
   // large: what a screen or form is for; a long label, such as one naming an
   // Exercise, takes more lines rather than being cut short. medium: an action
-  // beside it, and one paired with a text box. small: one in a bar, a card or a
-  // section's title.
+  // beside it. small: one in a bar, a card or a section's title. One beside a
+  // text box is as tall as the box: large, or medium by a compact one.
   size?: Size;
   icon?: IconName;
   disabled?: boolean;
@@ -49,6 +49,9 @@ type Props = {
   // Extra touch area, on every side or on the sides given, for one drawn
   // smaller than 48 high.
   hitSlop?: number | Insets;
+  // A small button's padding at the sides, whatever its size: ButtonGroup's, as
+  // its buttons are widened to fill the row anyway, so two fit on a narrow phone.
+  snug?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -120,12 +123,14 @@ export function Button({
   accessibilityLabel,
   accessibilityHint,
   hitSlop,
+  snug = false,
   style,
 }: Props) {
   const { colors } = useAppTheme();
   const { press, busy } = useGuardedPress(onPress);
   const tint = disabled ? disabledTint(colors, variant) : tintFor(colors, variant, destructive);
   const shape = sizes[size];
+  const sides = snug ? sizes.small : shape;
 
   return (
     <Pressable
@@ -141,8 +146,9 @@ export function Button({
       style={[
         styles.button,
         shape.button,
+        snug && { paddingHorizontal: sizes.small.button.paddingHorizontal },
         // An icon sits closer to the edge than a label does.
-        icon && { paddingLeft: shape.iconInset },
+        icon && { paddingLeft: sides.iconInset },
         { backgroundColor: tint.container, borderColor: tint.outline },
         busy && styles.busy,
         style,
@@ -186,7 +192,8 @@ const styles = StyleSheet.create({
   },
 });
 
-const sizes: Record<
+// Each size's measures. The floating button takes the large one's.
+export const sizes: Record<
   Size,
   { button: ViewStyle; label: TextStyle; icon: number; iconInset: number }
 > = {

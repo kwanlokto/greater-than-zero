@@ -19,30 +19,38 @@ type Props = {
 
 // A titled part of a screen.
 export function Section({ title, action, children }: Props) {
+  return (
+    <View style={styles.section}>
+      <SectionHeader title={title} action={action} />
+      {children}
+    </View>
+  );
+}
+
+// A section's title and its links, on its own for a list drawn a row at a
+// time.
+export function SectionHeader({ title, action }: Omit<Props, 'children'>) {
   const actions = action === undefined ? [] : [action].flat();
 
   return (
-    <View style={styles.section}>
-      <View style={styles.header}>
-        <AppText accessibilityRole="header" variant="titleSmall" tone="muted" style={styles.title}>
-          {title}
-        </AppText>
-        {actions.map((each, index) => (
-          <Button
-            key={each.label}
-            variant="text"
-            size="small"
-            label={each.label}
-            onPress={each.onPress}
-            // Drawn 32 high to sit beside the title; touched like 48. Side by
-            // side, they reach only up and down, so neither takes the other's
-            // taps.
-            hitSlop={actions.length === 1 ? 8 : { top: 8, bottom: 8 }}
-            style={[styles.action, index === actions.length - 1 && styles.lastAction]}
-          />
-        ))}
-      </View>
-      {children}
+    <View style={styles.header}>
+      <AppText accessibilityRole="header" variant="titleSmall" tone="muted" style={styles.title}>
+        {title}
+      </AppText>
+      {actions.map((each, index) => (
+        <Button
+          key={each.label}
+          variant="text"
+          size="small"
+          label={each.label}
+          onPress={each.onPress}
+          // Drawn 32 high to sit beside the title; touched like 48. Side by
+          // side, they reach only up and down, so neither takes the other's
+          // taps.
+          hitSlop={actions.length === 1 ? 8 : { top: 8, bottom: 8 }}
+          style={[styles.action, index === actions.length - 1 && styles.lastAction]}
+        />
+      ))}
     </View>
   );
 }

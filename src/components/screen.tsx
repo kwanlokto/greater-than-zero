@@ -55,7 +55,9 @@ export function Screen({
   // The keypad covers the panel, but for a slim line along its top edge.
   const keypadOpen = useKeypadOpen();
   // The footer keeps itself clear of the system bar; content above it needn't.
-  const bottomSpace = (fab ? fabClearance : space.xl) + (footer ? 0 : bottomInset);
+  // On a tab, the margin at the sides is the one above the tab bar too.
+  const margin = onTab ? space.lg : space.xl;
+  const bottomSpace = (fab ? fabClearance : margin) + (footer ? 0 : bottomInset);
   const content = [
     styles.content,
     // The one gap under what stays in view above.

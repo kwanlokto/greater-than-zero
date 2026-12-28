@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     // Level at the top, so the box's error line doesn't move Save.
     alignItems: 'flex-start',
-    gap: space.md,
+    gap: space.sm,
   },
   input: {
     flex: 1,

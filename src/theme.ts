@@ -30,8 +30,8 @@ export const textInset = space.xs;
 export const supportingInset = space.lg;
 
 // Material's shape scale. xs: text boxes. sm: chips and a Set's pill. lg: the
-// floating button and the Workout bar. xl: cards and lists. xxl: the cards
-// that lead a screen, sheets and dialogs. full: buttons.
+// Workout bar. xl: cards and lists. xxl: the cards that lead a screen, sheets
+// and dialogs. full: buttons, the floating one too.
 export const radius = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, full: 999 } as const;
 
 // A tappable line with no shape of its own gets one for its ripple, reaching

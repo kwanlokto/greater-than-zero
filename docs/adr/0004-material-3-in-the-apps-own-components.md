@@ -111,3 +111,14 @@ Warm-up went from a chip under the next Set's boxes to a button beside its headi
 - **What's started stands in the row's own place.** With nothing planned, a drop took the place of the new Set's boxes and of the buttons under them, so Next exercise moved by 56 as it came and went. Now a warm-up or a drop takes the boxes' place alone.
 - **Repeat last set is greyed, not gone,** until there's a Set to repeat, and while a warm-up or a drop is under way. With the chip no longer beside it, the room it kept was a hole in the card.
 - **Where there isn't the room, the button says "Cancel".** "Cancel warm-up" cut "Warm-up 1 of 2" short at 320 wide with slightly larger text, and at 393 with the largest. Which it says goes by the phone's width and font size alone, so it never changes while the screen is open, and TalkBack says the whole label.
+
+## Amendment: the tabs match (2026-12-28)
+
+The lifter asked for the five tabs to share one set of type, spacing, button sizes and roundness. Most of it came from the tokens already. What had drifted:
+
+- **Every button is a pill, the floating one too.** Material gives a floating button 16 corners. Notch's is drawn as a large button that floats: the same corners, label, padding and gap.
+- **A button's height goes by what it's for:** 56 for what a screen or form is for, 48 beside it, 40 in a bar or a card, 32 in a section's title. So Today's Repeat and Empty workout are 48, as Food's Copy a meal and Saved foods are. A button beside a text box is as tall as the box.
+- **A `ButtonGroup`'s buttons pad their sides as small ones do.** They're widened to fill the row anyway, and at 360 wide "Empty workout" needs the room to stay beside Repeat.
+- **Exercise lists are grouped rows on tonal containers,** as every other list on a tab is. The library is too long to draw whole, so `GroupedRow` draws a group a row at a time.
+- **What belongs to a section sits inside it.** Food's Copy a meal and Saved foods are under "Today's meals", 8 from the Meals.
+- **On a tab, the margin at the bottom is the 16 at the sides.** A pushed screen keeps 24.

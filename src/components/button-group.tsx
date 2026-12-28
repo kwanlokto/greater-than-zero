@@ -15,8 +15,8 @@ type Props = {
 // by side: alike wide when every label fits, and one under the other, each the
 // full width, when one doesn't, as on a narrow phone or with large text.
 export function ButtonGroup({ children, alternates }: Props) {
-  const buttons = Children.toArray(children).filter(isValidElement);
-  const swapped = Children.toArray(alternates).filter(isValidElement);
+  const buttons = snugged(children);
+  const swapped = snugged(alternates);
   // A hidden copy measures, and is never pressed, even with a keyboard.
   const ghostOf = (button: ReactElement) =>
     cloneElement(button as ReactElement<{ disabled?: boolean }>, { disabled: true });
@@ -45,6 +45,12 @@ export function ButtonGroup({ children, alternates }: Props) {
       ))}
     </View>
   );
+}
+
+function snugged(buttons: ReactNode) {
+  return Children.toArray(buttons)
+    .filter(isValidElement)
+    .map(button => cloneElement(button as ReactElement<{ snug?: boolean }>, { snug: true }));
 }
 
 const styles = StyleSheet.create({

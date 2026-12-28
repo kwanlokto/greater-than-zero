@@ -44,8 +44,8 @@ type RowProps = {
 
 // One line of a list: 56 high, or 72 with a line under its title. With
 // onPress the whole row is the button, and a second tap while it works is
-// ignored. In a ListGroup it's a tonal container; on its own it's plain, for a
-// long list that runs the width of the screen.
+// ignored. In a ListGroup, or a GroupedRow, it's a tonal container; on its own
+// it's plain, running the width of the screen.
 export function ListRow({
   title,
   subtitle,
@@ -151,6 +151,37 @@ export function ListGroup({ children, style }: GroupProps) {
   );
 }
 
+type GroupedRowProps = {
+  // Whether it's the first or the last of its group.
+  first: boolean;
+  last: boolean;
+  children: ReactNode;
+};
+
+// A row of a group drawn a row at a time, in a list too long to draw whole:
+// together they look as a ListGroup does.
+export function GroupedRow({ first, last, children }: GroupedRowProps) {
+  return (
+    <InGroup value>
+      <View
+        // Kept a view of its own, as a search can make a row its group's first
+        // or last: Android can leave out corners that come later.
+        collapsable={false}
+        style={[
+          styles.grouped,
+          first ? styles.firstInGroup : styles.nextInGroup,
+          last && styles.lastInGroup,
+        ]}
+      >
+        {children}
+      </View>
+    </InGroup>
+  );
+}
+
+// Between a group's rows.
+const sliver = 2;
+
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
@@ -178,8 +209,22 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   group: {
-    gap: 2,
+    gap: sliver,
     borderRadius: radius.xl,
     overflow: 'hidden',
+  },
+  grouped: {
+    overflow: 'hidden',
+  },
+  firstInGroup: {
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+  },
+  nextInGroup: {
+    marginTop: sliver,
+  },
+  lastInGroup: {
+    borderBottomLeftRadius: radius.xl,
+    borderBottomRightRadius: radius.xl,
   },
 });

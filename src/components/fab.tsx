@@ -1,9 +1,9 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { tintFor } from '@/components/button';
+import { sizes, tintFor } from '@/components/button';
 import { Icon } from '@/components/icon';
-import { busyOpacity, maxFontScale, radius, ripple, space, type, useAppTheme } from '@/theme';
+import { busyOpacity, maxFontScale, radius, ripple, space, useAppTheme } from '@/theme';
 import { useGuardedPress } from '@/use-guarded-press';
 
 type Props = {
@@ -16,9 +16,11 @@ type Props = {
 // How much room to leave under a list so its last row clears the button.
 export const fabClearance = 80;
 
+const shape = sizes.large;
+
 // The screen's "add" action, floating over the bottom corner where a thumb
-// reaches it: the one thing in the app that casts a shadow. In a neutral
-// button's colours.
+// reaches it: the one thing in the app that casts a shadow. Otherwise it's a
+// large neutral button: the same pill, label and colours.
 export function Fab({ label, onTab = false, onPress }: Props) {
   const { colors } = useAppTheme();
   const tint = tintFor(colors, 'neutral', false);
@@ -34,6 +36,7 @@ export function Fab({ label, onTab = false, onPress }: Props) {
       onPress={press}
       android_ripple={ripple(tint.content)}
       style={[
+        shape.button,
         styles.fab,
         {
           backgroundColor: tint.container,
@@ -43,10 +46,10 @@ export function Fab({ label, onTab = false, onPress }: Props) {
         busy && styles.busy,
       ]}
     >
-      <Icon name="add" color={tint.content} />
+      <Icon name="add" size={shape.icon} color={tint.content} />
       <Text
         maxFontSizeMultiplier={maxFontScale}
-        style={[type.labelLarge, { color: tint.content }]}
+        style={[shape.label, { color: tint.content }]}
       >
         {label}
       </Text>
@@ -60,11 +63,9 @@ const styles = StyleSheet.create({
     right: space.lg,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.md,
-    minHeight: 56,
-    paddingLeft: space.lg,
-    paddingRight: 20,
-    borderRadius: radius.lg,
+    gap: space.sm,
+    paddingLeft: shape.iconInset,
+    borderRadius: radius.full,
     overflow: 'hidden',
     // Material's level 3, a floating button's.
     elevation: 6,

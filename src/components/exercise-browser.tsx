@@ -1,14 +1,14 @@
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components/app-text';
 import { Chip } from '@/components/chip';
 import { EmptyState } from '@/components/empty-state';
 import { Fab, fabClearance } from '@/components/fab';
 import type { IconName } from '@/components/icon';
 import { Input } from '@/components/input';
-import { ListRow } from '@/components/list-row';
+import { GroupedRow, ListGroup, ListRow } from '@/components/list-row';
 import { useBottomInset } from '@/components/screen';
+import { Section, SectionHeader } from '@/components/section';
 import type { Category, Exercise, MuscleGroup } from '@/core/tracker';
 import { tracker } from '@/database';
 import { exerciseDetails, otherGroupsLine } from '@/exercise-labels';
@@ -47,11 +47,24 @@ type Props = {
   sectioned?: boolean;
 };
 
-// A row of the library's list: an Exercise, or the title of a section.
-type LibraryRow = { title: string } | { exercise: Exercise };
+// A row of the library's list: the title of a group, or an Exercise and
+// whether it's the first or last of its group.
+type LibraryRow = { title: string } | { exercise: Exercise; first: boolean; last: boolean };
 
-// The Exercise library with a search bar and muscle-group chips, its rows
-// running the width of the screen. A search looks within the chip picked.
+// Exercises as one group's rows, under its title if it has one.
+function groupRows(exercises: Exercise[], title?: string): LibraryRow[] {
+  return [
+    ...(title === undefined ? [] : [{ title }]),
+    ...exercises.map((exercise, index) => ({
+      exercise,
+      first: index === 0,
+      last: index === exercises.length - 1,
+    })),
+  ];
+}
+
+// The Exercise library with a search bar and muscle-group chips, its rows in
+// groups as every list's are. A search looks within the chip picked.
 export function ExerciseBrowser({
   renderExercise,
   bottomSpace = 0,
@@ -99,11 +112,10 @@ export function ExerciseBrowser({
   const allChip = narrowing.chips.find(({ muscleGroups }) => muscleGroups === undefined);
   const library = list?.library ?? [];
   const rows: LibraryRow[] = sectioned
-    ? exerciseSections(library).flatMap(({ title, exercises: inIt }) => [
-        { title },
-        ...inIt.map(exercise => ({ exercise })),
-      ])
-    : library.map(exercise => ({ exercise }));
+    ? exerciseSections(library).flatMap(({ title, exercises: inIt }) => groupRows(inIt, title))
+    : groupRows(library, list?.libraryTitled ? 'All exercises' : undefined);
+  // Whether anything comes above the library's own rows.
+  const above = Boolean(header) || Boolean(list?.doingNow) || Boolean(list?.toDo.length);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surface }]}>
@@ -139,19 +151,20 @@ export function ExerciseBrowser({
         data={rows}
         keyExtractor={row => ('title' in row ? `title ${row.title}` : row.exercise.id)}
         ListHeaderComponent={
-          list && (
-            <>
-              {header}
+          list && above ? (
+            <View style={styles.above}>
+              {header && <ListGroup>{header}</ListGroup>}
               {list.doingNow && (
-                <>
-                  <GroupTitle title="Doing now" />
-                  <ListRow
-                    title={list.doingNow.name}
-                    subtitle={exerciseDetails(list.doingNow)}
-                    value="Current"
-                    valueTone="primary"
-                  />
-                </>
+                <Section title="Doing now">
+                  <ListGroup>
+                    <ListRow
+                      title={list.doingNow.name}
+                      subtitle={exerciseDetails(list.doingNow)}
+                      value="Current"
+                      valueTone="primary"
+                    />
+                  </ListGroup>
+                </Section>
               )}
               <EntryGroup
                 title="To do"
@@ -159,49 +172,65 @@ export function ExerciseBrowser({
                 icon={entryIcon}
                 onPress={onChooseEntry}
               />
-              {list.libraryTitled && <GroupTitle title="All exercises" />}
-            </>
-          )
+            </View>
+          ) : null
         }
         // What the search finds only in the groups the chip leaves out: named,
         // to show them all.
         ListFooterComponent={
           list && list.otherGroups.length > 0 && allChip ? (
-            <>
-              <GroupTitle title="In other muscle groups" />
-              <ListRow
-                title="Show all exercises"
-                subtitle={otherGroupsLine(list.otherGroups)}
-                trailingIcon="search"
-                trailingIconTone="primary"
-                onPress={() => setChipKey(allChip.key)}
-              />
-            </>
+            <View style={(above || rows.length > 0) && styles.nextGroup}>
+              <Section title="In other muscle groups">
+                <ListGroup>
+                  <ListRow
+                    title="Show all exercises"
+                    subtitle={otherGroupsLine(list.otherGroups)}
+                    trailingIcon="search"
+                    trailingIconTone="primary"
+                    onPress={() => setChipKey(allChip.key)}
+                  />
+                </ListGroup>
+              </Section>
+            </View>
           ) : null
         }
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        renderItem={({ item }) =>
-          'title' in item ? <GroupTitle title={item.title} /> : renderExercise(item.exercise)
-        }
-        contentContainerStyle={{
-          paddingBottom: bottomInset + bottomSpace + (newExercise ? fabClearance : 0),
-        }}
+        renderItem={({ item, index }) => (
+          // A group's own gap stands above each but the first.
+          <View style={index === 0 ? above && styles.nextGroup : 'title' in item && styles.nextGroup}>
+            {'title' in item ? (
+              <View style={styles.title}>
+                <SectionHeader title={item.title} />
+              </View>
+            ) : (
+              <GroupedRow first={item.first} last={item.last}>
+                {renderExercise(item.exercise)}
+              </GroupedRow>
+            )}
+          </View>
+        )}
+        contentContainerStyle={[
+          styles.rows,
+          { paddingBottom: bottomInset + bottomSpace + (newExercise ? fabClearance : 0) },
+        ]}
         // Said only once the search is in, and it found nothing anywhere.
         ListEmptyComponent={
           list?.nothingFound ? (
-            <EmptyState
-              icon="search"
-              title="No exercises match."
-              // The way on from a search that found nothing: make it.
-              action={
-                newExercise && {
-                  label: typedName ? `New exercise “${typedName}”` : 'New exercise',
-                  icon: 'add',
-                  onPress: newExercise,
+            <View style={styles.nothingFound}>
+              <EmptyState
+                icon="search"
+                title="No exercises match."
+                // The way on from a search that found nothing: make it.
+                action={
+                  newExercise && {
+                    label: typedName ? `New exercise “${typedName}”` : 'New exercise',
+                    icon: 'add',
+                    onPress: newExercise,
+                  }
                 }
-              }
-            />
+              />
+            </View>
           ) : null
         }
       />
@@ -221,25 +250,18 @@ type EntryGroupProps = {
 function EntryGroup({ title, entries, icon, onPress }: EntryGroupProps) {
   if (entries.length === 0) return null;
   return (
-    <>
-      <GroupTitle title={title} />
-      {entries.map(entry => (
-        <ExerciseRow
-          key={entry.id}
-          exercise={entry.exercise}
-          icon={icon}
-          onPress={onPress && (() => onPress(entry))}
-        />
-      ))}
-    </>
-  );
-}
-
-function GroupTitle({ title }: { title: string }) {
-  return (
-    <AppText accessibilityRole="header" variant="titleSmall" tone="muted" style={styles.title}>
-      {title}
-    </AppText>
+    <Section title={title}>
+      <ListGroup>
+        {entries.map(entry => (
+          <ExerciseRow
+            key={entry.id}
+            exercise={entry.exercise}
+            icon={icon}
+            onPress={onPress && (() => onPress(entry))}
+          />
+        ))}
+      </ListGroup>
+    </Section>
   );
 }
 
@@ -285,10 +307,24 @@ const styles = StyleSheet.create({
   list: {
     flex: 1,
   },
-  title: {
+  // A Screen's margins. The chips' own room makes up the gap above.
+  rows: {
     paddingHorizontal: space.lg,
-    paddingTop: space.md,
-    paddingBottom: space.xs,
+    paddingTop: space.sm,
+  },
+  // The gaps a Screen and a Section have: between groups, and under a title.
+  above: {
+    gap: space.lg,
+  },
+  nextGroup: {
+    marginTop: space.lg,
+  },
+  title: {
+    marginBottom: space.sm,
+  },
+  // It has margins of its own, and its button's label can be long.
+  nothingFound: {
+    marginHorizontal: -space.lg,
   },
   // The chips bring their own room above and below.
   filters: {

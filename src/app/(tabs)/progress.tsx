@@ -111,7 +111,7 @@ export default function ProgressScreen() {
                       accessibilityHint="Opens its progress chart"
                       style={styles.tile}
                     >
-                      <Icon name="show_chart" size={20} color={colors.primary} />
+                      <Icon name="show_chart" color={colors.primary} />
                       <AppText variant="titleMedium" numberOfLines={2}>
                         {exercise.name}
                       </AppText>
