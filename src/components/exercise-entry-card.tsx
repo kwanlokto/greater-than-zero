@@ -23,7 +23,10 @@ import { ProblemLine } from '@/components/problem-line';
 import { SetFields, SetToLog, setPresentationFor, useSetFields } from '@/components/set-fields';
 import { Toggle } from '@/components/toggle';
 import {
+  canAddWarmUp,
   describeSet,
+  isDone,
+  problemWithWarmUpMark,
   type EntryToLog,
   type LastTime,
   type TrackingType,
@@ -134,10 +137,16 @@ export function ExerciseEntryCard({
   // done and its box starts at the last working Set's weight, which keeps that
   // Set's unit from then on.
   const [startedIn, setStartedIn] = useState<WeightUnit>();
-  // The row for a new Set. After logging, the weight and the warm-up mark
-  // stay; reps clear, so a stray tap can't log a duplicate Set. "Repeat last
-  // set" is for repeating one.
+  // The row for a new Set. After logging, the weight stays; reps clear, so a
+  // stray tap can't log a duplicate Set. "Repeat last set" is for repeating one.
   const next = useSetFields(trackingType, startedIn ?? displayUnit);
+  // On Past Workout, whether the new Set can be marked as the Exercise's
+  // warm-up. Once it has one, a row filled in as one is blanked with its mark,
+  // so its numbers can't be logged as a working Set's.
+  const offersWarmUp = !logging && canAddWarmUp(entry);
+  useEffect(() => {
+    if (!offersWarmUp && next.isWarmUp) next.clear();
+  }, [offersWarmUp]);
   // Being logged, the one Set to log, its heading and Last time.
   const nextSet = logging ? nextSetOf(entry) : undefined;
   // The button beside its heading: Warm-up, Drop set, or the way back from one
@@ -223,8 +232,9 @@ export function ExerciseEntryCard({
     // typed in it, in that unit.
   }, [nextSet?.planDone]);
   const { hint } = setPresentationFor[trackingType];
-  // Not while a warm-up or a drop is under way, as that's the Set to log.
-  const canRepeat = entry.sets.length > 0 && !ownRow;
+  // Not until there's a working Set to repeat, as an Exercise has one warm-up,
+  // nor while a warm-up or a drop is under way, as that's the Set to log.
+  const canRepeat = isDone(entry) && !ownRow;
   // Last time's Sets, to beat: being logged, only the one the Next set
   // matches, and none when nothing matches it.
   const lastTimeShown = logging
@@ -396,7 +406,7 @@ export function ExerciseEntryCard({
             variant="text"
             size="small"
             icon="add"
-            label="Add a set or warm-up"
+            label={offersWarmUp ? 'Add a set or warm-up' : 'Add a set'}
             onPress={() => setAddingAnother(true)}
             style={styles.reveal}
           />
@@ -428,18 +438,21 @@ export function ExerciseEntryCard({
             </>
           )}
           <View style={styles.options}>
-            {/* Being logged, Warm-up is beside the heading instead. */}
+            {/* Greyed, not gone, once the Exercise has its warm-up, so the row
+                stays as tall where the two take a line each. Being logged,
+                Warm-up is beside the heading instead. */}
             {!logging && (
               <View style={!next.isWarmUp && styles.tickRoom}>
                 <Chip
                   label="Warm-up"
                   selected={next.isWarmUp}
+                  disabled={!offersWarmUp}
                   onPress={() => next.setIsWarmUp(!next.isWarmUp)}
                 />
               </View>
             )}
             {/* Greyed, not gone, until there's a Set to repeat, so the first
-                Set moves nothing. */}
+                working Set moves nothing. */}
             <Button
               variant="text"
               size="small"
@@ -505,6 +518,7 @@ function LoggedSets({ entry, editingSetId, onEdit }: LoggedSetsProps) {
       <SetEditor
         key={set.id}
         set={set}
+        canBeWarmUp={problemWithWarmUpMark(entry, set.id) === undefined}
         trackingType={trackingType}
         onDone={() => onEdit(undefined)}
       />
@@ -683,9 +697,10 @@ function HeadingButton({ label, short = label, ...props }: HeadingButtonProps) {
   );
 }
 
-// How wide "Warm-up 1 of 2" and "Cancel warm-up", the longest a heading line
-// holds, are together at the phone's normal font size. 2 more than they
-// measure, as Android rounds a font size up to a whole pixel.
+// How much of the line a heading and a label take together at the phone's
+// normal font size: "Set 20 · drop 2" and "Cancel drop", about the longest,
+// measure 172. The rest is for a problem, which stands in the heading's place
+// and is drawn smaller the less room it has.
 const longestLine = 205;
 // And what stands around them at any font size: the sides of the screen and of
 // the card, the gap between the two, and the button's icon, outline and
@@ -694,16 +709,22 @@ const aroundLine = 4 * space.lg + space.sm + (18 + 2 + space.md + space.sm + spa
 
 type SetEditorProps = {
   set: WorkoutSet;
+  // Whether it is or can be made the Exercise's warm-up, as the editor opens.
+  canBeWarmUp: boolean;
   trackingType: TrackingType;
   onDone: () => void;
 };
 
 // Corrects a logged Set in its own unit, including whether it's a warm-up,
-// which a drop never is; or deletes it, and its drops with it. Nothing
-// changes until Save.
-function SetEditor({ set, trackingType, onDone }: SetEditorProps) {
+// where it can be one; or deletes it, and its drops with it. Nothing changes
+// until Save.
+function SetEditor({ set, canBeWarmUp, trackingType, onDone }: SetEditorProps) {
   const { colors } = useAppTheme();
   const edit = useSetFields(trackingType, set.weightUnit, set);
+  // The switch stays for as long as the editor's open, even once a Set logged
+  // meanwhile means this one can't be a warm-up: gone while it's on, it would
+  // leave a mark that Save refuses and nothing to turn it off with.
+  const [showsWarmUp] = useState(canBeWarmUp);
 
   async function save() {
     const { values } = edit;
@@ -720,7 +741,7 @@ function SetEditor({ set, trackingType, onDone }: SetEditorProps) {
   return (
     <View style={[styles.editor, { backgroundColor: colors.surfaceContainerHigh }]}>
       <SetFields {...edit.fields} />
-      {!set.isDrop && (
+      {showsWarmUp && (
         <View style={styles.warmUp}>
           <AppText style={styles.setText}>Warm-up</AppText>
           <Toggle

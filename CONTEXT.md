@@ -25,12 +25,16 @@ A Split Notch comes with, switched on and off as it is and never copied: its nam
 _Avoid_: Template, preset, program
 
 **Repeat**:
-To start a Workout from a finished one. The new Workout is an editable copy that keeps the Category and its Supersets and plans Sets for each Exercise from those logged that day, or for an Exercise with no working Set there, such as one added to it since, in the last Workout it was done in: the warm-ups first, as they were done, then as many working Sets, each at the Exercise's Best set, with any drops after the Set they dropped from, as they were done. A warm-up heavier than the Best set, or a drop no lighter, is left out. An Exercise with no working Set that day was left out at Finish, so isn't in it to bring.
+To start a Workout from a finished one. The new Workout is an editable copy that keeps the Category and its Supersets and plans Sets for each Exercise from those logged that day, or for an Exercise with no working Set there, such as one added to it since, in the last Workout it was done in: a warm-up first if it had one there, at the Exercise's Max warm-up, then as many working Sets, each at its Best set, with any drops after the Set they dropped from, as they were done. A drop no lighter than the Best set is left out. An Exercise with no working Set that day was left out at Finish, so isn't in it to bring.
 _Avoid_: Copy, clone, template
 
 **Best set**:
 The heaviest weight an Exercise has ever been done at for 6 reps or more, in any finished Workout, with the most reps done at it. A repeat's working Sets all start there, even when that day's were heavier for fewer reps. Warm-ups and drops don't count. A bodyweight Exercise goes by its added weight, and less help from an assisted machine is heavier than more. An Exercise never done for 6 reps has none, so a repeat brings its working Sets as they were done.
 _Avoid_: Personal record, PR, max
+
+**Max warm-up**:
+The heaviest an Exercise has ever been warmed up at, for any number of reps, in any finished Workout, with the most reps done at it. The warm-up a repeat plans starts there, and so does one the lifter starts in a Workout in progress, even when it's heavier than the working Sets after it. As with the Best set, a bodyweight Exercise goes by its added weight, and less help from an assisted machine is heavier than more.
+_Avoid_: Best warm-up, last warm-up
 
 **Usual length**:
 About how long a Workout takes, as a range of minutes, shown wherever one is started from a finished one or in a Category (S38, S11, Next up). It's centred on the median of how long the latest 5 finished Workouts of its kind took, from start to finish: 5 minutes either side, "50–60 min". Two Workouts are of a kind when they're in the same Category, or both in none, and hold the same Exercises in the same order, each counted once. With none of its kind, or for an empty Workout in a Category, it goes by the latest 5 in its Category whatever their Exercises, 15 minutes either side, "40–70 min", and says so where there's room ("Push workouts take 40–70 min"). Backfilled Workouts don't count, as their times are only when they were entered, and only the latest 50 of the rest in the Category, or in none, are looked among. With nothing to go by, nothing is shown.
@@ -53,7 +57,7 @@ Exercises done against a clock rather than as Sets: HIIT, Tabata, EMOM or AMRAP,
 _Avoid_: Circuit (that's a Superset), Timer, workout (it's part of one)
 
 **Warm-up**:
-A Set done ahead of an Exercise's working Sets, lighter than they are, to get ready for them. It's a Set like any other, with a rest after it, but it has no number among the working Sets and stays out of the Best set, Last time, "Ready to go heavier" and Progress. Warming up for an Exercise isn't doing it: with only warm-ups it's still to do, and Finish leaves it out with them. Pressing Warm-up, there until the Exercise has a working Set, puts one under way: it's the Next set, ahead of those planned and using up none of them, and the Workout keeps it as it keeps a drop, until it's logged, the lifter cancels it or another Exercise is current. It starts a step up to the first working Set planned, or with none to the Best set: at half its weight for 10 reps, the second at 70% for 5, any after at 85% for 3.
+A Set done to get ready for an Exercise's working Sets. An Exercise has one in a Workout or none, always ahead of its other Sets, and nothing adds one but the lifter, or a repeat of a Workout that had it. It's a Set like any other, with a rest after it, but it has no number among the working Sets and stays out of the Best set, Last time, "Ready to go heavier" and Progress. Warming up for an Exercise isn't doing it: with only a warm-up it's still to do, and Finish leaves it out with it. Pressing Warm-up, there until the Exercise has a Set, puts it under way: it's the Next set, ahead of those planned and using up none of them, and the Workout keeps it as it keeps a drop, until it's logged, the lifter cancels it or another Exercise is current. It starts at the Max warm-up, or for an Exercise never warmed up for at half the weight of the first working Set planned, with none planned of the Best set, for 10 reps. While an Exercise has none, its first Set can be corrected to one unless it has drops, and in a finished Workout one can be added, its numbers left to type.
 _Avoid_: Warm-up set, feeder set
 
 **Drop set**:
@@ -83,7 +87,7 @@ The furthest Exercise the lifter has reached in a Workout in progress, and the o
 _Avoid_: Last exercise (that's the last in the Workout's order), Exercise left, closed (both gone with #78)
 
 **To do, done, skipped**:
-Where the Exercises of a Workout in progress stand besides the current one: done with a working Set, or in an Interval block once it's started, and to do until then, warmed up or not. Finishing leaves out every Exercise still to do, any warm-ups with it, so a finished Workout's Exercises are done, but for one added to it from History that has no Set yet, which is skipped. Only finishing leaves any out: one corrected in History to warm-ups alone stays, and counts as done there.
+Where the Exercises of a Workout in progress stand besides the current one: done with a working Set, or in an Interval block once it's started, and to do until then, warmed up or not. Finishing leaves out every Exercise still to do, any warm-up with it, so a finished Workout's Exercises are done, but for one added to it from History that has no Set yet, which is skipped. Only finishing leaves any out: one corrected in History to a warm-up alone stays, and counts as done there.
 
 **Meal**:
 Something eaten at one time, made of Food items. It counts once it has a Food item: until then it's listed on its day, adds nothing to the day's totals and isn't offered to copy.

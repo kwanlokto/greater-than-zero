@@ -83,7 +83,7 @@ describe('A finished Workout', () => {
     expect(weightsAndReps(await setsOf(tracker, workout.id))).toEqual([[100, 5]]);
   });
 
-  it("keeps an Exercise's warm-ups once its working Sets are deleted, and one of them at least", async () => {
+  it("keeps an Exercise's warm-up once its working Sets are deleted, as its last Set", async () => {
     const tracker = createTracker(createTestDatabase());
     const workout = await doWorkout(tracker, 'Squat', [
       { weight: 60, reps: 10, isWarmUp: true },

@@ -130,10 +130,9 @@ describe('The weight a repeat starts at', () => {
     ).toEqual(['null kg × 7', 'null kg × 7', 'null kg × 7']);
   });
 
-  it('leaves warm-ups and drops as they were done', async () => {
+  it('leaves drops as they were done', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workout, entry } = await startWorkoutWith(tracker, 'Bench Press');
-    await tracker.logSet(entry.id, { weight: 40, reps: 10, isWarmUp: true }, 'kg');
     await tracker.logSet(entry.id, { weight: 60, reps: 8 }, 'kg');
     await tracker.logSet(entry.id, { weight: 70, reps: 7 }, 'kg');
     await logDrop(tracker, entry.id, { weight: 55, reps: 9 });
@@ -141,7 +140,6 @@ describe('The weight a repeat starts at', () => {
     await tracker.finishWorkout(workout.id);
 
     expect(await plannedByRepeating(tracker, workout.id)).toEqual([
-      '40 kg × 10 warm-up',
       '70 kg × 7',
       '70 kg × 7',
       '55 kg × 9 drop',
@@ -149,13 +147,12 @@ describe('The weight a repeat starts at', () => {
     ]);
   });
 
-  it("is never a warm-up's or a drop's, and leaves out one too heavy to go with it", async () => {
+  it("is never a warm-up's or a drop's, and leaves out a drop too heavy to go with it", async () => {
     const clock = clockAt('2026-11-02T18:00:00-05:00');
     const tracker = createTracker(createTestDatabase(), clock);
     await doWorkout(tracker, 'Squat', [{ weight: 80, reps: 8 }]);
     clock.setTime('2026-11-09T18:00:00-05:00');
     const { workout, entry } = await startWorkoutWith(tracker, 'Squat');
-    await tracker.logSet(entry.id, { weight: 60, reps: 5, isWarmUp: true }, 'kg');
     await tracker.logSet(entry.id, { weight: 85, reps: 6, isWarmUp: true }, 'kg');
     await tracker.logSet(entry.id, { weight: 110, reps: 5 }, 'kg');
     await logDrop(tracker, entry.id, { weight: 90, reps: 6 });
@@ -164,34 +161,9 @@ describe('The weight a repeat starts at', () => {
     await tracker.finishWorkout(workout.id);
 
     expect(await plannedByRepeating(tracker, workout.id)).toEqual([
-      '60 kg × 5 warm-up',
+      '85 kg × 6 warm-up',
       '80 kg × 8',
       '65 kg × 8 drop',
-    ]);
-  });
-
-  it('keeps a warm-up at the same weight, as a bodyweight one is', async () => {
-    const planned = await plannedAfter('Pull-up', [
-      { weight: null, reps: 5, isWarmUp: true },
-      { weight: null, reps: 10 },
-    ]);
-
-    expect(planned).toEqual(['null kg × 5 warm-up', 'null kg × 10']);
-  });
-
-  it('comes after every warm-up, wherever they were logged', async () => {
-    const planned = await plannedAfter('Bench Press', [
-      { weight: 40, reps: 10, isWarmUp: true },
-      { weight: 80, reps: 8 },
-      { weight: 60, reps: 5, isWarmUp: true },
-      { weight: 80, reps: 7 },
-    ]);
-
-    expect(planned).toEqual([
-      '40 kg × 10 warm-up',
-      '60 kg × 5 warm-up',
-      '80 kg × 8',
-      '80 kg × 8',
     ]);
   });
 

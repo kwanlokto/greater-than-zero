@@ -170,9 +170,9 @@ describe('Progress of a bodyweight Exercise', () => {
     ]);
     clock.setTime('2026-09-22T18:00:00');
     await doWorkout(tracker, 'Pull-up', [
+      { weight: 20, reps: 2, isWarmUp: true },
       { weight: 0, reps: 9 },
       { weight: 10, reps: 6 },
-      { weight: 20, reps: 2, isWarmUp: true },
     ]);
     await tracker.setDisplayUnit('lb');
 

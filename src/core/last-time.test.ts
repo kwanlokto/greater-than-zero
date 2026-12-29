@@ -50,7 +50,6 @@ describe('Last time', () => {
     const tracker = createTracker(createTestDatabase());
     await doWorkout(tracker, 'Squat', [
       { weight: 60, reps: 10, isWarmUp: true },
-      { weight: 80, reps: 5, isWarmUp: true },
       { weight: 100, reps: 5 },
       { weight: 100, reps: 4 },
     ]);

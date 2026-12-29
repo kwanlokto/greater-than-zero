@@ -75,6 +75,11 @@ export function useSetFields(trackingType: TrackingType, unit: WeightUnit, opene
     values,
     problem,
     clearReps: () => setBoxes(current => ({ ...current, reps: '' })),
+    // Blank, and not a warm-up.
+    clear: () => {
+      setBoxes({ weight: '', reps: '' });
+      setIsWarmUp(false);
+    },
   };
 }
 

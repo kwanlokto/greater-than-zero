@@ -38,7 +38,8 @@ function formatVersionAt(schemaVersion: number) {
 
 // A phone at the oldest version that could export a Backup file, holding some
 // of everything later migrations change:
-// - Exercise notes, warm-ups, a rest length, a hidden custom Exercise
+// - Exercise notes, warm-ups, two of them for one Exercise and one after the
+//   working Sets of another, a rest length, a hidden custom Exercise
 // - Templates with Targets: Push, a later "push " that becomes one Category
 //   with it, Pull, Legs never trained from, and Arms, deleted after a Workout
 // - the active Rotation Push → Pull → "push " → Legs, with Workouts recorded
@@ -128,8 +129,14 @@ function oldestPhone(): OldDatabase {
     targetId: 'target-push',
     ...ppl,
   });
-  sets(push, [[40, 'kg', 10, true], [60, 'kg', 8], [60, 'kg', 8], [60, 'kg', 6]]);
-  db.run(sql`UPDATE sets SET deleted_at = 1789000001000 WHERE id = ${`${push}-set-3`}`);
+  sets(push, [
+    [40, 'kg', 10, true],
+    [50, 'kg', 5, true],
+    [60, 'kg', 8],
+    [60, 'kg', 8],
+    [60, 'kg', 6],
+  ]);
+  db.run(sql`UPDATE sets SET deleted_at = 1789000001000 WHERE id = ${`${push}-set-4`}`);
   const pushAgain = workout('from-push-again', '2026-09-03', 'Bench Press', {
     templateId: 'push-again',
     targetId: 'target-push-again',
@@ -142,7 +149,7 @@ function oldestPhone(): OldDatabase {
   });
   sets(arms, [[30, 'kg', 15]]);
   const backfilled = workout('backfilled', '2026-09-06', 'Squat', {}, { backfilled: true });
-  sets(backfilled, [[225, 'lb', 5], [225, 'lb', 5]]);
+  sets(backfilled, [[225, 'lb', 5], [225, 'lb', 5], [135, 'lb', 10, true]]);
   workout('discarded', '2026-09-07', 'Deadlift', {}, { discarded: true });
   const pull = workout(
     'from-pull',
@@ -210,6 +217,11 @@ describe('A Backup file from an older version of Notch', () => {
         categoryName: 'Pull',
         entries: [{ exercise: { name: 'Pull-up' }, state: 'current' }],
       });
+      // Each Exercise's first warm-up, ahead of its working Sets (0048).
+      const weightsIn = async (workoutId: string) =>
+        (await newPhone.getWorkout(workoutId))?.entries[0].sets.map(set => set.weight);
+      expect(await weightsIn('from-push')).toEqual([40, 60, 60]);
+      expect(await weightsIn('backfilled')).toEqual([135, 225, 225]);
     },
   );
 

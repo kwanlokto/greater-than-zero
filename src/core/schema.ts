@@ -226,8 +226,8 @@ export const workouts = sqliteTable(
     // Exercise current (see currentExercise.isDropUnderWay).
     dropFromSetId: text('drop_from_set_id').references((): AnySQLiteColumn => sets.id),
     // While a warm-up is under way: Warm-up was pressed, so the current
-    // Exercise's next Set is a new warm-up, ahead of any planned, until a Set
-    // is logged, it's cancelled, or another Exercise is current.
+    // Exercise's next Set is its warm-up, ahead of any planned, until a Set is
+    // logged, it's cancelled, or another Exercise is current.
     warmUpUnderWay: integer('warm_up_under_way', { mode: 'boolean' }).notNull().default(false),
   },
   table => [
@@ -346,7 +346,8 @@ export const sets = sqliteTable(
     weight: real('weight'),
     weightUnit: text('weight_unit', { enum: weightUnits }).notNull(),
     reps: integer('reps').notNull(),
-    // Warm-ups are left out of charts, the go-heavier hint and "last time".
+    // An Exercise entry has one warm-up at most, ahead of its other Sets. It's
+    // left out of charts, the go-heavier hint and "last time".
     isWarmUp: integer('is_warm_up', { mode: 'boolean' }).notNull().default(false),
     // A drop set: logged straight after the Set it drops from, the nearest
     // one before it that isn't a drop, lighter and with no rest between.
@@ -365,9 +366,10 @@ export const sets = sqliteTable(
 );
 
 // A Set a Workout plans to do, pre-filled as it starts by repeating a finished
-// one: a working Set from the Exercise's best Set, a warm-up or a drop from the
-// one it repeats. Confirming one logs a Set and deletes it; finishing the
-// Workout deletes the rest, so only logged Sets are ever recorded.
+// one: a working Set from the Exercise's best Set, a warm-up from its max
+// warm-up, a drop from the one it repeats. Confirming one logs a Set and
+// deletes it; finishing the Workout deletes the rest, so only logged Sets are
+// ever recorded.
 export const plannedSets = sqliteTable(
   'planned_sets',
   {
@@ -380,7 +382,8 @@ export const plannedSets = sqliteTable(
     weight: real('weight'),
     weightUnit: text('weight_unit', { enum: weightUnits }).notNull(),
     reps: integer('reps').notNull(),
-    // A repeated warm-up is planned as one.
+    // An Exercise warmed up for in the Workout repeated has a warm-up planned,
+    // ahead of the others.
     isWarmUp: integer('is_warm_up', { mode: 'boolean' }).notNull().default(false),
     // A repeated drop set is planned as one, after the planned Set it drops
     // from.

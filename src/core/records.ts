@@ -94,6 +94,23 @@ export function positionAfterLast(
   return next;
 }
 
+// The position before the first one used among the rows matching `where`, so a
+// new row goes ahead of them all. It can be below 0. As above, deleted rows
+// keep theirs, and it's synchronous.
+export function positionBeforeFirst(
+  tx: TrackerDatabase,
+  table: SQLiteTable,
+  position: SQLiteColumn,
+  where: SQL,
+): number {
+  const [{ before }] = tx
+    .select({ before: sql<number>`coalesce(min(${position}), 1) - 1` })
+    .from(table)
+    .where(where)
+    .all();
+  return before;
+}
+
 // Puts the row `id` at `toIndex`, counting from 0, among the rows still there
 // with the same `parent`, and shifts the ones in between along by one. Says
 // when there's no such row, or no such place.

@@ -181,3 +181,20 @@ Consequences:
 - Workouts in History stay as they are. No migration takes out the Exercises only warmed up in them, and correcting a Set there leaves nothing out, as only finishing does.
 - Repeating a Workout with such an Exercise plans it from the last one it had a working Set in, as it does one added from History, rather than warm-ups with nothing after them.
 - In a Workout in progress at the update, an Exercise passed with only warm-ups is to do again. A swipe goes back to it, for a working Set, or finishing leaves it out.
+
+## Amendment: one warm-up, ahead of the working Sets (2026-12-28)
+
+Warm-up could be pressed again until the first working Set, each one a step heavier, and correcting a Set or adding one to a finished Workout could put a warm-up anywhere. The lifter asked that an Exercise have only one, and at the start. So an Exercise has one warm-up or none in a Workout, always ahead of its other Sets, in a finished Workout as in one in progress.
+
+- **No exception for a heavy lift** warmed up for in two or three steps. The steps at 70% for 5 and 85% for 3 are gone, and any lighter Set more goes unlogged.
+- **It starts at the Max warm-up** (ADR 0001), or for an Exercise never warmed up for at half the working weight for 10 reps, as the first one did. Starting every one at half was turned down by the lifter. With neither it's blank, as a bodyweight Exercise's first is.
+- **Its button goes once the Exercise has a Set,** and the place stays empty until Drop set is there, so nothing moves. Deleting the warm-up before the first working Set brings the button back. In a Superset, Drop set can be there before the Exercise's own first working Set, for another Exercise's, as it can at any Set after it.
+- **Repeat last set waits for a working Set,** as there's no second warm-up to log.
+- **Only an Exercise's first Set can be corrected to its warm-up,** and only while it has no other, nor a drop logged, planned or under way. The switch isn't there on a Set that can't be one. A warm-up can always be corrected to a working Set, and goes where it was logged: one added to a finished Workout, after the Sets it was put ahead of.
+- **A finished Workout can be given one it's missing,** ahead of the Sets it has. No numbers are filled in for it, as they're to be what was done.
+- **Each has its own:** every Exercise of a Superset, and one that's in a Workout twice, each time.
+- **Workouts already logged are put right too.** A migration deletes every warm-up but an Exercise's first in each Workout, and moves one logged between or after the working Sets ahead of them. Leaving them as they were done was rejected by the lifter. It keeps the first rather than the heaviest, as the Max warm-up is found among those left, and the last of three steps is a lot to start at with none before it.
+
+Consequences:
+
+- The migration can't be undone in the app. It leaves a past Workout with fewer Sets wherever an Exercise had several warm-ups, and goes through a Workout in progress and an older Backup file as it does the rest.

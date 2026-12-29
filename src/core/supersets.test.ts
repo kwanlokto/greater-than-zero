@@ -121,7 +121,7 @@ describe('Making a Superset', () => {
     ]);
   });
 
-  it('takes one put off after warming up, its warm-ups with it', async () => {
+  it('takes one put off after warming up, its warm-up with it', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Bench Press']);
     const [squat, bench] = entries;

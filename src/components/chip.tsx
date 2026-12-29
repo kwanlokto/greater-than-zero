@@ -7,12 +7,15 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { disabledTint, tintFor } from '@/components/button';
 import { Icon, type IconName } from '@/components/icon';
 import { maxFontScale, minTouch, radius, ripple, space, type, useAppTheme } from '@/theme';
 
 type Props = {
   label: string;
   selected: boolean;
+  // Greyed as a button is, where it keeps its place but can't be chosen now.
+  disabled?: boolean;
   onPress: () => void;
 };
 
@@ -28,23 +31,32 @@ export const chosenGrowth = tickSize + space.sm - (space.lg - space.sm);
 
 // A small choice that's on or off, such as a filter: outlined, and filled
 // with a tick once chosen.
-export function Chip({ label, selected, onPress }: Props) {
+export function Chip({ label, selected, disabled = false, onPress }: Props) {
   const { colors } = useAppTheme();
-  const content = selected ? colors.onSecondaryContainer : colors.onSurfaceVariant;
+  const outlined = {
+    container: 'transparent',
+    content: colors.onSurfaceVariant,
+    outline: colors.outlineVariant,
+  };
+  const { container, content, outline } = disabled
+    ? disabledTint(colors, selected ? 'tonal' : 'outlined')
+    : selected
+      ? tintFor(colors, 'tonal', false)
+      : outlined;
 
   return (
     <View style={styles.touch}>
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ selected }}
+        accessibilityState={{ selected, disabled }}
+        disabled={disabled}
         hitSlop={{ top: (minTouch - height) / 2, bottom: (minTouch - height) / 2 }}
         onPress={onPress}
         android_ripple={ripple(content)}
         style={[
           styles.chip,
-          selected
-            ? [styles.selected, { backgroundColor: colors.secondaryContainer }]
-            : { borderColor: colors.outlineVariant },
+          selected && styles.selected,
+          { backgroundColor: container, borderColor: outline },
         ]}
       >
         {selected && <Icon name="check" size={tickSize} color={content} />}
@@ -133,7 +145,6 @@ const styles = StyleSheet.create({
   },
   // The tick sits closer to the edge than a label does.
   selected: {
-    borderColor: 'transparent',
     paddingLeft: space.sm,
   },
   // An icon at each end, each 8 from the edge.

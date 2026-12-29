@@ -122,3 +122,12 @@ The lifter asked for the five tabs to share one set of type, spacing, button siz
 - **Exercise lists are grouped rows on tonal containers,** as every other list on a tab is. The library is too long to draw whole, so `GroupedRow` draws a group a row at a time.
 - **What belongs to a section sits inside it.** Food's Copy a meal and Saved foods are under "Today's meals", 8 from the Meals.
 - **On a tab, the margin at the bottom is the 16 at the sides.** A pushed screen keeps 24.
+
+## Amendment: one warm-up, on both Workout screens (2026-12-28)
+
+An Exercise has one warm-up at most (ADR 0003, "one warm-up, ahead of the working Sets"), which changes what's said above of Warm-up and Repeat last set.
+
+- **Beside the next Set's heading the place stays empty** once the warm-up is logged, until there's a Set to drop from. The line is as high without its button.
+- **Repeat last set is greyed until there's a working Set,** no longer until there's any.
+- **On a finished Workout's screen the chip is greyed, not gone,** once the Exercise has a warm-up. On a narrow phone, or with larger text, it and Repeat last set take a line each, and without it everything under the row would move up by one.
+- **"Cancel" stands in for "Cancel warm-up" on the same phones as before.** The heading beside it is only "Warm-up" now, so the whole label would fit on more of them. But why a Set can't be logged yet is said in the heading's place, and that needs the room.

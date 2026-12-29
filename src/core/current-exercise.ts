@@ -20,8 +20,8 @@
 // time is current: the one on screen, and the only one a Set can be logged
 // for. Any other is done (see isDone) or still to do, warmed up or not. In a
 // finished Workout an Exercise is done or skipped, by whether it has Sets, a
-// warm-up's enough: finishing leaves out one that isn't done, so one with
-// warm-ups alone is from before it did, or was corrected since, and stays as
+// warm-up's enough: finishing leaves out one that isn't done, so one with a
+// warm-up alone is from before it did, or was corrected since, and stays as
 // it is.
 export type ExerciseState = 'to do' | 'current' | 'done' | 'skipped';
 
@@ -185,7 +185,7 @@ function landOn(entries: TurnFacts[], id: string | null): string | null {
 
 // Whether an Exercise is done: it has a working Set, as warming up for it isn't
 // doing it, or its Interval block has started. Done, the button, waits for it,
-// and finishing leaves out of the Workout an Exercise that isn't, any warm-ups
+// and finishing leaves out of the Workout an Exercise that isn't, any warm-up
 // with it. It takes an entry as it's read, with its Sets and its block.
 export function isDone(entry: {
   sets: readonly { isWarmUp: boolean }[];

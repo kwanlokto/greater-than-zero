@@ -17,11 +17,11 @@ export type NextSet = {
   // What it is, planned or new. A new one is a working Set, unless the lifter
   // has started a warm-up or a drop.
   kind: SetPlace['kind'];
-  // Where it stands. A planned Set among those of its kind, warm-ups and
-  // working Sets counted apart, drops left out, the total taking in any
-  // logged beyond the plan: "Warm-up 1 of 2", "Set 2 of 4". A new Set by the
-  // number the next working Set gets, "Set 3", or "Warm-up". A drop, planned
-  // or new, by the Set it drops from: "Set 3 · drop 1".
+  // Where it stands. A planned Set among the working Sets, drops left out, the
+  // total taking in any logged beyond the plan: "Set 2 of 4". A new Set by the
+  // number the next working Set gets, "Set 3". A drop, planned or new, by the
+  // Set it drops from: "Set 3 · drop 1". The Exercise's one warm-up, planned or
+  // new, is just "Warm-up".
   heading: string;
   // The Set from last time it's to beat: last time's working Set in the same
   // place, its second against "Set 2", or for a drop the same drop of it.
@@ -30,13 +30,13 @@ export type NextSet = {
   lastTime: LastTime['sets'][number] | undefined;
   // Nothing planned is left and one of the working Sets logged came from the
   // plan, so the card says every planned Set is done. With those deleted it
-  // isn't done, whatever warm-ups of the plan's are logged.
+  // isn't done, even with the plan's warm-up logged.
   planDone: boolean;
   // Where the boxes of a warm-up or a drop the lifter has started begin: the
-  // warm-up a step up to its Exercise's working weight (see warmUpFrom), the
-  // drop 20% lighter than the Set or drop before it (see dropWeightFrom).
-  // Undefined with no weight to go by, so they're blank, in the display unit,
-  // and for any other Set.
+  // warm-up at its Exercise's max one ever, or with none halfway to its working
+  // weight (see warmUpFrom), the drop 20% lighter than the Set or drop before it
+  // (see dropWeightFrom). Undefined with nothing to go by, so they're blank, in
+  // the display unit, and for any other Set.
   startsFrom: SetStart | undefined;
   // Where the row for a Set more begins once the plan is done: the weight the
   // last working Set was logged at, in its unit. The same while a drop is the
@@ -48,9 +48,12 @@ export type NextSet = {
   isSetMore: boolean;
 };
 
-// What a new Set's boxes begin with, in `weightUnit`: its reps null when they're
-// left to type.
-export type SetStart = KnownWeight & { reps: number | null };
+// What a new Set's boxes begin with: a weight in its own unit, or null for plain
+// bodyweight, whose blank box is in the display unit; and its reps, null when
+// they're left to type.
+export type SetStart = (KnownWeight | { weight: null; weightUnit?: undefined }) & {
+  reps: number | null;
+};
 
 type KnownWeight = { weight: number; weightUnit: WeightUnit };
 
@@ -92,31 +95,31 @@ function kindOf(set: { isWarmUp: boolean; isDrop: boolean }): SetPlace['kind'] {
 function headingOf(
   place: SetPlace,
   planned: PlannedSet | undefined,
-  { sets, plannedSets }: EntryToLog,
+  { plannedSets }: EntryToLog,
 ): string {
+  if (place.kind === 'warm-up') return 'Warm-up';
   // A drop, of the last working Set, after its drops so far.
   if (place.kind === 'drop') return `Set ${Math.max(place.set, 1)} · drop ${place.drop}`;
-  const name = place.kind === 'warm-up' ? 'Warm-up' : 'Set';
-  // Its number among the Sets of its kind: a working Set's place, or how many
-  // warm-ups come before it, as warm-ups take no place of their own.
-  const number = place.kind === 'working' ? place.set : countOf('warm-up', sets) + 1;
-  if (planned) return `${name} ${number} of ${number - 1 + countOf(place.kind, plannedSets)}`;
-  return place.kind === 'warm-up' ? name : `${name} ${number}`;
+  if (!planned) return `Set ${place.set}`;
+  const left = plannedSets.filter(set => kindOf(set) === 'working').length;
+  return `Set ${place.set} of ${place.set - 1 + left}`;
 }
 
 // Where the boxes of a warm-up or a drop the lifter has started begin (see
 // NextSet.startsFrom).
 function startOf(
   started: 'warm-up' | 'drop',
-  { sets, warmsUpTo }: EntryToLog,
+  { sets, maxWarmUp, warmsUpTo }: EntryToLog,
 ): SetStart | undefined {
+  if (started === 'warm-up' && maxWarmUp) {
+    const { weight, weightUnit, reps } = maxWarmUp;
+    return weight === null ? { weight, reps } : { weight, weightUnit, reps };
+  }
   const from =
     started === 'warm-up' ? warmsUpTo : [...sets].reverse().find(each => !each.isWarmUp);
   if (from?.weight == null) return undefined;
   const known = { weight: from.weight, weightUnit: from.weightUnit };
-  return started === 'warm-up'
-    ? warmUpFrom(known, countOf('warm-up', sets))
-    : { ...dropWeightFrom(known), reps: null };
+  return started === 'warm-up' ? warmUpFrom(known) : { ...dropWeightFrom(known), reps: null };
 }
 
 // Last time's Set in this place: the same working Set, or the same drop of it
@@ -138,19 +141,10 @@ export function dropWeightFrom(set: KnownWeight): KnownWeight {
   return shareOf(set, 0.8);
 }
 
-// How near a warm-up is to the weight it works up to, and for how many reps:
-// the first, the second, then the third and any after it.
-const warmUpSteps = [
-  { share: 0.5, reps: 10 },
-  { share: 0.7, reps: 5 },
-  { share: 0.85, reps: 3 },
-];
-
-// Where a warm-up starts, working up to this weight, after `done` others (see
-// shareOf).
-export function warmUpFrom(upTo: KnownWeight, done: number): SetStart {
-  const { share, reps } = warmUpSteps[Math.min(done, warmUpSteps.length - 1)];
-  return { ...shareOf(upTo, share), reps };
+// Where the warm-up of an Exercise never warmed up for starts, working up to
+// this weight: half of it, for 10 reps (see shareOf).
+export function warmUpFrom(upTo: KnownWeight): SetStart {
+  return { ...shareOf(upTo, 0.5), reps: 10 };
 }
 
 // A lighter weight than this one, this share of it: to the nearest 2.5 kg or
@@ -167,10 +161,11 @@ export type HeadingAction = 'Warm-up' | 'Cancel warm-up' | 'Drop set' | 'Cancel 
 
 // Which button is beside the entry's Next set. While that's a warm-up or a
 // drop, planned or started, the way back from it. Otherwise Warm-up until the
-// Exercise has a working Set (see canWarmUp), and Drop set from then on, while
-// one is offered on the page (see dropSetOffer). In a Superset that may be of
-// another of its Exercises: one with no working Set yet has Warm-up all the
-// same, as the other's drop is a tap on its chip away.
+// Exercise has a Set, as it takes one warm-up, first (see canWarmUp), and Drop
+// set from then on, while one is offered on the page (see dropSetOffer). So an
+// Exercise on its own has none between its warm-up and its first working Set.
+// In a Superset the drop may be of another of its Exercises: one with no Set
+// yet has Warm-up all the same, as the other's drop is a tap on its chip away.
 export function headingActionOf(
   entry: EntryToLog,
   { kind }: NextSet,
@@ -204,14 +199,10 @@ export function dropSetOffer(page: EntryToLog[]): string | undefined {
   return entry.id;
 }
 
-// Whether this Exercise's last Set was logged so lately that a tap now can be
-// the second of a double tap on Log, which the Next set's own Log and the
-// button beside its heading can come up under.
+// Whether a Set of this Exercise was logged so lately that a tap now can be the
+// second of a double tap on Log, which the Next set's own Log and the button
+// beside its heading can come up under. Any of its Sets, as the one logged last
+// isn't always the last: a warm-up added to a finished Workout goes first.
 export function justLogged(entry: Pick<EntryToLog, 'sets'>, now: Date): boolean {
-  return canBeSecondTap(entry.sets.at(-1)?.loggedAt, now);
+  return entry.sets.some(set => canBeSecondTap(set.loggedAt, now));
 }
-
-function countOf(kind: SetPlace['kind'], list: { isWarmUp: boolean; isDrop: boolean }[]): number {
-  return list.filter(set => kindOf(set) === kind).length;
-}
-

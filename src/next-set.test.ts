@@ -1,6 +1,7 @@
 import { createTestDatabase } from '@/core/test-database';
 import {
   clockAt,
+  doWorkout,
   entriesOf,
   entryToLog,
   findExerciseByName,
@@ -18,16 +19,15 @@ import {
   warmUpFrom,
 } from './next-set';
 
-// A repeat, in progress, of a Workout with Bench Press, two warm-ups of 20 × 10
-// then 60 × 8, 62.5 × 6 and 65 × 5 in `unit`, and one Set of Dip. It plans the
-// warm-ups, three Sets of 62.5 × 6, the best of them, and the Dip.
+// A repeat, in progress, of a Workout with Bench Press, a warm-up of 20 × 10 then
+// 60 × 8, 62.5 × 6 and 65 × 5 in `unit`, and one Set of Dip. It plans the
+// warm-up, three Sets of 62.5 × 6, the best of them, and the Dip.
 async function repeatOfBenchDay(tracker: Tracker, unit: WeightUnit = 'kg') {
   const {
     workout,
     entries: [bench, dip],
   } = await startWorkoutWithEach(tracker, ['Bench Press', 'Dip']);
   for (const set of [
-    { weight: 20, reps: 10, isWarmUp: true },
     { weight: 20, reps: 10, isWarmUp: true },
     { weight: 60, reps: 8 },
     { weight: 62.5, reps: 6 },
@@ -55,31 +55,25 @@ async function confirmNext(tracker: Tracker, workoutId: string, entryId: string)
 }
 
 describe('The Next set', () => {
-  it('is the first planned Set, headed with where it stands among those of its kind', async () => {
+  it('is the first planned Set, headed with where it stands among the working ones', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workoutId, bench } = await repeatOfBenchDay(tracker);
     expect((await nextOf(tracker, workoutId, bench.id))?.planned?.id).toBe(bench.plannedSets[0].id);
 
     const seen = [];
-    for (let set = 0; set < 5; set++) {
+    for (let set = 0; set < 4; set++) {
       const next = await nextOf(tracker, workoutId, bench.id);
       seen.push(next?.heading);
       await confirmNext(tracker, workoutId, bench.id);
     }
 
-    expect(seen).toEqual([
-      'Warm-up 1 of 2',
-      'Warm-up 2 of 2',
-      'Set 1 of 3',
-      'Set 2 of 3',
-      'Set 3 of 3',
-    ]);
+    expect(seen).toEqual(['Warm-up', 'Set 1 of 3', 'Set 2 of 3', 'Set 3 of 3']);
   });
 
   it('is a new Set once nothing is planned, numbered on from the working Sets logged', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workoutId, bench } = await repeatOfBenchDay(tracker);
-    for (let set = 0; set < 5; set++) await confirmNext(tracker, workoutId, bench.id);
+    for (let set = 0; set < 4; set++) await confirmNext(tracker, workoutId, bench.id);
 
     const next = await nextOf(tracker, workoutId, bench.id);
 
@@ -105,14 +99,14 @@ describe('The Next set', () => {
     const { workoutId, bench } = await repeatOfBenchDay(tracker);
 
     const matched = [];
-    for (let set = 0; set < 5; set++) {
+    for (let set = 0; set < 4; set++) {
       matched.push((await nextOf(tracker, workoutId, bench.id))?.lastTime?.weight);
       await confirmNext(tracker, workoutId, bench.id);
     }
     // Past the Sets last time had.
     matched.push((await nextOf(tracker, workoutId, bench.id))?.lastTime?.weight);
 
-    expect(matched).toEqual([undefined, undefined, 60, 62.5, 65, undefined]);
+    expect(matched).toEqual([undefined, 60, 62.5, 65, undefined]);
   });
 
   it('matches a new Set from last time unless it is a warm-up', async () => {
@@ -138,7 +132,7 @@ describe('The Next set', () => {
     const tracker = createTracker(createTestDatabase());
     const { workoutId, bench, dip } = await repeatOfBenchDay(tracker);
     expect(await nextOf(tracker, workoutId, dip.id)).toBeUndefined();
-    await tracker.logSet(bench.id, { weight: 60, reps: 8 }, 'kg');
+    for (let set = 0; set < 2; set++) await confirmNext(tracker, workoutId, bench.id);
 
     await tracker.finishWorkout(workoutId);
 
@@ -151,7 +145,7 @@ describe('The plan running out', () => {
     const tracker = createTracker(createTestDatabase());
     const { workoutId, bench } = await repeatOfBenchDay(tracker);
     const planDone = async () => (await nextOf(tracker, workoutId, bench.id))?.planDone;
-    for (let set = 0; set < 4; set++) await confirmNext(tracker, workoutId, bench.id);
+    for (let set = 0; set < 3; set++) await confirmNext(tracker, workoutId, bench.id);
     expect(await planDone()).toBe(false);
 
     await confirmNext(tracker, workoutId, bench.id);
@@ -162,7 +156,7 @@ describe('The plan running out', () => {
   it('stops being done once the Sets logged from the plan are deleted', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workoutId, bench } = await repeatOfBenchDay(tracker);
-    for (let set = 0; set < 5; set++) await confirmNext(tracker, workoutId, bench.id);
+    for (let set = 0; set < 4; set++) await confirmNext(tracker, workoutId, bench.id);
     expect((await nextOf(tracker, workoutId, bench.id))?.planDone).toBe(true);
 
     for (const set of (await entryToLog(tracker, workoutId, bench.id)).sets) {
@@ -188,7 +182,7 @@ describe('The plan running out', () => {
     const tracker = createTracker(createTestDatabase());
     await tracker.setDisplayUnit('kg');
     const { workoutId, bench } = await repeatOfBenchDay(tracker, 'lb');
-    for (let set = 0; set < 4; set++) await confirmNext(tracker, workoutId, bench.id);
+    for (let set = 0; set < 3; set++) await confirmNext(tracker, workoutId, bench.id);
     expect((await nextOf(tracker, workoutId, bench.id))?.setMoreFrom).toBeUndefined();
     const [last] = (await entryToLog(tracker, workoutId, bench.id)).plannedSets;
 
@@ -202,10 +196,10 @@ describe('The plan running out', () => {
     expect([drop?.kind, drop?.setMoreFrom]).toEqual(['drop', setMore]);
   });
 
-  it("isn't done with only the plan's warm-ups logged: the next Set is the first", async () => {
+  it("isn't done with only the plan's warm-up logged: the next Set is the first", async () => {
     const tracker = createTracker(createTestDatabase());
     const { workoutId, bench } = await repeatOfBenchDay(tracker);
-    for (let set = 0; set < 5; set++) await confirmNext(tracker, workoutId, bench.id);
+    for (let set = 0; set < 4; set++) await confirmNext(tracker, workoutId, bench.id);
 
     const [logged] = await entriesOf(tracker, workoutId);
     for (const set of logged.sets.filter(each => !each.isWarmUp)) await tracker.deleteSet(set.id);
@@ -223,7 +217,7 @@ describe('The plan running out', () => {
     const { workoutId, bench } = await repeatOfBenchDay(tracker);
     const isSetMore = async (entryId: string, workout = workoutId) =>
       (await nextOf(tracker, workout, entryId))?.isSetMore;
-    for (let set = 0; set < 4; set++) await confirmNext(tracker, workoutId, bench.id);
+    for (let set = 0; set < 3; set++) await confirmNext(tracker, workoutId, bench.id);
     expect(await isSetMore(bench.id)).toBe(false);
     await confirmNext(tracker, workoutId, bench.id);
     expect(await isSetMore(bench.id)).toBe(true);
@@ -317,7 +311,7 @@ describe('A drop', () => {
   it('goes ahead of the Set planned next once the lifter starts one', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workoutId, bench } = await repeatOfBenchDay(tracker);
-    for (let set = 0; set < 3; set++) await confirmNext(tracker, workoutId, bench.id);
+    for (let set = 0; set < 2; set++) await confirmNext(tracker, workoutId, bench.id);
 
     await tracker.startDropSet(bench.id);
     const drop = await nextOf(tracker, workoutId, bench.id);
@@ -372,19 +366,6 @@ describe('A warm-up', () => {
     return { workoutId: id, entryId: repeated.id };
   }
 
-  // Starts four warm-ups in turn, logging each at the numbers its boxes start
-  // with, and gives back those numbers.
-  async function startsOfFour(tracker: Tracker, workoutId: string, entryId: string) {
-    const starts = [];
-    for (let warmUp = 0; warmUp < 4; warmUp++) {
-      await tracker.startWarmUp(entryId);
-      const { weight, weightUnit, reps } = (await nextOf(tracker, workoutId, entryId))!.startsFrom!;
-      starts.push(`${weight} ${weightUnit} × ${reps}`);
-      await tracker.logSet(entryId, { weight, reps: reps!, isWarmUp: true }, weightUnit);
-    }
-    return starts;
-  }
-
   it('goes ahead of the Set planned next once the lifter starts one, then gives way to it', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workoutId, entryId } = await repeatOfThree(tracker, 'Bench Press', 80);
@@ -404,40 +385,31 @@ describe('A warm-up', () => {
     expect((await nextOf(tracker, workoutId, entryId))?.heading).toBe('Set 1 of 3');
   });
 
-  it('starts nearer the first working Set each time, for fewer reps, in its unit', async () => {
+  it('starts at half the first working Set for 10 reps, in its unit, when never done before', async () => {
     const tracker = createTracker(createTestDatabase());
-    const inKg = await repeatOfThree(tracker, 'Bench Press', 80);
-    expect(await startsOfFour(tracker, inKg.workoutId, inKg.entryId)).toEqual([
-      '40 kg × 10',
-      '55 kg × 5',
-      '67.5 kg × 3',
-      '67.5 kg × 3',
-    ]);
-    await tracker.discardWorkout(inKg.workoutId);
+    const { workoutId, entryId } = await repeatOfThree(tracker, 'Squat', 185, 'lb');
 
-    const inLb = await repeatOfThree(tracker, 'Squat', 185, 'lb');
+    await tracker.startWarmUp(entryId);
 
-    expect(await startsOfFour(tracker, inLb.workoutId, inLb.entryId)).toEqual([
-      '95 lb × 10',
-      '130 lb × 5',
-      '155 lb × 3',
-      '155 lb × 3',
-    ]);
+    expect((await nextOf(tracker, workoutId, entryId))?.startsFrom).toEqual({
+      weight: 95,
+      weightUnit: 'lb',
+      reps: 10,
+    });
   });
 
-  it('counts the warm-ups the plan brought', async () => {
+  it('starts at the max one ever done, not half the working weight', async () => {
     const tracker = createTracker(createTestDatabase());
+    // Its plan's warm-up, 20 × 10, is the only one ever done.
     const { workoutId, bench } = await repeatOfBenchDay(tracker);
-    await confirmNext(tracker, workoutId, bench.id);
-    await confirmNext(tracker, workoutId, bench.id);
+    await tracker.cancelWarmUp(bench.id);
 
     await tracker.startWarmUp(bench.id);
 
-    // The third, of 62.5 kg.
-    expect((await nextOf(tracker, workoutId, bench.id))?.startsFrom).toEqual({
-      weight: 52.5,
-      weightUnit: 'kg',
-      reps: 3,
+    expect(await nextOf(tracker, workoutId, bench.id)).toMatchObject({
+      planned: undefined,
+      heading: 'Warm-up',
+      startsFrom: { weight: 20, weightUnit: 'kg', reps: 10 },
     });
   });
 
@@ -462,20 +434,36 @@ describe('A warm-up', () => {
     expect([never?.kind, never?.startsFrom]).toEqual(['warm-up', undefined]);
   });
 
-  it('starts blank for a bodyweight Exercise', async () => {
+  it('starts blank for a bodyweight Exercise never warmed up for, and then at its max', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workoutId, entryId } = await repeatOfThree(tracker, 'Pull-up', 10);
-
     await tracker.startWarmUp(entryId);
-
     const next = await nextOf(tracker, workoutId, entryId);
     expect([next?.kind, next?.startsFrom]).toEqual(['warm-up', undefined]);
+    // Plain bodyweight: its weight stays blank, in no unit but the display
+    // unit, and its reps are known.
+    await tracker.logSet(entryId, { weight: null, reps: 6, isWarmUp: true }, 'lb');
+    await confirmNext(tracker, workoutId, entryId);
+    await tracker.finishWorkout(workoutId);
+    const {
+      workout,
+      entries: [pullUp],
+    } = await startWorkoutWithEach(tracker, ['Pull-up']);
+
+    await tracker.startWarmUp(pullUp.id);
+
+    expect((await nextOf(tracker, workout.id, pullUp.id))?.startsFrom).toEqual({
+      weight: null,
+      reps: 6,
+    });
   });
 
-  it('starts always lighter than the weight it works up to', () => {
-    const starts = [0, 1, 2].map(logged => warmUpFrom({ weight: 5, weightUnit: 'kg' }, logged));
+  it('starts at half to the nearest 2.5 kg or 5 lb, and always lighter', () => {
+    const start = (weight: number, weightUnit: WeightUnit) => warmUpFrom({ weight, weightUnit });
 
-    expect(starts.map(start => start.weight)).toEqual([2.5, 2.5, 2.5]);
+    expect(start(82.5, 'kg')).toEqual({ weight: 42.5, weightUnit: 'kg', reps: 10 });
+    expect(start(135, 'lb')).toEqual({ weight: 70, weightUnit: 'lb', reps: 10 });
+    expect(start(2.5, 'kg')).toEqual({ weight: 0, weightUnit: 'kg', reps: 10 });
   });
 });
 
@@ -494,7 +482,7 @@ describe('The button beside the Next set', () => {
     return headingActionOf(card, nextSetOf(card)!, dropSetOffer(drawn) !== undefined);
   }
 
-  it('is Warm-up until the first working Set, then Drop set, or the way back from either', async () => {
+  it('is Warm-up before the first Set, then Drop set, or the way back from either', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workoutId, bench } = await repeatOfDropDay(tracker);
     const button = () => besideIt(tracker, workoutId, bench.id);
@@ -503,7 +491,8 @@ describe('The button beside the Next set', () => {
     await tracker.startWarmUp(bench.id);
     expect(await button()).toBe('Cancel warm-up');
     await tracker.logSet(bench.id, { weight: 50, reps: 10, isWarmUp: true }, 'kg');
-    expect(await button()).toBe('Warm-up');
+    // The one warm-up is done, and there's no working Set to drop from.
+    expect(await button()).toBeUndefined();
 
     // Its drops are planned after it.
     await confirmNext(tracker, workoutId, bench.id);
@@ -514,15 +503,19 @@ describe('The button beside the Next set', () => {
     expect(await button()).toBe('Cancel drop');
   });
 
-  it('drops a warm-up the plan brought', async () => {
+  it('drops the warm-up the plan brought, and is back once one is deleted', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workoutId, bench } = await repeatOfBenchDay(tracker);
     expect(await besideIt(tracker, workoutId, bench.id)).toBe('Cancel warm-up');
 
     await tracker.cancelWarmUp(bench.id);
-    await tracker.cancelWarmUp(bench.id);
 
     expect((await nextOf(tracker, workoutId, bench.id))?.heading).toBe('Set 1 of 3');
+    expect(await besideIt(tracker, workoutId, bench.id)).toBe('Warm-up');
+    await tracker.logSet(bench.id, { weight: 30, reps: 10, isWarmUp: true }, 'kg');
+    expect(await besideIt(tracker, workoutId, bench.id)).toBeUndefined();
+    const [warmUp] = (await entryToLog(tracker, workoutId, bench.id)).sets;
+    await tracker.deleteSet(warmUp.id);
     expect(await besideIt(tracker, workoutId, bench.id)).toBe('Warm-up');
   });
 
@@ -539,7 +532,7 @@ describe('The button beside the Next set', () => {
     expect(await besideIt(tracker, workout.id, dip.id)).toBeUndefined();
   });
 
-  it("is Warm-up for a Superset's Exercise still without a working Set, whatever was logged before it", async () => {
+  it("is Warm-up for a Superset's Exercise still without a Set, whatever was logged before it", async () => {
     const tracker = createTracker(createTestDatabase());
     const {
       workout,
@@ -555,6 +548,30 @@ describe('The button beside the Next set', () => {
     await tracker.logSet(rowId, { weight: 60, reps: 8 }, 'kg');
 
     expect(await besideIt(tracker, workout.id, bench.id)).toBe('Drop set');
+  });
+
+  it("is another Exercise's Drop set in a Superset, for one with only its warm-up", async () => {
+    const clock = clockAt('2026-12-28T18:00:00-05:00');
+    const tracker = createTracker(createTestDatabase(), clock);
+    const {
+      workout,
+      entries: [bench],
+    } = await startWorkoutWithEach(tracker, ['Bench Press']);
+    const row = await findExerciseByName(tracker, 'Barbell Row');
+    const { id: rowId } = await tracker.supersetWith(bench.id, { exerciseId: row.id });
+    await tracker.logSet(bench.id, { weight: 50, reps: 10, isWarmUp: true }, 'kg');
+    clock.setTime('2026-12-28T18:01:00-05:00');
+    await tracker.goToExercise(rowId);
+    await tracker.logSet(rowId, { weight: 30, reps: 10, isWarmUp: true }, 'kg');
+    expect(await besideIt(tracker, workout.id, rowId)).toBeUndefined();
+
+    clock.setTime('2026-12-28T18:02:00-05:00');
+    await tracker.goToExercise(bench.id);
+    await tracker.logSet(bench.id, { weight: 100, reps: 8 }, 'kg');
+
+    // The turn is the row's, whose first working Set is next.
+    expect((await nextOf(tracker, workout.id, rowId))?.heading).toBe('Set 1');
+    expect(await besideIt(tracker, workout.id, rowId)).toBe('Drop set');
   });
 });
 
@@ -635,5 +652,22 @@ describe('Drop set', () => {
     expect(await offeredOn(tracker, workout.id)).toBe('Bench Press');
     await tracker.logSet(rowId, { weight: 60, reps: 8 }, 'kg');
     expect(await offeredOn(tracker, workout.id)).toBe('Barbell Row');
+  });
+});
+
+describe('A double tap on Log', () => {
+  it('is known after a warm-up added to a finished Workout, which goes ahead of its Sets', async () => {
+    const clock = clockAt('2026-12-27T18:00:00-05:00');
+    const tracker = createTracker(createTestDatabase(), clock);
+    const { id: workoutId } = await doWorkout(tracker, 'Bench Press', [{ weight: 80, reps: 8 }]);
+    const [{ id }] = await entriesOf(tracker, workoutId);
+    clock.setTime('2026-12-28T18:00:00-05:00');
+
+    await tracker.logSet(id, { weight: 40, reps: 10, isWarmUp: true }, 'kg');
+
+    const bench = await entryToLog(tracker, workoutId, id);
+    expect(bench.sets.map(set => set.weight)).toEqual([40, 80]);
+    expect(justLogged(bench, new Date('2026-12-28T18:00:00.150-05:00'))).toBe(true);
+    expect(justLogged(bench, new Date('2026-12-28T18:00:00.300-05:00'))).toBe(false);
   });
 });

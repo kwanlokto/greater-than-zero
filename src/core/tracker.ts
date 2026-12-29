@@ -148,10 +148,12 @@ export { type UsualLength } from './session-history';
 export { problemOpeningData } from './schema-version';
 export { describeLoad, describeSet, formatWeight, type Weight } from './weights';
 export {
+  canAddWarmUp,
   canAddWorkoutOn,
   canFinishWorkout,
   canWarmUp,
   problemWithSet,
+  problemWithWarmUpMark,
   restSecondsLeft,
   type EntryToLog,
   type ExerciseEntry,

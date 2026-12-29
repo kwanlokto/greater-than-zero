@@ -762,6 +762,218 @@ describe('Migrations', () => {
     expect(await tracker.getWorkoutInProgress()).toMatchObject({ categoryName: null });
   });
 
+  describe('leaving each Exercise one warm-up, ahead of its working Sets', () => {
+    const startedAt = 1798400000000;
+
+    // A phone from before then with one Workout of these Exercises, finished
+    // unless it's in progress, which has its first current. Each Set, logged or
+    // planned, is written as "80×8", "W 40×10" for a warm-up or "D 60×8" for a
+    // drop, in kg, and in brackets once deleted.
+    function phoneWith(
+      exercises: Record<string, { logged?: string[]; planned?: string[] }>,
+      { inProgress = false } = {},
+    ) {
+      const db = createTestDatabaseBefore('0048_one_warm_up');
+      db.run(sql`INSERT INTO workouts (id, local_date, started_at, finished_at)
+                 VALUES ('workout', '2026-12-27', ${startedAt},
+                         ${inProgress ? null : startedAt + 3_600_000})`);
+      Object.entries(exercises).forEach(([name, { logged = [], planned = [] }], index) => {
+        db.run(sql`INSERT INTO exercise_entries (id, workout_id, exercise_id, position)
+                   SELECT ${name}, 'workout', id, ${index} FROM exercises WHERE name = ${name}`);
+        logged.map(read).forEach(({ kg, reps, warmUp, drop, deletedAt }, position) =>
+          db.run(sql`INSERT INTO sets
+                       (id, exercise_entry_id, position, weight, weight_unit, reps, is_warm_up,
+                        is_drop, logged_at, updated_at, deleted_at)
+                     VALUES (${`${name} ${position}`}, ${name}, ${position}, ${kg}, 'kg', ${reps},
+                             ${warmUp}, ${drop}, ${startedAt + position}, ${startedAt}, ${deletedAt})`),
+        );
+        planned.map(read).forEach(({ kg, reps, warmUp, drop, deletedAt }, position) =>
+          db.run(sql`INSERT INTO planned_sets
+                       (id, exercise_entry_id, position, weight, weight_unit, reps, is_warm_up,
+                        is_drop, updated_at, deleted_at)
+                     VALUES (${`planned ${name} ${position}`}, ${name}, ${position}, ${kg}, 'kg',
+                             ${reps}, ${warmUp}, ${drop}, ${startedAt}, ${deletedAt})`),
+        );
+      });
+      if (inProgress) {
+        const [first] = Object.keys(exercises);
+        db.run(sql`UPDATE workouts SET current_entry_id = ${first}, latest_entry_id = ${first}`);
+      }
+      return db;
+    }
+
+    function read(written: string) {
+      const [, gone, kind, kg, reps] = /^(\()?(?:([WD]) )?([\d.]+)×(\d+)\)?$/.exec(written)!;
+      return {
+        kg: Number(kg),
+        reps: Number(reps),
+        warmUp: kind === 'W' ? 1 : 0,
+        drop: kind === 'D' ? 1 : 0,
+        deletedAt: gone ? startedAt + 60_000 : null,
+      };
+    }
+
+    type Shown = { weight: number | null; reps: number; isWarmUp: boolean; isDrop: boolean };
+    const written = (sets: Shown[]) =>
+      sets.map(set => `${set.isWarmUp ? 'W ' : set.isDrop ? 'D ' : ''}${set.weight}×${set.reps}`);
+
+    it.each<[string, string[], string[]]>([
+      [
+        'keeps the first of several, not the heaviest',
+        ['W 40×10', 'W 55×5', 'W 67.5×3', '80×8', '80×7'],
+        ['W 40×10', '80×8', '80×7'],
+      ],
+      [
+        'moves one logged after the working Sets ahead of them',
+        ['80×8', '80×7', 'W 40×10'],
+        ['W 40×10', '80×8', '80×7'],
+      ],
+      [
+        'keeps the first of those between the working Sets, a drop staying with its Set',
+        ['100×5', 'D 80×6', 'W 40×10', '90×5', 'W 50×5'],
+        ['W 40×10', '100×5', 'D 80×6', '90×5'],
+      ],
+      [
+        'keeps one where there were only warm-ups, so no Workout is left empty',
+        ['W 40×10', 'W 55×5'],
+        ['W 40×10'],
+      ],
+      [
+        "keeps the first that wasn't deleted already",
+        ['(W 30×10)', 'W 40×10', 'W 50×5', '80×8'],
+        ['W 40×10', '80×8'],
+      ],
+    ])('%s', async (_, logged, left) => {
+      const db = phoneWith({ 'Bench Press': { logged } });
+
+      migrateToLatest(db);
+
+      const workout = await createTracker(db).getWorkout('workout');
+      expect(written(workout!.entries[0].sets)).toEqual(left);
+    });
+
+    it('moves it ahead of one that shares its position, logged or planned', async () => {
+      const db = phoneWith(
+        {
+          'Bench Press': { logged: ['80×8', 'W 40×10', '80×7'] },
+          Squat: { planned: ['100×8', 'W 50×10', '100×7'] },
+        },
+        { inProgress: true },
+      );
+      db.run(sql`UPDATE sets SET position = 0 WHERE position = 1`);
+      db.run(sql`UPDATE planned_sets SET position = 0 WHERE position = 1`);
+
+      migrateToLatest(db);
+
+      const [bench, squat] = (await createTracker(db).getWorkoutInProgress())!.entries;
+      expect(written(bench.sets)).toEqual(['W 40×10', '80×8', '80×7']);
+      expect(written(squat.plannedSets)).toEqual(['W 50×10', '100×8', '100×7']);
+    });
+
+    it('deletes the others as deleting a Set does, and changes no other row', () => {
+      const db = phoneWith({
+        'Bench Press': { logged: ['W 40×10', 'W 55×5', '80×8'] },
+        Squat: { logged: ['(W 50×10)', 'W 60×10', '100×8', 'D 80×8', '(100×7)'] },
+        Dip: { logged: ['80×8', '80×7'] },
+        Lunge: { logged: ['W 20×10'] },
+      });
+      const rows = () => db.all<{ id: string }>(sql`SELECT * FROM sets ORDER BY id`);
+      const earlier = rows();
+
+      migrateToLatest(db);
+
+      const changed = rows().filter((row, index) => {
+        return JSON.stringify(row) !== JSON.stringify(earlier[index]);
+      });
+      expect(changed).toEqual([
+        {
+          ...earlier.find(({ id }) => id === 'Bench Press 1'),
+          deleted_at: expect.any(Number),
+          updated_at: expect.any(Number),
+        },
+      ]);
+      expect(
+        db.all(sql`SELECT id FROM sets WHERE deleted_at = updated_at AND updated_at > ${startedAt}`),
+      ).toEqual([{ id: 'Bench Press 1' }]);
+    });
+
+    it("goes for each Exercise's own, so the max warm-up is the heaviest of those kept", async () => {
+      const db = phoneWith({
+        'Bench Press': { logged: ['W 40×10', 'W 67.5×3', '80×8'] },
+        Squat: { logged: ['W 60×8', 'W 90×2', '120×6'] },
+      });
+
+      migrateToLatest(db);
+
+      const tracker = createTracker(db);
+      const { id } = await tracker.startWorkout({ repeatOf: 'workout' });
+      const repeat = await tracker.getWorkout(id);
+      expect(repeat?.entries.map(entry => written(entry.plannedSets))).toEqual([
+        ['W 40×10', '80×8'],
+        ['W 60×8', '120×6'],
+      ]);
+    });
+
+    it('leaves one it moved to go back where it was logged, corrected to a working Set', async () => {
+      const db = phoneWith({ 'Bench Press': { logged: ['100×5', 'W 90×5', 'D 80×6', '95×5'] } });
+
+      migrateToLatest(db);
+
+      const tracker = createTracker(db);
+      const setsNow = async () => (await tracker.getWorkout('workout'))!.entries[0].sets;
+      expect(written(await setsNow())).toEqual(['W 90×5', '100×5', 'D 80×6', '95×5']);
+      const [moved] = await setsNow();
+      await tracker.editSet(moved.id, { weight: 90, reps: 5, isWarmUp: false });
+      expect(written(await setsNow())).toEqual(['100×5', 'D 80×6', '90×5', '95×5']);
+    });
+
+    it('puts a Workout in progress right too, with what it plans and a second warm-up started', async () => {
+      const db = phoneWith(
+        {
+          // Two done, a third planned and another started.
+          'Bench Press': { logged: ['W 40×10', 'W 55×5'], planned: ['(W 40×10)', 'W 60×3', '80×8'] },
+          // Planned as an older app did, in the order it was done.
+          Squat: { planned: ['100×8', 'W 50×10', 'W 70×5', '100×8'] },
+          Dip: { logged: ['20×8'], planned: ['W 10×10', '20×8'] },
+          Lunge: { planned: ['W 20×10', '40×8'] },
+        },
+        { inProgress: true },
+      );
+      db.run(sql`UPDATE workouts SET warm_up_under_way = 1`);
+
+      migrateToLatest(db);
+
+      const tracker = createTracker(db);
+      const workout = await tracker.getWorkoutInProgress();
+      expect(
+        workout?.entries.map(entry => [written(entry.sets), written(entry.plannedSets)]),
+      ).toEqual([
+        [['W 40×10'], ['80×8']],
+        [[], ['W 50×10', '100×8', '100×8']],
+        [['20×8'], ['20×8']],
+        [[], ['W 20×10', '40×8']],
+      ]);
+      const [bench] = workout!.entries;
+      expect(bench).toMatchObject({ state: 'current', warmUpUnderWay: false });
+      // The lifter carries on with the first working Set.
+      await tracker.confirmPlannedSet(bench.plannedSets[0].id, { weight: 80, reps: 8 });
+      const [logged] = (await tracker.getWorkoutInProgress())!.entries;
+      expect(written(logged.sets)).toEqual(['W 40×10', '80×8']);
+    });
+
+    it('leaves a first warm-up the lifter has started under way', async () => {
+      const db = phoneWith({ 'Bench Press': { planned: ['80×8'] } }, { inProgress: true });
+      db.run(sql`UPDATE workouts SET warm_up_under_way = 1`);
+
+      migrateToLatest(db);
+
+      const tracker = createTracker(db);
+      const [bench] = (await tracker.getWorkoutInProgress())!.entries;
+      expect(bench.warmUpUnderWay).toBe(true);
+      await tracker.logSet(bench.id, { weight: 40, reps: 10, isWarmUp: true }, 'kg');
+    });
+  });
+
   it('make the same built-in Categories on every phone', () => {
     const rowsOf = (db: ReturnType<typeof createTestDatabase>) =>
       db.all(sql`SELECT id, name, created_at, updated_at FROM categories ORDER BY id`);

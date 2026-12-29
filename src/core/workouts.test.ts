@@ -130,7 +130,7 @@ describe('Workouts', () => {
     );
   });
 
-  it('leave out an Exercise only warmed up once finished, its warm-ups with it', async () => {
+  it('leave out an Exercise only warmed up once finished, its warm-up with it', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workout, entries } = await startWorkoutWithEach(tracker, ['Squat', 'Bench Press']);
     const [squat, bench] = entries;
@@ -477,11 +477,11 @@ describe('Same as last set', () => {
     ]);
   });
 
-  it('needs a Set to copy', async () => {
+  it('needs a working Set to copy', async () => {
     const tracker = createTracker(createTestDatabase());
     const { entry } = await startWorkoutWith(tracker, 'Squat');
 
-    await expect(tracker.logSameAsLastSet(entry.id)).rejects.toThrow('No Set to copy yet');
+    await expect(tracker.logSameAsLastSet(entry.id)).rejects.toThrow('No working set to copy yet');
   });
 });
 
@@ -509,14 +509,21 @@ describe('Warm-up Sets', () => {
     expect(await warmUps()).toEqual([false]);
   });
 
-  it('are copied as warm-ups by "same as last set"', async () => {
+  it('are never copied by "same as last set", which waits for a working Set', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workout, entry } = await startWorkoutWith(tracker, 'Squat');
     await tracker.logSet(entry.id, { weight: 40, reps: 10, isWarmUp: true }, 'kg');
+    await expect(tracker.logSameAsLastSet(entry.id)).rejects.toThrow('No working set to copy yet');
 
+    await tracker.logSet(entry.id, { weight: 100, reps: 5 }, 'kg');
     await tracker.logSameAsLastSet(entry.id);
 
-    expect((await setsOf(tracker, workout.id)).map(set => set.isWarmUp)).toEqual([true, true]);
+    const logged = await setsOf(tracker, workout.id);
+    expect(logged.map(set => [set.weight, set.isWarmUp])).toEqual([
+      [40, true],
+      [100, false],
+      [100, false],
+    ]);
   });
 });
 

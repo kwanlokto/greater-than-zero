@@ -42,3 +42,16 @@ Consequences:
 - The starting numbers never come down by themselves. After a long break the lifter lowers them on the day, a Set at a time.
 - The Best set is looked up as the Workout starts and stored nowhere, so correcting or deleting a Set in History changes what the next repeat plans. A mistyped one keeps coming back until it's put right there.
 - The 6 reps are the same for every Exercise and have nothing to do with its own rep range, which "Ready to go heavier" still goes by.
+
+## Amendment: a repeat's warm-up starts at the max one (2026-12-28)
+
+A repeat brought the warm-ups of a day back as they were done, and left out one heavier than the Best set. The lifter asked for one warm-up at most for each Exercise, ahead of its working Sets (ADR 0003, "one warm-up, ahead of the working Sets"), starting at the max they've warmed up with. So a repeat plans one for each Exercise warmed up for that day, at its Max warm-up: the heaviest in any finished Workout, with the most reps done at it.
+
+- **Only where that day had one.** A warm-up stays the lifter's choice, and any other Exercise has the Warm-up button.
+- **Any number of reps counts.** The 6 a Best set takes are for working Sets.
+- **Even when it's heavier than the working Sets.** This reverses leaving one out, above: once warmed up with 85 × 3 for heavy fives, a day at 80 × 8 starts with 85 × 3 too. Taking the heaviest that's no heavier than the day's working weight was rejected by the lifter.
+- **Drops still come back as they were done,** with one no lighter than the Best set left out.
+
+Consequences:
+
+- Like the Best set, it never comes down by itself. It's looked up as it's needed and stored nowhere, so correcting or deleting a warm-up in History changes what the next one starts at.

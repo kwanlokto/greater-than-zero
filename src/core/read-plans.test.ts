@@ -64,7 +64,7 @@ const reads: Record<string, { run(tracker: Tracker): Promise<unknown>; scans?: s
 // A tracker with something for every read to find, so each runs all of its
 // statements: a Split, a finished Workout in each of its Categories, a
 // Workout in progress repeating one, with an Exercise added to it that has
-// nothing planned, a Meal and a Weigh-in today.
+// nothing planned and a warm-up started, a Meal and a Weigh-in today.
 async function trackerInUse() {
   const db = createTestDatabase();
   const clock = clockAt('2026-11-02T16:00:00-05:00');
@@ -91,7 +91,8 @@ async function trackerInUse() {
   const inProgress = await tracker.startWorkout({ repeatOf: workout.id });
   await tracker.addIntervalBlock(inProgress.id, amrap);
   const [squat] = await tracker.searchExercises({ query: 'Squat' });
-  await tracker.addExerciseToWorkout(inProgress.id, squat.id);
+  const added = await tracker.addExerciseToWorkout(inProgress.id, squat.id);
+  await tracker.startWarmUp(added.id);
   const meal = await tracker.createMeal();
   await tracker.addFoodItem(meal.id, yogurt);
   await tracker.addFoodItem(meal.id, granola);

@@ -114,7 +114,7 @@ describe('Repeating a Workout', () => {
 
   // An Exercise with no Set in a finished Workout is one added from History
   // since, as finishing leaves out those with none.
-  it('plans an Exercise with no Set from the last Workout it was done in, warm-ups included', async () => {
+  it('plans an Exercise with no Set from the last Workout it was done in, its warm-up included', async () => {
     const clock = clockAt('2026-11-02T18:00:00-05:00');
     const tracker = createTracker(createTestDatabase(), clock);
     const { workout: first, entries } = await startWorkoutWithEach(tracker, ['Bench Press', 'Dip']);
@@ -175,7 +175,7 @@ describe('Repeating a Workout', () => {
     ]);
   });
 
-  it('plans nothing, not even its warm-ups, for an Exercise only ever warmed up', async () => {
+  it('plans nothing, not even its warm-up, for an Exercise only ever warmed up', async () => {
     const tracker = createTracker(createTestDatabase());
     const warmedUp = await doWarmUpOnly(tracker, 'Squat', { weight: 40, reps: 12 });
 

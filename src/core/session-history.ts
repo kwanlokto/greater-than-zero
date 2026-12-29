@@ -109,11 +109,15 @@ function workingSetStillLogged() {
   return and(setStillLogged(), eq(sets.isWarmUp, false));
 }
 
+function warmUpStillLogged() {
+  return and(setStillLogged(), eq(sets.isWarmUp, true));
+}
+
 export function workingSetsOf<S extends Pick<WorkoutSet, 'isWarmUp'>>(loggedSets: S[]): S[] {
   return loggedSets.filter(set => !set.isWarmUp);
 }
 
-// A working Set of a past session, as entered.
+// A Set of a past session, as entered.
 export type SessionSet = EnteredWeight & { reps: number };
 
 // A Set of a past session as logged, warm-up or working, drop or not.
@@ -246,6 +250,43 @@ export function createSessionHistory(
       found.set(workout.id, kind);
     }
     return [...found.values()];
+  }
+
+  // The heaviest of the Sets `among` picks for each of these Exercises, in any
+  // finished Workout: that weight, with the most reps done at it. An Exercise
+  // with none of them has none.
+  async function heaviestOf(
+    exerciseIds: string[],
+    among: SQL | undefined,
+  ): Promise<Map<string, SessionSet>> {
+    const heaviest = new Map<string, SessionSet>();
+    if (exerciseIds.length === 0) return heaviest;
+    // Each weight once, the one lifted latest first: of two as heavy, such as
+    // no added weight in kg and in lb, that's the one taken.
+    const atEachWeight = await db
+      .select({
+        exerciseId: exerciseEntries.exerciseId,
+        weight: sets.weight,
+        weightUnit: sets.weightUnit,
+        reps: sql<number>`max(${sets.reps})`,
+      })
+      .from(sets)
+      .innerJoin(exerciseEntries, eq(sets.exerciseEntryId, exerciseEntries.id))
+      .innerJoin(workouts, eq(exerciseEntries.workoutId, workouts.id))
+      .where(
+        and(inArray(exerciseEntries.exerciseId, [...new Set(exerciseIds)]), among, finished()),
+      )
+      .groupBy(exerciseEntries.exerciseId, sets.weight, sets.weightUnit)
+      .orderBy(desc(sql`max(${sets.loggedAt})`));
+    for (const { exerciseId, ...set } of atEachWeight) {
+      const soFar = heaviest.get(exerciseId);
+      if (soFar) {
+        const heavier = heavierBy(set, soFar);
+        if (heavier < 0 || (heavier === 0 && set.reps <= soFar.reps)) continue;
+      }
+      heaviest.set(exerciseId, set);
+    }
+    return heaviest;
   }
 
   return {
@@ -396,40 +437,17 @@ export function createSessionHistory(
     // reps done at it. Warm-ups and drops don't count. An Exercise never done
     // for 6 reps has none.
     async bestSetsOf(exerciseIds: string[]): Promise<Map<string, SessionSet>> {
-      const best = new Map<string, SessionSet>();
-      if (exerciseIds.length === 0) return best;
-      // Each weight once, the one lifted latest first: of two as heavy, such as
-      // no added weight in kg and in lb, that's the one taken.
-      const atEachWeight = await db
-        .select({
-          exerciseId: exerciseEntries.exerciseId,
-          weight: sets.weight,
-          weightUnit: sets.weightUnit,
-          reps: sql<number>`max(${sets.reps})`,
-        })
-        .from(sets)
-        .innerJoin(exerciseEntries, eq(sets.exerciseEntryId, exerciseEntries.id))
-        .innerJoin(workouts, eq(exerciseEntries.workoutId, workouts.id))
-        .where(
-          and(
-            inArray(exerciseEntries.exerciseId, [...new Set(exerciseIds)]),
-            workingSetStillLogged(),
-            eq(sets.isDrop, false),
-            gte(sets.reps, bestSetReps),
-            finished(),
-          ),
-        )
-        .groupBy(exerciseEntries.exerciseId, sets.weight, sets.weightUnit)
-        .orderBy(desc(sql`max(${sets.loggedAt})`));
-      for (const { exerciseId, ...set } of atEachWeight) {
-        const soFar = best.get(exerciseId);
-        if (soFar) {
-          const heavier = heavierBy(set, soFar);
-          if (heavier < 0 || (heavier === 0 && set.reps <= soFar.reps)) continue;
-        }
-        best.set(exerciseId, set);
-      }
-      return best;
+      return heaviestOf(
+        exerciseIds,
+        and(workingSetStillLogged(), eq(sets.isDrop, false), gte(sets.reps, bestSetReps)),
+      );
+    },
+
+    // The max warm-up of each of these Exercises, ever: the heaviest weight
+    // it's been warmed up at, for any number of reps, in any finished Workout,
+    // with the most reps done at it. An Exercise never warmed up for has none.
+    async maxWarmUpsOf(exerciseIds: string[]): Promise<Map<string, SessionSet>> {
+      return heaviestOf(exerciseIds, warmUpStillLogged());
     },
 
     // Which of these Categories was done last: the Category of the most recent

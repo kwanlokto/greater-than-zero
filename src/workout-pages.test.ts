@@ -262,7 +262,7 @@ describe('Done and Do another first', () => {
     });
   });
 
-  it('leave Done greyed for an Exercise with nothing planned and only warm-ups', async () => {
+  it('leave Done greyed for an Exercise with nothing planned and only a warm-up', async () => {
     const tracker = createTracker(createTestDatabase());
     const { workout, entry } = await startWorkoutWith(tracker, 'Squat');
     const done = async () => doneOn(await pagesOf(tracker, workout.id)).Squat;

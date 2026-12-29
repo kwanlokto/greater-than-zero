@@ -374,7 +374,7 @@ describe('Doing another Exercise first', () => {
     expect(await standingOf(tracker, repeat.id)).toMatchObject({ current: 'Bench Press' });
   });
 
-  it('puts off one only warmed up too, which comes next with its warm-ups', async () => {
+  it('puts off one only warmed up too, which comes next with its warm-up', async () => {
     const tracker = createTracker(createTestDatabase());
     const { repeat, bench, fly } = await repeatOfPushDay(tracker);
     await tracker.logSet(bench.id, warmUp, 'kg');
