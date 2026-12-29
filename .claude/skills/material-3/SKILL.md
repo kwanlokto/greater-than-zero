@@ -45,6 +45,7 @@ Where the app and the spec differ, the app wins when ADR 0004 records the choice
 | Empty state | `EmptyState` |
 | Icon | `Icon`, outlines in `icon-paths.ts` copied from Material Symbols |
 | Text in a type role | `AppText`, by `variant` and `tone` |
+| Text kept to one line | `ScrollingText`, which scrolls when it's cut |
 | Screen frame, margins, scroll | `Screen` |
 
 ## Rules

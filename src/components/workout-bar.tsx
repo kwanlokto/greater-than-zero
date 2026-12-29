@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { maxFontScale, radius, ripple, space, type, useAppTheme } from '@/theme';
+import { ScrollingText } from '@/components/scrolling-text';
+import { radius, ripple, space, useAppTheme } from '@/theme';
 import { useCountingUp } from '@/use-counting-up';
 import { useWorkoutInProgress } from '@/use-workout-in-progress';
 import { backfillTitle, inProgressLine, workoutName } from '@/workout-labels';
@@ -31,23 +32,23 @@ export function WorkoutBar() {
       >
         <Icon name="fitness_center" color={colors.onInProgress} />
         <View style={styles.text}>
-          <Text
-            maxFontSizeMultiplier={maxFontScale}
-            numberOfLines={1}
+          <ScrollingText
+            variant="titleSmall"
+            on={colors.inProgress}
             // In the middle, so a backfilled one's day isn't what's cut.
             ellipsizeMode="middle"
-            style={[type.titleSmall, { color: colors.onInProgress }]}
+            style={{ color: colors.onInProgress }}
           >
             {backfillTitle(workout) ?? `${workoutName(workout)} in progress`}
-          </Text>
-          <Text
-            maxFontSizeMultiplier={maxFontScale}
-            numberOfLines={1}
+          </ScrollingText>
+          <ScrollingText
+            variant="bodySmall"
+            on={colors.inProgress}
             // Equal-width digits, so the line doesn't shift as the time counts.
-            style={[type.bodySmall, styles.counting, { color: colors.onInProgress }]}
+            style={[styles.counting, { color: colors.onInProgress }]}
           >
             {inProgressLine(workout, now)}
-          </Text>
+          </ScrollingText>
         </View>
         <Icon name="keyboard_arrow_up" color={colors.onInProgress} />
       </Pressable>

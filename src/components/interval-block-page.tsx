@@ -9,6 +9,7 @@ import { Card } from '@/components/card';
 import { DoneLine } from '@/components/done-line';
 import { IntervalBlockResult, LastTimeLine } from '@/components/interval-block-result';
 import { ListGroup, ListRow } from '@/components/list-row';
+import { ScrollingText } from '@/components/scrolling-text';
 import { Section } from '@/components/section';
 import {
   blockLimits,
@@ -281,13 +282,13 @@ function Running({ block, entries, reading, heading, otherPages }: RunningProps)
         )}
         {/* One line each; the Exercise after is named in full once it's next. */}
         {after && (
-          <AppText
+          <ScrollingText
             variant="bodyLarge"
-            numberOfLines={1}
+            on={container}
             style={[styles.centred, { color: content }]}
           >
             {after}
-          </AppText>
+          </ScrollingText>
         )}
         {/* An AMRAP's rounds are said as Round done counts one, as nothing
             else on the clock changes. */}

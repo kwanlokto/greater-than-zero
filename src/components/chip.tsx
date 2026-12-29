@@ -9,6 +9,7 @@ import {
 
 import { disabledTint, tintFor } from '@/components/button';
 import { Icon, type IconName } from '@/components/icon';
+import { ScrollingText } from '@/components/scrolling-text';
 import { maxFontScale, minTouch, radius, ripple, space, type, useAppTheme } from '@/theme';
 
 type Props = {
@@ -84,8 +85,8 @@ type AssistProps = {
 };
 
 // A chip that opens something rather than choosing: Material's assist chip,
-// with a chevron saying it opens. Its label stays on one line, cut short when
-// the row is too narrow for it.
+// with a chevron saying it opens. Its label stays on one line, which scrolls
+// when the row is too narrow for it.
 export function AssistChip({
   label,
   icon,
@@ -117,13 +118,15 @@ export function AssistChip({
       ]}
     >
       <Icon name={icon} size={18} color={done ? content : colors.primary} />
-      <Text
-        maxFontSizeMultiplier={maxFontScale}
-        numberOfLines={1}
-        style={[type.labelLarge, styles.assistLabel, { color: content }]}
+      <ScrollingText
+        variant="labelLarge"
+        // Outlined, it shows the card it's on.
+        on={done ? colors.tertiaryContainer : colors.surfaceContainerLow}
+        lineStyle={styles.assistLabel}
+        style={{ color: content }}
       >
         {label}
-      </Text>
+      </ScrollingText>
       <Icon name="chevron_right" size={18} color={done ? content : colors.onSurfaceVariant} />
     </Pressable>
   );

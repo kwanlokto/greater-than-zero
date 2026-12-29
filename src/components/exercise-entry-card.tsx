@@ -20,6 +20,7 @@ import { FirstLineIcon } from '@/components/first-line-icon';
 import { Icon, type IconName } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import { ProblemLine } from '@/components/problem-line';
+import { ScrollingText } from '@/components/scrolling-text';
 import { SetFields, SetToLog, setPresentationFor, useSetFields } from '@/components/set-fields';
 import { Toggle } from '@/components/toggle';
 import {
@@ -644,18 +645,20 @@ function SetHeading({ heading, muted = false, problem, beside }: SetHeadingProps
 }
 
 function SetHeadingText({ heading, muted, problem }: Omit<SetHeadingProps, 'beside'>) {
+  const { colors } = useAppTheme();
+
   return (
     <View style={styles.setText}>
-      <AppText
+      <ScrollingText
         variant="titleSmall"
         tone={muted ? 'muted' : 'default'}
-        numberOfLines={1}
+        on={colors.surfaceContainerLow}
         importantForAccessibility={problem ? 'no' : 'auto'}
         accessibilityElementsHidden={problem !== undefined}
-        style={problem !== undefined && styles.unseen}
+        lineStyle={problem !== undefined && styles.unseen}
       >
         {heading}
-      </AppText>
+      </ScrollingText>
       {problem !== undefined && (
         <View style={[StyleSheet.absoluteFill, styles.overHeading]}>
           <ProblemLine problem={problem} oneLine />

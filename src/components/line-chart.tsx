@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 
-import { AppText } from '@/components/app-text';
+import { ScrollingText } from '@/components/scrolling-text';
 import { dayNumberOf } from '@/core/tracker';
 import { formatLocalDate } from '@/dates';
 import { fonts, space, type, useAppTheme } from '@/theme';
@@ -72,13 +72,17 @@ export function LineChart({ points, wholeNumbers = false, description, height = 
   return (
     <View style={styles.chart}>
       <View style={styles.readout}>
-        <AppText variant="headlineSmall" numberOfLines={1}>
+        <ScrollingText variant="headlineSmall" on={colors.surfaceContainerLow}>
           {points[selected].label}
-        </AppText>
-        <AppText variant="bodyMedium" tone="muted" numberOfLines={1} style={styles.when}>
-          {touched ? '' : 'Latest · '}
-          {formatLocalDate(points[selected].localDate)}
-        </AppText>
+        </ScrollingText>
+        <ScrollingText
+          variant="bodyMedium"
+          tone="muted"
+          on={colors.surfaceContainerLow}
+          lineStyle={styles.when}
+        >
+          {`${touched ? '' : 'Latest · '}${formatLocalDate(points[selected].localDate)}`}
+        </ScrollingText>
       </View>
       <View
         accessible

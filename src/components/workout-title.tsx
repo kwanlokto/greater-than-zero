@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { maxFontScale, minTouch, radius, ripple, space, type, useAppTheme } from '@/theme';
+import { ScrollingText } from '@/components/scrolling-text';
+import { minTouch, radius, ripple, space, type, useAppTheme } from '@/theme';
 
 type Props = {
   workoutId: string;
@@ -30,17 +31,18 @@ export function WorkoutTitle({ workoutId, title }: Props) {
         onPress={() => router.navigate({ pathname: '/workout/category', params: { workoutId } })}
         style={styles.title}
       >
-        <Text
-          maxFontSizeMultiplier={maxFontScale}
-          numberOfLines={1}
-          // A long name is cut in the middle, so a backfilled Workout's still
-          // says the day it's for: "Shoulders…for 10 Sep".
-          ellipsizeMode="middle"
+        <ScrollingText
           // As the other screens' titles are.
-          style={[type.titleLarge, styles.text, { color: colors.onSurface }]}
+          variant="titleLarge"
+          on={colors.surface}
+          // With the phone's animations off, a long name is cut in the middle,
+          // so a backfilled Workout's still says the day it's for:
+          // "Shoulders…for 10 Sep".
+          ellipsizeMode="middle"
+          lineStyle={styles.text}
         >
           {title}
-        </Text>
+        </ScrollingText>
         <Icon name="sell" size={20} color={colors.primary} />
       </Pressable>
     </View>

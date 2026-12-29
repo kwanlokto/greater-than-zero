@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components/app-text';
 import { Card, cardColors } from '@/components/card';
 import { Icon } from '@/components/icon';
 import type { IconName } from '@/components/icon-paths';
+import { ScrollingText } from '@/components/scrolling-text';
 import { space, useAppTheme } from '@/theme';
 
 // Where the Workout the card stands for is: not started (Next up, or a way to
@@ -23,7 +23,8 @@ type Props = {
   // The word beside the icon: "Next up", "In progress", "Done".
   label: string;
   title: string;
-  // One line, cut short with "…": the first part is what matters most.
+  // One line, which scrolls when it's too long: the first part is what
+  // matters most.
   detail: string;
   // At the right of the label and the title, such as Start or the trash icon
   // that discards.
@@ -47,7 +48,7 @@ export function LeadCard({
   accessibilityHint,
 }: Props) {
   const { colors } = useAppTheme();
-  const { content } = cardColors(colors, status);
+  const { container, content } = cardColors(colors, status);
 
   return (
     <Card tone={status} prominent onPress={onPress} accessibilityHint={accessibilityHint}>
@@ -55,34 +56,36 @@ export function LeadCard({
         <View style={styles.grow}>
           <View style={styles.label}>
             <Icon name={icons[status]} filled={status === 'done'} size={18} color={content} />
-            <AppText
+            <ScrollingText
               variant="labelLarge"
-              numberOfLines={1}
-              style={[styles.grow, { color: content }]}
+              on={container}
+              lineStyle={styles.grow}
+              style={{ color: content }}
             >
               {label}
-            </AppText>
+            </ScrollingText>
           </View>
-          <AppText
+          <ScrollingText
             variant="headlineSmall"
-            numberOfLines={1}
+            on={container}
             // In the middle, so a backfilled Workout's day isn't what's cut.
             ellipsizeMode="middle"
             style={{ color: content }}
           >
             {title}
-          </AppText>
+          </ScrollingText>
         </View>
         {action}
       </View>
       <View style={styles.detail}>
-        <AppText
+        <ScrollingText
           variant="bodyMedium"
-          numberOfLines={1}
-          style={[styles.grow, styles.digits, { color: content }]}
+          on={container}
+          lineStyle={styles.grow}
+          style={[styles.digits, { color: content }]}
         >
           {detail}
-        </AppText>
+        </ScrollingText>
         <Icon name="chevron_right" color={content} />
       </View>
     </Card>

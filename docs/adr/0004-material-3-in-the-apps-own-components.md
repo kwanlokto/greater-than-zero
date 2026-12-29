@@ -54,7 +54,9 @@ The rule of 2026-12-05 kept still only what's above the thing being pressed. The
 - What the lifter adds, removes or opens (an Exercise, a Set, a drop, a fold, an editor) may make the screen longer or shorter, by that content alone.
 - Otherwise a control that goes leaves its space, a label or number that changes fits the room it had, and a new state is drawn in the old one's layout.
 - The Workout screen is one screen, not one for each Exercise. The next Set's boxes and Done are in the same place on every Exercise's page, whether or not it has a note or a Last time line.
-- The one exception is the rest panel, which comes up at the foot of the Workout screen as a rest starts and goes when it's cleared. Another exception is the lifter's to agree, and is named here.
+- There are two exceptions, and another is the lifter's to agree and is named here:
+  - The rest panel, which comes up at the foot of the Workout screen as a rest starts and goes when it's cleared.
+  - A line of text too long for its room, which scrolls within it (2026-12-29, "a line too long scrolls").
 
 This reverses two earlier allowances, which the app still has until they're redrawn:
 
@@ -140,3 +142,15 @@ The lifter found the space around the titles different on every tab. "Today" sto
 - **The first line under it is a section's title,** or the Library's tabs, whose labels are the same size and at the same height. So the calendar's month is a section's title, with its arrows as that title's icon buttons, and the days trained are a `Note` under it.
 - **Food is one section, "Today's meals":** the totals, the ways to add a Meal, then the Meals. The totals had no title, and one of their own would have made the tab scroll on a small phone.
 - **A list under a row of chips is 16 from them,** as one section is from the next. The room each chip has around it counts toward the 16.
+
+## Amendment: a line too long scrolls (2026-12-29)
+
+The lifter asked to be able to read the whole of any line that's cut short. Such a line now scrolls by itself, over and over while its screen is open. It's the second exception to "a screen holds still", and the lifter agreed to it: the words move within the line's own room, and nothing around them does.
+
+- **The timing:** 1 second at the start, 30 a second along to the end, half a second there, then straight back to the start. A line less than 8 over stays still, as that little isn't worth moving for.
+- **A fade shows there's more,** at whichever edge has words past it, in place of the "…". It's 16 wide and in the colour the line stands on.
+- **It moves only while it's in view.** One further down a list waits until it's scrolled to, and then starts at its beginning. A screen of past Meals can have dozens, which would otherwise all move at once out of sight. One just behind the bar at the top, or the rest panel, counts as in view.
+- **It starts over** when it's come back to, on its screen or its Exercise's page, and when its words change. A clock ticking in the line isn't a change of words, or the line would never get to its end. When the clock gains a digit, at 10:00, the line goes on from where it is.
+- **What scrolls is what's read on one line:** the lead card, the Workout bar, screen titles, a Workout's time, a Meal's food, a Set's heading, the assist chip, the stepper's line, the chart's reading and what's after next in an Interval block. New text of the kind is a `ScrollingText` too.
+- **What doesn't:** buttons, tabs, keypad keys and text boxes, as what's about to be pressed or typed in keeps still. Text that wraps or shrinks to fit is never cut. Add category's line is cut at its start, where the names already there matter least.
+- **With the phone's animations off** a line stays still and is cut with "…", a Workout's name in its middle so that the day at its end shows. TalkBack reads the whole line either way.

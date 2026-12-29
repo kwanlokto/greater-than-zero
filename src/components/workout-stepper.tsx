@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components/app-text';
+import { ScrollingText } from '@/components/scrolling-text';
 import { buttonHeight, progressThickness, radius, space, useAppTheme, type Palette } from '@/theme';
 import type { Step } from '@/workout-pages';
 
@@ -62,10 +62,10 @@ export function WorkoutStepper({ steps, line, action, onBack, onForward, held = 
           going moves nothing under it. */}
       <View style={styles.row}>
         {/* Said again once a turn lands, as the page under it changes. */}
-        <AppText
+        <ScrollingText
           variant="labelLarge"
           tone="muted"
-          numberOfLines={1}
+          on={colors.surface}
           accessibilityRole={turns.length > 0 || held ? 'adjustable' : undefined}
           accessibilityValue={{ text: line }}
           accessibilityLiveRegion="polite"
@@ -74,10 +74,10 @@ export function WorkoutStepper({ steps, line, action, onBack, onForward, held = 
             nativeEvent.actionName === 'increment' ? onForward?.() : onBack?.()
           }
           accessibilityHint={held ? 'Pause the block to move to another exercise' : undefined}
-          style={styles.line}
+          lineStyle={styles.line}
         >
           {line}
-        </AppText>
+        </ScrollingText>
         {action}
       </View>
     </View>

@@ -5,6 +5,7 @@ import { Card } from '@/components/card';
 import { FirstLineIcon } from '@/components/first-line-icon';
 import { Icon, type IconName } from '@/components/icon';
 import { MacroSummary } from '@/components/macro-summary';
+import { ScrollingText } from '@/components/scrolling-text';
 import type { Meal } from '@/core/tracker';
 import { formatTimeOfDay } from '@/dates';
 import { describeFoodItem, formatCalories } from '@/food-labels';
@@ -56,9 +57,9 @@ export function MealCard({ meal, hint = 'Opens this meal for editing', action, o
         <View style={[styles.items, { borderTopColor: colors.outlineVariant }]}>
           {meal.items.map(item => (
             <View key={item.id} style={styles.item}>
-              <AppText numberOfLines={1} style={styles.itemName}>
+              <ScrollingText on={colors.surfaceContainerLow} lineStyle={styles.itemName}>
                 {describeFoodItem(item)}
-              </AppText>
+              </ScrollingText>
               <AppText variant="bodyMedium" tone="muted">
                 {formatCalories(item.calories)} kcal
               </AppText>

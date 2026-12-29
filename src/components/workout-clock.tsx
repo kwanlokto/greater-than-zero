@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components/app-text';
 import { Icon } from '@/components/icon';
+import { ScrollingText } from '@/components/scrolling-text';
 import type { Workout } from '@/core/tracker';
 import { space, useAppTheme } from '@/theme';
 import { useCountingUp } from '@/use-counting-up';
@@ -23,16 +23,16 @@ export function WorkoutClock({ workout }: { workout: Workout }) {
     <View pointerEvents="none" style={styles.line}>
       <Icon name="timer" size={18} color={colors.onSurfaceVariant} />
       {/* Read when touched: TalkBack doesn't say it every second. */}
-      <AppText
+      <ScrollingText
         variant="labelLarge"
         tone="muted"
-        numberOfLines={1}
+        on={colors.surface}
         accessibilityLabel={`Workout time ${elapsed}`}
         // Equal-width digits, so the time doesn't shift as it counts.
         style={styles.time}
       >
         {elapsed}
-      </AppText>
+      </ScrollingText>
     </View>
   );
 }

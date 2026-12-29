@@ -11,6 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { InView } from '@/components/scrolling-text';
 import { settleCurve } from '@/settle-curve';
 import { motion } from '@/theme';
 
@@ -319,7 +320,7 @@ function Slot({ slot, center, drag, width, onScreen, children }: SlotProps) {
       accessibilityElementsHidden={!onScreen}
       style={[StyleSheet.absoluteFill, placed]}
     >
-      {children}
+      <InView value={onScreen}>{children}</InView>
     </Animated.View>
   );
 }

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppText } from '@/components/app-text';
+import { ScrollingText } from '@/components/scrolling-text';
 import { space, textInset, useAppTheme } from '@/theme';
 
 type Props = {
@@ -33,9 +33,14 @@ export function AppBar({ title, detail, large = false, titleElement, left, right
         <View style={[styles.title, detail !== undefined && styles.titleAndDetail]}>
           {titleElement ?? <AppBarTitle title={title} large={large} />}
           {detail !== undefined && (
-            <AppText variant="bodyMedium" tone="muted" numberOfLines={1} style={styles.detail}>
+            <ScrollingText
+              variant="bodyMedium"
+              tone="muted"
+              on={colors.surface}
+              lineStyle={styles.detail}
+            >
               {detail}
-            </AppText>
+            </ScrollingText>
           )}
         </View>
         {right}
@@ -46,14 +51,16 @@ export function AppBar({ title, detail, large = false, titleElement, left, right
 
 // A bar's title as text: the bar's own, or part of a titleElement.
 export function AppBarTitle({ title, large = false }: Pick<Props, 'title' | 'large'>) {
+  const { colors } = useAppTheme();
+
   return (
-    <AppText
+    <ScrollingText
       accessibilityRole="header"
       variant={large ? 'headlineMedium' : 'titleLarge'}
-      numberOfLines={1}
+      on={colors.surface}
     >
       {title}
-    </AppText>
+    </ScrollingText>
   );
 }
 
