@@ -3,12 +3,12 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/app-text';
-import { space, useAppTheme } from '@/theme';
+import { space, textInset, useAppTheme } from '@/theme';
 
 type Props = {
   title: string;
-  // A line under the title, e.g. the date under "Today".
-  subtitle?: string;
+  // Small, beside the title, e.g. the date beside "Today".
+  detail?: string;
   // A tab's bar: its title larger, as there's no way back beside it.
   large?: boolean;
   // Shown in place of the title's text, e.g. a title that's a button, or one
@@ -22,7 +22,7 @@ type Props = {
 
 // The bar at the top of every screen: Material's top app bar, flat on the
 // screen's own surface, and clear of the status bar.
-export function AppBar({ title, subtitle, large = false, titleElement, left, right }: Props) {
+export function AppBar({ title, detail, large = false, titleElement, left, right }: Props) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
 
@@ -30,11 +30,11 @@ export function AppBar({ title, subtitle, large = false, titleElement, left, rig
     <View style={{ backgroundColor: colors.surface, paddingTop: insets.top }}>
       <View style={[styles.bar, !left && styles.noLeft]}>
         {left}
-        <View style={styles.title}>
+        <View style={[styles.title, detail !== undefined && styles.titleAndDetail]}>
           {titleElement ?? <AppBarTitle title={title} large={large} />}
-          {subtitle !== undefined && (
-            <AppText variant="bodyMedium" tone="muted" numberOfLines={1}>
-              {subtitle}
+          {detail !== undefined && (
+            <AppText variant="bodyMedium" tone="muted" numberOfLines={1} style={styles.detail}>
+              {detail}
             </AppText>
           )}
         </View>
@@ -67,11 +67,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xs,
     paddingVertical: space.xs,
   },
+  // With nothing before it, the title starts where the sections' titles do.
   noLeft: {
-    paddingLeft: space.lg,
+    paddingLeft: space.lg + textInset,
   },
   title: {
     flex: 1,
     justifyContent: 'center',
+  },
+  // On one line, so the title stands where it does without a detail.
+  titleAndDetail: {
+    flexDirection: 'row',
+    justifyContent: 'flex-start',
+    alignItems: 'baseline',
+    gap: space.sm,
+  },
+  detail: {
+    flexShrink: 1,
   },
 });

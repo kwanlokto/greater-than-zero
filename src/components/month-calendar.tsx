@@ -1,11 +1,12 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
-import { IconButton } from '@/components/icon-button';
+import { Note } from '@/components/note';
+import { Section } from '@/components/section';
 import { addMonths, calendarWeeks, monthOf, partsOf, relativeToToday } from '@/core/tracker';
 import { formatLocalDateWithWeekday, formatMonth, weekdayInitials } from '@/dates';
 import { dayColors, type DayFacts } from '@/day-colors';
-import { alpha, minTouch, space, textInset, useAppTheme } from '@/theme';
+import { alpha, minTouch, space, useAppTheme } from '@/theme';
 
 type Props = {
   // YYYY-MM.
@@ -18,9 +19,10 @@ type Props = {
   onPressDay: (localDate: string) => void;
 };
 
-// A month of days, Sunday first, with the days trained marked, and buttons to
-// move a month either way. Its first and last weeks are filled with the days
-// of the months either side, fainter, so a week is seen whole.
+// A month of days, Sunday first, with the days trained marked, titled as any
+// section is, with buttons to move a month either way. Its first and last weeks
+// are filled with the days of the months either side, fainter, so a week is
+// seen whole.
 export function MonthCalendar({ month, trainingDays, today, onChangeMonth, onPressDay }: Props) {
   const { colors } = useAppTheme();
   const trained = new Set(trainingDays);
@@ -30,70 +32,65 @@ export function MonthCalendar({ month, trainingDays, today, onChangeMonth, onPre
   const ownDay: DayFacts = { inMonth: true, trained: false, isToday: false, isAhead: false };
 
   return (
-    <View>
-      <View style={styles.header}>
-        <View style={styles.title}>
-          <AppText accessibilityRole="header" variant="titleMedium">
-            {formatMonth(month)}
-          </AppText>
-          <AppText variant="bodyMedium" tone="muted">
-            {count === 1 ? '1 day trained' : `${count} days trained`}
-          </AppText>
+    <Section
+      title={formatMonth(month)}
+      action={[
+        {
+          icon: 'chevron_left',
+          label: 'Previous month',
+          onPress: () => onChangeMonth(addMonths(month, -1)),
+        },
+        {
+          icon: 'chevron_right',
+          label: 'Next month',
+          onPress: () => onChangeMonth(addMonths(month, 1)),
+        },
+      ]}
+    >
+      <Note>{count === 1 ? '1 day trained' : `${count} days trained`}</Note>
+      <View>
+        <View style={styles.week} importantForAccessibility="no-hide-descendants">
+          {weekdayInitials.map((initial, place) => (
+            <AppText key={place} variant="labelMedium" tone="muted" style={styles.weekday}>
+              {initial}
+            </AppText>
+          ))}
         </View>
-        <IconButton
-          icon="chevron_left"
-          label="Previous month"
-          tone="muted"
-          onPress={() => onChangeMonth(addMonths(month, -1))}
-        />
-        <IconButton
-          icon="chevron_right"
-          label="Next month"
-          tone="muted"
-          onPress={() => onChangeMonth(addMonths(month, 1))}
-        />
-      </View>
-      <View style={styles.week} importantForAccessibility="no-hide-descendants">
-        {weekdayInitials.map((initial, place) => (
-          <AppText key={place} variant="labelMedium" tone="muted" style={styles.weekday}>
-            {initial}
-          </AppText>
-        ))}
-      </View>
-      {/* Room for six weeks whatever the month, so the legend and what's
-          under it stay put as the months go by. */}
-      <View style={styles.weeks}>
-        {calendarWeeks(month).map((week, row) => (
-          <View key={row} style={styles.week}>
-            {week.map(localDate => (
-              <CalendarDay
-                key={localDate}
-                localDate={localDate}
-                inMonth={monthOf(localDate) === month}
-                trained={trained.has(localDate)}
-                isToday={relativeToToday(localDate, today) === 'today'}
-                isAhead={relativeToToday(localDate, today) === 'ahead'}
-                onPress={() => onPressDay(localDate)}
-              />
-            ))}
+        {/* Room for six weeks whatever the month, so the legend and what's
+            under it stay put as the months go by. */}
+        <View style={styles.weeks}>
+          {calendarWeeks(month).map((week, row) => (
+            <View key={row} style={styles.week}>
+              {week.map(localDate => (
+                <CalendarDay
+                  key={localDate}
+                  localDate={localDate}
+                  inMonth={monthOf(localDate) === month}
+                  trained={trained.has(localDate)}
+                  isToday={relativeToToday(localDate, today) === 'today'}
+                  isAhead={relativeToToday(localDate, today) === 'ahead'}
+                  onPress={() => onPressDay(localDate)}
+                />
+              ))}
+            </View>
+          ))}
+        </View>
+        <View style={styles.legend}>
+          <View style={styles.key}>
+            <DayMark fill={dayColors(colors, { ...ownDay, trained: true }).fill} small />
+            <AppText variant="bodyMedium" tone="muted">
+              Trained
+            </AppText>
           </View>
-        ))}
-      </View>
-      <View style={styles.legend}>
-        <View style={styles.key}>
-          <DayMark fill={dayColors(colors, { ...ownDay, trained: true }).fill} small />
-          <AppText variant="bodyMedium" tone="muted">
-            Trained
-          </AppText>
-        </View>
-        <View style={styles.key}>
-          <DayMark ring={dayColors(colors, { ...ownDay, isToday: true }).ring} small />
-          <AppText variant="bodyMedium" tone="muted">
-            Today
-          </AppText>
+          <View style={styles.key}>
+            <DayMark ring={dayColors(colors, { ...ownDay, isToday: true }).ring} small />
+            <AppText variant="bodyMedium" tone="muted">
+              Today
+            </AppText>
+          </View>
         </View>
       </View>
-    </View>
+    </Section>
   );
 }
 
@@ -194,18 +191,6 @@ function DayMark({ fill, ring, small = false, children }: DayMarkProps) {
 }
 
 const styles = StyleSheet.create({
-  // The month's name lines up with the screen's titles; the arrows' touch
-  // areas run to its edge.
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: textInset,
-    marginRight: -space.sm,
-    paddingBottom: space.sm,
-  },
-  title: {
-    flex: 1,
-  },
   weeks: {
     minHeight: 6 * minTouch,
   },

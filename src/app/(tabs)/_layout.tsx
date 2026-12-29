@@ -8,7 +8,7 @@ import { IconButton } from '@/components/icon-button';
 import { useKeypadOpen } from '@/components/keypad';
 import { NavBar } from '@/components/nav-bar';
 import { WorkoutBar } from '@/components/workout-bar';
-import { formatLocalDateWithWeekday } from '@/dates';
+import { formatLocalDateWithShortWeekday } from '@/dates';
 import { useAppTheme } from '@/theme';
 import { showsWorkoutBar } from '@/today-lead';
 import { useToday } from '@/use-today';
@@ -87,7 +87,8 @@ function SettingsButton() {
   );
 }
 
-// "Today" with the date under it, so the screen below needn't say it.
+// "Today" with the date beside it, so the screen below needn't say it. Its
+// weekday is cut short, to fit a narrow phone with large text.
 function TodayAppBar() {
   const today = useToday();
 
@@ -95,7 +96,7 @@ function TodayAppBar() {
     <AppBar
       large
       title="Today"
-      subtitle={formatLocalDateWithWeekday(today)}
+      detail={formatLocalDateWithShortWeekday(today)}
       right={<SettingsButton />}
     />
   );

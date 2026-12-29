@@ -131,3 +131,12 @@ An Exercise has one warm-up at most (ADR 0003, "one warm-up, ahead of the workin
 - **Repeat last set is greyed until there's a working Set,** no longer until there's any.
 - **On a finished Workout's screen the chip is greyed, not gone,** once the Exercise has a warm-up. On a narrow phone, or with larger text, it and Repeat last set take a line each, and without it everything under the row would move up by one.
 - **"Cancel" stands in for "Cancel warm-up" on the same phones as before.** The heading beside it is only "Warm-up" now, so the whole label would fit on more of them. But why a Set can't be logged yet is said in the heading's place, and that needs the room.
+
+## Amendment: the tabs' titles line up (2026-12-29)
+
+The lifter found the space around the titles different on every tab. "Today" stood 10 higher than the other four, pushed up by the date under it. Under the title came a small grey line, a larger black one, or a card with no title at all. Now every tab starts the same way, so going from one to another moves neither line:
+
+- **The tab's title starts 20 in,** where the sections' titles do. Material has it 16 in. Today's date is beside the title rather than under it, its weekday cut to "Tue 29 Dec" so that it's whole at 320 wide with the largest text.
+- **The first line under it is a section's title,** or the Library's tabs, whose labels are the same size and at the same height. So the calendar's month is a section's title, with its arrows as that title's icon buttons, and the days trained are a `Note` under it.
+- **Food is one section, "Today's meals":** the totals, the ways to add a Meal, then the Meals. The totals had no title, and one of their own would have made the tab scroll on a small phone.
+- **A list under a row of chips is 16 from them,** as one section is from the next. The room each chip has around it counts toward the 16.

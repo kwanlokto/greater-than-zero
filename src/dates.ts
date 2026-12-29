@@ -27,10 +27,19 @@ export function formatLocalDate(localDate: string): string {
   return year === new Date().getFullYear() ? dayAndMonth : `${dayAndMonth} ${year}`;
 }
 
+function weekdayOf(localDate: string): string {
+  return weekdayNames[dateOn(localDate).getDay()];
+}
+
 // A YYYY-MM-DD local date as "Friday 11 Sep", with the year when it isn't this
 // year.
 export function formatLocalDateWithWeekday(localDate: string): string {
-  return `${weekdayNames[dateOn(localDate).getDay()]} ${formatLocalDate(localDate)}`;
+  return `${weekdayOf(localDate)} ${formatLocalDate(localDate)}`;
+}
+
+// The same with the weekday cut to "Fri 11 Sep", for where there's little room.
+export function formatLocalDateWithShortWeekday(localDate: string): string {
+  return `${weekdayOf(localDate).slice(0, 3)} ${formatLocalDate(localDate)}`;
 }
 
 // A YYYY-MM month as "September 2026".

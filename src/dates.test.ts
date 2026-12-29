@@ -1,4 +1,9 @@
-import { formatLocalDate, formatLocalDateWithWeekday, formatMonth } from './dates';
+import {
+  formatLocalDate,
+  formatLocalDateWithShortWeekday,
+  formatLocalDateWithWeekday,
+  formatMonth,
+} from './dates';
 
 describe('Date labels', () => {
   // They read the clock only to know this year.
@@ -17,6 +22,11 @@ describe('Date labels', () => {
   it('starts with the weekday when asked', () => {
     expect(formatLocalDateWithWeekday('2026-09-11')).toBe('Friday 11 Sep');
     expect(formatLocalDateWithWeekday('2025-12-31')).toBe('Wednesday 31 Dec 2025');
+  });
+
+  it('cuts the weekday short where there is little room', () => {
+    expect(formatLocalDateWithShortWeekday('2026-09-11')).toBe('Fri 11 Sep');
+    expect(formatLocalDateWithShortWeekday('2025-12-31')).toBe('Wed 31 Dec 2025');
   });
 
   it('names a month with its year', () => {

@@ -307,10 +307,10 @@ const styles = StyleSheet.create({
   list: {
     flex: 1,
   },
-  // A Screen's margins. The chips' own room makes up the gap above.
+  // A Screen's margins. The chips' own room makes up the rest of the gap above.
   rows: {
     paddingHorizontal: space.lg,
-    paddingTop: space.sm,
+    paddingTop: space.xs,
   },
   // The gaps a Screen and a Section have: between groups, and under a title.
   above: {

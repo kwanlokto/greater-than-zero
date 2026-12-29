@@ -3,10 +3,15 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { Button } from '@/components/button';
+import type { IconName } from '@/components/icon';
+import { IconButton } from '@/components/icon-button';
 import { space, textInset } from '@/theme';
 
 export type SectionAction = {
   label: string;
+  // Drawn as this icon alone, for TalkBack to say the label, e.g. the
+  // calendar's arrows.
+  icon?: IconName;
   onPress: () => void | Promise<void>;
 };
 
@@ -37,20 +42,32 @@ export function SectionHeader({ title, action }: Omit<Props, 'children'>) {
       <AppText accessibilityRole="header" variant="titleSmall" tone="muted" style={styles.title}>
         {title}
       </AppText>
-      {actions.map((each, index) => (
-        <Button
-          key={each.label}
-          variant="text"
-          size="small"
-          label={each.label}
-          onPress={each.onPress}
-          // Drawn 32 high to sit beside the title; touched like 48. Side by
-          // side, they reach only up and down, so neither takes the other's
-          // taps.
-          hitSlop={actions.length === 1 ? 8 : { top: 8, bottom: 8 }}
-          style={[styles.action, index === actions.length - 1 && styles.lastAction]}
-        />
-      ))}
+      {actions.map((each, index) => {
+        const last = index === actions.length - 1;
+        return each.icon ? (
+          <IconButton
+            key={each.label}
+            icon={each.icon}
+            label={each.label}
+            tone="muted"
+            onPress={each.onPress}
+            style={[styles.icon, last && styles.lastIcon]}
+          />
+        ) : (
+          <Button
+            key={each.label}
+            variant="text"
+            size="small"
+            label={each.label}
+            onPress={each.onPress}
+            // Drawn 32 high to sit beside the title; touched like 48. Side by
+            // side, they reach only up and down, so neither takes the other's
+            // taps.
+            hitSlop={actions.length === 1 ? 8 : { top: 8, bottom: 8 }}
+            style={[styles.action, last && styles.lastAction]}
+          />
+        );
+      })}
     </View>
   );
 }
@@ -76,5 +93,14 @@ const styles = StyleSheet.create({
   // past it.
   lastAction: {
     marginRight: -space.sm,
+  },
+  // Its touch area runs past the title's row, above and below, so the row is
+  // as high as with a link.
+  icon: {
+    marginVertical: -space.sm,
+  },
+  // The icon itself ends where a link's label does.
+  lastIcon: {
+    marginRight: -space.md,
   },
 });

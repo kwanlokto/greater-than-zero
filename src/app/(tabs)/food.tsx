@@ -24,8 +24,8 @@ function mealDetails(meal: Meal): string {
   return `${formatTimeOfDay(meal.eatenAt)} · ${foods}`;
 }
 
-// Today's totals, then today's Meals: other ways to add one, and those eaten,
-// in order, one line each. A Meal's food is on its own screen.
+// Today's Meals: their totals, other ways to add one, and each in the order
+// eaten, one line each. A Meal's food is on its own screen.
 export default function FoodScreen() {
   const router = useRouter();
   const today = useToday();
@@ -45,8 +45,8 @@ export default function FoodScreen() {
 
   return (
     <Screen onTab fab={<Fab label="Add meal" onTab onPress={addMeal} />}>
-      {dailyTotals && <DailyTotalsCard totals={dailyTotals} />}
       <Section title="Today's meals">
+        {dailyTotals && <DailyTotalsCard totals={dailyTotals} />}
         <ButtonGroup>
           <Button
             variant="outlined"

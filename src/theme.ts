@@ -21,8 +21,9 @@ export function ripple(color: string) {
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 
 // How far text set straight on the screen, rather than in a card or a box,
-// stands in from the cards' edge: a section's title, a line of help or a note,
-// an empty list's line. Every such text starts at the same place.
+// stands in from the cards' edge: a tab's title, a section's title, a line of
+// help or a note, an empty list's line. Every such text starts at the same
+// place.
 export const textInset = space.xs;
 
 // How far a box's help or error line stands in from the box's edge: level

@@ -49,6 +49,7 @@ Google's Material 3 values (m3.material.io), in dp, for building a component the
 - **Small:** 64 high, with a `titleLarge` title on `surface`, which turns `surfaceContainer` once the content scrolls under it.
   - Icon buttons sit 4 from the edges, so their icons are 16 in.
   - Without a leading icon, the title starts 16 in.
+  - **In Notch** (`AppBar`): a tab's title is `headlineMedium` and starts 20 in, level with the sections' titles, with any detail beside it (ADR 0004).
 - **Medium and large:** 112 and 152 high, with `headlineSmall` and `headlineMedium` titles.
 
 ## Navigation bar
