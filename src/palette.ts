@@ -142,6 +142,13 @@ export function alpha(color: string, opacity: number): string {
   return `rgba(${channel(1)}, ${channel(3)}, ${channel(5)}, ${opacity})`;
 }
 
+// The colour of text that's there for its size or for TalkBack and isn't to be
+// seen, from the colour it stands on. Not "transparent": Android draws that
+// text in black, as if it had no colour.
+export function unseen(color: string): string {
+  return alpha(color, 1 / 255);
+}
+
 // How far apart two colours are in lightness, by WCAG 2: 1 for the same
 // colour, 21 for black on white.
 export function contrast(one: string, other: string): number {

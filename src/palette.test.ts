@@ -1,4 +1,4 @@
-import { alpha, contrast, dark, light, type Palette } from '@/palette';
+import { alpha, contrast, dark, light, unseen, type Palette } from '@/palette';
 
 type Role = keyof Palette;
 
@@ -86,6 +86,18 @@ describe('What is in progress, in the light palette', () => {
   it("is deeper than the controls' pale blues", () => {
     expect(contrast(light.inProgress, light.primaryContainer)).toBeGreaterThanOrEqual(1.2);
     expect(contrast(light.inProgress, light.secondaryContainer)).toBeGreaterThanOrEqual(1.2);
+  });
+});
+
+// Android has a colour as one number, 0 being none at all, and draws text with
+// none in black: text in "transparent" showed under a scrolling line.
+describe('unseen', () => {
+  it('is the colour it stands on, as faint as a colour can be and still be one', () => {
+    const [, channels, opacity] = /^rgba\((.+), ([\d.]+)\)$/.exec(unseen('#0F1418')) ?? [];
+
+    expect(channels).toBe('15, 20, 24');
+    // As React Native rounds it, from 0 to 255.
+    expect(Math.round(Number(opacity) * 255)).toBe(1);
   });
 });
 

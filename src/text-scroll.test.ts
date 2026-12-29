@@ -1,38 +1,46 @@
-import { cutBy, fadesAt, scrollCycle, scrolledAt, scrolls, wordsOf } from './text-scroll';
+import { fadesAt, overBy, scrollCycle, scrolledAt, wayOf, wordsOf } from './text-scroll';
 
-describe('How far a line is cut', () => {
+describe('How much too long a line is', () => {
   it('is what the text is wider by than its room', () => {
-    expect(cutBy(260, 200)).toBe(60);
+    expect(overBy(260, 200)).toBe(60);
   });
 
-  it('is nothing where the text fits, or misses by a rounding', () => {
-    expect(cutBy(120, 200)).toBe(0);
-    expect(cutBy(200, 200)).toBe(0);
-    expect(cutBy(200.7, 200)).toBe(0);
+  it('is nothing where the text fits', () => {
+    expect(overBy(120, 200)).toBe(0);
+    expect(overBy(200, 200)).toBe(0);
   });
 
   it('is nothing until both have been measured', () => {
-    expect(cutBy(0, 200)).toBe(0);
-    expect(cutBy(260, 0)).toBe(0);
+    expect(overBy(0, 200)).toBe(0);
+    expect(overBy(260, 0)).toBe(0);
   });
 });
 
-describe('Whether a cut line scrolls', () => {
-  it('does from a letter on', () => {
-    expect(scrolls(8)).toBe(true);
-    expect(scrolls(60)).toBe(true);
+describe('How far a line scrolls', () => {
+  it('is all that there was no room for', () => {
+    expect(wayOf(60)).toBe(60);
   });
 
-  it('stays still for less, which would only twitch', () => {
-    expect(scrolls(7)).toBe(false);
-    expect(scrolls(0)).toBe(false);
+  // As measured on an S23 Ultra, where the last letters were faded out and the
+  // line stood still: "5 days ago · Bulgarian Split Squat, Cable Crunch".
+  it('is far enough to be seen, and to clear the fade, for a line barely too long', () => {
+    const way = wayOf(overBy(317.1428527832031, 315.4285583496094));
+
+    expect(way).toBe(16);
+    expect(scrolledAt(1000 + 300, way)).toBeCloseTo(9);
+    expect(fadesAt(way, way)).toEqual({ start: 1, end: 0 });
+  });
+
+  it('is nothing for a line that fits, or misses by the rounding of the widths', () => {
+    expect(wayOf(0)).toBe(0);
+    expect(wayOf(0.6)).toBe(0);
   });
 });
 
 describe('A line scrolling', () => {
-  // 60 dp at 30 dp a second: 1 s still, 2 s moving, half a second at the end.
+  // 60 dp at 30 dp a second: 1 s still, 2 s moving, 1 s at the end.
   it('goes round once in its two pauses and the way between', () => {
-    expect(scrollCycle(60)).toBe(3500);
+    expect(scrollCycle(60)).toBe(4000);
   });
 
   it('stands at its beginning for the first second', () => {
@@ -46,9 +54,9 @@ describe('A line scrolling', () => {
     expect(scrolledAt(2500, 60)).toBe(45);
   });
 
-  it('stands at its end for half a second', () => {
+  it('stands at its end for a second', () => {
     expect(scrolledAt(3000, 60)).toBe(60);
-    expect(scrolledAt(3499, 60)).toBe(60);
+    expect(scrolledAt(3999, 60)).toBe(60);
   });
 
   it('never leaves its way, whatever the time', () => {
@@ -73,10 +81,6 @@ describe("A line's fades", () => {
   it('come and go as the text does', () => {
     expect(fadesAt(4, 60)).toEqual({ start: 0.5, end: 1 });
     expect(fadesAt(56, 60)).toEqual({ start: 1, end: 0.5 });
-  });
-
-  it('are whole at the end of a line cut too little to scroll', () => {
-    expect(fadesAt(0, 3)).toEqual({ start: 0, end: 1 });
   });
 });
 

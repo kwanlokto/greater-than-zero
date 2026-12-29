@@ -7,7 +7,7 @@ import { alpha, dark, light, type Palette } from '@/palette';
 // dark (palette.ts), the type scale, spacing and corner radii. Components read
 // these rather than choosing their own.
 
-export { alpha, type Palette } from '@/palette';
+export { alpha, unseen, type Palette } from '@/palette';
 
 // The ripple a pressed control draws: its own text colour at 12%, inside its
 // rounded corners. It's drawn as the control's foreground, as React Native

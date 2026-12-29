@@ -31,8 +31,8 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { AppText, type TextTone } from '@/components/app-text';
-import { cutBy, fadesAt, scrollCycle, scrolledAt, scrolls, wordsOf } from '@/text-scroll';
-import { alpha, space, type TextVariant } from '@/theme';
+import { fadesAt, overBy, scrollCycle, scrolledAt, wayOf, wordsOf } from '@/text-scroll';
+import { alpha, space, unseen, type TextVariant } from '@/theme';
 import { useAnimationsOff } from '@/use-animations-off';
 
 type Props = Omit<TextProps, 'children' | 'numberOfLines' | 'onLayout' | 'style'> & {
@@ -83,7 +83,8 @@ export function ScrollingText({
   const [room, setRoom] = useState(0);
   const [textWidth, setTextWidth] = useState(0);
   const animationsOff = useAnimationsOff();
-  const cut = animationsOff ? 0 : cutBy(textWidth, room);
+  const over = animationsOff ? 0 : overBy(textWidth, room);
+  const way = wayOf(over);
 
   // The line again, as long as its text is.
   const whole = (
@@ -105,14 +106,14 @@ export function ScrollingText({
       style={[styles.line, lineStyle]}
     >
       {/* The line as it would be without scrolling. It gives the line its
-          size, and TalkBack reads it whole; while it's cut, the copy over it
-          is what's seen. */}
+          size, and TalkBack reads it whole; while it's too long, the copy over
+          it is what's seen. */}
       <AppText
         variant={variant}
         tone={tone}
         numberOfLines={1}
         {...props}
-        style={[style, cut > 0 && styles.clear]}
+        style={[style, over > 0 && { color: unseen(on) }]}
       >
         {children}
       </AppText>
@@ -120,12 +121,12 @@ export function ScrollingText({
         pointerEvents="none"
         aria-hidden
         importantForAccessibility="no-hide-descendants"
-        style={[StyleSheet.absoluteFill, styles.window, cut === 0 && styles.unseen]}
+        style={[StyleSheet.absoluteFill, styles.window, over === 0 && styles.unseen]}
       >
-        {/* A list can have a hundred lines, few of them cut, so one that fits
-            is only measured. */}
-        {cut > 0 ? (
-          <Scrolling line={line} cut={cut} words={wordsOf(children)} on={on}>
+        {/* A list can have a hundred lines, few of them too long, so one that
+            fits is only measured. */}
+        {way > 0 ? (
+          <Scrolling line={line} way={way} words={wordsOf(children)} on={on}>
             {whole}
           </Scrolling>
         ) : (
@@ -138,20 +139,19 @@ export function ScrollingText({
 
 type ScrollingProps = {
   line: RefObject<View | null>;
-  // How much of the line there's no room for.
-  cut: number;
+  // How far it goes, in dp.
+  way: number;
   // What it says, which it starts over for a change of.
   words: string;
   on: string;
   children: ReactNode;
 };
 
-// A line that's cut, moving along behind its fades.
-function Scrolling({ line, cut, words, on, children }: ScrollingProps) {
+// A line that's too long, moving along behind its fades.
+function Scrolling({ line, way, words, on, children }: ScrollingProps) {
   const inView = useContext(InView);
   const open = useIsFocused() && inView;
   const shown = useOnScreen(line, open) && open;
-  const moves = scrolls(cut);
   // In ms, how far into its cycle the line is.
   const time = useSharedValue(0);
   // What it has said since it last set off, or null while it's out of view.
@@ -169,26 +169,24 @@ function Scrolling({ line, cut, words, on, children }: ScrollingProps) {
       const from = saying.current === words ? time.value : 0;
       saying.current = words;
       time.value = from;
-      if (moves) {
-        const cycle = scrollCycle(cut);
-        const along = (start: number) =>
-          withTiming(cycle, {
-            duration: Math.max(0, cycle - start),
-            easing: Easing.linear,
-            reduceMotion,
-          });
-        const back = withTiming(0, { duration: 0, reduceMotion });
-        const round = withRepeat(along(0), -1, false, undefined, reduceMotion);
-        time.value = from === 0 ? round : withSequence(reduceMotion, along(from), back, round);
-      }
+      const cycle = scrollCycle(way);
+      const along = (start: number) =>
+        withTiming(cycle, {
+          duration: Math.max(0, cycle - start),
+          easing: Easing.linear,
+          reduceMotion,
+        });
+      const back = withTiming(0, { duration: 0, reduceMotion });
+      const round = withRepeat(along(0), -1, false, undefined, reduceMotion);
+      time.value = from === 0 ? round : withSequence(reduceMotion, along(from), back, round);
     }
     return () => cancelAnimation(time);
-  }, [shown, moves, cut, words, time]);
+  }, [shown, way, words, time]);
 
-  const scrolled = useDerivedValue(() => (moves ? scrolledAt(time.value, cut) : 0));
+  const scrolled = useDerivedValue(() => scrolledAt(time.value, way));
   const moved = useAnimatedStyle(() => ({ transform: [{ translateX: -scrolled.value }] }));
-  const startFade = useAnimatedStyle(() => ({ opacity: fadesAt(scrolled.value, cut).start }));
-  const endFade = useAnimatedStyle(() => ({ opacity: fadesAt(scrolled.value, cut).end }));
+  const startFade = useAnimatedStyle(() => ({ opacity: fadesAt(scrolled.value, way).start }));
+  const endFade = useAnimatedStyle(() => ({ opacity: fadesAt(scrolled.value, way).end }));
 
   return (
     <>
@@ -231,9 +229,6 @@ const styles = StyleSheet.create({
   // A centred line would otherwise be as wide as its text.
   line: {
     maxWidth: '100%',
-  },
-  clear: {
-    color: 'transparent',
   },
   unseen: {
     opacity: 0,
