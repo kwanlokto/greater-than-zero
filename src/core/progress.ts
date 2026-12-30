@@ -1,10 +1,11 @@
-// How an Exercise has progressed: one value per finished Workout.
+// How an Exercise has progressed: one value per finished Workout, and what it's
+// been done at best and last.
 
 import { eq, inArray } from 'drizzle-orm';
 
 import { exerciseColumns, type Exercise } from './exercises';
 import { exercises, type TrackingType, type WeightUnit } from './schema';
-import type { SessionHistory } from './session-history';
+import type { BestAndLast, SessionHistory } from './session-history';
 import type { TrackerDatabase } from './tracker';
 import { convertWeight, roundedForDisplay } from './weights';
 
@@ -86,6 +87,13 @@ export function createProgress({ db, history, getDisplayUnit }: ProgressDependen
         .where(inArray(exercises.id, ids));
       const byId = new Map(found.map(exercise => [exercise.id, exercise]));
       return ids.flatMap(id => byId.get(id) ?? []);
+    },
+
+    // What every Exercise ever done was done at best and last, by Exercise ID,
+    // to choose one by. One never done isn't there. Read for all of them at
+    // once, so a list has it before a search or a muscle group narrows it.
+    async getBestAndLast(): Promise<Map<string, BestAndLast>> {
+      return history.bestAndLast();
     },
 
     // A progress chart for an Exercise: a point for each finished Workout with

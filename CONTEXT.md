@@ -29,8 +29,12 @@ To start a Workout from a finished one. The new Workout is an editable copy that
 _Avoid_: Copy, clone, template
 
 **Best set**:
-The heaviest weight an Exercise has ever been done at for 6 reps or more, in any finished Workout, with the most reps done at it. A repeat's working Sets all start there, even when that day's were heavier for fewer reps. Warm-ups and drops don't count. A bodyweight Exercise goes by its added weight, and less help from an assisted machine is heavier than more. An Exercise never done for 6 reps has none, so a repeat brings its working Sets as they were done.
+The heaviest weight an Exercise has ever been done at for 6 reps or more, in any finished Workout, with the most reps done at it. A repeat's working Sets all start there, even when that day's were heavier for fewer reps. Warm-ups and drops don't count. A bodyweight Exercise goes by its added weight, and less help from an assisted machine is heavier than more. An Exercise never done for 6 reps has none, so a repeat brings its working Sets as they were done. Choosing an Exercise shows it as "Best", beside the Last weight, or without one the heaviest working Set for fewer reps.
 _Avoid_: Personal record, PR, max
+
+**Last weight**:
+The heaviest working Set, drops left out, of the most recent finished Workout an Exercise was done in, with the most reps done at it. Choosing an Exercise shows it as "Last", with that Workout's date. Done for fewer than 6 reps, it can be heavier than the Best set.
+_Avoid_: Last set (it may not be the last one logged)
 
 **Max warm-up**:
 The heaviest an Exercise has ever been warmed up at, for any number of reps, in any finished Workout, with the most reps done at it. The warm-up a repeat plans starts there, and so does one the lifter starts in a Workout in progress, even when it's heavier than the working Sets after it. As with the Best set, a bodyweight Exercise goes by its added weight, and less help from an assisted machine is heavier than more.

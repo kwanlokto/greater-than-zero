@@ -144,7 +144,7 @@ export {
   type TrackingType,
   type WeightUnit,
 } from './schema';
-export { type UsualLength } from './session-history';
+export { type BestAndLast, type UsualLength } from './session-history';
 export { problemOpeningData } from './schema-version';
 export { describeLoad, describeSet, formatWeight, type Weight } from './weights';
 export {

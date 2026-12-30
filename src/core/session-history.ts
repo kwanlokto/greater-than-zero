@@ -31,7 +31,7 @@ import {
   type WeightUnit,
 } from './schema';
 import type { TrackerDatabase } from './tracker';
-import { heavierBy, withDisplayWeight, type EnteredWeight } from './weights';
+import { heavierBy, withDisplayWeight, type EnteredWeight, type Weight } from './weights';
 import type { LastTime, Workout, WorkoutSet } from './workouts';
 
 // A Workout that's neither finished nor discarded. Starting, finishing and
@@ -109,6 +109,11 @@ function workingSetStillLogged() {
   return and(setStillLogged(), eq(sets.isWarmUp, false));
 }
 
+// The same, drops left out: the Sets that say how heavy an Exercise is done.
+function fullSetStillLogged() {
+  return and(workingSetStillLogged(), eq(sets.isDrop, false));
+}
+
 function warmUpStillLogged() {
   return and(setStillLogged(), eq(sets.isWarmUp, true));
 }
@@ -126,6 +131,27 @@ export type LoggedSet = SessionSet & { isWarmUp: boolean; isDrop: boolean };
 // The fewest reps a Set is one of an Exercise's best with (see bestSetsOf): a
 // weight done for fewer isn't yet one to do Set after Set.
 const bestSetReps = 6;
+
+// Whether a Set is better than another: heavier, or as heavy for more reps.
+function isBetter(set: SessionSet, than: SessionSet): boolean {
+  const heavier = heavierBy(set, than);
+  return heavier > 0 || (heavier === 0 && set.reps > than.reps);
+}
+
+// What an Exercise was done at, to choose it by: working Sets from finished
+// Workouts, drops left out.
+export type BestAndLast = {
+  // Its best Set ever (see SessionHistory.bestSetsOf), where a repeat starts.
+  // Never done for 6 reps, its heaviest for fewer, which a repeat doesn't go
+  // by.
+  best: SetToShow;
+  // The heaviest of the most recent Workout it was done in, with the most reps
+  // done at it, and that Workout's local date. It can be heavier than the best
+  // Set, for fewer than 6 reps.
+  last: SetToShow & { localDate: string };
+};
+
+type SetToShow = SessionSet & { displayWeight: Weight | null };
 
 // What came before a Workout for one Exercise.
 export type LookBack = {
@@ -316,13 +342,17 @@ export function createSessionHistory(
       .orderBy(desc(sql`max(${sets.loggedAt})`));
     for (const { exerciseId, ...set } of atEachWeight) {
       const soFar = heaviest.get(exerciseId);
-      if (soFar) {
-        const heavier = heavierBy(set, soFar);
-        if (heavier < 0 || (heavier === 0 && set.reps <= soFar.reps)) continue;
-      }
-      heaviest.set(exerciseId, set);
+      if (!soFar || isBetter(set, soFar)) heaviest.set(exerciseId, set);
     }
     return heaviest;
+  }
+
+  // The best Set of each of these Exercises, ever: the heaviest weight it's
+  // been done at for 6 reps or more, in any finished Workout, with the most
+  // reps done at it. Warm-ups and drops don't count. An Exercise never done
+  // for 6 reps has none.
+  async function bestSetsOf(exerciseIds: string[]): Promise<Map<string, SessionSet>> {
+    return heaviestOf(exerciseIds, and(fullSetStillLogged(), gte(sets.reps, bestSetReps)));
   }
 
   return {
@@ -447,15 +477,38 @@ export function createSessionHistory(
       return found;
     },
 
-    // The best Set of each of these Exercises, ever: the heaviest weight it's
-    // been done at for 6 reps or more, in any finished Workout, with the most
-    // reps done at it. Warm-ups and drops don't count. An Exercise never done
-    // for 6 reps has none.
-    async bestSetsOf(exerciseIds: string[]): Promise<Map<string, SessionSet>> {
-      return heaviestOf(
-        exerciseIds,
-        and(workingSetStillLogged(), eq(sets.isDrop, false), gte(sets.reps, bestSetReps)),
+    bestSetsOf,
+
+    // The best and last of every Exercise ever done (see BestAndLast), by
+    // Exercise ID.
+    async bestAndLast(): Promise<Map<string, BestAndLast>> {
+      const sessions = await latestSessionsOf(fullSetStillLogged());
+      const exerciseIds = sessions.map(({ exerciseId }) => exerciseId);
+      const best = await bestSetsOf(exerciseIds);
+      const heaviest = await heaviestOf(
+        exerciseIds.filter(id => !best.has(id)),
+        fullSetStillLogged(),
       );
+      // These can hold an Exercise's Sets from a Workout that's only another's
+      // latest.
+      const workoutOf = new Map(sessions.map(each => [each.exerciseId, each.workoutId]));
+      const last = new Map<string, SessionSet>();
+      for (const { exerciseId, workoutId, set } of await workingSetsIn(sessions)) {
+        if (set.isDrop || workoutOf.get(exerciseId) !== workoutId) continue;
+        const soFar = last.get(exerciseId);
+        if (!soFar || isBetter(set, soFar)) last.set(exerciseId, set);
+      }
+      const displayUnit = await getDisplayUnit();
+      const toShow = ({ weight, weightUnit, reps }: SessionSet) =>
+        withDisplayWeight({ weight, weightUnit, reps }, displayUnit);
+      const found = new Map<string, BestAndLast>();
+      for (const { exerciseId, localDate } of sessions) {
+        const bestSet = best.get(exerciseId) ?? heaviest.get(exerciseId);
+        const lastSet = last.get(exerciseId);
+        if (!bestSet || !lastSet) continue;
+        found.set(exerciseId, { best: toShow(bestSet), last: { ...toShow(lastSet), localDate } });
+      }
+      return found;
     },
 
     // The max warm-up of each of these Exercises, ever: the heaviest weight
