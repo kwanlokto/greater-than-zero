@@ -11,7 +11,9 @@ const InGroup = createContext(false);
 
 type RowProps = {
   title: string;
-  subtitle?: string;
+  // What's under the title: a line, cut after its second when it wraps, or a
+  // line each for more than one, each wrapping as far as it needs.
+  subtitle?: string | string[];
   // An icon in a tinted circle before the text.
   icon?: IconName;
   // Anything else before the text, in place of the icon.
@@ -42,10 +44,10 @@ type RowProps = {
   accessibilityHint?: string;
 };
 
-// One line of a list: 56 high, or 72 with a line under its title. With
-// onPress the whole row is the button, and a second tap while it works is
-// ignored. In a ListGroup, or a GroupedRow, it's a tonal container; on its own
-// it's plain, running the width of the screen.
+// One line of a list: 56 high, or 72 with a line under its title and 88 with
+// two. With onPress the whole row is the button, and a second tap while it
+// works is ignored. In a ListGroup, or a GroupedRow, it's a tonal container; on
+// its own it's plain, running the width of the screen.
 export function ListRow({
   title,
   subtitle,
@@ -76,9 +78,10 @@ export function ListRow({
   const endTone = choice ? (selected ? 'primary' : 'muted') : trailingIconTone;
   // Everything on a highlighted row takes its container's own text colour.
   const onHighlight = highlighted ? { color: colors.onInProgress } : undefined;
+  const subtitles = subtitle === undefined ? [] : [subtitle].flat();
   const look = [
     styles.row,
-    subtitle !== undefined && styles.twoLines,
+    subtitles.length > 0 && (subtitles.length > 1 ? styles.threeLines : styles.twoLines),
     inGroup && [styles.inGroup, { backgroundColor: colors.surfaceContainerLow }],
     highlighted && { backgroundColor: colors.inProgress },
   ];
@@ -93,11 +96,17 @@ export function ListRow({
       )}
       <View style={styles.text}>
         <AppText style={onHighlight}>{title}</AppText>
-        {subtitle !== undefined && (
-          <AppText variant="bodyMedium" tone="muted" numberOfLines={2} style={onHighlight}>
-            {subtitle}
+        {subtitles.map((line, index) => (
+          <AppText
+            key={index}
+            variant="bodyMedium"
+            tone="muted"
+            numberOfLines={subtitles.length > 1 ? undefined : 2}
+            style={onHighlight}
+          >
+            {line}
           </AppText>
-        )}
+        ))}
       </View>
       {value !== undefined && (
         <AppText variant="labelLarge" tone={valueTone} style={onHighlight}>
@@ -193,6 +202,9 @@ const styles = StyleSheet.create({
   },
   twoLines: {
     minHeight: 72,
+  },
+  threeLines: {
+    minHeight: 88,
   },
   inGroup: {
     borderRadius: radius.xs,

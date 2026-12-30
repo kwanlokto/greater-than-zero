@@ -9,9 +9,9 @@ import { Input } from '@/components/input';
 import { GroupedRow, ListGroup, ListRow } from '@/components/list-row';
 import { useBottomInset } from '@/components/screen';
 import { Section, SectionHeader } from '@/components/section';
-import type { Category, Exercise, MuscleGroup } from '@/core/tracker';
+import type { BestAndLast, Category, Exercise, MuscleGroup } from '@/core/tracker';
 import { tracker } from '@/database';
-import { exerciseDetails, otherGroupsLine } from '@/exercise-labels';
+import { choosingLines, exerciseDetails, otherGroupsLine } from '@/exercise-labels';
 import { exerciseList, type ListedEntry, type ListFor } from '@/exercise-list';
 import { narrowingFor, narrowsByCategory, startingGroupFor } from '@/exercise-narrowing';
 import { exerciseSections } from '@/library-lists';
@@ -38,6 +38,9 @@ type Props = {
   // Superset, and the icon its row is marked with for that.
   onChooseEntry?: (entry: ListedEntry<Exercise>) => void;
   entryIcon?: IconName;
+  // What each Exercise was done at, by its ID, for the rows this draws itself:
+  // the Workout's own Exercises. renderExercise has the library's.
+  bestAndLast?: Map<string, BestAndLast>;
   // Rows above everything the list holds, such as Interval block on the
   // Workout's chooser.
   header?: ReactNode;
@@ -73,6 +76,7 @@ export function ExerciseBrowser({
   listFor = { kind: 'library' },
   onChooseEntry,
   entryIcon = 'arrow_circle_right',
+  bestAndLast,
   narrowTo = null,
   header,
   sectioned = false,
@@ -159,7 +163,10 @@ export function ExerciseBrowser({
                   <ListGroup>
                     <ListRow
                       title={list.doingNow.name}
-                      subtitle={exerciseDetails(list.doingNow)}
+                      subtitle={choosingLines(
+                        list.doingNow,
+                        bestAndLast?.get(list.doingNow.id),
+                      )}
                       value="Current"
                       valueTone="primary"
                     />
@@ -170,6 +177,7 @@ export function ExerciseBrowser({
                 title="To do"
                 entries={list.toDo}
                 icon={entryIcon}
+                bestAndLast={bestAndLast}
                 onPress={onChooseEntry}
               />
             </View>
@@ -243,11 +251,12 @@ type EntryGroupProps = {
   title: string;
   entries: ListedEntry<Exercise>[];
   icon: IconName;
+  bestAndLast?: Map<string, BestAndLast>;
   onPress?: (entry: ListedEntry<Exercise>) => void;
 };
 
 // Some of the Workout's own Exercises, in its order, each chosen when tapped.
-function EntryGroup({ title, entries, icon, onPress }: EntryGroupProps) {
+function EntryGroup({ title, entries, icon, bestAndLast, onPress }: EntryGroupProps) {
   if (entries.length === 0) return null;
   return (
     <Section title={title}>
@@ -256,6 +265,7 @@ function EntryGroup({ title, entries, icon, onPress }: EntryGroupProps) {
           <ExerciseRow
             key={entry.id}
             exercise={entry.exercise}
+            done={bestAndLast?.get(entry.exercise.id)}
             icon={icon}
             onPress={onPress && (() => onPress(entry))}
           />
@@ -267,6 +277,8 @@ function EntryGroup({ title, entries, icon, onPress }: EntryGroupProps) {
 
 type RowProps = {
   exercise: Exercise;
+  // What it was done at, shown in place of its details to choose it by.
+  done?: BestAndLast;
   onPress?: () => void;
   // What pressing it does: a chevron opens it, anything else acts on it.
   icon?: IconName;
@@ -274,16 +286,11 @@ type RowProps = {
   marksCustom?: boolean;
 };
 
-export function ExerciseRow({ exercise, onPress, icon, marksCustom = true }: RowProps) {
-  const details =
-    exercise.isCustom && marksCustom
-      ? `${exerciseDetails(exercise)} · Custom`
-      : exerciseDetails(exercise);
-
+export function ExerciseRow({ exercise, done, onPress, icon, marksCustom = true }: RowProps) {
   return (
     <ListRow
       title={exercise.name}
-      subtitle={details}
+      subtitle={marksCustom ? choosingLines(exercise, done) : exerciseDetails(exercise)}
       trailingIcon={icon}
       trailingIconTone={icon === 'chevron_right' ? 'muted' : 'primary'}
       onPress={onPress}

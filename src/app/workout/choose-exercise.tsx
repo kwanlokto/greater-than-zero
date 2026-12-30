@@ -23,9 +23,11 @@ export default function ChooseExerciseScreen() {
     async () => (choosingFor ? tracker.getNarrowingCategory(choosingFor) : null),
     [JSON.stringify(choosingFor)],
   );
-  // Listed once they're known, so none is listed and then taken away, and the
-  // chips are the Category's from the start.
-  const ready = useAllLoaded([narrowTo]);
+  // What each was done at, to choose by.
+  const bestAndLast = useTrackerQuery(() => tracker.getBestAndLast(), []);
+  // Listed once they're known, so none is listed and then taken away or grows
+  // a line, and the chips are the Category's from the start.
+  const ready = useAllLoaded([narrowTo, bestAndLast]);
   // One tap picks one Exercise, even if the lifter taps again while leaving.
   const choosing = useRef(false);
 
@@ -64,7 +66,12 @@ export default function ChooseExerciseScreen() {
       {ready && (
         <ExerciseBrowser
           renderExercise={exercise => (
-            <ExerciseRow exercise={exercise} icon={choice.icon} onPress={() => choose(exercise)} />
+            <ExerciseRow
+              exercise={exercise}
+              done={bestAndLast?.get(exercise.id)}
+              icon={choice.icon}
+              onPress={() => choose(exercise)}
+            />
           )}
           narrowTo={narrowTo}
           // One the library lacks is made without leaving the Workout: New
@@ -78,6 +85,7 @@ export default function ChooseExerciseScreen() {
           }
           listFor={listFor}
           onChooseEntry={chooseEntry}
+          bestAndLast={bestAndLast}
           entryIcon={choice.entryIcon}
           header={
             // What's next in the Workout in progress can be an Interval
