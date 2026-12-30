@@ -140,6 +140,62 @@ describe('The Next set', () => {
   });
 });
 
+describe('Tapping Last time', () => {
+  it('starts the boxes at the Set in the same place, as it was entered, in its own unit', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workoutId, bench } = await repeatOfBenchDay(tracker, 'kg');
+    await tracker.setDisplayUnit('lb');
+
+    const filled = [];
+    for (let set = 0; set < 4; set++) {
+      filled.push((await nextOf(tracker, workoutId, bench.id))?.fromLastTime);
+      await confirmNext(tracker, workoutId, bench.id);
+    }
+
+    expect(filled).toEqual([
+      // Last time keeps working Sets only, so there's none for the warm-up.
+      undefined,
+      { weight: 60, weightUnit: 'kg', reps: 8 },
+      { weight: 62.5, weightUnit: 'kg', reps: 6 },
+      { weight: 65, weightUnit: 'kg', reps: 5 },
+    ]);
+    // Nor past the Sets it had.
+    expect((await nextOf(tracker, workoutId, bench.id))?.fromLastTime).toBeUndefined();
+  });
+
+  it('starts them at the same drop of the same Set', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const { workoutId, bench } = await repeatOfDropDay(tracker);
+    await confirmNext(tracker, workoutId, bench.id);
+
+    const drop = await nextOf(tracker, workoutId, bench.id);
+
+    expect([drop?.heading, drop?.fromLastTime]).toEqual([
+      'Set 1 · drop 1',
+      { weight: 80, weightUnit: 'kg', reps: 6 },
+    ]);
+  });
+
+  it('starts a new Set there too, and plain bodyweight blank, in no unit of its own', async () => {
+    const tracker = createTracker(createTestDatabase());
+    await doWorkout(tracker, 'Pull-up', [
+      { weight: null, reps: 12 },
+      { weight: -20, reps: 9 },
+    ]);
+    const {
+      workout,
+      entries: [pullUp],
+    } = await startWorkoutWithEach(tracker, ['Pull-up']);
+
+    const first = await nextOf(tracker, workout.id, pullUp.id);
+    await tracker.logSet(pullUp.id, { weight: null, reps: 12 }, 'kg');
+    const second = await nextOf(tracker, workout.id, pullUp.id);
+
+    expect([first?.planned, first?.fromLastTime]).toEqual([undefined, { weight: null, reps: 12 }]);
+    expect(second?.fromLastTime).toEqual({ weight: -20, weightUnit: 'kg', reps: 9 });
+  });
+});
+
 describe('The plan running out', () => {
   it('is done once every planned Set is logged, one at least from the plan', async () => {
     const tracker = createTracker(createTestDatabase());
@@ -188,7 +244,7 @@ describe('The plan running out', () => {
 
     await tracker.confirmPlannedSet(last.id, { weight: 67.5, reps: 5 });
 
-    const setMore = { weight: 67.5, weightUnit: 'lb' };
+    const setMore = { weight: 67.5, weightUnit: 'lb', reps: null };
     expect((await nextOf(tracker, workoutId, bench.id))?.setMoreFrom).toEqual(setMore);
     // And still, for after a drop, while one is the Next set.
     await tracker.startDropSet(bench.id);

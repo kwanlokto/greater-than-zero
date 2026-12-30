@@ -1594,10 +1594,15 @@ export function createWorkouts({
     },
 
     // Logs the planned Set with the numbers the lifter confirms, in the unit it
-    // was planned in, and takes it off the plan. From then on it's a logged Set
-    // like any other, so it starts the rest. The Exercise stays current after
-    // the last one planned, for a Set more, until the lifter says Done.
-    async confirmPlannedSet(plannedSetId: string, set: SetValues): Promise<void> {
+    // was planned in unless given another, and takes it off the plan. From then
+    // on it's a logged Set like any other, so it starts the rest. The Exercise
+    // stays current after the last one planned, for a Set more, until the lifter
+    // says Done.
+    async confirmPlannedSet(
+      plannedSetId: string,
+      set: SetValues,
+      weightUnit?: WeightUnit,
+    ): Promise<void> {
       const [planned] = await db
         .select({
           exerciseEntryId: plannedSets.exerciseEntryId,
@@ -1633,7 +1638,7 @@ export function createWorkouts({
           tx,
           planned.exerciseEntryId,
           confirmed,
-          planned.weightUnit,
+          weightUnit ?? planned.weightUnit,
           loggedAt,
           plannedSetId,
         );

@@ -102,7 +102,7 @@ export function useKeypadOpen(): boolean {
 }
 
 // Closes the keypad, if it's open, as Done does: for a swipe that takes the
-// box it types into off screen.
+// box it types into off screen, and for what fills that box in.
 export function useCloseKeypad(): () => void {
   const host = useContext(HostContext);
   return host?.close ?? noop;

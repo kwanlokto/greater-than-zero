@@ -8,6 +8,7 @@ import { KeypadForm, type NumberKind } from '@/components/keypad';
 
 import type { TrackingType, WeightUnit, WorkoutSet } from '@/core/tracker';
 import { readSet, setBoxesOf, type SetBoxes } from '@/form-values';
+import type { SetStart } from '@/next-set';
 import { maxFontScale, space } from '@/theme';
 
 type SetPresentation = {
@@ -53,11 +54,15 @@ type OpenedSet = Pick<WorkoutSet, 'weight'> & { reps: number | null; isWarmUp?: 
 
 // The text in a Set's boxes and its warm-up mark, read by form-values: the Set
 // they add up to once the core would accept it, or the problem to show under
-// the row.
-export function useSetFields(trackingType: TrackingType, unit: WeightUnit, opened?: OpenedSet) {
+// the row. The weight is in the row's own unit until the boxes are filled in
+// with one in another. It's in that one from then on, as a logged weight stays
+// in its box for the next Set.
+export function useSetFields(trackingType: TrackingType, ownUnit: WeightUnit, opened?: OpenedSet) {
   const [boxes, setBoxes] = useState<SetBoxes>(() =>
     opened ? setBoxesOf(opened) : { weight: '', reps: '' },
   );
+  const [filledUnit, setFilledUnit] = useState<WeightUnit>();
+  const unit = filledUnit ?? ownUnit;
   const [isWarmUp, setIsWarmUp] = useState(opened?.isWarmUp ?? false);
   const { values, problem } = readSet(trackingType, boxes, isWarmUp, opened);
 
@@ -74,6 +79,12 @@ export function useSetFields(trackingType: TrackingType, unit: WeightUnit, opene
     setIsWarmUp,
     values,
     problem,
+    // The boxes as though the row had opened at these numbers, whatever was in
+    // them.
+    fill: (start: SetStart) => {
+      setBoxes(setBoxesOf(start));
+      setFilledUnit(start.weightUnit);
+    },
     clearReps: () => setBoxes(current => ({ ...current, reps: '' })),
     // Blank, and not a warm-up.
     clear: () => {

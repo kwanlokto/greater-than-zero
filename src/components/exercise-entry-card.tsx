@@ -1,5 +1,13 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -19,6 +27,7 @@ import { DoneLine } from '@/components/done-line';
 import { FirstLineIcon } from '@/components/first-line-icon';
 import { Icon, type IconName } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
+import { useCloseKeypad } from '@/components/keypad';
 import { ProblemLine } from '@/components/problem-line';
 import { ScrollingText } from '@/components/scrolling-text';
 import { SetFields, SetToLog, setPresentationFor, useSetFields } from '@/components/set-fields';
@@ -37,7 +46,6 @@ import {
 import { tracker } from '@/database';
 import { formatLocalDate } from '@/dates';
 import { canBeSecondTap } from '@/double-tap';
-import { weightBoxOf } from '@/form-values';
 import {
   actionsFor,
   removeExercise,
@@ -51,6 +59,7 @@ import {
   nextSetOf,
   type HeadingAction,
   type NextSet,
+  type SetStart,
 } from '@/next-set';
 import { runOrAlert } from '@/run-or-alert';
 import { unbroken } from '@/text';
@@ -70,8 +79,9 @@ import { loggedSetCount, setLabels, unloggedLine } from '@/workout-labels';
 // What a card offers goes by where its Exercise stands:
 // - The current Exercise is being logged, one Set at a time: it shows only its
 //   Next set (see next-set.ts), the first planned one or with none planned a
-//   new one, and of last time only the Set that one matches. Its logged Sets
-//   wait behind their count, which opens to them for correcting.
+//   new one, and of last time only the Set that one matches, a tap on which
+//   fills its boxes in. Its logged Sets wait behind their count, which opens to
+//   them for correcting.
 // - Any other Exercise is a finished Workout's, opened from History. It's
 //   mostly read there, so the row for another Set waits behind a button.
 // Unless it's being logged, an Exercise with no Set says why: skipped, or
@@ -134,13 +144,9 @@ export function ExerciseEntryCard({
   // In a finished Workout the row for another Set waits behind a button, so a
   // stray tap can't add a Set to History.
   const [addingAnother, setAddingAnother] = useState(false);
-  // The unit of the new Set's weight: the display unit, until the plan is
-  // done and its box starts at the last working Set's weight, which keeps that
-  // Set's unit from then on.
-  const [startedIn, setStartedIn] = useState<WeightUnit>();
   // The row for a new Set. After logging, the weight stays; reps clear, so a
   // stray tap can't log a duplicate Set. "Repeat last set" is for repeating one.
-  const next = useSetFields(trackingType, startedIn ?? displayUnit);
+  const next = useSetFields(trackingType, displayUnit);
   // On Past Workout, whether the new Set can be marked as the Exercise's
   // warm-up. Once it has one, a row filled in as one is blanked with its mark,
   // so its numbers can't be logged as a working Set's.
@@ -193,10 +199,13 @@ export function ExerciseEntryCard({
     />
   );
   // A planned Set, or a warm-up or a drop the lifter has started, has a row of
-  // its own, made afresh for each, so its boxes hold its own numbers.
+  // its own, made afresh for each, so its boxes hold its own numbers. This
+  // fills in the one on screen.
+  const ownRowBoxes = useRef<BoxesToFill>(null);
   const rowOf = (each: NextSet) => (
     <NextSetRow
       key={each.planned?.id ?? each.kind}
+      ref={each === nextSet ? ownRowBoxes : undefined}
       entry={entry}
       nextSet={each}
       displayUnit={displayUnit}
@@ -224,11 +233,8 @@ export function ExerciseEntryCard({
   // Once the plan is done, the row for a Set more starts at the last working
   // Set's weight, in its unit (see NextSet.setMoreFrom).
   const setMoreFrom = nextSet?.setMoreFrom;
-  const { onChangeWeight } = next.fields;
   useEffect(() => {
-    if (!setMoreFrom) return;
-    onChangeWeight(weightBoxOf(setMoreFrom.weight));
-    setStartedIn(setMoreFrom.weightUnit);
+    if (setMoreFrom) next.fill(setMoreFrom);
     // Only as the plan comes to be done: from then on the box keeps what's
     // typed in it, in that unit.
   }, [nextSet?.planDone]);
@@ -243,11 +249,24 @@ export function ExerciseEntryCard({
       ? [nextSet.lastTime]
       : []
     : (entry.lastTime?.sets ?? []);
+  // A tap on that one does its numbers again: in the Next set's boxes, for the
+  // lifter to change or log. It closes the keypad, which a touch off the boxes
+  // does by itself but a screen reader's press doesn't: left open, its next key
+  // would type at the end of the number filled in.
+  const closeKeypad = useCloseKeypad();
+  const fromLastTime = nextSet?.fromLastTime;
+  const fillFromLastTime =
+    fromLastTime &&
+    (() => {
+      if (isSecondTap()) return;
+      closeKeypad();
+      (ownRow ? ownRowBoxes.current : next)?.fill(fromLastTime);
+    });
 
   // Whether a tap now can be the second of a double tap that has changed what's
   // under it: on Log, which brings up the Set after it, in a Superset another
-  // Exercise's, or on the button beside the heading, which brings up another in
-  // its place.
+  // Exercise's, whose Last time may be there instead, or on the button beside
+  // the heading, which brings up another in its place.
   function isSecondTap() {
     const now = new Date();
     const setLogged = logged.some(each => justLogged(each, now));
@@ -339,7 +358,12 @@ export function ExerciseEntryCard({
         />
       </View>
       {logging && entry.exercise.note !== null && <NoteLine note={entry.exercise.note} />}
-      <LastTimeLine entry={entry} sets={lastTimeShown} oneLine={logging} />
+      <LastTimeLine
+        entry={entry}
+        sets={lastTimeShown}
+        logging={logging}
+        onPress={fillFromLastTime}
+      />
       <ReadyToGoHeavierLine entry={entry} onPress={openSettings} />
       {!logging && entry.sets.length === 0 && (
         <AppText variant="bodyMedium" tone="muted">
@@ -562,7 +586,11 @@ function SetRow({ set, label, trackingType, onPress }: SetRowProps) {
   );
 }
 
+// A row's boxes, for what's outside it to fill in.
+type BoxesToFill = { fill: (start: SetStart) => void };
+
 type NextSetRowProps = {
+  ref?: Ref<BoxesToFill>;
   entry: EntryToLog;
   // Planned, or a warm-up or a drop the lifter has started (see NextSet).
   nextSet: NextSet;
@@ -579,30 +607,33 @@ type NextSetRowProps = {
 // The current Exercise's Next set when it's planned, or a warm-up or a drop the
 // lifter has started, which goes ahead of any planned. A planned one is
 // pre-filled, in its own unit, and logging it confirms it, with any numbers
-// changed on the day. A started one is a new Set, its boxes starting at numbers
-// worked out for it (see NextSet.startsFrom). The planned one it goes ahead of
-// stays drawn meanwhile, unseen, so what's typed in its boxes waits for its
-// turn. Once a Set is logged, the next planned one takes its place, or with none
-// left, the row for a new one. A planned working Set isn't skipped: Done ends
-// the Exercise with the rest unlogged (#92).
+// changed on the day, or filled in from last time in that Set's unit. A started
+// one is a new Set, its boxes starting at numbers worked out for it (see
+// NextSet.startsFrom). The planned one it goes ahead of stays drawn meanwhile,
+// unseen, so what's typed in its boxes waits for its turn. Once a Set is logged,
+// the next planned one takes its place, or with none left, the row for a new
+// one. A planned working Set isn't skipped: Done ends the Exercise with the rest
+// unlogged (#92).
 function NextSetRow(props: NextSetRowProps) {
-  const { entry, nextSet, displayUnit, isSecondTap, beside, waiting } = props;
+  const { ref, entry, nextSet, displayUnit, isSecondTap, beside, waiting } = props;
   const { planned, kind, heading } = nextSet;
   const start = planned ?? nextSet.startsFrom;
-  const { fields, values, problem } = useSetFields(
+  const { fields, values, problem, fill } = useSetFields(
     entry.exercise.trackingType,
     start?.weightUnit ?? displayUnit,
     start,
   );
+  useImperativeHandle(ref, () => ({ fill }));
   // One tap does it: once logged, the row gives way to the next.
   const logging = useRef(false);
 
   async function log() {
     if (!values || logging.current || isSecondTap()) return;
     logging.current = true;
+    // In the unit its box showed.
     const logged = await runOrAlert(`Couldn't log the ${kind === 'working' ? 'Set' : kind}`, () =>
       planned
-        ? tracker.confirmPlannedSet(planned.id, values)
+        ? tracker.confirmPlannedSet(planned.id, values, fields.unit)
         : tracker.logSet(entry.id, { ...values, isWarmUp: kind === 'warm-up' }, fields.unit),
     );
     if (!logged) logging.current = false;
@@ -843,38 +874,69 @@ function NoteLine({ note }: { note: string }) {
 
 // Working Sets from the Exercise's finished Workout before this one, to beat:
 // `sets`, chosen from them by the card. Nothing when it wasn't done before.
-// With none chosen, e.g. for a warm-up, just when that was: the line stays,
-// so the Set under it doesn't move as the lifter goes from Set to Set. For the
-// same reason it's kept to one line while Sets are being logged, its text
-// shrinking a little to fit.
-type LastTimeLineProps = { entry: EntryToLog; sets: LastTime['sets']; oneLine: boolean };
+// Being logged, that's the one Set the Next set matches, which a tap does
+// again: its numbers go in the boxes under it. With none to match, e.g. for a
+// warm-up, just when that was, to read: the line stays, as high, so the Set
+// under it doesn't move as the lifter goes from Set to Set. For the same reason
+// it's kept to one line there, its text shrinking a little to fit.
+type LastTimeLineProps = {
+  entry: EntryToLog;
+  sets: LastTime['sets'];
+  logging: boolean;
+  onPress: (() => void) | undefined;
+};
 
-function LastTimeLine({ entry, sets, oneLine }: LastTimeLineProps) {
+function LastTimeLine({ entry, sets, logging, onPress }: LastTimeLineProps) {
   const { colors } = useAppTheme();
   const { lastTime, exercise } = entry;
   if (!lastTime) return null;
 
   // Each Set stays in one piece where the line wraps.
-  const describe = (set: LastTime['sets'][number]) => unbroken(describeSet(exercise.trackingType, set));
-  const when = `Last time, ${formatLocalDate(lastTime.localDate)}`;
-  return (
-    <View style={styles.lastTime}>
+  const done = sets.map(set => unbroken(describeSet(exercise.trackingType, set))).join(', ');
+  const line = (
+    <>
       <FirstLineIcon
         variant="bodyMedium"
         name="history"
         size={18}
-        color={colors.onSurfaceVariant}
+        color={onPress ? colors.primary : colors.onSurfaceVariant}
       />
       <AppText
         variant="bodyMedium"
         tone="muted"
-        numberOfLines={oneLine ? 1 : undefined}
-        adjustsFontSizeToFit={oneLine}
+        numberOfLines={logging ? 1 : undefined}
+        adjustsFontSizeToFit={logging}
         minimumFontScale={0.8}
-        style={styles.setText}
+        style={logging ? styles.lastTimeText : styles.setText}
       >
-        {sets.length === 0 ? when : `${when}: ${sets.map(describe).join(', ')}`}
+        {`Last time, ${formatLocalDate(lastTime.localDate)}${done && ': '}`}
+        {onPress ? (
+          <AppText variant="labelLarge" tone="primary">
+            {done}
+          </AppText>
+        ) : (
+          done
+        )}
       </AppText>
+    </>
+  );
+
+  if (!logging) return <View style={styles.lastTime}>{line}</View>;
+  return (
+    <View style={styles.lastTimeRow}>
+      {onPress ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint="Fills in this set's weight and reps"
+          onPress={onPress}
+          android_ripple={ripple(colors.primary)}
+          style={[styles.lastTime, styles.lastTimeToTap]}
+        >
+          {line}
+        </Pressable>
+      ) : (
+        <View style={[styles.lastTime, styles.lastTimeToTap]}>{line}</View>
+      )}
     </View>
   );
 }
@@ -937,6 +999,21 @@ const styles = StyleSheet.create({
   lastTime: {
     flexDirection: 'row',
     gap: space.sm,
+  },
+  lastTimeRow: {
+    flexDirection: 'row',
+  },
+  // Its own width, up to the card's, so a tap beside it, such as one to close
+  // the keypad, isn't on it; and as high with nothing to tap.
+  lastTimeToTap: {
+    alignItems: 'center',
+    flexShrink: 1,
+    minHeight: minTouch,
+    marginVertical: -space.sm,
+    ...rippleRoom,
+  },
+  lastTimeText: {
+    flexShrink: 1,
   },
   // Laid out as Last time is. A note running past two lines is at least two
   // lines high, which the padding makes a touch 48 high, without moving it.

@@ -41,6 +41,20 @@ describe('Confirming a planned Set', () => {
     expect(entry.plannedSets.map(set => set.id)).toEqual([plannedSets[1].id, plannedSets[2].id]);
   });
 
+  it('logs it in another unit when its numbers were filled in from a Set in that one', async () => {
+    const tracker = createTracker(createTestDatabase());
+    const workout = await repeatOfPushDay(tracker, 'kg');
+    const [{ plannedSets }] = await entriesOf(tracker, workout.id);
+
+    await tracker.confirmPlannedSet(plannedSets[0].id, { weight: 135, reps: 8 }, 'lb');
+
+    const [entry] = await entriesOf(tracker, workout.id);
+    expect(entry.sets.map(set => [set.weight, set.weightUnit, set.reps, set.fromPlan])).toEqual([
+      [135, 'lb', 8, true],
+    ]);
+    expect(entry.plannedSets.map(set => set.weightUnit)).toEqual(['kg', 'kg']);
+  });
+
   it('marks the Set as logged from the plan, unlike one logged otherwise or copied', async () => {
     const tracker = createTracker(createTestDatabase());
     const workout = await repeatOfPushDay(tracker);

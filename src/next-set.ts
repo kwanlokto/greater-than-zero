@@ -28,6 +28,9 @@ export type NextSet = {
   // None for a warm-up, as last time keeps working Sets only, nor past the
   // Sets it had.
   lastTime: LastTime['sets'][number] | undefined;
+  // Where a tap on Last time starts the boxes instead: at that Set's numbers,
+  // as they were entered. Undefined with none to beat.
+  fromLastTime: SetStart | undefined;
   // Nothing planned is left and one of the working Sets logged came from the
   // plan, so the card says every planned Set is done. With those deleted it
   // isn't done, even with the plan's warm-up logged.
@@ -39,18 +42,18 @@ export type NextSet = {
   // the display unit, and for any other Set.
   startsFrom: SetStart | undefined;
   // Where the row for a Set more begins once the plan is done: the weight the
-  // last working Set was logged at, in its unit. The same while a drop is the
-  // Next set, as the row is there again after it. Undefined until then: blank,
-  // in the display unit.
-  setMoreFrom: Pick<WorkoutSet, 'weight' | 'weightUnit'> | undefined;
+  // last working Set was logged at, in its unit, its reps to type. The same
+  // while a drop is the Next set, as the row is there again after it. Undefined
+  // until then: blank, in the display unit.
+  setMoreFrom: SetStart | undefined;
   // A Set more: the Exercise has a working Set and nothing planned is left, so
   // another is the lifter's choice, and ending the Exercise is the thing to do.
   isSetMore: boolean;
 };
 
-// What a new Set's boxes begin with: a weight in its own unit, or null for plain
-// bodyweight, whose blank box is in the display unit; and its reps, null when
-// they're left to type.
+// What a Set's boxes begin with: a weight in its own unit, or null for plain
+// bodyweight, whose blank box is in the row's own, the display unit for a new
+// Set; and its reps, null when they're left to type.
 export type SetStart = (KnownWeight | { weight: null; weightUnit?: undefined }) & {
   reps: number | null;
 };
@@ -72,17 +75,16 @@ export function nextSetOf(entry: EntryToLog): NextSet | undefined {
   const place = nextPlace(sets, kind);
   const planDone = !plannedNext && sets.some(set => set.fromPlan && !set.isWarmUp);
   const lastWorking = [...sets].reverse().find(set => kindOf(set) === 'working');
+  const lastTime = matching(entry.lastTime, place);
   return {
     planned,
     kind,
     heading: headingOf(place, planned, entry),
-    lastTime: matching(entry.lastTime, place),
+    lastTime,
+    fromLastTime: lastTime && startAt(lastTime, lastTime.reps),
     planDone,
     startsFrom: started && startOf(started, entry),
-    setMoreFrom:
-      planDone && lastWorking
-        ? { weight: lastWorking.weight, weightUnit: lastWorking.weightUnit }
-        : undefined,
+    setMoreFrom: planDone && lastWorking ? startAt(lastWorking, null) : undefined,
     isSetMore: !plannedNext && lastWorking !== undefined,
   };
 }
@@ -105,16 +107,21 @@ function headingOf(
   return `Set ${place.set} of ${place.set - 1 + left}`;
 }
 
+// Boxes starting at another Set's weight, as it was entered, for this many reps.
+function startAt(
+  { weight, weightUnit }: Pick<WorkoutSet, 'weight' | 'weightUnit'>,
+  reps: number | null,
+): SetStart {
+  return weight === null ? { weight, reps } : { weight, weightUnit, reps };
+}
+
 // Where the boxes of a warm-up or a drop the lifter has started begin (see
 // NextSet.startsFrom).
 function startOf(
   started: 'warm-up' | 'drop',
   { sets, maxWarmUp, warmsUpTo }: EntryToLog,
 ): SetStart | undefined {
-  if (started === 'warm-up' && maxWarmUp) {
-    const { weight, weightUnit, reps } = maxWarmUp;
-    return weight === null ? { weight, reps } : { weight, weightUnit, reps };
-  }
+  if (started === 'warm-up' && maxWarmUp) return startAt(maxWarmUp, maxWarmUp.reps);
   const from =
     started === 'warm-up' ? warmsUpTo : [...sets].reverse().find(each => !each.isWarmUp);
   if (from?.weight == null) return undefined;

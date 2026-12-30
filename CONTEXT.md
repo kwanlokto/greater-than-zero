@@ -52,6 +52,10 @@ _Avoid_: Target, draft set
 The one Set the current Exercise shows to be logged: its first planned Set, or a new one when none is planned, or a new warm-up or drop while one is under way.
 _Avoid_: Current set
 
+**Last time**:
+An Exercise's working Sets, drops among them, from the most recent finished Workout before this one that had any, to beat. While the Exercise is current only the one matching the Next set shows: the working Set in the same place, or the same drop of it. Tapping it fills the Next set's boxes with its weight and reps, in the unit it was logged in, whatever was in them; logging is still up to the lifter. A warm-up has none to match, nor has a Set past those there were, so the line says only when that Workout was.
+_Avoid_: Previous, last session, Last weight (that's one Set, the heaviest, shown when choosing an Exercise)
+
 **Superset**:
 Two or more of a Workout's Exercises done in turn: one Set of each, then rest, round after round. Circuits are Supersets too, whatever their size. Its Exercises stand together in the Workout's order and take one page and one step on the Workout screen. A Set logged passes the turn to the next of them in order that has a planned Set left, or with none left the next of them. Rest starts only after a round, as long as the longest rest of its Exercises. A Superset left with one Exercise stops being one.
 _Avoid_: Circuit, giant set, pair

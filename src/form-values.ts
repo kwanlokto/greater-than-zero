@@ -85,14 +85,9 @@ export type SetBoxes = { weight: string; reps: string };
 type OpenedSet = Pick<SetValues, 'weight'> & { reps: number | null };
 
 // A logged Set's boxes, for correcting it, a planned Set's, for confirming it,
-// or a new one's, starting at numbers of its own.
+// or a new one's, starting at numbers of its own or another Set's.
 export function setBoxesOf(set: OpenedSet): SetBoxes {
-  return { weight: weightBoxOf(set.weight), reps: textOf(set.reps, asTyped) };
-}
-
-// A weight's box on its own, for a new Set starting at a logged one's weight.
-export function weightBoxOf(weight: number | null): string {
-  return textOf(weight, asTyped);
+  return { weight: textOf(set.weight, asTyped), reps: textOf(set.reps, asTyped) };
 }
 
 // Reps must be filled, and so must the weight of a weighted Exercise. A
