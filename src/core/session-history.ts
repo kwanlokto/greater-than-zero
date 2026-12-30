@@ -252,6 +252,42 @@ export function createSessionHistory(
     return [...found.values()];
   }
 
+  // Each Exercise's most recent finished Workout with a Set `among` picks, by
+  // date: of these Exercises, or of every one ever done. An Exercise with no
+  // such Set has none.
+  async function latestSessionsOf(among: SQL | undefined, exerciseIds?: string[]) {
+    const latestFirst = sql.join(latestWorkoutFirst, sql`, `);
+    const sessions = db
+      .select({
+        exerciseId: exerciseEntries.exerciseId,
+        workoutId: exerciseEntries.workoutId,
+        localDate: workouts.localDate,
+        place: sql<number>`row_number() over (
+          partition by ${exerciseEntries.exerciseId} order by ${latestFirst}
+        )`.as('place'),
+      })
+      .from(sets)
+      .innerJoin(exerciseEntries, eq(sets.exerciseEntryId, exerciseEntries.id))
+      .innerJoin(workouts, eq(exerciseEntries.workoutId, workouts.id))
+      .where(
+        and(
+          exerciseIds && inArray(exerciseEntries.exerciseId, [...new Set(exerciseIds)]),
+          among,
+          finished(),
+        ),
+      )
+      .groupBy(exerciseEntries.exerciseId, workouts.id)
+      .as('sessions');
+    return db
+      .select({
+        exerciseId: sessions.exerciseId,
+        workoutId: sessions.workoutId,
+        localDate: sessions.localDate,
+      })
+      .from(sessions)
+      .where(eq(sessions.place, 1));
+  }
+
   // The heaviest of the Sets `among` picks for each of these Exercises, in any
   // finished Workout: that weight, with the most reps done at it. An Exercise
   // with none of them has none.
@@ -372,28 +408,7 @@ export function createSessionHistory(
     async latestSetsOf(exerciseIds: string[]): Promise<Map<string, LoggedSet[][]>> {
       const found = new Map<string, LoggedSet[][]>();
       if (exerciseIds.length === 0) return found;
-      const latestFirst = sql.join(latestWorkoutFirst, sql`, `);
-      const sessions = db
-        .select({
-          exerciseId: exerciseEntries.exerciseId,
-          workoutId: exerciseEntries.workoutId,
-          place: sql<number>`row_number() over (
-            partition by ${exerciseEntries.exerciseId} order by ${latestFirst}
-          )`.as('place'),
-        })
-        .from(sets)
-        .innerJoin(exerciseEntries, eq(sets.exerciseEntryId, exerciseEntries.id))
-        .innerJoin(workouts, eq(exerciseEntries.workoutId, workouts.id))
-        .where(
-          and(
-            inArray(exerciseEntries.exerciseId, [...new Set(exerciseIds)]),
-            workingSetStillLogged(),
-            finished(),
-          ),
-        )
-        .groupBy(exerciseEntries.exerciseId, workouts.id)
-        .as('sessions');
-      const latest = await db.select().from(sessions).where(eq(sessions.place, 1));
+      const latest = await latestSessionsOf(workingSetStillLogged(), exerciseIds);
       if (latest.length === 0) return found;
       const logged = await db
         .select({
